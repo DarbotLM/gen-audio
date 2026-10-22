@@ -2,8 +2,9 @@
 // fixtures; VITE_GEN_AUDIO_FIXTURES=1 (PR #4's flag) brings them back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { DEV_FIXTURE_CLAIMS, fixturesRequested, isDevFixture, selectViewport } from "../src/viewport-source.ts";
 import { modelCubes, type AssetEnvelope } from "../src/library-assets.ts";
@@ -71,7 +72,7 @@ function distText(dir: string): string {
 
 async function viteBuild(flag: string | undefined): Promise<string> {
   const { build } = await import("vite");
-  const outDir = join(repo("apps/desktop"), `.frontend-build-check-${process.pid}-${Date.now()}`);
+  const outDir = mkdtempSync(join(tmpdir(), "ga-dist-"));
   const saved = process.env.VITE_GEN_AUDIO_FIXTURES;
   if (flag === undefined) delete process.env.VITE_GEN_AUDIO_FIXTURES;
   else process.env.VITE_GEN_AUDIO_FIXTURES = flag;

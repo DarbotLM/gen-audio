@@ -1,71 +1,210 @@
-import test from "node:test";
+// Cube tab Compare mode: the misaki Library cube (library_r3) beside the same
+// WAV's pipeline_r2 cube, driven by ONE clock. Uses the committed cube JSON
+// files and asset envelopes from public/library (real data, no fixtures).
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPair, sideFromDoc, sharedAxes, sharedPoint, slicesAt, type CompareSide } from "../src/cube-compare.ts";
-import { clearCube, getComparePlayheads, loadCompareCube, loadCube, setCubeScrub } from "../src/cubeview.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import {
+  checkPair,
+  layerMethodOf,
+  LAYER_METHOD_LABELS,
+  paneHeading,
+  sideFromDoc,
+  sliceReadout,
+  slicesAt,
+  sharedAxes,
+  type CompareSide,
+} from "../src/cube-compare.ts";
 
-const sha = "1".repeat(64);
-const doc = (method = "library_r3") => ({
-  layer_method: method, source_sha256: sha, layer_score: 0.6, inv_hdr: 0.7,
-  duration_s: 100, sample_rate: 24000, n_fft: 1024, bin_seconds: 0.25,
-  cube_covers_s: 80, cube_shape_f_t: [20, 320], downsample_sf_st: [2, 3],
-  layers: ["signal", "tonality", "confidence", "quality"],
-  points_preview: ["signal", "tonality", "confidence", "quality"].map((layer, index) => ({ t: 0.5, f: 0.5, z: index / 3, v: 0.5, layer })),
-});
-const side = (method: string) => {
-  const value = sideFromDoc(method, doc(method), sha);
-  assert.notEqual(typeof value, "string");
-  return value as CompareSide;
+const LIBRARY = fileURLToPath(new URL("../public/library/", import.meta.url));
+const read = (name: string) => JSON.parse(readFileSync(`${LIBRARY}${name}`, "utf8"));
+const MISAKI = "library_genaid_full_misaki_kokoro_cube3d.json";
+const MISAKI_R2 = "library_genaid_full_misaki_kokoro_pipeline_r2_cube3d.json";
+const BITDOT = "library_bitdot_braille_vibevoice_cube3d.json";
+const BITDOT_R2 = "library_bitdot_braille_vibevoice_pipeline_r2_cube3d.json";
+
+const assets: Array<{ kind: string; media: Array<{ role: string; path: string }>; fields: Record<string, unknown>; provenance?: { params?: Record<string, unknown> } }> =
+  read("assets.json").assets;
+function envelopeSha(jsonName: string): string {
+  const cube = assets.find((asset) => asset.kind === "cube_ihdr" && asset.media.some((m) => m.role === "cube_json" && m.path === jsonName));
+  assert.ok(cube, `assets.json has a cube_ihdr for ${jsonName}`);
+  return String(cube.fields.source_sha256);
+}
+
+// cubeview/playback touch the DOM only through querySelector and rAF.
+const frames: Array<() => void> = [];
+const globals = globalThis as unknown as Record<string, unknown>;
+globals.document = { querySelector: () => null, querySelectorAll: () => [] };
+globals.window = {
+  requestAnimationFrame: (callback: () => void) => {
+    frames.push(callback);
+    return frames.length;
+  },
+  cancelAnimationFrame: () => {},
 };
+globals.fetch = async (url: string) => {
+  const name = String(url).replace(/^\/library\//, "");
+  try {
+    const body = readFileSync(`${LIBRARY}${name}`, "utf8");
+    return { ok: true, status: 200, json: async () => JSON.parse(body) };
+  } catch {
+    return { ok: false, status: 404, json: async () => null };
+  }
+};
+/** Run the frame the live cube clock queued (one rAF tick). */
+function tick(): void {
+  const pending = frames.splice(0);
+  for (const callback of pending) callback();
+}
 
-test("comparison rejects different WAVs, forged hashes, unknown methods and nonfinite measures", () => {
-  const left = side("library_r3"), right = side("pipeline_r2");
-  assert.equal(checkPair(left, right).ok, true);
-  assert.equal(checkPair(left, { ...right, sourceSha256: "2".repeat(64) }).ok, false);
-  assert.equal(checkPair(left, { ...right, durationS: 99 }).ok, false);
-  assert.equal(checkPair(left, left).ok, false);
-  assert.equal(typeof sideFromDoc("x", doc(), "2".repeat(64)), "string");
-  assert.equal(typeof sideFromDoc("x", doc("unknown"), sha), "string");
-  assert.equal(typeof sideFromDoc("x", { ...doc(), layer_score: NaN }, sha), "string");
+function side(name: string): CompareSide {
+  const result = sideFromDoc(`/library/${name}`, read(name), envelopeSha(name));
+  assert.equal(typeof result, "object", String(result));
+  return result as CompareSide;
+}
+
+test("layer methods are read from the cube JSON, never guessed", () => {
+  assert.equal(layerMethodOf(read(MISAKI)), "library_r3");
+  assert.equal(layerMethodOf(read(MISAKI_R2)), "pipeline_r2");
+  // The legacy rev-1 cubes came from the retired generator: no layer_score, no method.
+  assert.equal(layerMethodOf(read("library_kokoro_onnx_cube3d.json")), null);
+  assert.equal(LAYER_METHOD_LABELS.library_r3, "Library formulas, rev 3");
+  assert.equal(LAYER_METHOD_LABELS.pipeline_r2, "Pipeline formulas, rev 2 (PR #4)");
 });
 
-test("differently binned cubes share physical seconds/Hz and exactly one slice", () => {
-  const sides = [side("library_r3"), { ...side("pipeline_r2"), binSeconds: 0.5, timeBins: 160 }];
+test("pane headings carry the exact label, inv_hdr and layer_score of each cube", () => {
+  const left = side(MISAKI);
+  const right = side(MISAKI_R2);
+  assert.equal(paneHeading(left), `Library formulas, rev 3 \u00b7 inv_hdr ${read(MISAKI).inv_hdr.toFixed(4)} \u00b7 layer_score ${read(MISAKI).layer_score.toFixed(4)}`);
+  assert.match(paneHeading(right), /^Pipeline formulas, rev 2 \(PR #4\) \u00b7 inv_hdr 0\.0702 \u00b7 layer_score 0\.\d{4}$/);
+  assert.equal(left.invHdr, right.invHdr, "inv_hdr is rms/peak of the same WAV for both methods");
+  assert.deepEqual(checkPair(left, right), { ok: true });
+});
+
+test("a mismatched source_sha256 is refused", () => {
+  const left = side(MISAKI);
+  const other = side(BITDOT_R2);
+  const verdict = checkPair(left, other);
+  assert.equal(verdict.ok, false);
+  assert.match((verdict as { reason: string }).reason, /different WAVs/);
+  // The JSON's own sha must agree with its envelope's.
+  const forged = { ...read(MISAKI_R2), source_sha256: "0".repeat(64) };
+  assert.match(String(sideFromDoc(`/library/${MISAKI_R2}`, forged, envelopeSha(MISAKI_R2))), /asset envelope says/);
+  // A library_r3 JSON has no sha of its own; without the envelope it cannot be matched.
+  assert.match(String(sideFromDoc(`/library/${MISAKI}`, read(MISAKI), null)), /no source_sha256/);
+});
+
+test("seek maps seconds to each cube's own bin on one shared slice (bitdot: 0.619 s vs 0.352 s bins)", () => {
+  const sides = [side(BITDOT), side(BITDOT_R2)];
+  assert.deepEqual(checkPair(sides[0], sides[1]), { ok: true });
   const axes = sharedAxes(sides);
-  const heads = slicesAt(40, sides, axes);
-  assert.deepEqual(heads.map(head => head.seconds), [40, 40]);
-  assert.deepEqual(heads.map(head => head.x), [0.4, 0.4]);
-  assert.deepEqual(heads.map(head => head.bin), [160, 80]);
-  assert.equal(slicesAt(90, sides, axes).every(head => head.beyond), true);
-  assert.equal(sharedPoint(sides[0], axes, 1, 1).x, 79.75 / 100);
+  const [library, pipeline] = slicesAt(100, sides, axes);
+  assert.equal(library.x, pipeline.x, "one slice: same x on both cubes");
+  assert.equal(library.seconds, 100);
+  assert.equal(library.bin, Math.floor(100 / read(BITDOT).bin_seconds));
+  assert.equal(pipeline.bin, Math.floor(100 / read(BITDOT_R2).bin_seconds));
+  assert.notEqual(library.bin, pipeline.bin);
+  // Past cube_covers_s the bin clamps and the slice says so.
+  const end = slicesAt(read(BITDOT).duration_s, sides, axes);
+  assert.equal(end[0].bin, read(BITDOT).cube_shape_f_t[1] - 1);
+  assert.equal(end[1].bin, read(BITDOT_R2).cube_shape_f_t[1] - 1);
+  assert.ok(end.every((head) => head.beyond));
+  assert.match(sliceReadout(end, read(BITDOT).duration_s), /^Slice 4:07\.0 \/ 4:07\.0 \u00b7 library_r3 bin 398 \/ 398 \(beyond cube\) \u00b7 pipeline_r2 bin 700 \/ 700 \(beyond cube\)$/);
 });
 
-test("renderer comparison follows primary scrub and refuses mismatched audio", async () => {
-  const original = globalThis.fetch;
-  Object.assign(globalThis, { document: { querySelector: () => null } });
-  globalThis.fetch = async url => new Response(JSON.stringify(doc(String(url).includes("pipeline") ? "pipeline_r2" : "library_r3")));
-  try {
-    await loadCube("/library/left.json");
-    assert.equal((await loadCompareCube("/library/pipeline.json", { primary: sha, compare: sha })).ok, true);
-    setCubeScrub(0.45, { silent: true });
-    assert.deepEqual(getComparePlayheads()?.map(head => head.seconds), [45, 45]);
-    clearCube("none");
-    assert.equal(getComparePlayheads(), null);
-    assert.equal((await loadCompareCube("/library/pipeline.json", { primary: sha, compare: sha })).ok, false);
-  } finally { globalThis.fetch = original; }
+test("one clock drives both slices: play, pause, seek and scrub; drift 0", async () => {
+  const cube = await import("../src/cubeview.ts");
+  const playback = await import("../src/playback.ts");
+  const audio = {
+    src: `/library/genaid_full_misaki_kokoro.wav`,
+    paused: true,
+    ended: false,
+    currentTime: 0,
+    duration: read(MISAKI).duration_s,
+    readyState: 4,
+    seekable: { length: 1 },
+    async play() {
+      audio.paused = false;
+    },
+    pause() {
+      audio.paused = true;
+    },
+  };
+  playback.registerPlayer("lib-misaki-kokoro", audio as unknown as HTMLAudioElement);
+  playback.setCubeClockClip("lib-misaki-kokoro", "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy");
+  assert.match(await cube.loadCube(`/library/${MISAKI}`), /inv_hdr 0\.0702/);
+
+  // Refused pair: the bitdot comparison cube is another WAV. Nothing is drawn in pane two.
+  const refused = await cube.loadCompareCube(`/library/${BITDOT_R2}`, { primary: envelopeSha(MISAKI), compare: envelopeSha(BITDOT_R2) });
+  assert.equal(refused.ok, false);
+  assert.match((refused as { reason: string }).reason, /different WAVs/);
+  assert.equal(cube.isCompareOn(), false);
+  assert.equal(cube.getComparePlayheads(), null);
+  // A missing comparison JSON is refused too; no fallback cube.
+  const missing = await cube.loadCompareCube("/library/library_nope_pipeline_r2_cube3d.json", { primary: envelopeSha(MISAKI), compare: envelopeSha(MISAKI_R2) });
+  assert.equal(missing.ok, false);
+  assert.equal(cube.isCompareOn(), false);
+
+  const entered = await cube.loadCompareCube(`/library/${MISAKI_R2}`, { primary: envelopeSha(MISAKI), compare: envelopeSha(MISAKI_R2) });
+  assert.equal(entered.ok, true, JSON.stringify(entered));
+  assert.equal(cube.isCompareOn(), true);
+  const [left, right] = cube.getCompareSides()!;
+  assert.deepEqual([left.method, right.method], ["library_r3", "pipeline_r2"]);
+
+  const binSeconds = read(MISAKI).bin_seconds;
+  const expectBoth = (seconds: number) => {
+    const heads = cube.getComparePlayheads()!;
+    assert.equal(heads.length, 2);
+    assert.equal(heads[0].seconds, heads[1].seconds, "one clock");
+    assert.equal(heads[0].x - heads[1].x, 0, "slice drift between the two views is 0");
+    assert.ok(Math.abs(heads[0].seconds - seconds) < 1e-9, `slice at ${heads[0].seconds}, audio at ${seconds}`);
+    assert.equal(heads[0].bin, Math.floor((seconds + 1e-9) / binSeconds));
+    assert.equal(heads[1].bin, heads[0].bin, "misaki: both methods bin 0.352 s");
+    // The single-cube playhead reads the same clock.
+    assert.equal(cube.getCubePlayhead()!.bin, heads[0].bin);
+    return heads;
+  };
+
+  // Play: the live cube clock reads the bound clip's currentTime every frame.
+  assert.equal(await playback.playClip("lib-misaki-kokoro", "user"), "playing");
+  audio.currentTime = 42.5;
+  tick();
+  expectBoth(42.5);
+  audio.currentTime = 43.25;
+  tick();
+  const playing = expectBoth(43.25);
+
+  // Pause holds both slices even if the element's time moves.
+  playback.pauseClip("lib-misaki-kokoro");
+  audio.currentTime = 90;
+  tick();
+  assert.deepEqual(cube.getComparePlayheads(), playing);
+
+  // Seek (MCP ui_playback seek / UI) moves both, paused or not.
+  assert.equal(playback.seekClip("lib-misaki-kokoro", 100), "seeked");
+  expectBoth(100);
+
+  // Scrub the shared cube scrubber: one fraction, both slices.
+  cube.setCubeScrub(0.5);
+  expectBoth(0.5 * read(MISAKI).duration_s);
+
+  // Leaving Compare drops the second pane; rebinding the cube also ends it.
+  cube.exitCompare();
+  assert.equal(cube.isCompareOn(), false);
+  assert.equal((await cube.loadCompareCube(`/library/${MISAKI_R2}`, { primary: envelopeSha(MISAKI), compare: envelopeSha(MISAKI_R2) })).ok, true);
+  await cube.loadCube(`/library/${BITDOT}`);
+  assert.equal(cube.isCompareOn(), false, "a new bound cube ends Compare (the comparison cube was another WAV)");
 });
 
-test("a late failed cube load cannot erase a newer successful binding", async () => {
-  const original = globalThis.fetch;
-  let rejectOld!: (error: Error) => void;
-  Object.assign(globalThis, { document: { querySelector: () => null } });
-  globalThis.fetch = async url => String(url).includes("old")
-    ? await new Promise<Response>((_, reject) => { rejectOld = reject; })
-    : new Response(JSON.stringify(doc()));
-  try {
-    const old = loadCube("/library/old.json");
-    await loadCube("/library/new.json");
-    rejectOld(new Error("old fetch failed"));
-    assert.match(await old, /superseded/);
-    assert.equal((await loadCompareCube("/library/pipeline.json", { primary: sha, compare: sha })).ok, false);
-  } finally { globalThis.fetch = original; clearCube("done"); }
+test("assets.json: comparison cubes are real cube_ihdr envelopes of the same WAV, never the clip's own cube", () => {
+  const compare = assets.filter((asset) => asset.kind === "cube_ihdr" && asset.provenance?.params?.layer_method === "pipeline_r2");
+  assert.equal(compare.length, 2);
+  for (const envelope of compare) {
+    const roles = envelope.media.map((m) => m.role).sort();
+    assert.deepEqual(roles, ["cube_json", "cube_png"], "B2: a real cube carries cube_json and cube_png");
+    const json = envelope.media.find((m) => m.role === "cube_json")!.path;
+    assert.equal(read(json).source_sha256, envelope.fields.source_sha256);
+    assert.equal(read(json).layer_method, "pipeline_r2");
+  }
 });

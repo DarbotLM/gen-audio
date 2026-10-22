@@ -86,7 +86,7 @@ Kokoro still requires local `GEN_AUDIO_MODEL_DIR`, `GEN_AUDIO_KOKORO_MODEL` and 
 
 ACP is session-scoped because that protocol requires `sessionId`. `session/new` binds personas and a voice model; each session retains its own issued artifacts until cancellation. Generation uses supplied script content and actual tool outcomes rather than a fixed false speech claim. Prompt audio remains false. The exact prompts `health` and `status` return connector health. The harness prints JSONL and skips synthesis instead of inventing speech. `--fixture` writes a labeled sine WAV; `--improve` runs the Python publish chain on it.
 
-Connector environment variables, mock behavior, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
+Connector environment variables, not_configured errors, test agents, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
 
 ## Migrated prototype workflows
 
@@ -114,14 +114,15 @@ The installable package is still `gen_audio` (`pip install -e .`). It turns a tw
 | Engine compare on WAVs you already have | Implemented as measurement only; it does not rank engines |
 | VibeVoice | Isolated CPU worker implemented; runtime, tokenizer, reference WAVs and memory preflight required. Local real inference is not yet validated |
 | PersonaPlex | Separate speech-to-speech worker requiring input audio and persona conditioning; not a verbatim text-to-speech engine. Local real inference is not yet validated |
-| Magpie, Pocket TTS, dayour Kokoro | No synthesis adapter; imported media does not imply an installed runtime |
+| Magpie, Pocket TTS | Adapters through `ui_generate`: Magpie via NeMo-Speech.cpp, Pocket TTS via its own interpreter. Local weights required; none are bundled |
+| dayour Kokoro | No synthesis adapter; imported media does not imply an installed runtime |
 | misaki | Grapheme-to-phoneme library used by Kokoro. Not a waveform engine, and this repo does not call it |
 | Node HTTP process | Not started by import. URL helpers plus `python -m gen_audio.node_http` |
 | Tauri desktop card viewport | Implemented with a Rust viewport reducer. Agent is a persona and Voice selects a synthesis adapter. Spectral and spatial views use audio assets; fixture cards are excluded from production |
 | Stateless MCP (`gen-audio-mcp`) | Implemented (stdio and loopback HTTP) |
 | ACP agent (`gen-audio-acp`) | Implemented handshake and `session/prompt` |
 | Harness traces (`gen-audio-harness`) | Implemented. Synth is skipped without weights |
-| Copilot, Claude, GPT, Gemini connectors | Implemented. Mock unless a key is set and `GEN_AUDIO_CONNECTOR_LIVE=1` |
+| Copilot, Claude, GPT, Gemini connectors | Implemented, with one test agent each (`connector_agent`). `not_configured` until your own credential is set, and no call until `GEN_AUDIO_CONNECTOR_LIVE=1` |
 
 kokoro-onnx voice ids in the example cast are `af_heart` (Alice, Speaker 1) and `am_michael` (Frank, Speaker 2). Those ids exist in the Kokoro v1 voice list. A voice id still has to be present in the voice pack you load; this repo does not check that until kokoro-onnx does.
 
@@ -255,6 +256,8 @@ voices/cast_map.example.json
 examples/podcast_script_sample.txt
 docs/ARCHITECTURE.md
 docs/SERVE_APIM.md
+docs/PRODUCTION_COMPLETION_SPEC.md
+docs/genlm-audio/REVIEW-2026-10-06.md
 ```
 
 ## Tests

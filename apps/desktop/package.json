@@ -11,6 +11,7 @@
     "pretest": "node scripts/generate-validators.mjs --check",
     "build": "tsc --noEmit && vite build",
     "check:library": "node --import tsx --test tests/library.test.ts",
+    "check:viewport": "node --import tsx validate.check.mts",
     "test": "node --import tsx --test tests/*.test.ts src/clock-bind.test.ts",
     "tauri": "tauri"
   },

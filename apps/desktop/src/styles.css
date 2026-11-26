@@ -1017,8 +1017,8 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .model-cube-table { font-size: 0.64rem; }
 .model-cube-table .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
 .model-cube-table button { padding: 0.08rem 0.4rem; font-size: 0.64rem; }
-body.video-active .studio { grid-template-columns: minmax(0, 1fr); }
-body.video-active .sidepane,
+body:is(.video-active, .cube-active) .studio { grid-template-columns: minmax(0, 1fr); }
+body:is(.video-active, .cube-active) .sidepane,
 body.video-active #floating-playback { display: none; }
 .slide[data-slide="video"] { grid-template-columns: minmax(0, 1fr); }
 .video-layout {
@@ -1066,3 +1066,63 @@ body.video-active #floating-playback { display: none; }
 .video-stage img[hidden] { display: none; }
 .video-controls { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .video-controls input { flex: 1; min-width: 2rem; }
+
+.cube-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.cube-stage .cube-plot {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.cube-stage:not(.is-compare) :is(.cube-compare-canvas, .cube-compare-labels, .cube-compare-fallback),
+.cube-stage .cube-plot :is(canvas, img, .cube-pane-head)[hidden] { display: none; }
+.cube-stage.is-compare .cube-plot::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  z-index: 1;
+  background: rgba(138, 243, 226, 0.35);
+  pointer-events: none;
+}
+.cube-stage.is-compare::after { content: none; }
+.cube-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.35rem 0.5rem;
+}
+.cube-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+.cube-stage :is(.cube-title, .cube-badge, .cube-legend, .cube-picker, .cube-caption, .cube-clock, #cube-scrub) {
+  position: static;
+  transform: none;
+  max-width: 100%;
+}
+.cube-stage .cube-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  padding: 0.18rem 0.5rem;
+}
+.cube-stage .cube-picker { flex-wrap: wrap; }
+.cube-stage .cube-pane-head { top: 0.4rem; }
+.cube-stage .cube-layer-matrix { top: 0.5rem; z-index: 3; }
+.cube-stage .cube-compare-clock { bottom: 0.4rem; }
+.cube-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.cube-stage #cube-scrub { grid-column: 1 / -1; width: 100%; }

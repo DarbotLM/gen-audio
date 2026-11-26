@@ -1044,8 +1044,8 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   layersToggle.type = "button";
   layersToggle.id = "cube-matrix-toggle";
   layersToggle.className = "cube-matrix-toggle";
-  layersToggle.textContent = "Layers \u25be";
-  layersToggle.setAttribute("aria-expanded", "true");
+  layersToggle.textContent = "Layers \u25b8";
+  layersToggle.setAttribute("aria-expanded", "false");
   layersToggle.setAttribute("aria-controls", "cube-layer-matrix");
   const cubeGlyph = window.document.createElement("span");
   cubeGlyph.id = "cube-glyph";
@@ -1080,7 +1080,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
 
   const matrix = window.document.createElement("div");
   matrix.id = "cube-layer-matrix";
-  matrix.className = "cube-overlay cube-layer-matrix";
+  matrix.className = "cube-overlay cube-layer-matrix is-collapsed";
   matrix.setAttribute("aria-label", "Cube layer matrix: opacity, gain, blend, order");
 
   const scrub = window.document.createElement("input");
@@ -1092,7 +1092,21 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   scrub.value = "0";
   scrub.setAttribute("aria-label", "Shared cube and audio clock");
 
-  stage.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, title, badge, legend, picker, caption, clock, compareClock, matrix, scrub);
+  const header = window.document.createElement("div");
+  header.className = "cube-header";
+  const identity = window.document.createElement("div");
+  identity.className = "cube-identity";
+  identity.append(title, badge, legend);
+  header.append(identity, picker);
+
+  const plot = window.document.createElement("div");
+  plot.className = "cube-plot";
+  plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock, matrix);
+
+  const footer = window.document.createElement("div");
+  footer.className = "cube-footer";
+  footer.append(caption, clock, scrub);
+  stage.append(header, plot, footer);
   spatial.append(stage);
   board.append(spatial);
   return 2;

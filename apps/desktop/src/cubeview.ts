@@ -79,19 +79,17 @@ const LIFT = 0.1;
 const COMPARE_FIT = 0.84;
 
 function zoomNow(view: CubeView): number {
-  if (view.id === "video") {
-    let fit = 2.4;
-    for (const x of [-1, 1]) {
-      for (const y of [-1, 1]) {
-        for (const z of [-1, 1]) {
-          const [nx, ny] = projectedUnit(view, x, y, z);
-          fit = Math.min(fit, 0.92 / Math.abs(nx), (0.92 - Math.sign(ny) * LIFT) / Math.abs(ny));
-        }
+  let fit = 2.4;
+  for (const x of [-1, 1]) {
+    for (const y of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        const [nx, ny] = projectedUnit(view, x, y, z);
+        fit = Math.min(fit, 0.88 / Math.abs(nx), (0.88 - Math.sign(ny) * LIFT) / Math.abs(ny));
       }
     }
-    return fit * videoCamera.zoom;
   }
-  return state.zoom * (state.compare ? COMPARE_FIT : 1);
+  const compareScale = view.id !== "video" && state.compare ? COMPARE_FIT : 1;
+  return fit * cameraFor(view).zoom * compareScale;
 }
 
 interface GlCache {
@@ -1269,8 +1267,12 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
   ctx.fillStyle = ink;
   const text = (value: string, p: { px: number; py: number } | null, dx = 0, dy = 0, align: CanvasTextAlign = "center") => {
     if (!p) return;
+    const width = ctx.measureText(value).width;
+    const offset = align === "center" ? width / 2 : align === "right" ? width : 0;
+    const x = Math.max(4 + offset, Math.min(labels.width - 4 - width + offset, p.px + dx * ratio));
+    const y = Math.max(font / 2, Math.min(labels.height - font / 2, p.py + dy * ratio));
     ctx.textAlign = align;
-    ctx.fillText(value, p.px + dx * ratio, p.py + dy * ratio);
+    ctx.fillText(value, x, y);
   };
   const axes = view.id === "video" ? null : state.compare?.axes ?? null;
   if (axes) {

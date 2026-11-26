@@ -226,6 +226,10 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   return wrap;
 }
 
+export function getClipAudio(clipId: string): HTMLAudioElement | undefined {
+  return player(clipId);
+}
+
 function player(clipId: string): HTMLAudioElement | undefined {
   const direct = players.get(clipId);
   if (direct) return direct;

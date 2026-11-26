@@ -15,7 +15,7 @@ import {
   setCubeScrub,
   unbindCube,
 } from "./cubeview";
-import { isClipPlaying, seekActiveFraction, seekClipFraction, setCubeClockClip } from "./playback";
+import { getClipAudio, isClipPlaying, seekActiveFraction, seekClipFraction, setCubeClockClip } from "./playback";
 import { applyClipNames, harvestNames } from "./library-meta";
 import { bindFloatingPlayback, pauseClip, playClip, releaseAllSeekBlobs, releaseDetachedTransports, renderTransport, seekClipOutcome, setUserPlayReporter } from "./playback";
 import {
@@ -63,6 +63,7 @@ import { applySidepane, bindStudio, promptNote, promptText, readSelection, type 
 import { drawCube, drawSpectrogram, makeFixture, play } from "./signal";
 import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type ToolReply } from "./cube-mode";
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
+import { bindVideo, type VideoClip } from "./video";
 import { FIXTURES_BUILD, UNDER_VITE, fixturesFlag, installFixtureHooks } from "./env";
 
 function required(id: string): HTMLElement {
@@ -224,6 +225,7 @@ function show(documentIn: unknown): void {
     return;
   }
   const doc = documentIn as ViewportDocument;
+  videoPanel?.dispose();
   renderBoard(board, empty, doc, {
     onFlip: (tileId) => {
       void reportAsync(applyFlipTool(tileId), `flip ${tileId}`);
@@ -233,6 +235,7 @@ function show(documentIn: unknown): void {
   releaseDetachedTransports();
   paintProfile();
   bindCubeCanvas();
+  bindVideoPanel();
   bindRename();
   reportAsync(harvestLibrary(), "library harvest");
   bindFloatingPlayback();
@@ -743,7 +746,7 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
   button.addEventListener("click", () => {
     const layer = button.dataset.layer;
     const target =
-      layer === "models" ? "models" : layer === "clips" ? "library" : layer === "video" ? "video" : layer === "cube" ? "spatial" : "";
+      layer === "models" ? "models" : layer === "clips" ? "library" : layer === "video" ? "video" : layer === "cube" ? "spatial" : layer === "connectors" ? "connectors" : "";
     if (target) goToSlideId(board, target);
     if (target === "spatial") {
       ensureDefaultCube();
@@ -979,22 +982,69 @@ export async function mediaBlob(urlPath: string): Promise<string | null> {
   return blob ? URL.createObjectURL(blob) : null;
 }
 
-async function mountGeneratedVideo(urlPath: string): Promise<void> {
+interface SavedVideoClip extends VideoClip {
+  uid: string;
+  wav: string;
+}
+
+let videoPanel: ReturnType<typeof bindVideo> | undefined;
+const savedVideoClips = new Map<string, SavedVideoClip>();
+
+function refreshVideoTiles(): void {
+  const clips = new Map<string, VideoClip>();
+  for (const tile of board.querySelectorAll<HTMLElement>('.library-tile[data-has-wav="1"]')) {
+    const id = tile.dataset.id;
+    if (!id || savedVideoClips.has(id)) continue;
+    clips.set(id, {
+      id,
+      title: tileTitle(id),
+      cube: tile.dataset.cubeJson ?? "",
+      poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,
+    });
+  }
+  for (const [id, clip] of savedVideoClips) clips.set(id, clip);
+  videoPanel?.update([...clips.values()]);
+}
+
+function bindVideoPanel(): void {
   const section = board.querySelector<HTMLElement>('[data-slide="video"]');
   if (!section) return;
-  const blob = await mediaBlob(urlPath);
-  if (!blob) return;
-  const status = section.querySelector<HTMLElement>("[data-video-status]");
-  if (status) status.textContent = "Generated clip.";
-  const slot = section.querySelector<HTMLElement>("[data-video-slot]") ?? section;
-  let video = slot.querySelector("video");
-  if (!video) {
-    video = document.createElement("video");
-    video.controls = true;
-    video.dataset.generated = "1";
-    slot.append(video);
+  videoPanel = bindVideo(section, {
+    loadSaved: async (path) => {
+      const origin = await mcpReady;
+      return mcpToken ? fetchLibraryBlob(fetch, origin, path, mcpFailures, mcpToken) : null;
+    },
+    reportPlay: (id) => {
+      const request = userPlayControl(id);
+      reportAsync(mcpCall(request.name, request.args), "video play");
+    },
+    loadAudio: async (clip) => {
+      if (getClipAudio(clip.id)?.isConnected) return;
+      const saved = savedVideoClips.get(clip.id);
+      if (saved) await insertGeneratedTile(saved.uid, { legacyId: saved.id, wavUrl: saved.wav });
+    },
+  });
+  refreshVideoTiles();
+  reportAsync(loadSavedVideoClips(), "saved videos");
+}
+
+async function loadSavedVideoClips(): Promise<void> {
+  const catalog = toolBody(await mcpCall("library_list", {}));
+  if (!Array.isArray(catalog?.clips)) return;
+  for (const row of catalog.clips) {
+    if (row.generated !== true || typeof row.id !== "string" || typeof row.uid !== "string" ||
+        typeof row.wavUrl !== "string" || !row.wavUrl.startsWith("/library/generated/")) continue;
+    savedVideoClips.set(row.id, {
+      id: row.id,
+      uid: row.uid,
+      wav: row.wavUrl,
+      saved: true,
+      title: typeof row.title === "string" ? row.title : row.id,
+      cube: typeof row.cubeJsonUrl === "string" ? row.cubeJsonUrl : "",
+      mp4: typeof row.videoUrl === "string" ? row.videoUrl : undefined,
+    });
   }
-  video.src = blob;
+  refreshVideoTiles();
 }
 
 export async function insertGeneratedTile(uid: string, args: Record<string, unknown>): Promise<void> {
@@ -1060,7 +1110,19 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   }
   setDerived(uid, "spectrogram", honestyOf(args.spectrogram) || "pending");
   setDerived(uid, "cube", honestyOf(args.cube) || "pending");
-  if (typeof args.videoUrl === "string") await mountGeneratedVideo(args.videoUrl);
+  if (wavPath && tile.dataset.hasWav === "1") {
+    const prior = savedVideoClips.get(legacy);
+    savedVideoClips.set(legacy, {
+      id: legacy,
+      uid,
+      wav: wavPath,
+      title: prior?.title ?? title,
+      saved: true,
+      cube: typeof args.cubeUrl === "string" ? args.cubeUrl : prior?.cube ?? "",
+      mp4: typeof args.videoUrl === "string" ? args.videoUrl : prior?.mp4,
+    });
+    refreshVideoTiles();
+  }
 }
 
 async function applyJob(args: Record<string, unknown>): Promise<void> {
@@ -1078,7 +1140,9 @@ async function applyJob(args: Record<string, unknown>): Promise<void> {
   if (phase === "done" && target.endsWith(":cube")) {
     setDerived(target.slice(0, -":cube".length), "cube", String(args.honesty ?? "real"));
   }
-  if (typeof args.videoUrl === "string") await mountGeneratedVideo(args.videoUrl);
+  if (phase === "done" && (args.cubeUrl || args.videoUrl) && !target.startsWith("ga:audio_clip:")) {
+    await loadSavedVideoClips();
+  }
 }
 
 async function resyncViewport(): Promise<void> {

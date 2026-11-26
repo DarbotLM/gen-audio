@@ -78,8 +78,8 @@ const LIFT = 0.1;
 /** Compare halves each canvas; pull the camera back so the plane names stay on screen. */
 const COMPARE_FIT = 0.84;
 
-function zoomNow(): number {
-  return state.zoom * (state.compare ? COMPARE_FIT : 1);
+function zoomNow(view: CubeView): number {
+  return cameraFor(view).zoom * (view.id !== "video" && state.compare ? COMPARE_FIT : 1);
 }
 
 interface GlCache {
@@ -98,7 +98,8 @@ interface GlCache {
  * params and the clock are shared; each view has its own canvas and data.
  */
 interface CubeView {
-  id: "primary" | "compare";
+  id: "primary" | "compare" | "video";
+  layerNames?: string[];
   canvas: HTMLCanvasElement | null;
   labels: HTMLCanvasElement | null;
   points: CubePoint[];
@@ -138,6 +139,48 @@ function newView(id: CubeView["id"], fallbackSelector: string): CubeView {
 
 const primary = newView("primary", "#cube-fallback");
 const compareView = newView("compare", "#cube-compare-fallback");
+const videoView = newView("video", "#video-bitcube-fallback");
+const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 0.84 };
+let videoSeconds = 0;
+
+function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number } {
+  return view.id === "video" ? videoCamera : state;
+}
+
+function layersFor(view: CubeView): LayerParams[] {
+  return view.layerNames?.map((id, order) => ({
+    id, order, on: true, opacity: 1, gain: 1, blend: "normal",
+  })) ?? listCubeLayers();
+}
+
+export function bindVideoCube(canvas: HTMLCanvasElement): void {
+  bindView(videoView, canvas, null);
+}
+
+export function unbindVideoCube(): void {
+  unbindView(videoView);
+  videoView.canvas = null;
+  videoView.points = [];
+  videoView.meta = null;
+  videoView.layerNames = [];
+}
+
+export function setVideoCube(source: unknown, url = ""): string | null {
+  const parsed = source && typeof source === "object" ? parseCubeDoc(url, source as CubeDoc) : null;
+  videoView.points = typeof parsed === "object" && parsed ? parsed.points : [];
+  videoView.meta = typeof parsed === "object" && parsed ? parsed.meta : null;
+  videoView.layerNames = typeof parsed === "object" && parsed ? parsed.names : [];
+  videoView.dataVersion += 1;
+  hideFallback(videoView);
+  if (videoView.glFailed && videoView.meta) showFallback(videoView, videoView.glFailed);
+  drawView(videoView, null);
+  return typeof parsed === "string" ? parsed : videoView.glFailed || null;
+}
+
+export function setVideoCubeTime(seconds: number): void {
+  videoSeconds = seconds;
+  drawView(videoView, null);
+}
 
 const state = {
   layerIds: [] as string[],
@@ -199,7 +242,11 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
   view.canvas = canvas;
   view.labels = labels;
   view.glCache = null;
+  view.glLost = false;
+  view.builtVersion = -1;
   view.glFailed = "";
+  const camera = cameraFor(view);
+  const redraw = view.id === "video" ? () => drawView(view, null) : draw;
   const fit = () => {
     const ratio = dpr();
     const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
@@ -209,7 +256,7 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
       if (node.width !== width) node.width = width;
       if (node.height !== height) node.height = height;
     }
-    draw();
+    redraw();
   };
   view.fit = fit;
   if (typeof ResizeObserver !== "undefined") {
@@ -238,19 +285,19 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     view.glLost = false;
     view.glCache = null;
     view.builtVersion = -1;
-    draw();
+    redraw();
   }, { signal });
   fit();
   let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
   canvas.addEventListener("pointerdown", (event) => {
-    drag = { x: event.clientX, y: event.clientY, yaw: state.yaw, pitch: state.pitch };
+    drag = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    state.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
-    state.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
-    draw();
+    camera.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
+    camera.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
+    redraw();
   }, { signal });
   const end = () => {
     drag = null;
@@ -261,8 +308,8 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     "wheel",
     (event) => {
       event.preventDefault();
-      state.zoom = Math.max(0.4, Math.min(2.4, state.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
-      draw();
+      camera.zoom = Math.max(0.4, Math.min(2.4, camera.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
+      redraw();
     },
     { passive: false, signal },
   );
@@ -308,10 +355,12 @@ export function formatClock(seconds: number): string {
  * `beyond` is true.
  */
 export function getCubePlayhead(): CubePlayhead | null {
-  const meta = primary.meta;
+  return playheadAt(primary.meta, state.scrub * (primary.meta?.durationS ?? 0));
+}
+
+function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
   if (!meta || meta.timeBins < 2) return null;
   const duration = meta.durationS ?? 0;
-  const seconds = state.scrub * duration;
   const binSeconds = meta.binSeconds ?? (duration > 0 ? duration / meta.timeBins : 0);
   if (!(binSeconds > 0)) return null;
   const raw = Math.floor(seconds / binSeconds);
@@ -807,10 +856,10 @@ function aspect(view: CubeView): number {
 function project(view: CubeView, x: number, y: number, z: number): { px: number; py: number } | null {
   const canvas = view.canvas;
   if (!canvas) return null;
-  const cy = Math.cos(state.yaw);
-  const sy = Math.sin(state.yaw);
-  const cx = Math.cos(state.pitch);
-  const sx = Math.sin(state.pitch);
+  const cy = Math.cos(cameraFor(view).yaw);
+  const sy = Math.sin(cameraFor(view).yaw);
+  const cx = Math.cos(cameraFor(view).pitch);
+  const sx = Math.sin(cameraFor(view).pitch);
   x *= BOX[0];
   y *= BOX[1];
   z *= BOX[2];
@@ -820,8 +869,8 @@ function project(view: CubeView, x: number, y: number, z: number): { px: number;
   const z2 = y * sx + z1 * cx;
   const w = Math.max(0.2, CAMERA + z2);
   const a = aspect(view);
-  let nx = (x1 * zoomNow() * SCALE) / w;
-  let ny = (y2 * zoomNow() * SCALE) / w;
+  let nx = (x1 * zoomNow(view) * SCALE) / w;
+  let ny = (y2 * zoomNow(view) * SCALE) / w;
   if (a > 1) nx /= a;
   else ny *= a;
   ny += LIFT;
@@ -957,7 +1006,7 @@ function glCache(view: CubeView): GlCache | null {
 /** The compare side for a view while Compare is on (shared seconds/Hz axes), else null (bin axes). */
 function sideOf(view: CubeView): CompareSide | null {
   const compare = state.compare;
-  if (!compare) return null;
+  if (!compare || view.id === "video") return null;
   return view.id === "primary" ? compare.sides[0] : compare.sides[1];
 }
 
@@ -968,8 +1017,8 @@ function buildBuffers(view: CubeView, cache: GlCache): void {
   for (const entry of cache.layerBuffers.values()) gl.deleteBuffer(entry.buffer);
   cache.layerBuffers.clear();
   const side = sideOf(view);
-  const axes = state.compare?.axes ?? null;
-  for (const id of state.layerIds) {
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
+  for (const { id } of layersFor(view)) {
     const data: number[] = [];
     for (const point of view.points) {
       if (point.layer !== id) continue;
@@ -997,9 +1046,9 @@ function buildBuffers(view: CubeView, cache: GlCache): void {
 }
 
 function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProgram): void {
-  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), state.yaw);
-  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), state.pitch);
-  gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow());
+  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), cameraFor(view).yaw);
+  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), cameraFor(view).pitch);
+  gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow(view));
   gl.uniform1f(gl.getUniformLocation(program, "u_aspect"), aspect(view));
   gl.uniform3f(gl.getUniformLocation(program, "u_box"), BOX[0], BOX[1], BOX[2]);
   gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
@@ -1058,7 +1107,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     headX = slice.binX * 2 - 1;
     band = 1.01 * 2 * slice.binWidth;
   } else {
-    const head = getCubePlayhead();
+    const head = view.id === "video" ? playheadAt(view.meta, videoSeconds) : getCubePlayhead();
     headX = head ? head.x * 2 - 1 : -1;
     planeX = headX;
     band = head ? 1.01 * (2 / Math.max(1, head.timeBins - 1)) : 0;
@@ -1079,7 +1128,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   );
   const loc = gl.getAttribLocation(points, "a_pt");
   gl.enableVertexAttribArray(loc);
-  for (const layer of listCubeLayers()) {
+  for (const layer of layersFor(view)) {
     if (!layer.on) continue;
     const entry = cache.layerBuffers.get(layer.id);
     if (!entry || entry.count === 0) continue;
@@ -1112,7 +1161,7 @@ function gridLines(view: CubeView): number[] {
   }
   for (const x of [-1, 1]) for (const z of [-1, 1]) pushSeg(out, [x, -1, z], [x, 1, z], box);
   const meta = view.meta;
-  const axes = state.compare?.axes ?? null;
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
   const timeTicks = axes ? secondTicks(axes.timeMaxS).map((s) => s / axes.timeMaxS) : ticks(meta?.timeBins ?? 0, tickStep(meta?.timeBins ?? 0, 50));
   for (const t of timeTicks) {
     const x = t * 2 - 1;
@@ -1205,7 +1254,7 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     ctx.textAlign = align;
     ctx.fillText(value, p.px + dx * ratio, p.py + dy * ratio);
   };
-  const axes = state.compare?.axes ?? null;
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
   if (axes) {
     // Compare: shared axes in seconds and kHz, identical on both cubes.
     for (const s of secondTicks(axes.timeMaxS)) text(formatClock(s), project3((s / axes.timeMaxS) * 2 - 1, -1, -1), 0, 14);
@@ -1249,8 +1298,9 @@ function showFallback(view: CubeView, reason: string): void {
     img.alt = `Static cube image (${reason})`;
     img.hidden = false;
   }
-  const caption = document.querySelector<HTMLElement>("#cube-caption");
-  if (caption) caption.textContent = `${reason} Showing the static cube PNG.`;
+  const selector = view.id === "video" ? "[data-video-status]" : "#cube-caption";
+  const caption = document.querySelector<HTMLElement>(selector);
+  if (caption) caption.textContent = view.meta?.pngUrl ? `${reason} Showing the static cube PNG.` : reason;
 }
 
 function hideFallback(view: CubeView): void {

@@ -382,13 +382,13 @@ impl Viewport {
     pub fn release() -> Self {
         let mut vp = Self {
             slides: vec![
-                slide("slide:models", "Voice models", None, None),
-                slide("slide:profiles", "Voice profiles", None, None),
+                slide("slide:models", "Agent Voice Models", None, None),
+                slide("slide:profiles", "Agent Voice Profiles", None, None),
                 slide("slide:studio", "Studio", Some("spectrogram"), None),
                 slide("slide:library", "Library", Some("audio_clip"), None),
                 slide("slide:video", "Video", Some("video"), None),
                 slide("slide:spatial", "Spatial", Some("cube"), None),
-                slide("slide:connectors", "Connectors", None, None),
+                slide("slide:connectors", "Plugins", None, None),
                 slide(
                     "slide:pipeline",
                     "Pipeline",

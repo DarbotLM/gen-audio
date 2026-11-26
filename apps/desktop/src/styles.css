@@ -1017,3 +1017,41 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .model-cube-table { font-size: 0.64rem; }
 .model-cube-table .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
 .model-cube-table button { padding: 0.08rem 0.4rem; font-size: 0.64rem; }
+.slide[data-slide="video"] { grid-template-columns: minmax(0, 1fr); }
+.video-layout {
+  display: grid;
+  grid-template-columns: minmax(8rem, 19%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+  min-height: 0;
+}
+.video-tiles {
+  grid-row: 1 / -1;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+.video-tile {
+  display: grid;
+  gap: 0.25rem;
+  color: inherit;
+  text-align: left;
+  background: #131a26;
+  border: 1px solid #364254;
+  padding: 0.4rem;
+  border-radius: 0.25rem;
+}
+.video-tile[aria-pressed="true"] { border-color: #3ee0c5; background: #18302f; }
+.video-tile img { width: 100%; max-height: 3.5rem; object-fit: cover; }
+.video-stage { position: relative; overflow: hidden; background: #090b12; min-height: 0; }
+.video-stage canvas, .video-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  touch-action: none;
+}
+.video-controls { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.video-controls input { flex: 1; min-width: 2rem; }

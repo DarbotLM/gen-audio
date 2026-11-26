@@ -316,6 +316,10 @@ pub fn list_overlays() -> Vec<Value> {
                 .and_then(|items| items.iter().find(|item| item.get("role").and_then(Value::as_str) == Some("wav")))
                 .and_then(|item| item.get("path").and_then(Value::as_str))
                 .map(|path| format!("/library/{path}"));
+            let derived_url = |file: &str| {
+                let rel = format!("generated/{legacy}/{file}");
+                open_library_media(&rel).ok().map(|_| format!("/library/{rel}"))
+            };
             json!({
                 "id": legacy,
                 "title": title,
@@ -323,7 +327,8 @@ pub fn list_overlays() -> Vec<Value> {
                 "status": asset.get("status").cloned().unwrap_or(json!("ok")),
                 "synthesizedSpeech": asset.pointer("/honesty/synthesized_speech").cloned().unwrap_or(json!(false)),
                 "wavUrl": wav,
-                "cubeJsonUrl": Value::Null,
+                "cubeJsonUrl": derived_url("cube.json"),
+                "videoUrl": derived_url("clip.mp4"),
                 "sidecarUrl": Value::Null,
                 "summary": asset.pointer("/display/summary").cloned().unwrap_or(json!("Generated clip")),
                 "uid": asset.get("uid").cloned().unwrap_or(Value::Null),

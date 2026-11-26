@@ -1,3 +1,4 @@
+import avpSchemaUrl from "../../../schemas/avp.wingent.audio.schema.json?url";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -69,11 +70,11 @@ export function facesForCard(card: ViewportCard): CardFace[] {
   ];
 }
 
-/** Snap slides. Layers group voice models, clips, and an honest empty video pane. */
+/** Snap slides. Layers group voice models, clips, and video previews. */
 export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "models",
-    title: "Voice models",
+    title: "Agent Voice Models",
     blurb: "TTS and G2P models. Magpie, VibeVoice, and Pocket stay unavailable.",
     columns: 3,
     layer: "models",
@@ -81,7 +82,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   },
   {
     id: "profiles",
-    title: "Voice profiles",
+    title: "Agent Voice Profiles",
     blurb: "Agent personas. Flip a tile for tone, purpose, domain, accent, traits, and refs.",
     columns: 3,
     layer: "models",
@@ -114,8 +115,8 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   },
   {
     id: "connectors",
-    title: "Connectors",
-    blurb: "LLM connectors live here, not on the Agent control",
+    title: "Plugins",
+    blurb: "LLM and agent integration status",
     columns: 3,
     layer: "connectors",
     cardIds: [
@@ -485,7 +486,7 @@ export function applyCardOp(board: HTMLElement, op: string, args: Record<string,
 
 function syncLayerTabs(slideId: string | undefined): void {
   const layer =
-    slideId === "models" ? "models" : slideId === "library" ? "clips" : slideId === "video" ? "video" : slideId === "spatial" ? "cube" : "";
+    slideId === "models" ? "models" : slideId === "library" ? "clips" : slideId === "video" ? "video" : slideId === "spatial" ? "cube" : slideId === "connectors" ? "connectors" : "";
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
     button.setAttribute("aria-selected", button.dataset.layer === layer ? "true" : "false");
   });
@@ -861,7 +862,11 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
     detail.textContent = value;
     list.append(term, detail);
   }
-  wrap.append(list);
+  const schema = window.document.createElement("a");
+  schema.href = avpSchemaUrl;
+  schema.download = "avp.wingent.audio.schema.json";
+  schema.textContent = "Download Agent Voice Profile schema";
+  wrap.append(list, schema);
   // Persona config, not audio evidence (H): no spectrogram area and no cube
   // link. The voice model row is the honest relation; that engine's own
   // clips and cubes are on the Library slide.
@@ -902,7 +907,7 @@ function renameBlock(card: ViewportCard): HTMLElement {
   return wrap;
 }
 
-function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
+function renderVideoSlide(startIndex: number): HTMLElement {
   const video = window.document.createElement("section");
   video.className = "slide";
   video.dataset.slide = "video";
@@ -915,12 +920,51 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   videoTitle.textContent = "Video";
   const videoCopy = window.document.createElement("p");
   videoCopy.dataset.videoStatus = "empty";
-  videoCopy.textContent = "No generated clip yet.";
+  videoCopy.textContent = "Select a clip to preview its bitcube.";
   videoBanner.append(videoTitle, videoCopy);
   const videoSlot = window.document.createElement("div");
   videoSlot.dataset.videoSlot = "1";
+  videoSlot.className = "video-layout";
+  const list = window.document.createElement("div");
+  list.className = "video-tiles";
+  list.dataset.videoTiles = "1";
+  list.setAttribute("aria-label", "Video clips");
+  const stage = window.document.createElement("div");
+  stage.className = "video-stage";
+  const canvas = window.document.createElement("canvas");
+  canvas.id = "video-bitcube";
+  canvas.setAttribute("aria-label", "Bitcube synchronized to the selected audio clip");
+  const fallback = window.document.createElement("img");
+  fallback.id = "video-bitcube-fallback";
+  fallback.alt = "Static cube for the selected audio clip";
+  fallback.hidden = true;
+  const controls = window.document.createElement("div");
+  controls.className = "video-controls";
+  const play = button("Play");
+  play.dataset.videoPlay = "1";
+  const seek = window.document.createElement("input");
+  seek.type = "range";
+  seek.min = "0";
+  seek.max = "1000";
+  seek.value = "0";
+  seek.dataset.videoSeek = "1";
+  seek.setAttribute("aria-label", "Seek selected audio clip");
+  const clock = window.document.createElement("output");
+  clock.dataset.videoClock = "1";
+  const download = window.document.createElement("a");
+  download.dataset.videoDownload = "1";
+  download.textContent = "Save MP4";
+  download.download = "clip.mp4";
+  download.hidden = true;
+  controls.append(play, seek, clock, download);
+  stage.append(canvas, fallback);
+  videoSlot.append(list, stage, controls);
   video.append(videoBanner, videoSlot);
-  board.append(video);
+  return video;
+}
+
+function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
+  board.append(renderVideoSlide(startIndex));
 
   const spatial = window.document.createElement("section");
   spatial.className = "slide spatial-slide";

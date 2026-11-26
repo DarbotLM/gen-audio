@@ -1117,11 +1117,12 @@ export function slides(board: HTMLElement): HTMLElement[] {
 export function currentSlideIndex(board: HTMLElement): number {
   const list = slides(board);
   if (list.length === 0) return 0;
-  const mid = board.scrollTop + board.clientHeight / 2;
+  const mid = board.getBoundingClientRect().top + board.clientHeight / 2;
   let best = 0;
   let bestDist = Number.POSITIVE_INFINITY;
   list.forEach((slide, index) => {
-    const center = slide.offsetTop + slide.offsetHeight / 2;
+    const rect = slide.getBoundingClientRect();
+    const center = (rect.top + rect.bottom) / 2;
     const dist = Math.abs(center - mid);
     if (dist < bestDist) {
       bestDist = dist;
@@ -1236,6 +1237,7 @@ export function syncSlideChrome(index: number, total: number): void {
   const board = window.document.querySelector<HTMLElement>("#board");
   const layer = board ? slides(board)[index]?.dataset.layer : undefined;
   window.document.body.classList.toggle("cube-active", layer === "cube");
+  window.document.body.classList.toggle("video-active", layer === "video");
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
     button.setAttribute("aria-selected", button.dataset.layer === layer ? "true" : "false");
   });

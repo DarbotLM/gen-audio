@@ -79,7 +79,19 @@ const LIFT = 0.1;
 const COMPARE_FIT = 0.84;
 
 function zoomNow(view: CubeView): number {
-  return cameraFor(view).zoom * (view.id !== "video" && state.compare ? COMPARE_FIT : 1);
+  if (view.id === "video") {
+    let fit = 2.4;
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        for (const z of [-1, 1]) {
+          const [nx, ny] = projectedUnit(view, x, y, z);
+          fit = Math.min(fit, 0.92 / Math.abs(nx), (0.92 - Math.sign(ny) * LIFT) / Math.abs(ny));
+        }
+      }
+    }
+    return fit * videoCamera.zoom;
+  }
+  return state.zoom * (state.compare ? COMPARE_FIT : 1);
 }
 
 interface GlCache {
@@ -140,7 +152,7 @@ function newView(id: CubeView["id"], fallbackSelector: string): CubeView {
 const primary = newView("primary", "#cube-fallback");
 const compareView = newView("compare", "#cube-compare-fallback");
 const videoView = newView("video", "#video-bitcube-fallback");
-const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 0.84 };
+const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
 
 function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number } {
@@ -852,10 +864,8 @@ function aspect(view: CubeView): number {
   return canvas.clientWidth / canvas.clientHeight;
 }
 
-/** Same transform as the vertex shaders, for the 2D label overlay. Returns buffer pixel coords. */
-function project(view: CubeView, x: number, y: number, z: number): { px: number; py: number } | null {
-  const canvas = view.canvas;
-  if (!canvas) return null;
+/** The shader's projection before zoom and vertical lift. */
+function projectedUnit(view: CubeView, x: number, y: number, z: number): [number, number] {
   const cy = Math.cos(cameraFor(view).yaw);
   const sy = Math.sin(cameraFor(view).yaw);
   const cx = Math.cos(cameraFor(view).pitch);
@@ -869,12 +879,19 @@ function project(view: CubeView, x: number, y: number, z: number): { px: number;
   const z2 = y * sx + z1 * cx;
   const w = Math.max(0.2, CAMERA + z2);
   const a = aspect(view);
-  let nx = (x1 * zoomNow(view) * SCALE) / w;
-  let ny = (y2 * zoomNow(view) * SCALE) / w;
-  if (a > 1) nx /= a;
-  else ny *= a;
-  ny += LIFT;
-  return { px: ((nx + 1) / 2) * canvas.width, py: ((1 - ny) / 2) * canvas.height };
+  return [(x1 * SCALE) / (w * Math.max(1, a)), (y2 * SCALE * Math.min(1, a)) / w];
+}
+
+/** Same transform as the vertex shaders, for the 2D label overlay. Returns buffer pixel coords. */
+function project(view: CubeView, x: number, y: number, z: number): { px: number; py: number } | null {
+  const canvas = view.canvas;
+  if (!canvas) return null;
+  const [xUnit, yUnit] = projectedUnit(view, x, y, z);
+  const zoom = zoomNow(view);
+  return {
+    px: ((xUnit * zoom + 1) / 2) * canvas.width,
+    py: ((1 - yUnit * zoom - LIFT) / 2) * canvas.height,
+  };
 }
 
 const SHARED_VS = `
@@ -1109,7 +1126,8 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   } else {
     const head = view.id === "video" ? playheadAt(view.meta, videoSeconds) : getCubePlayhead();
     headX = head ? head.x * 2 - 1 : -1;
-    planeX = headX;
+    const coverage = view.meta?.coversS;
+    planeX = view.id === "video" && coverage ? 2 * Math.min(1, videoSeconds / coverage) - 1 : headX;
     band = head ? 1.01 * (2 / Math.max(1, head.timeBins - 1)) : 0;
   }
   // Playhead frame + translucent plane at the bound clip's current time.

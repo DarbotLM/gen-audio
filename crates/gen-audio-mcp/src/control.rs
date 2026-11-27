@@ -829,7 +829,7 @@ fn write_stderr_line(line: &str) {
 
 /// Cube tab mode (rule 5: UI state lives in app state, readable and drivable
 /// over MCP). `None` is single; `Some` is Compare: the clip's Library cube
-/// (library_r3) beside the same WAV's comparison cube (e.g. pipeline_r2), one
+/// beside the same WAV's comparison cube (e.g. pipeline_r2), one
 /// playback slice. The desktop Compare button posts `ui_cube` too, so this is
 /// the only place the mode changes, and `viewport_get` reads it from here.
 ///
@@ -889,7 +889,9 @@ fn set_cube_mode(next: Option<CubeCompare>) -> (u64, Value) {
 
 fn cube_method(asset: &Value) -> &str {
     asset
-        .pointer("/provenance/params/layer_method")
+        .pointer("/fields/layer_method")
+        .or_else(|| asset.pointer("/provenance/layer_method"))
+        .or_else(|| asset.pointer("/provenance/params/layer_method"))
         .and_then(Value::as_str)
         .unwrap_or("library_r3")
 }

@@ -48,6 +48,7 @@ internal static class WingenAudioHost
                 "cube-layers" => RunCubeLayers(args[1..]),
                 "codec" => RunCodec(args[1..]),
                 "bitdot" => RunBitdot(args[1..]),
+                "bitcube" => RunBitcube(args[1..]),
                 "mxc" => await RunMxcAsync(args[1..]),
                 "powertorch" => RunPowerTorch(args[1..]),
                 "vibevoice" => await RunVibeVoiceAsync(args[1..]),
@@ -167,6 +168,32 @@ internal static class WingenAudioHost
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static int RunBitcube(string[] args)
+    {
+        var options = ParseOptions(args);
+        if (options.Keys.Any(key => key is not ("input" or "output" or "png" or "spectrogram" or "stem" or "repo-root")))
+        {
+            throw new ArgumentException("Unknown bitcube option.");
+        }
+        var result = CubeLayers.Analyze(
+            Require(options, "input"), Require(options, "output"), Require(options, "png"),
+            Require(options, "spectrogram"), Require(options, "stem"),
+            options.GetValueOrDefault("repo-root") ?? Directory.GetCurrentDirectory());
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true,
+            output = result.OutputPath,
+            png = result.PngPath?.Value,
+            spectrogram = result.SpectrogramPath?.Value,
+            result.SourceSha256,
+            pointCount = result.PointCount,
+            durationSeconds = result.DurationSeconds,
+            invHdr = result.InvHdr,
+            synthesizedSpeech = false,
         }, JsonOptions));
         return 0;
     }
@@ -746,6 +773,7 @@ wingen.audio codec decode --input WAC --output WAV
 wingen.audio codec measure --input WAV --decoded WAV
 wingen.audio bitdot pack --input WAV --cube CUBE_V4_JSON --output BDT [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
 wingen.audio bitdot unpack --input BDT --output WAV [--descriptors JSON] [--audio-payload WAC]
+wingen.audio bitcube --input WAV --output JSON --png PNG --spectrogram PNG --stem STEM [--repo-root ROOT]
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe

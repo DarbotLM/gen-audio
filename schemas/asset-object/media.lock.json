@@ -1,60 +1,60 @@
 {
   "cubes": {
     "bitdot_braille_vibevoice_cube3d.png": {
-      "bytes": 14403,
-      "sha256": "858a63dca2458feea61d0b5b2d55ef6ce9d1f90ba6d09564687285e3529e9d36"
+      "bytes": 130864,
+      "sha256": "05add446a434e8548d06b58df9dcac13cdc26aac2a92bc8c38543f377d16f458"
     },
     "bitdot_braille_vibevoice_pipeline_r2_cube3d.png": {
       "bytes": 913243,
       "sha256": "b8c93991b2f3a24fe667fa46d9a6ad57e50fabbd9dc5d7003f0261168a1bd348"
     },
     "genaid_full_misaki_kokoro_cube3d.png": {
-      "bytes": 18403,
-      "sha256": "ecefa1a6d00ecfe3a69b5fc4b1ebe003a5d36b6c6179c90ec10ab0b3c435e320"
+      "bytes": 160994,
+      "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
     },
     "genaid_full_misaki_kokoro_pipeline_r2_cube3d.png": {
       "bytes": 1088725,
       "sha256": "9904b469d579800dd0a18923f70b2cbd4e34949ed984edc7fa857844ed88c07c"
     },
     "library_bitdot_braille_vibevoice_cube3d.json": {
-      "bytes": 448725,
-      "sha256": "da252c199b7d7287b1982a0dcaad8bd7365ae40ebf389d885a4c04bf09b11e8d"
+      "bytes": 551667,
+      "sha256": "86f0c18d869f4307266c7106c7ad9292acf5b25da98cba71665ab3dd03349a78"
     },
     "library_bitdot_braille_vibevoice_pipeline_r2_cube3d.json": {
       "bytes": 294003,
       "sha256": "5d5f14fe3842c1242e1dff257080826945879d90e17328ad83048cca1ff00aba"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.json": {
-      "bytes": 440117,
-      "sha256": "06366105b8d47fe1162add838c338e41de23e323e6c1de2ca2ef341e7bbc4d6c"
+      "bytes": 501616,
+      "sha256": "6993c9224c297796112ec44b61e1b68f83c7cb202b63babd1ce8960d8ac4e4b3"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.png": {
-      "bytes": 17501,
-      "sha256": "64a88bfa0cdebb1142ce3909ac76ffee02a9a0fb644e243f6631aa2bf028d5f6"
+      "bytes": 166155,
+      "sha256": "8fa94e1fbd8c6d16c821c9f8bb85ce927400cff9ca68c9dccb0fcc65f0f7c395"
     },
     "library_genaid_full_misaki_kokoro_cube3d.json": {
-      "bytes": 434458,
-      "sha256": "6fb0ad07c02b0ba9465313c38f18b2c040fd02328a1076d72750925ceb66bf2f"
+      "bytes": 493557,
+      "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
     },
     "library_genaid_full_misaki_kokoro_pipeline_r2_cube3d.json": {
       "bytes": 294905,
       "sha256": "d801e5418bd46e8ad5261cf1c38de3d3ea69e85f2e280bc67bc3e5e21207e0dd"
     },
     "library_kokoro_cube3d.json": {
-      "bytes": 453499,
-      "sha256": "09b4cb39d7f5665bd35351b4e25ef38ea1bf1bb1b8dfdd63b6cdd23a6c761107"
+      "bytes": 613542,
+      "sha256": "3c4104c7e937963c7ac5cdcb9f25b2b3d2b2f623f5e8b1fd83ab9f54536cdef5"
     },
     "library_kokoro_cube3d.png": {
-      "bytes": 16494,
-      "sha256": "a4c5253cd56687e72ad8dc21a6860c5e55f007b3ca17ae8bd1e1ac85ad00fd24"
+      "bytes": 160792,
+      "sha256": "0fe15512ec25f31daa09d77746f9978e08f6222fa9e3f128cc77a56d5f0f92c0"
     },
     "library_kokoro_onnx_cube3d.json": {
-      "bytes": 452848,
-      "sha256": "f43e545f314a2eb790be1dbe35363b3de4593ed64c2e7d6fccf112190245e448"
+      "bytes": 624127,
+      "sha256": "2ba86fcced47a1345d9cd430185a1c4144ac76a9e26ccd81a667a96ef61bb4f4"
     },
     "library_kokoro_onnx_cube3d.png": {
-      "bytes": 15236,
-      "sha256": "c91602a0352d380121ec5e3b051c8455590572e910885245c6555d1632b43e0a"
+      "bytes": 153251,
+      "sha256": "c6b0ff4d710dc60ec5117082e149601a096fdcb7c6c028f73d4051c22d8d4f27"
     }
   },
   "media": {

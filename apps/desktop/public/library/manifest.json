@@ -14,17 +14,17 @@
         "pngUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
         "jsonUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
         "inv_hdr": 0.0696362514287276,
-        "note": "Inverse-HDR cube rev 4 over the full 157.134 s WAV (stft 1024/256 @ 24 kHz, downsample 5x37; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.394667 s).",
+        "note": "Inverse-HDR cube rev 4 over the full 157.134 s WAV (stft 1024/768 @ 24 kHz, downsample 5x13; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.416 s).",
         "cube_revision": 4,
         "duration_s": 157.134,
         "cube_shape_f_t": [
           102,
-          398
+          377
         ],
-        "bin_seconds": 0.39466666666666667,
-        "cube_covers_s": 157.07733333333334,
-        "n_points": 6000,
-        "n_points_source": 134010
+        "bin_seconds": 0.416,
+        "cube_covers_s": 156.832,
+        "n_points": 5846,
+        "n_points_source": 123914
       },
       "summary": "Real kokoro-onnx WAV explaining spectrogram cubes. synthesizedSpeech true."
     },
@@ -46,13 +46,13 @@
         "duration_s": 374.76591666666667,
         "cube_shape_f_t": [
           102,
-          399
+          390
         ],
-        "bin_seconds": 0.9386666666666666,
-        "cube_covers_s": 374.528,
-        "n_points": 6198,
-        "n_points_source": 129496,
-        "note": "Inverse-HDR cube rev 4 over the full 374.766 s WAV (stft 1024/256 @ 24 kHz, downsample 5x88; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.938667 s)."
+        "bin_seconds": 0.96,
+        "cube_covers_s": 374.4,
+        "n_points": 6180,
+        "n_points_source": 118936,
+        "note": "Inverse-HDR cube rev 4 over the full 374.766 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "wav": "artifacts/library/library_kokoro_onnx.wav",
       "n_turns": 18,
@@ -78,13 +78,13 @@
         "duration_s": 375.625,
         "cube_shape_f_t": [
           102,
-          395
+          391
         ],
-        "bin_seconds": 0.9493333333333334,
-        "cube_covers_s": 374.9866666666667,
-        "n_points": 6186,
-        "n_points_source": 134837,
-        "note": "Inverse-HDR cube rev 4 over the full 375.625 s WAV (stft 1024/256 @ 24 kHz, downsample 5x89; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.949333 s)."
+        "bin_seconds": 0.96,
+        "cube_covers_s": 375.36,
+        "n_points": 6023,
+        "n_points_source": 125668,
+        "note": "Inverse-HDR cube rev 4 over the full 375.625 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "provenance": {
         "engine": "dayour/kokoro",
@@ -115,13 +115,13 @@
         "duration_s": 139.375,
         "cube_shape_f_t": [
           102,
-          395
+          396
         ],
         "bin_seconds": 0.352,
-        "cube_covers_s": 139.04,
-        "n_points": 5912,
-        "n_points_source": 122989,
-        "note": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/256 @ 24 kHz, downsample 5x33; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+        "cube_covers_s": 139.375,
+        "n_points": 5836,
+        "n_points_source": 119744,
+        "note": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
         "compare": [
           {
             "layer_method": "pipeline_r2",
@@ -174,13 +174,13 @@
         "duration_s": 247.06666666666666,
         "cube_shape_f_t": [
           102,
-          399
+          386
         ],
-        "bin_seconds": 0.6186666666666667,
-        "cube_covers_s": 246.848,
-        "n_points": 6127,
-        "n_points_source": 103901,
-        "note": "Inverse-HDR cube rev 4 over the full 247.067 s WAV (stft 1024/256 @ 24 kHz, downsample 5x58; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.618667 s).",
+        "bin_seconds": 0.64,
+        "cube_covers_s": 247.04,
+        "n_points": 5928,
+        "n_points_source": 97356,
+        "note": "Inverse-HDR cube rev 4 over the full 247.067 s WAV (stft 1024/1024 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.64 s).",
         "compare": [
           {
             "layer_method": "pipeline_r2",

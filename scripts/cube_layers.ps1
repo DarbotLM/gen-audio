@@ -1,11 +1,11 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Generate a Library revision-3 cube with the .NET 11 F# implementation.
+Generate a Library revision-4 cube with the .NET 11 F# implementation.
 
 .DESCRIPTION
 This is the native replacement for `python scripts/cube_revision.py layers`.
-WAV parsing, STFT, four-layer math, preview selection, JSON, and PNG rendering
+WAV parsing, STFT, eight-layer analysis, preview selection, JSON, and PNG rendering
 run inside wingen.audio.exe; PowerShell owns path resolution and exit-code
 propagation only.
 #>

@@ -1,3 +1,4 @@
+import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -25,6 +26,7 @@ export const LAYER_SLIDES: Record<string, string> = {
   audio: "library",
   clips: "library",
   video: "video",
+  connectors: "connectors",
   cube: "spatial",
 };
 
@@ -38,6 +40,7 @@ export function layerForSlide(slideId: string | undefined): string {
   if (slideId === "agentvoice") return "agentvoice";
   if (slideId === "models") return "models";
   if (slideId === "video") return "video";
+  if (slideId === "connectors") return "connectors";
   if (slideId === "spatial") return "cube";
   return "";
 }
@@ -95,11 +98,11 @@ export function facesForCard(card: ViewportCard): CardFace[] {
   ];
 }
 
-/** Snap slides. Layers group voice models, clips, and an honest empty video pane. */
+/** Snap slides. Layers group voice models, clips, and video previews. */
 export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "models",
-    title: "Voice models",
+    title: "Agent Voice Models",
     blurb: "TTS and G2P models. Magpie, VibeVoice, and Pocket stay unavailable.",
     columns: 3,
     layer: "models",
@@ -107,7 +110,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   },
   {
     id: "profiles",
-    title: "Voice profiles",
+    title: "Agent Voice Profiles",
     blurb: "Agent personas. Flip a tile for tone, purpose, domain, accent, traits, and refs.",
     columns: 3,
     layer: "models",
@@ -158,8 +161,8 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   },
   {
     id: "connectors",
-    title: "Connectors",
-    blurb: "LLM connectors live here, not on the Agent control",
+    title: "Plugins",
+    blurb: "LLM and agent integration status",
     columns: 3,
     layer: "connectors",
     cardIds: [
@@ -920,7 +923,11 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
     detail.textContent = value;
     list.append(term, detail);
   }
-  wrap.append(list);
+  const schema = window.document.createElement("a");
+  schema.href = new URL("../../../schemas/avp.wingent.audio.schema.json", import.meta.url).href;
+  schema.download = "avp.wingent.audio.schema.json";
+  schema.textContent = "Download Agent Voice Profile schema";
+  wrap.append(list, schema);
   // Persona config, not audio evidence (H): no spectrogram area and no cube
   // link. The voice model row is the honest relation; that engine's own
   // clips and cubes are on the Library slide.
@@ -961,7 +968,7 @@ function renameBlock(card: ViewportCard): HTMLElement {
   return wrap;
 }
 
-function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
+function renderVideoSlide(startIndex: number): HTMLElement {
   const video = window.document.createElement("section");
   video.className = "slide";
   video.dataset.slide = "video";
@@ -974,12 +981,80 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   videoTitle.textContent = "Video";
   const videoCopy = window.document.createElement("p");
   videoCopy.dataset.videoStatus = "empty";
-  videoCopy.textContent = "No generated clip yet.";
-  videoBanner.append(videoTitle, videoCopy);
+  videoCopy.textContent = "Select a clip to preview its bitcube.";
+  const headerControls = window.document.createElement("div");
+  headerControls.className = "video-header-controls";
+  videoBanner.classList.add("video-banner");
+  videoBanner.append(headerControls, videoCopy);
   const videoSlot = window.document.createElement("div");
   videoSlot.dataset.videoSlot = "1";
+  videoSlot.className = "video-layout";
+  const list = window.document.createElement("div");
+  list.className = "video-tiles";
+  list.dataset.videoTiles = "1";
+  list.setAttribute("aria-label", "Video clips");
+  const stage = window.document.createElement("div");
+  stage.className = "video-stage";
+  const canvas = window.document.createElement("canvas");
+  canvas.id = "video-bitcube";
+  canvas.setAttribute("aria-label", "Bitcube synchronized to the selected audio clip");
+  const fallback = window.document.createElement("img");
+  fallback.id = "video-bitcube-fallback";
+  fallback.alt = "Static cube for the selected audio clip";
+  fallback.hidden = true;
+  const controls = window.document.createElement("div");
+  controls.className = "video-controls";
+  const play = button("Play");
+  play.dataset.videoPlay = "1";
+  const preset = window.document.createElement("select");
+  preset.dataset.videoPreset = "1";
+  preset.setAttribute("aria-label", "Video view preset");
+  preset.append(new Option("3D Cube", "3d"), new Option("Flat spectrogram", "flat"));
+  const layers = window.document.createElement("fieldset");
+  layers.className = "video-layers";
+  layers.setAttribute("aria-label", "Video layers");
+  for (const [id, text] of [["spectrum", "Layer 0 · Spectrogram"], ...ACOUSTIC_LAYERS, ["grid", "Grid"]]) {
+    const label = window.document.createElement("label");
+    const toggle = window.document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.dataset.videoLayer = id;
+    toggle.checked = true;
+    label.append(toggle, text);
+    layers.append(label);
+  }
+  const scale = window.document.createElement("div");
+  scale.className = "video-flat-scale";
+  scale.hidden = true;
+  for (const [key, text] of [["upper", ""], ["lower", "0 Hz"], ["start", "0:00"], ["end", ""]]) {
+    const label = window.document.createElement("span");
+    label.dataset.videoScale = key;
+    label.textContent = text;
+    scale.append(label);
+  }
+  const seek = window.document.createElement("input");
+  seek.type = "range";
+  seek.min = "0";
+  seek.max = "1000";
+  seek.value = "0";
+  seek.dataset.videoSeek = "1";
+  seek.setAttribute("aria-label", "Seek selected audio clip");
+  const clock = window.document.createElement("output");
+  clock.dataset.videoClock = "1";
+  const download = window.document.createElement("a");
+  download.dataset.videoDownload = "1";
+  download.textContent = "Save MP4";
+  download.download = "clip.mp4";
+  download.hidden = true;
+  headerControls.append(videoTitle, play, preset);
+  controls.append(seek, clock, download, layers);
+  stage.append(canvas, fallback, scale);
+  videoSlot.append(list, stage, controls);
   video.append(videoBanner, videoSlot);
-  board.append(video);
+  return video;
+}
+
+function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
+  board.append(renderVideoSlide(startIndex));
 
   const spatial = window.document.createElement("section");
   spatial.className = "slide spatial-slide";
@@ -1059,8 +1134,8 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   layersToggle.type = "button";
   layersToggle.id = "cube-matrix-toggle";
   layersToggle.className = "cube-matrix-toggle";
-  layersToggle.textContent = "Layers \u25be";
-  layersToggle.setAttribute("aria-expanded", "true");
+  layersToggle.textContent = "Layers \u25b8";
+  layersToggle.setAttribute("aria-expanded", "false");
   layersToggle.setAttribute("aria-controls", "cube-layer-matrix");
   const cubeGlyph = window.document.createElement("span");
   cubeGlyph.id = "cube-glyph";
@@ -1095,7 +1170,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
 
   const matrix = window.document.createElement("div");
   matrix.id = "cube-layer-matrix";
-  matrix.className = "cube-overlay cube-layer-matrix";
+  matrix.className = "cube-overlay cube-layer-matrix is-collapsed";
   matrix.setAttribute("aria-label", "Cube layer matrix: opacity, gain, blend, order");
 
   const scrub = window.document.createElement("input");
@@ -1107,7 +1182,21 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   scrub.value = "0";
   scrub.setAttribute("aria-label", "Shared cube and audio clock");
 
-  stage.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, title, badge, legend, picker, caption, clock, compareClock, matrix, scrub);
+  const header = window.document.createElement("div");
+  header.className = "cube-header";
+  const identity = window.document.createElement("div");
+  identity.className = "cube-identity";
+  identity.append(title, badge, legend);
+  header.append(identity, picker);
+
+  const plot = window.document.createElement("div");
+  plot.className = "cube-plot";
+  plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock, matrix);
+
+  const footer = window.document.createElement("div");
+  footer.className = "cube-footer";
+  footer.append(caption, clock, scrub);
+  stage.append(header, plot, footer);
   spatial.append(stage);
   board.append(spatial);
   return 2;
@@ -1132,11 +1221,12 @@ export function slides(board: HTMLElement): HTMLElement[] {
 export function currentSlideIndex(board: HTMLElement): number {
   const list = slides(board);
   if (list.length === 0) return 0;
-  const mid = board.scrollTop + board.clientHeight / 2;
+  const mid = board.getBoundingClientRect().top + board.clientHeight / 2;
   let best = 0;
   let bestDist = Number.POSITIVE_INFINITY;
   list.forEach((slide, index) => {
-    const center = slide.offsetTop + slide.offsetHeight / 2;
+    const rect = slide.getBoundingClientRect();
+    const center = (rect.top + rect.bottom) / 2;
     const dist = Math.abs(center - mid);
     if (dist < bestDist) {
       bestDist = dist;
@@ -1251,9 +1341,33 @@ export function syncSlideChrome(index: number, total: number): void {
   const board = window.document.querySelector<HTMLElement>("#board");
   const layer = board ? slides(board)[index]?.dataset.layer : undefined;
   window.document.body.classList.toggle("cube-active", layer === "cube");
+  window.document.body.classList.toggle("video-active", layer === "video");
+  syncSidepane(layer);
+
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
     button.setAttribute("aria-selected", button.dataset.layer === layer ? "true" : "false");
   });
+}
+
+let sidepanePreference: string | null | undefined;
+function syncSidepane(layer?: string): void {
+  const toggle = window.document.querySelector<HTMLButtonElement>("#toggle-sidepane");
+  const pane = window.document.querySelector<HTMLElement>("#podcast-sidepane");
+  if (!toggle || !pane) return;
+  if (sidepanePreference === undefined) sidepanePreference = window.localStorage.getItem("gen-audio-sidepane");
+  if (!toggle.dataset.bound) {
+    toggle.dataset.bound = "1";
+    toggle.addEventListener("click", () => {
+      sidepanePreference = toggle.getAttribute("aria-expanded") === "true" ? "hidden" : "visible";
+      window.localStorage.setItem("gen-audio-sidepane", sidepanePreference);
+      syncSidepane();
+    });
+  }
+  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" : sidepanePreference === "hidden";
+  pane.hidden = hidden;
+  window.document.body.classList.toggle("sidepane-hidden", hidden);
+  toggle.setAttribute("aria-expanded", String(!hidden));
+  toggle.textContent = hidden ? "Show Sidepane" : "Hide Sidepane";
 }
 
 /** Elements that keep their own wheel (cube zoom, range sliders, scrollable lists). */

@@ -382,8 +382,8 @@ impl Viewport {
     pub fn release() -> Self {
         let mut vp = Self {
             slides: vec![
-                slide("slide:models", "Voice models", None, None),
-                slide("slide:profiles", "Voice profiles", None, None),
+                slide("slide:models", "Agent Voice Models", None, None),
+                slide("slide:profiles", "Agent Voice Profiles", None, None),
                 // Yumlog Studio AgentVoice livetiles; the desktop draws them from
                 // public/library/agentvoice/assets.json (no reducer views yet).
                 slide("slide:agentvoice", "AgentVoice", Some("audio_clip"), None),
@@ -392,7 +392,7 @@ impl Viewport {
                 slide("slide:library", "Audio", Some("audio_clip"), None),
                 slide("slide:video", "Video", Some("video"), None),
                 slide("slide:spatial", "Spatial", Some("cube"), None),
-                slide("slide:connectors", "Connectors", None, None),
+                slide("slide:connectors", "Plugins", None, None),
                 slide(
                     "slide:pipeline",
                     "Pipeline",
@@ -1422,8 +1422,6 @@ pub fn facts(uid: &str, kind: &str, title: &str, honesty: &str, media: &str) -> 
     sections
 }
 
-const LAYER_ORDER: [&str; 4] = ["signal", "tonality", "confidence", "quality"];
-
 fn append_fact_sections(sections: &mut Vec<Value>, uid: &str, kind: &str, rows: &[Value]) {
     match kind {
         "audio_clip" => append_clip_sections(sections, uid, rows),
@@ -1725,7 +1723,7 @@ fn layers_section(cube: &Value, rows: &[Value]) -> Value {
     let generator = text_at(cube, "/provenance/generator").unwrap_or("pending");
     let generator_sha = text_at(cube, "/provenance/generator_sha256").unwrap_or("pending");
     let method = layer_method_of(cube).unwrap_or("pending");
-    let layers: Vec<Value> = LAYER_ORDER
+    let layers: Vec<Value> = crate::asset::cube_layer_names(cube.pointer("/fields/cube_revision").and_then(Value::as_u64))
         .iter()
         .map(|name| {
             let found = rows.iter().find(|asset| {
@@ -1968,7 +1966,7 @@ fn clip_relations(clip: &Value, rows: &[Value]) -> Value {
     for cube in rows.iter().filter(|asset| {
         asset.get("kind").and_then(Value::as_str) == Some("cube_ihdr")
             && src_contains(asset, clip_uid)
-            && layer_method_of(asset) != Some("library_r3")
+            && !matches!(layer_method_of(asset), Some("library_r3" | "library_r4"))
     }) {
         links.push(derived_link("comparison", cube, clip));
     }
@@ -2159,10 +2157,12 @@ fn clips_for<'a>(rows: &'a [Value], engine_id: &str, key: &str) -> Vec<&'a Value
 }
 
 fn own_cube<'a>(rows: &'a [Value], clip_uid: &str) -> Option<&'a Value> {
-    rows.iter().find(|asset| {
-        asset.get("kind").and_then(Value::as_str) == Some("cube_ihdr")
-            && src_exact(asset, clip_uid)
-            && layer_method_of(asset) == Some("library_r3")
+    ["library_r4", "library_r3"].into_iter().find_map(|method| {
+        rows.iter().find(|asset| {
+            asset.get("kind").and_then(Value::as_str) == Some("cube_ihdr")
+                && src_exact(asset, clip_uid)
+                && layer_method_of(asset) == Some(method)
+        })
     })
 }
 
@@ -3354,13 +3354,13 @@ mod tests {
     #[test]
     fn facts_sections_read_the_envelope_and_omit_missing_cubes() {
         const MISAKI_CLIP: &str = "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy";
-        const MISAKI_CUBE: &str = "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4";
+        const MISAKI_CUBE: &str = "ga:cube_ihdr:eq7a5zv6j7r3eonulen5jrgpky";
         const BITDOT_CLIP: &str = "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a";
-        const BITDOT_CUBE: &str = "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe";
+        const BITDOT_CUBE: &str = "ga:cube_ihdr:fgkx54cyke4dssfd66te3pteuy";
         const MAGPIE_MODEL: &str = "ga:voice_model:o53lz7hkeahddsosxzoua4raim";
         const KOKORO_MODEL: &str = "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta";
         const GENERATOR_SHA: &str =
-            "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35";
+            "e47c4ee5b057978565376f61d39c8b0d86cc746359abd9fec4b11378207b4c84";
         const EXPLAINER_CLIP: &str = "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy";
 
         let snap = Viewport::release().snapshot();
@@ -3425,7 +3425,7 @@ mod tests {
         assert_eq!(cube["cube_uid"], MISAKI_CUBE);
         assert!(cube.get("partial").is_none(), "{cube}");
         assert!(cube["coverage"]["ratio"].as_f64().unwrap() > 0.95);
-        assert_eq!(cube["layer_method"], "library_r3");
+        assert_eq!(cube["layer_method"], "library_r4");
         assert!((cube["inv_hdr"].as_f64().unwrap() - 70211.0 / 1e6).abs() < 1e-12);
         let labels: Vec<&str> = cube["facts"]
             .as_array()
@@ -3445,7 +3445,7 @@ mod tests {
             .iter()
             .map(|layer| layer["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["signal", "tonality", "confidence", "quality"]);
+        assert_eq!(names, crate::asset::LAYER_NAMES);
         assert_eq!(layers["layers"][0]["formula"]["text"], "pending");
         assert_eq!(
             layers["layers"][0]["formula"]["ref"]["symbol"],
@@ -3505,7 +3505,7 @@ mod tests {
             .map(|row| row["cube_uid"].as_str().unwrap().to_string())
             .collect::<Vec<_>>();
         assert!(dayour.contains(&"ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry".to_string()));
-        assert!(dayour.contains(&"ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4".to_string()));
+        assert!(dayour.contains(&"ga:cube_ihdr:eq7a5zv6j7r3eonulen5jrgpky".to_string()));
         assert_eq!(dayour.len(), 2);
 
         let lib_magpie = view_sections(&snap, "lib-magpie");

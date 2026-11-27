@@ -26,11 +26,16 @@ type CubeLayerResult =
       InvHdr: float }
 
 module CubeLayers =
-    let private revision = 3
-    let private layerMethod = "library_r3"
+    let private revision = 4
+    let private layerMethod = "library_r4"
     let private generatorPath = "src/WingenAudio.Contracts/CubeLayers.fs"
-    let private layerNames = [| "signal"; "tonality"; "confidence"; "quality" |]
-    let private layerColors = [| 0.15, 0.55, 1.0; 0.2, 0.9, 0.35; 1.0, 0.75, 0.1; 0.95, 0.25, 0.55 |]
+    let private layerNames = [| "signal"; "timbre"; "tonality"; "confidence"; "quality"; "pitch"; "pace"; "volume" |]
+    let private layerColors = [| 0.15, 0.55, 1.0; 0.85, 0.62, 1.0; 0.2, 0.9, 0.35; 1.0, 0.75, 0.1; 0.95, 0.25, 0.55; 0.24, 0.9, 0.96; 1.0, 0.42, 0.16; 0.83, 0.91, 0.35 |]
+    let private descriptors =
+        dict [ "timbre", ("magnitude_weighted_spectral_centroid", "Hz", "measured_bin");
+               "pitch", ("hann_corrected_normalized_autocorrelation_peak", "Hz", "measured_bin");
+               "pace", ("spectral_flux_local_onsets", "onsets/s", "time_only_at_f_zero");
+               "volume", ("windowed_rms", "dBFS", "time_only_at_f_zero") ]
     let private nFft = 1024
     let private hop = 256
     let private maxF = 128
@@ -46,14 +51,14 @@ module CubeLayers =
         let mutable count = 0
 
         for i = 0 to bytes.Length - 1 do
-            if not (i > 0 && bytes[i - 1] = byte '\r' && bytes[i] = byte '\n') then
+            if not (i + 1 < bytes.Length && bytes[i] = byte '\r' && bytes[i + 1] = byte '\n') then
                 count <- count + 1
 
         let normalized = Array.zeroCreate<byte> count
         let mutable target = 0
 
         for i = 0 to bytes.Length - 1 do
-            if not (i > 0 && bytes[i - 1] = byte '\r' && bytes[i] = byte '\n') then
+            if not (i + 1 < bytes.Length && bytes[i] = byte '\r' && bytes[i + 1] = byte '\n') then
                 normalized[target] <- bytes[i]
                 target <- target + 1
 
@@ -81,12 +86,14 @@ module CubeLayers =
         let mutable channels = 0us
         let mutable sampleRate = 0u
         let mutable bits = 0us
+        let mutable align = 0us
         let mutable pcm: byte[] option = None
 
         while stream.Position + 8L <= stream.Length do
             let id = Encoding.ASCII.GetString(reader.ReadBytes 4)
             let size = int64 (reader.ReadUInt32())
             let start = stream.Position
+            require (size <= stream.Length - start) "WAV chunk is truncated."
 
             match id with
             | "fmt " when size >= 16L ->
@@ -94,8 +101,13 @@ module CubeLayers =
                 channels <- reader.ReadUInt16()
                 sampleRate <- reader.ReadUInt32()
                 reader.ReadUInt32() |> ignore
-                reader.ReadUInt16() |> ignore
+                align <- reader.ReadUInt16()
                 bits <- reader.ReadUInt16()
+                if audioFormat = 65534us && size >= 40L then
+                    reader.ReadUInt16() |> ignore
+                    reader.ReadUInt16() |> ignore
+                    reader.ReadUInt32() |> ignore
+                    audioFormat <- reader.ReadUInt16()
             | "data" -> pcm <- Some(reader.ReadBytes(int size))
             | _ -> ()
 
@@ -103,15 +115,33 @@ module CubeLayers =
             if size % 2L = 1L && stream.Position < stream.Length then
                 stream.Position <- stream.Position + 1L
 
-        require (audioFormat = 1us && channels = 1us && bits = 16us && sampleRate > 0u) "Cube input must be mono PCM16 WAV."
+        let supported = (audioFormat = 1us && List.contains bits [16us; 24us; 32us])
+                        || (audioFormat = 3us && List.contains bits [32us; 64us])
+        let bytesPerSample = int bits / 8
+        let stride = int channels * bytesPerSample
+        require (supported && channels > 0us && sampleRate > 0u && stride = int align)
+            "Cube input must be PCM16/24/32 or IEEE floating-point WAV with a valid channel layout."
 
         match pcm with
         | None -> invalidArg "path" "WAV has no data chunk."
         | Some bytes when bytes.Length = 0 -> invalidArg "path" "WAV data chunk is empty."
         | Some bytes ->
-            let samples = Array.zeroCreate<float> (bytes.Length / 2)
-            for i = 0 to samples.Length - 1 do
-                samples[i] <- float (BitConverter.ToInt16(bytes, i * 2)) / 32768.0
+            require (bytes.Length % stride = 0) "WAV data ends mid-frame."
+            let decode offset =
+                match audioFormat, bits with
+                | 1us, 16us -> float (BitConverter.ToInt16(bytes, offset)) / 32768.0
+                | 1us, 24us ->
+                    let packed = int bytes[offset] ||| (int bytes[offset + 1] <<< 8) ||| (int bytes[offset + 2] <<< 16)
+                    float ((packed <<< 8) >>> 8) / 8388608.0
+                | 1us, 32us -> float (BitConverter.ToInt32(bytes, offset)) / 2147483648.0
+                | 3us, 32us -> float (BitConverter.ToSingle(bytes, offset))
+                | _ -> BitConverter.ToDouble(bytes, offset)
+            let samples = Array.init (bytes.Length / stride) (fun frame ->
+                let mutable sum = 0.0
+                for channel = 0 to int channels - 1 do
+                    sum <- sum + decode (frame * stride + channel * bytesPerSample)
+                sum / float channels)
+            require (Array.forall Double.IsFinite samples) "WAV contains a non-finite sample."
             samples, int sampleRate
 
     let private reflectSample (source: float[]) index =
@@ -261,6 +291,84 @@ module CubeLayers =
 
         dict [ "signal", signal; "tonality", tonality; "confidence", confidence; "quality", quality ]
 
+    let private addDescriptors (magnitude: float[,]) sampleRate (layers: IDictionary<string, float[,]>) =
+        let bins, frames = Array2D.length1 magnitude, Array2D.length2 magnitude
+        let sampleHz = float sampleRate
+        let hann sample = 0.5 - 0.5 * Math.Cos(2.0 * Math.PI * float sample / float (nFft - 1))
+        let window = Array.init nFft hann
+        let windowSpectrum = Array.map (fun value -> Complex(value, 0.0)) window
+        fft windowSpectrum
+        let correction = Array.map (fun (value: Complex) -> Complex(value.Magnitude ** 2.0, 0.0)) windowSpectrum
+        fft correction
+        let energyScale = float nFft * (window |> Array.sumBy (fun value -> value * value))
+        let centroid, f0, dbfs, flux = Array.zeroCreate frames, Array.zeroCreate frames, Array.zeroCreate frames, Array.zeroCreate frames
+        let lagLow = max 2 (int (Math.Ceiling(sampleHz / 450.0)))
+        let lagHigh = min (nFft / 3 - 1) (int (sampleHz / 65.0))
+        for frame = 0 to frames - 1 do
+            let mutable total, weighted, energy, change = 0.0, 0.0, 0.0, 0.0
+            for bin = 0 to bins - 1 do
+                let value = magnitude[bin, frame]
+                total <- total + value
+                weighted <- weighted + value * float bin
+                energy <- energy + value * value * (if bin = 0 || bin = bins - 1 then 1.0 else 2.0)
+                if frame > 0 then
+                    change <- change + max 0.0 (Math.Log(1.0 + value) - Math.Log(1.0 + magnitude[bin, frame - 1]))
+            centroid[frame] <- weighted / max epsilon total * sampleHz / float nFft
+            dbfs[frame] <- 10.0 * Math.Log10(max epsilon (energy / energyScale))
+            flux[frame] <- change / float bins
+            if dbfs[frame] > -65.0 && lagHigh > lagLow then
+                let correlation = Array.init nFft (fun bin ->
+                    let value = magnitude[min bin (nFft - bin), frame]
+                    Complex(value * value, 0.0))
+                fft correlation
+                let corrected lag = correlation[lag].Real / max epsilon (correlation[0].Real * correction[lag].Real / correction[0].Real)
+                let peaks =
+                    [| for lag = lagLow to lagHigh do
+                        let strength = corrected lag
+                        if strength > corrected (lag - 1) && strength >= corrected (lag + 1) then
+                            yield lag, strength |]
+                if peaks.Length > 0 then
+                    let gate = max 0.55 (0.88 * (peaks |> Array.maxBy snd |> snd))
+                    match peaks |> Array.tryFind (fun (_, strength) -> strength >= gate) with
+                    | Some(lag, _) -> f0[frame] <- sampleHz / float lag
+                    | None -> ()
+
+        let baseline = percentile flux 0.5
+        let gate = max 1e-6 (baseline + 3.0 * percentile (Array.map (fun value -> abs (value - baseline)) flux) 0.5)
+        let refractory = max 1 (int (Math.Round(0.11 * sampleHz / float hop)))
+        let totals = Array.zeroCreate<int> (frames + 1)
+        let mutable last = -frames
+        for frame = 0 to frames - 1 do
+            totals[frame + 1] <- totals[frame]
+            if frame > 0 && frame < frames - 1 && dbfs[frame] > -65.0 && flux[frame] > gate
+               && flux[frame] > flux[frame - 1] && flux[frame] >= flux[frame + 1] && frame - last >= refractory then
+                totals[frame + 1] <- totals[frame + 1] + 1
+                last <- frame
+        let radius = max 1 (int (Math.Round(sampleHz / float hop)))
+        let pace = Array.init frames (fun frame ->
+            let left, right = max 0 (frame - radius), min frames (frame + radius)
+            float (totals[right] - totals[left]) * sampleHz / float ((right - left) * hop))
+        let measuredBin hz = int (Math.Round(hz * float nFft / sampleHz))
+        let timbreLayer, pitchLayer, paceLayer, volumeLayer =
+            Array2D.zeroCreate bins frames, Array2D.zeroCreate bins frames,
+            Array2D.zeroCreate bins frames, Array2D.zeroCreate bins frames
+        for frame = 0 to frames - 1 do
+            if dbfs[frame] > -65.0 then
+                timbreLayer[measuredBin centroid[frame], frame] <- clamp01 (centroid[frame] / 4000.0)
+            if f0[frame] > 0.0 then
+                pitchLayer[measuredBin f0[frame], frame] <- 0.2 + 0.8 * clamp01 ((f0[frame] - 65.0) / 385.0)
+            paceLayer[0, frame] <- clamp01 (pace[frame] / 8.0)
+            volumeLayer[0, frame] <- clamp01 ((dbfs[frame] + 60.0) / 60.0)
+        let full = Dictionary<string, float[,]>(layers)
+        full.Add("timbre", timbreLayer)
+        full.Add("pitch", pitchLayer)
+        full.Add("pace", paceLayer)
+        full.Add("volume", volumeLayer)
+        let voiced = Array.filter (fun value -> value > 0.0) f0
+        let activeCentroids = [| for frame = 0 to frames - 1 do if dbfs[frame] > -65.0 then yield centroid[frame] |]
+        let measurements = dict [ "timbre", activeCentroids; "pitch", voiced; "pace", pace; "volume", dbfs ]
+        full, measurements, float voiced.Length / float frames, totals[frames]
+
     let private downsample (layers: IDictionary<string, float[,]>) =
         let first = layers[layerNames[0]]
         let f, t = Array2D.length1 first, Array2D.length2 first
@@ -274,10 +382,13 @@ module CubeLayers =
             for fi = 0 to nf - 1 do
                 for ti = 0 to nt - 1 do
                     let mutable sum = 0.0
+                    let mutable peak = 0.0
                     for df = 0 to sf - 1 do
                         for dt = 0 to st - 1 do
-                            sum <- sum + source[fi * sf + df, ti * st + dt]
-                    output[fi, ti] <- sum / float (sf * st)
+                            let value = source[fi * sf + df, ti * st + dt]
+                            sum <- sum + value
+                            peak <- max peak value
+                    output[fi, ti] <- if descriptors.ContainsKey name then peak else sum / float (sf * st)
             sampled.Add(name, output)
         sampled, sf, st
 
@@ -288,7 +399,7 @@ module CubeLayers =
             for f = 0 to Array2D.length1 values - 1 do
                 for t = 0 to Array2D.length2 values - 1 do
                     let value = values[f, t]
-                    if value >= threshold then
+                    if (if descriptors.ContainsKey layerNames[layer] then value > 0.0 else value >= threshold) then
                         points.Add { X = t; Y = f; Z = float layer + value * 0.85; Value = value; Layer = layer }
         points.ToArray()
 
@@ -312,12 +423,13 @@ module CubeLayers =
                 let hi = selected |> Array.map (fun (_, point) -> point.Value) |> Array.max
                 for _, point in selected do
                     let normalized =
-                        if hi <= lo then 1.0
+                        if descriptors.ContainsKey layerNames[layer] then point.Value
+                        elif hi <= lo then 1.0
                         else (point.Value - lo) / (hi - lo)
                     let value = JsonObject()
                     value["t"] <- JsonValue.Create(Math.Round(float point.X / float (max 1 (nt - 1)), 5, MidpointRounding.ToEven))
                     value["f"] <- JsonValue.Create(Math.Round(float point.Y / float (max 1 (nf - 1)), 5, MidpointRounding.ToEven))
-                    value["z"] <- JsonValue.Create(float layer / 3.0)
+                    value["z"] <- JsonValue.Create(float layer / float (layerNames.Length - 1))
                     value["v"] <- JsonValue.Create(Math.Round(normalized, 5, MidpointRounding.ToEven))
                     value["layer"] <- JsonValue.Create layerNames[layer]
                     result.Add value
@@ -429,7 +541,7 @@ module CubeLayers =
         let samples, sampleRate = readWav inputPath
         require (samples.Length > 0) "library_cube expects non-empty mono audio."
         let magnitude = stft samples
-        let full = computeLayers magnitude sampleRate
+        let full, measured, voiced, onsets = addDescriptors magnitude sampleRate (computeLayers magnitude sampleRate)
         let sampled, sf, st = downsample full
         let points = makePoints sampled
         let nf, nt = Array2D.length1 sampled[layerNames[0]], Array2D.length2 sampled[layerNames[0]]
@@ -470,15 +582,22 @@ module CubeLayers =
         axes["y"] <- JsonValue.Create "freq bin"
         axes["z"] <- JsonValue.Create "layer (+value)"
         doc["axes"] <- axes
-        doc["layers"] <- layerStats full sampled
+        let stats = layerStats full sampled
+        for KeyValue(name, (methodName, unit, encoding)) in descriptors do
+            let feature = stats[name].AsObject()
+            feature["method"] <- JsonValue.Create methodName
+            feature["unit"] <- JsonValue.Create unit
+            feature["frequency_encoding"] <- JsonValue.Create encoding
+            feature["measurement_median"] <- if measured[name].Length > 0 then JsonValue.Create(percentile measured[name] 0.5) else null
+        stats["pitch"].AsObject()["voiced_fraction"] <- JsonValue.Create voiced
+        stats["pace"].AsObject()["detected_onsets"] <- JsonValue.Create onsets
+        doc["layers"] <- stats
         doc["points_preview"] <- pointArray
-        doc["pngUrl"] <- JsonValue.Create($"/library/{stem}_cube3d.png")
-        doc["wavUrl"] <- JsonValue.Create($"/library/{stem}.wav")
+        doc["pngUrl"] <- JsonValue.Create((if String.IsNullOrWhiteSpace png then $"/library/{stem}_cube3d.png" else $"/library/{Path.GetFileName(png)}"))
+        doc["wavUrl"] <- JsonValue.Create($"/library/{Path.GetFileName(inputPath)}")
         let legend = JsonObject()
-        legend["signal"] <- JsonValue.Create "blue"
-        legend["tonality"] <- JsonValue.Create "green"
-        legend["confidence"] <- JsonValue.Create "orange"
-        legend["quality"] <- JsonValue.Create "pink"
+        let colors = [| "blue"; "lavender"; "green"; "orange"; "pink"; "cyan"; "coral"; "lime" |]
+        for i = 0 to layerNames.Length - 1 do legend[layerNames[i]] <- JsonValue.Create colors[i]
         doc["legend"] <- legend
         let parameters = JsonObject()
         parameters["n_fft"] <- JsonValue.Create nFft

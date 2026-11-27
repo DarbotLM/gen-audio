@@ -346,7 +346,8 @@ pub fn migrate_v0_to_v1(bundle: &Value) -> Result<Value, AssetError> {
             body: cube_body,
         })?;
         let cube_uid = remember(&mut assets, cube_envelope);
-        for (layer_index, name) in crate::asset::LAYER_NAMES.iter().enumerate() {
+        let layer_names = crate::asset::cube_layer_names(cube_doc["cube_revision"].as_u64());
+        for (layer_index, name) in layer_names.iter().enumerate() {
             let Some(stats) = cube_doc.pointer(&format!("/layers/{name}")) else { continue };
             let mut relations = Map::new();
             relations.insert("layer_of".into(), json!(cube_uid));

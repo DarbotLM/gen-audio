@@ -92,6 +92,13 @@ export function releaseAllSeekBlobs(): void {
 export function setCubeClockClip(clipId: string | null, uid: string | null = null): void {
   cubeClockClip = clipId;
   cubeClockUid = clipId ? uid : null;
+  if (!clipId) {
+    stopLiveCubeClock();
+    return;
+  }
+  syncCubeToClip(clipId);
+  const audio = player(clipId);
+  if (audio && !audio.paused && !audio.ended) startLiveCubeClock(cubeFraction);
 }
 
 /** Shared clock source: the clip (legacy tile id and asset uid) whose seconds drive the cube. */
@@ -121,13 +128,14 @@ function syncCubeToClip(clipId: string): void {
 }
 
 function drivesCube(clipId: string | null): boolean {
-  return clipDrivesCube(clipId, cubeClockClip);
+  if (clipDrivesCube(clipId, cubeClockClip)) return true;
+  const audio = clipId ? player(clipId) : undefined;
+  return Boolean(audio && cubeClockClip && audio === player(cubeClockClip));
 }
 
 function cubeFraction(): number | null {
-  const current = activeId ? player(activeId) : undefined;
-  if (!drivesCube(activeId)) return null;
-  if (!current || current.paused) return null;
+  const current = cubeClockClip ? player(cubeClockClip) : undefined;
+  if (!current || current.paused || current.ended) return null;
   return cubeFractionAt(current.currentTime, current.duration);
 }
 
@@ -226,6 +234,10 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   return wrap;
 }
 
+export function getClipAudio(clipId: string): HTMLAudioElement | undefined {
+  return player(clipId);
+}
+
 function player(clipId: string): HTMLAudioElement | undefined {
   const direct = players.get(clipId);
   if (direct) return direct;
@@ -237,8 +249,8 @@ function player(clipId: string): HTMLAudioElement | undefined {
 export async function playClip(clipId: string, origin: PlayOrigin = "auto"): Promise<string> {
   const audio = player(clipId);
   if (!audio || !audio.src) return "no wav";
-  for (const [id, other] of players) {
-    if (id !== clipId && !other.paused) other.pause();
+  for (const other of players.values()) {
+    if (other !== audio && !other.paused) other.pause();
   }
   try {
     activeId = clipId;

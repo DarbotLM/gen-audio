@@ -183,7 +183,11 @@ export function decorateLibraryTiles(
         if (identity) title.after(identity);
       }
       const cube = catalog?.derivedFrom(clip.uid, "cube_ihdr");
-      if (cube) tile.dataset.cubeUid = cube.uid;
+      if (cube) {
+        tile.dataset.cubeUid = cube.uid;
+        const url = mediaUrl(cube, "cube_json");
+        if (url) tile.dataset.cubeJson = url;
+      }
     }
     if (!slot) return;
     if (!catalog) {

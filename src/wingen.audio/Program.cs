@@ -16,6 +16,7 @@ using PowerTorch.Cpu;
 using PowerTorch.DirectML;
 using WingenAudio.VibeVoice;
 using WingenAudio.Contracts;
+using WingenAudio;
 
 return await WingenAudioHost.RunAsync(args);
 
@@ -45,6 +46,8 @@ internal static class WingenAudioHost
             {
                 "version" => WriteVersion(),
                 "cube-layers" => RunCubeLayers(args[1..]),
+                "codec" => RunCodec(args[1..]),
+                "bitdot" => RunBitdot(args[1..]),
                 "mxc" => await RunMxcAsync(args[1..]),
                 "powertorch" => RunPowerTorch(args[1..]),
                 "vibevoice" => await RunVibeVoiceAsync(args[1..]),
@@ -54,7 +57,7 @@ internal static class WingenAudioHost
                 _ => throw new ArgumentException($"Unknown wingen.audio command '{args[0]}'."),
             };
         }
-        catch (Exception error) when (error is ArgumentException or JsonException or IOException or HttpRequestException or MxcException)
+        catch (Exception error) when (error is ArgumentException or JsonException or IOException or InvalidDataException or HttpRequestException or MxcException)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
@@ -101,6 +104,69 @@ internal static class WingenAudioHost
             cubeShape = new[] { result.CubeShape.Item1, result.CubeShape.Item2 },
             durationSeconds = result.DurationSeconds,
             invHdr = result.InvHdr,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static int RunCodec(string[] args)
+    {
+        if (args.Length == 0)
+            throw new ArgumentException("Expected codec encode, decode, or measure.");
+        var options = ParseOptions(args[1..]);
+        string[] allowed = args[0] switch
+        {
+            "encode" => ["input", "output", "bits", "sample-rate", "law"],
+            "decode" => ["input", "output"],
+            "measure" => ["input", "decoded"],
+            _ => throw new ArgumentException($"Unknown codec operation '{args[0]}'."),
+        };
+        foreach (string key in options.Keys)
+            if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unexpected codec option --{key}.");
+
+        var timer = Stopwatch.StartNew();
+        string input = Require(options, "input");
+        object result = args[0] switch
+        {
+            "encode" => CompactAudioCodec.Encode(input, Require(options, "output"), CodecInt(options, "bits") ?? 8,
+                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw")),
+            "decode" => CompactAudioCodec.Decode(input, Require(options, "output")),
+            _ => CompactAudioCodec.Measure(input, Require(options, "decoded")),
+        };
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static int? CodecInt(Dictionary<string, string> options, string name) =>
+        !options.TryGetValue(name, out var value) ? null :
+        int.TryParse(value, out int parsed) ? parsed : throw new ArgumentException($"Expected an integer for --{name}.");
+
+    private static int RunBitdot(string[] args)
+    {
+        if (args.Length == 0) throw new ArgumentException("Expected bitdot pack or unpack.");
+        var options = ParseOptions(args[1..]);
+        string[] allowed = args[0] switch
+        {
+            "pack" => ["input", "cube", "output", "bits", "sample-rate", "law"],
+            "unpack" => ["input", "output", "descriptors", "audio-payload"],
+            _ => throw new ArgumentException($"Unknown bitdot operation '{args[0]}'."),
+        };
+        foreach (string key in options.Keys)
+            if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unexpected bitdot option --{key}.");
+        var timer = Stopwatch.StartNew();
+        string input = Require(options, "input");
+        string output = Require(options, "output");
+        object result = args[0] == "pack"
+            ? BitdotArchive.Pack(input, Require(options, "cube"), output, CodecInt(options, "bits") ?? 8,
+                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw"))
+            : BitdotArchive.Unpack(input, output, options.GetValueOrDefault("descriptors"), options.GetValueOrDefault("audio-payload"));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
         }, JsonOptions));
         return 0;
     }
@@ -675,6 +741,11 @@ internal static class WingenAudioHost
         Console.WriteLine("""
 wingen.audio version
 wingen.audio cube-layers --input WAV --output JSON --stem STEM --engine ENGINE [--label LABEL] [--png PNG] [--repo-root ROOT]
+wingen.audio codec encode --input WAV --output WAC [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio codec decode --input WAC --output WAV
+wingen.audio codec measure --input WAV --decoded WAV
+wingen.audio bitdot pack --input WAV --cube CUBE_V4_JSON --output BDT [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot unpack --input BDT --output WAV [--descriptors JSON] [--audio-payload WAC]
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe

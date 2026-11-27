@@ -59,7 +59,12 @@ pub const KINDS: &[&str] = &[
     "mcp_tool",
 ];
 
-pub const LAYER_NAMES: &[&str] = &["signal", "tonality", "confidence", "quality"];
+pub const LEGACY_LAYER_NAMES: &[&str] = &["signal", "tonality", "confidence", "quality"];
+pub const LAYER_NAMES: &[&str] = &["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"];
+
+pub fn cube_layer_names(revision: Option<u64>) -> &'static [&'static str] {
+    if revision == Some(4) { LAYER_NAMES } else { LEGACY_LAYER_NAMES }
+}
 
 /// Closed honesty vocabulary. Anything else is rejected.
 pub const CLAIMS: &[&str] = &[
@@ -1247,7 +1252,7 @@ fn check_honesty(kind: &str, envelope: &Value) -> Result<(), AssetError> {
         "layer" => {
             let name = envelope.pointer("/fields/name").and_then(Value::as_str).unwrap_or_default();
             if !LAYER_NAMES.contains(&name) {
-                return err("bad_layer_name", format!("layer name {name:?} must be signal/tonality/confidence/quality"));
+                return err("bad_layer_name", format!("layer name {name:?} is outside the supported audio descriptor vocabulary"));
             }
             let layer_of = str_at(envelope, &["relations", "layer_of"]).unwrap_or_default();
             match parse_uid(layer_of) {

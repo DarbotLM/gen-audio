@@ -7,9 +7,9 @@
       "cube_compare": {
         "tileId": "lib-misaki-kokoro",
         "clip_uid": "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy",
-        "left_method": "library_r3",
+        "left_method": "library_r4",
         "right_method": "pipeline_r2",
-        "left_cube_uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4",
+        "left_cube_uid": "ga:cube_ihdr:eq7a5zv6j7r3eonulen5jrgpky",
         "right_cube_uid": "ga:cube_ihdr:dauacqg67wyxenhkmgfeqtwwtq"
       }
     }

@@ -922,15 +922,15 @@ pub fn compare_pair(tile: &str, clip_uid: &str) -> Result<CubeCompare, String> {
                 .is_some_and(|src| src.len() == 1 && src[0].as_str() == Some(clip_uid))
         })
         .collect();
-    let library = cubes
+    let library = ["library_r4", "library_r3"]
         .iter()
-        .find(|asset| cube_method(asset) == "library_r3")
+        .find_map(|method| cubes.iter().find(|asset| cube_method(asset) == *method))
         .ok_or_else(|| {
-            format!("{tile} has no library_r3 cube in assets.json; Compare needs one")
+            format!("{tile} has no Library cube in assets.json; Compare needs one")
         })?;
     let other = cubes
         .iter()
-        .find(|asset| cube_method(asset) != "library_r3")
+        .find(|asset| cube_method(asset) == "pipeline_r2")
         .ok_or_else(|| format!("no comparison cube for {tile} in assets.json (only clips with a pipeline_r2 cube can enter Compare)"))?;
     match (sha256_field(library), sha256_field(other)) {
         (Some(left), Some(right)) if left == right => {}
@@ -950,7 +950,7 @@ pub fn compare_pair(tile: &str, clip_uid: &str) -> Result<CubeCompare, String> {
     Ok(CubeCompare {
         tile_id: tile.to_string(),
         clip_uid: clip_uid.to_string(),
-        left_method: "library_r3".into(),
+        left_method: cube_method(library).into(),
         right_method: cube_method(other).to_string(),
         left_cube_uid: uid(library),
         right_cube_uid: uid(other),
@@ -2704,7 +2704,7 @@ mod tests {
         let pair = compare_pair("lib-bitdot-braille-vibevoice", &bitdot).unwrap();
         assert_eq!(
             (pair.left_method.as_str(), pair.right_method.as_str()),
-            ("library_r3", "pipeline_r2")
+            ("library_r4", "pipeline_r2")
         );
         assert_ne!(pair.left_cube_uid, pair.right_cube_uid);
     }

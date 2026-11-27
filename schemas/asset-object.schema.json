@@ -963,7 +963,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method, named by the module that produced the cube: library_r3 is gen_audio.cube_layers revision 3; pipeline_r2 is gen_audio.cube_pipeline_r2 (PR #4's formulas, comparison cubes only)."
+          "description": "Cube layer method: library_r4 is eight-layer acoustic analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         },
         "params": {
           "type": "object",
@@ -1293,7 +1293,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method, named by the module that produced the cube: library_r3 is gen_audio.cube_layers revision 3; pipeline_r2 is gen_audio.cube_pipeline_r2 (PR #4's formulas, comparison cubes only)."
+          "description": "Cube layer method: library_r4 is eight-layer acoustic analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         }
       }
     },
@@ -1311,15 +1311,19 @@
         "name": {
           "enum": [
             "signal",
+            "timbre",
             "tonality",
             "confidence",
-            "quality"
+            "quality",
+            "pitch",
+            "pace",
+            "volume"
           ]
         },
         "index": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 7
         }
       }
     },

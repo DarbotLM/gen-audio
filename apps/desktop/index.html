@@ -26,7 +26,7 @@
       </div>
     </header>
     <div class="studio">
-      <aside class="sidepane" aria-label="Podcast setup">
+      <aside id="podcast-sidepane" class="sidepane" aria-label="Podcast setup">
         <section id="model-drop" class="model-drop" aria-label="Loaded voice model">
           <p class="pane-kicker">Loaded voice model</p>
           <p id="loaded-model" class="loaded-model">Drop an engine card here</p>
@@ -69,7 +69,7 @@
       </aside>
       <section class="viewport" aria-label="Card viewport frame">
         <div class="viewport-chrome">
-          <span>Viewport</span>
+          <button type="button" id="toggle-sidepane" aria-controls="podcast-sidepane" aria-expanded="true">Hide Sidepane</button>
           <div id="layer-switch" class="layer-switch" role="tablist" aria-label="Viewport layers">
             <button type="button" data-layer="models" role="tab">Agent Voice Models</button>
             <button type="button" data-layer="clips" role="tab">Audio clips</button>

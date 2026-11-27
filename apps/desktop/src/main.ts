@@ -998,6 +998,7 @@ function refreshVideoTiles(): void {
     clips.set(id, {
       id,
       title: tileTitle(id),
+      wav: tile.dataset.wavUrl ?? "",
       cube: tile.dataset.cubeJson ?? "",
       poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,
     });

@@ -1017,9 +1017,9 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .model-cube-table { font-size: 0.64rem; }
 .model-cube-table .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
 .model-cube-table button { padding: 0.08rem 0.4rem; font-size: 0.64rem; }
-body:is(.video-active, .cube-active) .studio { grid-template-columns: minmax(0, 1fr); }
-body:is(.video-active, .cube-active) .sidepane,
-body.video-active #floating-playback { display: none; }
+body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
+.sidepane[hidden], body.video-active #floating-playback { display: none; }
+#toggle-sidepane { font-size: 0.70rem; padding: 0.16rem 0.55rem; white-space: nowrap; }
 .slide[data-slide="video"] { grid-template-columns: minmax(0, 1fr); }
 .video-layout {
   display: grid;
@@ -1064,7 +1064,7 @@ body.video-active #floating-playback { display: none; }
   touch-action: none;
 }
 .video-stage img[hidden] { display: none; }
-.video-controls { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.video-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
 .video-controls input { flex: 1; min-width: 2rem; }
 
 .cube-stage {
@@ -1126,3 +1126,30 @@ body.video-active #floating-playback { display: none; }
   padding: 0.25rem 0.5rem;
 }
 .cube-stage #cube-scrub { grid-column: 1 / -1; width: 100%; }
+
+.video-layers {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.75rem;
+  font-size: 0.72rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.video-layers label { display: inline-flex; align-items: center; gap: 0.15rem; }
+.video-layers input { min-width: auto; accent-color: #29d3ff; }
+.video-controls select {
+  color: var(--text);
+  background: #131a26;
+  border: 1px solid #364254;
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.4rem;
+}
+.video-flat-scale { pointer-events: none; position: absolute; inset: 0; font-size: 0.67rem; color: #dce7f5; }
+.video-flat-scale[hidden] { display: none; }
+.video-flat-scale span { position: absolute; }
+[data-video-scale="upper"] { top: 1%; left: 2%; }
+[data-video-scale="lower"] { bottom: 5.5%; left: 2%; }
+[data-video-scale="start"] { bottom: 1%; left: 2%; }
+[data-video-scale="end"] { bottom: 1%; right: 2%; }

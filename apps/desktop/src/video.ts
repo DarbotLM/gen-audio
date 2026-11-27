@@ -1,9 +1,11 @@
-import { bindVideoCube, formatClock, setVideoCube, setVideoCubeTime, unbindVideoCube } from "./cubeview";
+import { bindVideoCube, formatClock, setVideoCube, setVideoCubeTime, setVideoLayer, setVideoProjection, setVideoSpectrum, unbindVideoCube } from "./cubeview";
+import { waveformSpectrum } from "./video-spectrum";
 import { getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction } from "./playback";
 
 export interface VideoClip {
   id: string;
   title: string;
+  wav: string;
   cube: string;
   poster?: string;
   saved?: boolean;
@@ -31,7 +33,25 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let frame = 0;
   let lastTime = -1;
 
+  const preset = section.querySelector<HTMLSelectElement>("[data-video-preset]")!;
+  const scale = section.querySelector<HTMLElement>(".video-flat-scale")!;
+  const upper = scale.querySelector<HTMLElement>('[data-video-scale="upper"]')!;
+  const end = scale.querySelector<HTMLElement>('[data-video-scale="end"]')!;
   bindVideoCube(canvas);
+  setVideoProjection(false);
+  preset.addEventListener("change", () => {
+    const flat = preset.value === "flat";
+    scale.hidden = !flat;
+    canvas.setAttribute("aria-label", flat
+      ? "Flat spectrogram with a synchronized playback cursor"
+      : "Bitcube synchronized to the selected audio clip");
+    setVideoProjection(flat);
+  }, { signal: events.signal });
+  for (const toggle of section.querySelectorAll<HTMLInputElement>("[data-video-layer]")) {
+    const id = toggle.dataset.videoLayer!;
+    setVideoLayer(id, toggle.checked);
+    toggle.addEventListener("change", () => setVideoLayer(id, toggle.checked), { signal: events.signal });
+  }
 
   function sync() {
     const audio = current && getClipAudio(current.id);
@@ -68,6 +88,29 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     download.hidden = !clip.mp4;
     status.textContent = `Loading ${clip.title}…`;
     setVideoCube(null);
+    setVideoSpectrum(null);
+    upper.textContent = "";
+    end.textContent = "";
+    const spectrum = async () => {
+      if (!clip.wav) return;
+      try {
+        const data = clip.saved
+          ? await (await actions.loadSaved(clip.wav))?.arrayBuffer()
+          : await fetch(clip.wav, { signal }).then((response) => {
+            if (!response.ok) throw new Error(String(response.status));
+            return response.arrayBuffer();
+          });
+        if (signal.aborted || !data) return;
+        const texture = await waveformSpectrum(data, signal);
+        if (signal.aborted) return;
+        upper.textContent = `${texture.maxHz / 1000} kHz`;
+        end.textContent = formatClock(texture.duration);
+        setVideoSpectrum(texture);
+      } catch {
+        if (!signal.aborted) status.textContent = `${clip.title} · Spectrogram unavailable.`;
+      }
+    };
+    void spectrum();
     lastTime = -1;
     sync();
 

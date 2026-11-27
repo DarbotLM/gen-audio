@@ -942,6 +942,31 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   controls.className = "video-controls";
   const play = button("Play");
   play.dataset.videoPlay = "1";
+  const preset = window.document.createElement("select");
+  preset.dataset.videoPreset = "1";
+  preset.setAttribute("aria-label", "Video view preset");
+  preset.append(new Option("3D Cube", "3d"), new Option("Flat spectrogram", "flat"));
+  const layers = window.document.createElement("fieldset");
+  layers.className = "video-layers";
+  layers.setAttribute("aria-label", "Video layers");
+  for (const [id, text] of [["spectrum", "Layer 0 · Spectrogram"], ["signal", "Signal"], ["tonality", "Tonality"], ["confidence", "Confidence"], ["quality", "Quality"]]) {
+    const label = window.document.createElement("label");
+    const toggle = window.document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.dataset.videoLayer = id;
+    toggle.checked = true;
+    label.append(toggle, text);
+    layers.append(label);
+  }
+  const scale = window.document.createElement("div");
+  scale.className = "video-flat-scale";
+  scale.hidden = true;
+  for (const [key, text] of [["upper", ""], ["lower", "0 Hz"], ["start", "0:00"], ["end", ""]]) {
+    const label = window.document.createElement("span");
+    label.dataset.videoScale = key;
+    label.textContent = text;
+    scale.append(label);
+  }
   const seek = window.document.createElement("input");
   seek.type = "range";
   seek.min = "0";
@@ -956,8 +981,8 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   download.textContent = "Save MP4";
   download.download = "clip.mp4";
   download.hidden = true;
-  controls.append(play, seek, clock, download);
-  stage.append(canvas, fallback);
+  controls.append(play, preset, seek, clock, download, layers);
+  stage.append(canvas, fallback, scale);
   videoSlot.append(list, stage, controls);
   video.append(videoBanner, videoSlot);
   return video;
@@ -1252,10 +1277,30 @@ export function syncSlideChrome(index: number, total: number): void {
   const layer = board ? slides(board)[index]?.dataset.layer : undefined;
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
+  syncSidepane(layer);
+
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
     button.setAttribute("aria-selected", button.dataset.layer === layer ? "true" : "false");
   });
 }
+
+let sidepanePreference = window.localStorage.getItem("gen-audio-sidepane");
+function syncSidepane(layer?: string): void {
+  const toggle = window.document.querySelector<HTMLButtonElement>("#toggle-sidepane");
+  const pane = window.document.querySelector<HTMLElement>("#podcast-sidepane");
+  if (!toggle || !pane) return;
+  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" : sidepanePreference === "hidden";
+  pane.hidden = hidden;
+  window.document.body.classList.toggle("sidepane-hidden", hidden);
+  toggle.setAttribute("aria-expanded", String(!hidden));
+  toggle.textContent = hidden ? "Show Sidepane" : "Hide Sidepane";
+}
+
+window.document.querySelector<HTMLButtonElement>("#toggle-sidepane")?.addEventListener("click", (event) => {
+  sidepanePreference = (event.currentTarget as HTMLButtonElement).getAttribute("aria-expanded") === "true" ? "hidden" : "visible";
+  window.localStorage.setItem("gen-audio-sidepane", sidepanePreference);
+  syncSidepane();
+});
 
 /** Elements that keep their own wheel (cube zoom, range sliders, scrollable lists). */
 function ownsWheel(target: EventTarget | null, deltaY: number): boolean {

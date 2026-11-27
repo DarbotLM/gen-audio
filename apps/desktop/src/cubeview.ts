@@ -1,3 +1,4 @@
+import type { SpectrumTexture } from "./video-spectrum";
 /** Interactive library cube. Points come from cube JSON only. No invented layers. */
 
 import { surfaceUiError } from "./play-control";
@@ -100,6 +101,7 @@ interface GlCache {
   gridBuffer: WebGLBuffer | null;
   gridCount: number;
   headBuffer: WebGLBuffer | null;
+  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | null };
 }
 
 /**
@@ -152,6 +154,25 @@ const compareView = newView("compare", "#cube-compare-fallback");
 const videoView = newView("video", "#video-bitcube-fallback");
 const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
+let videoFlat = false;
+let videoSpectrum: SpectrumTexture | null = null;
+const videoLayers = new Set(["spectrum", "signal", "tonality", "confidence", "quality"]);
+
+export function setVideoProjection(flat: boolean): void {
+  videoFlat = flat;
+  drawView(videoView, null);
+}
+
+export function setVideoSpectrum(spectrum: SpectrumTexture | null): void {
+  videoSpectrum = spectrum;
+  drawView(videoView, null);
+}
+
+export function setVideoLayer(id: string, visible: boolean): void {
+  if (visible) videoLayers.add(id);
+  else videoLayers.delete(id);
+  drawView(videoView, null);
+}
 
 function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number } {
   return view.id === "video" ? videoCamera : state;
@@ -159,7 +180,7 @@ function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number }
 
 function layersFor(view: CubeView): LayerParams[] {
   return view.layerNames?.map((id, order) => ({
-    id, order, on: true, opacity: 1, gain: 1, blend: "normal",
+    id, order, on: videoLayers.has(id), opacity: 1, gain: 1, blend: "normal",
   })) ?? listCubeLayers();
 }
 
@@ -170,6 +191,7 @@ export function bindVideoCube(canvas: HTMLCanvasElement): void {
 export function unbindVideoCube(): void {
   unbindView(videoView);
   videoView.canvas = null;
+  videoSpectrum = null;
   videoView.points = [];
   videoView.meta = null;
   videoView.layerNames = [];
@@ -901,7 +923,9 @@ const SHARED_VS = `
   uniform float u_camera;
   uniform float u_scale;
   uniform float u_lift;
+  uniform float u_flat;
   vec4 place(vec3 a) {
+    if (u_flat > 0.5) return vec4(a.x * 0.96, a.z * 0.90, 0.0, 1.0);
     vec3 p = a * u_box;
     float cy = cos(u_yaw);
     float sy = sin(u_yaw);
@@ -1069,6 +1093,7 @@ function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProg
   gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
   gl.uniform1f(gl.getUniformLocation(program, "u_scale"), SCALE);
   gl.uniform1f(gl.getUniformLocation(program, "u_lift"), LIFT);
+  gl.uniform1f(gl.getUniformLocation(program, "u_flat"), view.id === "video" && videoFlat ? 1 : 0);
 }
 
 function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number): void {
@@ -1086,6 +1111,60 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArrays(gl.LINES, 0, count);
   gl.disableVertexAttribArray(col);
+}
+
+function drawVideoSpectrum(view: CubeView, cache: GlCache): void {
+  if (!videoSpectrum || !videoLayers.has("spectrum")) return;
+  const { gl } = cache;
+  if (!cache.spectrum) {
+    const buffer = gl.createBuffer();
+    const texture = gl.createTexture();
+    if (!buffer || !texture) return;
+    const program = link(gl, `
+      attribute vec4 a_vertex;
+      varying vec2 v_uv;
+      ${SHARED_VS}
+      void main() {
+        v_uv = a_vertex.zw;
+        gl_Position = place(vec3(a_vertex.x, -1.04, a_vertex.y));
+      }
+    `, `
+      precision mediump float;
+      uniform sampler2D u_map;
+      uniform float u_intensity;
+      varying vec2 v_uv;
+      void main() {
+        vec3 color = texture2D(u_map, v_uv).rgb;
+        gl_FragColor = vec4(color * u_intensity, 1.0);
+      }
+    `);
+    cache.spectrum = { buffer, texture, program, data: null };
+  }
+  const { buffer, texture, program } = cache.spectrum;
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  if (cache.spectrum.data !== videoSpectrum) {
+    const { width, height, rgba } = videoSpectrum;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    cache.spectrum.data = videoSpectrum;
+  }
+  const coverage = view.meta?.coversS ?? videoSpectrum.duration;
+  const end = Math.min(1, coverage / videoSpectrum.duration);
+  gl.useProgram(program);
+  setShared(view, gl, program);
+  gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
+  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), videoFlat ? 1 : 0.72);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, end, 0, -1, 1, 0, 1, 1, 1, end, 1]), gl.STREAM_DRAW);
+  const vertex = gl.getAttribLocation(program, "a_vertex");
+  gl.enableVertexAttribArray(vertex);
+  gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.disableVertexAttribArray(vertex);
 }
 
 /** Draw every bound view from the same clock (state.scrub), so Compare's two slices never drift. */
@@ -1106,12 +1185,13 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   gl.clearColor(0.035, 0.045, 0.07, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   drawLabels(view, slice);
-  if (view.points.length === 0) return;
+  if (view.points.length === 0 && !(view.id === "video" && videoSpectrum)) return;
   buildBuffers(view, cache);
   gl.disable(gl.DEPTH_TEST);
   gl.depthMask(false);
   gl.enable(gl.BLEND);
-  drawLines(view, cache, cache.gridBuffer, cache.gridCount);
+  if (view.id === "video") drawVideoSpectrum(view, cache);
+  if (view.id !== "video" || !videoFlat) drawLines(view, cache, cache.gridBuffer, cache.gridCount);
   let headX = -1;
   let planeX = -1;
   let band = 0;
@@ -1124,12 +1204,17 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   } else {
     const head = view.id === "video" ? playheadAt(view.meta, videoSeconds) : getCubePlayhead();
     headX = head ? head.x * 2 - 1 : -1;
-    const coverage = view.meta?.coversS;
+    const coverage = view.meta?.coversS ?? (view.id === "video" ? videoSpectrum?.duration : null);
     planeX = view.id === "video" && coverage ? 2 * Math.min(1, videoSeconds / coverage) - 1 : headX;
     band = head ? 1.01 * (2 / Math.max(1, head.timeBins - 1)) : 0;
   }
   // Playhead frame + translucent plane at the bound clip's current time.
-  const headLines = playheadLines(planeX);
+  const headLines: number[] = [];
+  if (view.id === "video" && videoFlat) {
+    pushSeg(headLines, [planeX, 0, -1], [planeX, 0, 1], [0.16, 0.83, 1, 1]);
+  } else {
+    headLines.push(...playheadLines(planeX));
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, cache.headBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(headLines), gl.DYNAMIC_DRAW);
   drawLines(view, cache, cache.headBuffer, headLines.length / 7);
@@ -1160,6 +1245,8 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.POINTS, 0, entry.count);
   }
+  gl.disableVertexAttribArray(loc);
+  if (view.id === "video" && videoFlat) drawLines(view, cache, cache.headBuffer, headLines.length / 7);
 }
 
 function pushSeg(out: number[], a: number[], b: number[], rgba: number[]): void {

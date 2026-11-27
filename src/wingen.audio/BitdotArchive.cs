@@ -209,6 +209,9 @@ internal static class BitdotArchive
 
     private static void ValidateTrack(Track t)
     {
+        double binSpan = t.BinSeconds * t.TimeBins;
+        bool knownCoverage = Math.Abs(t.CoverageSeconds - binSpan) <= 0.00001 ||
+            Math.Abs(t.CoverageSeconds - Math.Min(t.DurationSeconds, binSpan)) <= 0.00001;
         if (t.SourceSha256 is not { Length: 64 } || t.SourceSha256.Any(c => !(c is >= '0' and <= '9' or >= 'a' and <= 'f')) ||
             t.SourceSampleRate is < 8000 or > 192000 || t.FrequencyBins is < 1 or > 1024 || t.TimeBins is < 1 or > 4096 ||
             !double.IsFinite(t.DurationSeconds) || t.DurationSeconds <= 0 || t.DurationSeconds > 2000 ||
@@ -218,7 +221,7 @@ internal static class BitdotArchive
             !double.IsFinite(t.BinSeconds) || t.BinSeconds <= 0 ||
             Math.Abs(t.BinSeconds - (double)t.HopFrames * t.TimeDownsample / t.SourceSampleRate) > 0.000001 ||
             !double.IsFinite(t.CoverageSeconds) || t.CoverageSeconds <= 0 ||
-            Math.Abs(t.CoverageSeconds - t.BinSeconds * t.TimeBins) > 0.00001 ||
+            !knownCoverage ||
             t.CoverageSeconds - t.DurationSeconds > t.BinSeconds ||
             t.Layers is null || t.Layers.Length != LayerOrder.Length)
             throw new InvalidDataException("Invalid BDT1 descriptor metadata.");

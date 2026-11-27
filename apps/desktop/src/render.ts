@@ -234,8 +234,11 @@ export function renderBoard(
     });
   }
 
+  const utilityIndex = Math.min(5, slides.length);
   let globalIndex = 0;
-  slides.forEach((slide, slideIndex) => {
+  slides.forEach((slide, index) => {
+    if (index === utilityIndex) appendUtilitySlides(board, utilityIndex);
+    const slideIndex = index < utilityIndex ? index : index + 2;
     const section = window.document.createElement("section");
     section.className = "slide";
     section.dataset.slide = slide.schema.id;
@@ -326,8 +329,8 @@ export function renderBoard(
     board.append(section);
   });
 
-  const extra = appendUtilitySlides(board, slides.length);
-  const total = slides.length + extra;
+  if (utilityIndex === slides.length) appendUtilitySlides(board, utilityIndex);
+  const total = slides.length + 2;
   buildSlideDots(total);
   syncSlideChrome(0, total);
   board.scrollTop = 0;
@@ -974,7 +977,7 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   video.dataset.slide = "video";
   video.dataset.layer = "video";
   video.dataset.slideIndex = String(startIndex);
-  video.setAttribute("aria-label", "Video layer");
+  video.setAttribute("aria-label", `Slide ${startIndex + 1}: Video`);
   const videoBanner = window.document.createElement("div");
   videoBanner.className = "slide-banner";
   const videoTitle = window.document.createElement("h3");
@@ -1053,7 +1056,7 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   return video;
 }
 
-function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
+function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   board.append(renderVideoSlide(startIndex));
 
   const spatial = window.document.createElement("section");
@@ -1061,7 +1064,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
   spatial.dataset.slide = "spatial";
   spatial.dataset.layer = "cube";
   spatial.dataset.slideIndex = String(startIndex + 1);
-  spatial.setAttribute("aria-label", "Spatial cube: Inverse-HDR cube from library cube JSON");
+  spatial.setAttribute("aria-label", `Slide ${startIndex + 2}: Cube`);
 
   // The WebGL cube is the whole card. Everything else is a translucent overlay.
   const stage = window.document.createElement("div");
@@ -1170,7 +1173,9 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
 
   const matrix = window.document.createElement("div");
   matrix.id = "cube-layer-matrix";
-  matrix.className = "cube-overlay cube-layer-matrix is-collapsed";
+  matrix.className = "cube-layer-matrix is-collapsed";
+  matrix.setAttribute("role", "region");
+  matrix.tabIndex = 0;
   matrix.setAttribute("aria-label", "Cube layer matrix: opacity, gain, blend, order");
 
   const scrub = window.document.createElement("input");
@@ -1191,15 +1196,18 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): number {
 
   const plot = window.document.createElement("div");
   plot.className = "cube-plot";
-  plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock, matrix);
+  plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock);
+
+  const workspace = window.document.createElement("div");
+  workspace.className = "cube-workspace";
+  workspace.append(plot, matrix);
 
   const footer = window.document.createElement("div");
   footer.className = "cube-footer";
   footer.append(caption, clock, scrub);
-  stage.append(header, plot, footer);
+  stage.append(header, workspace, footer);
   spatial.append(stage);
   board.append(spatial);
-  return 2;
 }
 
 export function goToSlideId(board: HTMLElement, id: string): boolean {

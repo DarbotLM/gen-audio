@@ -1129,8 +1129,10 @@ function bindVideoPanel(): void {
   if (!section) return;
   videoPanel = bindVideo(section, {
     loadSaved: nativeLibraryBlob,
-    reportPlay: (id) => {
-      const request = userPlayControl(id);
+    reportPlay: (clip) => {
+      if (status.dataset.control !== "disconnected") status.textContent = `Playing ${clip.title}`;
+      bindCubeToPlayingClip(clip.id);
+      const request = userPlayControl(clip.id);
       reportAsync(mcpCall(request.name, request.args), "video play");
     },
     loadAudio: (clip) => loadSavedClipAudio(clip.id),

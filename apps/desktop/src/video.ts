@@ -16,7 +16,7 @@ export interface VideoClip {
 interface VideoActions {
   loadAudio: (clip: VideoClip) => Promise<void>;
   loadSaved: (path: string) => Promise<Blob | null>;
-  reportPlay: (id: string) => void;
+  reportPlay: (clip: VideoClip) => void;
 }
 
 export function bindVideo(section: HTMLElement, actions: VideoActions) {
@@ -214,9 +214,10 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (!clip) return;
     if (isClipPlaying(clip.id)) pauseClip(clip.id);
     else {
-      actions.reportPlay(clip.id);
       void playClip(clip.id, "user").then((result) => {
-        if (current?.id === clip.id && result !== "playing") status.textContent = result;
+        if (current?.id !== clip.id) return;
+        if (result === "playing") actions.reportPlay(clip);
+        else status.textContent = result;
       });
     }
   }

@@ -811,13 +811,14 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .live-mark[data-source="fixture"] { color: var(--warn); }
 
 .cube-layer-matrix {
-  right: 0.5rem;
-  top: 2.75rem;
-  width: min(20rem, 40%);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  background: #0e1420;
+  border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 0.18rem;
-  overflow: hidden;
   padding: 0.3rem 0.45rem;
 }
 .cube-layer-matrix .summary { margin: 0; font-size: 0.68rem; }
@@ -923,7 +924,6 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
   padding: 0.18rem 0.5rem;
 }
 .cube-stage.is-compare .cube-badge { top: 2.35rem; left: auto; right: 0.5rem; transform: none; }
-.cube-stage.is-compare .cube-layer-matrix { top: 6.3rem; width: min(18rem, 30%); }
 .cube-compare-clock {
   left: 50%;
   transform: translateX(-50%);
@@ -1126,6 +1126,22 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+.cube-workspace {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.cube-workspace:has(.cube-layer-matrix:not(.is-collapsed)) {
+  grid-template-columns: minmax(0, 1fr) min(20rem, 37%);
+}
+.cube-layer-row { min-width: 18rem; }
+@container cube-stage (max-width: 49rem) {
+  .cube-workspace:has(.cube-layer-matrix:not(.is-collapsed)) {
+    grid-template: minmax(0, 1fr) minmax(0, min(11rem, 38%)) / minmax(0, 1fr);
+  }
+  .cube-workspace .cube-layer-matrix { border-left: 0; border-top: 1px solid var(--line); }
+}
 .cube-stage .cube-plot {
   position: relative;
   min-height: 0;
@@ -1171,7 +1187,6 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 }
 .cube-stage .cube-picker { flex-wrap: wrap; }
 .cube-stage .cube-pane-head { top: 0.4rem; }
-.cube-stage .cube-layer-matrix { top: 0.5rem; z-index: 3; }
 .cube-stage .cube-compare-clock { bottom: 0.4rem; }
 .cube-footer {
   display: grid;
@@ -1218,4 +1233,3 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 [data-layer="pace"] { --swatch: rgb(255, 138, 59); }
 [data-layer="volume"] { --swatch: rgb(212, 232, 99); }
 .video-layers label:has(:disabled) { opacity: 0.55; }
-.cube-stage .cube-layer-matrix { max-height: calc(100% - 1rem); overflow-y: auto; }

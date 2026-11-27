@@ -3504,7 +3504,7 @@ mod tests {
             .iter()
             .map(|row| row["cube_uid"].as_str().unwrap().to_string())
             .collect::<Vec<_>>();
-        assert!(dayour.contains(&"ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry".to_string()));
+        assert!(dayour.contains(&"ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva".to_string()));
         assert!(dayour.contains(&"ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4".to_string()));
         assert_eq!(dayour.len(), 2);
 

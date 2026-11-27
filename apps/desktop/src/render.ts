@@ -949,7 +949,7 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   const layers = window.document.createElement("fieldset");
   layers.className = "video-layers";
   layers.setAttribute("aria-label", "Video layers");
-  for (const [id, text] of [["spectrum", "Layer 0 · Spectrogram"], ["signal", "Signal"], ["tonality", "Tonality"], ["confidence", "Confidence"], ["quality", "Quality"]]) {
+  for (const [id, text] of [["spectrum", "Layer 0 · Spectrogram"], ["signal", "Signal"], ["tonality", "Tonality"], ["confidence", "Confidence"], ["quality", "Quality"], ["grid", "Grid"]]) {
     const label = window.document.createElement("label");
     const toggle = window.document.createElement("input");
     toggle.type = "checkbox";

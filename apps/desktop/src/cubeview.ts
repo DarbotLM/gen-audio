@@ -101,6 +101,7 @@ interface GlCache {
   gridBuffer: WebGLBuffer | null;
   gridCount: number;
   headBuffer: WebGLBuffer | null;
+  flatGrid?: { buffer: WebGLBuffer; count: number };
   spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | null };
 }
 
@@ -156,7 +157,7 @@ const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
 let videoFlat = false;
 let videoSpectrum: SpectrumTexture | null = null;
-const videoLayers = new Set(["spectrum", "signal", "tonality", "confidence", "quality"]);
+const videoLayers = new Set(["spectrum", "signal", "tonality", "confidence", "quality", "grid"]);
 
 export function setVideoProjection(flat: boolean): void {
   videoFlat = flat;
@@ -1167,6 +1168,25 @@ function drawVideoSpectrum(view: CubeView, cache: GlCache): void {
   gl.disableVertexAttribArray(vertex);
 }
 
+function drawVideoFlatGrid(view: CubeView, cache: GlCache): void {
+  const { gl } = cache;
+  if (!cache.flatGrid) {
+    const buffer = gl.createBuffer();
+    if (!buffer) return;
+    const color = [0.07, 0.10, 0.14, 0.25];
+    const segments: number[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const at = i / 4 - 1;
+      pushSeg(segments, [at, 0, -1], [at, 0, 1], color);
+      pushSeg(segments, [-1, 0, at], [1, 0, at], color);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(segments), gl.STATIC_DRAW);
+    cache.flatGrid = { buffer, count: segments.length / 7 };
+  }
+  drawLines(view, cache, cache.flatGrid.buffer, cache.flatGrid.count);
+}
+
 /** Draw every bound view from the same clock (state.scrub), so Compare's two slices never drift. */
 function draw(): void {
   const heads = getComparePlayheads();
@@ -1191,7 +1211,10 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   gl.depthMask(false);
   gl.enable(gl.BLEND);
   if (view.id === "video") drawVideoSpectrum(view, cache);
-  if (view.id !== "video" || !videoFlat) drawLines(view, cache, cache.gridBuffer, cache.gridCount);
+  if (view.id !== "video" || videoLayers.has("grid")) {
+    if (view.id === "video" && videoFlat) drawVideoFlatGrid(view, cache);
+    else drawLines(view, cache, cache.gridBuffer, cache.gridCount);
+  }
   let headX = -1;
   let planeX = -1;
   let band = 0;

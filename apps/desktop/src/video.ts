@@ -37,6 +37,12 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   const scale = section.querySelector<HTMLElement>(".video-flat-scale")!;
   const upper = scale.querySelector<HTMLElement>('[data-video-scale="upper"]')!;
   const end = scale.querySelector<HTMLElement>('[data-video-scale="end"]')!;
+  const toggles = [...section.querySelectorAll<HTMLInputElement>("[data-video-layer]")];
+  const presetLayers = {
+    cube: new Set(toggles.filter(toggle => toggle.checked).map(toggle => toggle.dataset.videoLayer!)),
+    flat: new Set(["spectrum"]),
+  };
+  const currentLayers = () => preset.value === "flat" ? presetLayers.flat : presetLayers.cube;
   bindVideoCube(canvas);
   setVideoProjection(false);
   preset.addEventListener("change", () => {
@@ -45,12 +51,21 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     canvas.setAttribute("aria-label", flat
       ? "Flat spectrogram with a synchronized playback cursor"
       : "Bitcube synchronized to the selected audio clip");
+    for (const toggle of toggles) {
+      const id = toggle.dataset.videoLayer!;
+      toggle.checked = currentLayers().has(id);
+      setVideoLayer(id, toggle.checked);
+    }
     setVideoProjection(flat);
   }, { signal: events.signal });
-  for (const toggle of section.querySelectorAll<HTMLInputElement>("[data-video-layer]")) {
+  for (const toggle of toggles) {
     const id = toggle.dataset.videoLayer!;
     setVideoLayer(id, toggle.checked);
-    toggle.addEventListener("change", () => setVideoLayer(id, toggle.checked), { signal: events.signal });
+    toggle.addEventListener("change", () => {
+      if (toggle.checked) currentLayers().add(id);
+      else currentLayers().delete(id);
+      setVideoLayer(id, toggle.checked);
+    }, { signal: events.signal });
   }
 
   function sync() {

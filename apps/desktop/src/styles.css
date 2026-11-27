@@ -1139,7 +1139,7 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 }
 .video-layers label { display: inline-flex; align-items: center; gap: 0.15rem; }
 .video-layers input { min-width: auto; accent-color: #29d3ff; }
-.video-controls select {
+.video-header-controls select {
   color: var(--text);
   background: #131a26;
   border: 1px solid #364254;
@@ -1153,3 +1153,7 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 [data-video-scale="lower"] { bottom: 5.5%; left: 2%; }
 [data-video-scale="start"] { bottom: 1%; left: 2%; }
 [data-video-scale="end"] { bottom: 1%; right: 2%; }
+
+.video-banner { align-items: center; max-height: none; }
+.video-header-controls { display: flex; flex: 0 0 auto; align-items: center; gap: 0.45rem; }
+.video-header-controls button { min-width: 3.25rem; padding: 0.2rem 0.55rem; }

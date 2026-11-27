@@ -921,7 +921,10 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   const videoCopy = window.document.createElement("p");
   videoCopy.dataset.videoStatus = "empty";
   videoCopy.textContent = "Select a clip to preview its bitcube.";
-  videoBanner.append(videoTitle, videoCopy);
+  const headerControls = window.document.createElement("div");
+  headerControls.className = "video-header-controls";
+  videoBanner.classList.add("video-banner");
+  videoBanner.append(headerControls, videoCopy);
   const videoSlot = window.document.createElement("div");
   videoSlot.dataset.videoSlot = "1";
   videoSlot.className = "video-layout";
@@ -981,7 +984,8 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   download.textContent = "Save MP4";
   download.download = "clip.mp4";
   download.hidden = true;
-  controls.append(play, preset, seek, clock, download, layers);
+  headerControls.append(videoTitle, play, preset);
+  controls.append(seek, clock, download, layers);
   stage.append(canvas, fallback, scale);
   videoSlot.append(list, stage, controls);
   video.append(videoBanner, videoSlot);

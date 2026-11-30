@@ -26,6 +26,12 @@ access; the public Gen-Audio package cannot anonymously download their wheels.
 See [docs/RELEASES.md](docs/RELEASES.md) for the release matrix, verification
 procedure, known limitations, and complete release notes.
 
+## Wingen Audio
+
+The eight-layer desktop release on DARBOTLM uses a per-user output directory
+for Wingen Audio. Its Cube tab plots the eight measured acoustic layers over
+the recording's spectrogram. [Output settings, CLI commands and bitdot layers](docs/WINGEN_AUDIO.md)
+
 ## Synthesis engines
 
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their

@@ -45,6 +45,7 @@ internal static class WingenAudioHost
             return args[0] switch
             {
                 "version" => WriteVersion(),
+                "output-dir" when args.Length == 1 => WriteOutputDirectory(),
                 "cube-layers" => RunCubeLayers(args[1..]),
                 "codec" => RunCodec(args[1..]),
                 "bitdot" => RunBitdot(args[1..]),
@@ -70,6 +71,16 @@ internal static class WingenAudioHost
         }
     }
 
+    private static int WriteOutputDirectory()
+    {
+        Console.WriteLine(OutputDirectory.Resolve());
+        return 0;
+    }
+
+    private static string Artifact(Dictionary<string, string> options, string suffix, string key = "output") =>
+        options.TryGetValue(key, out var path) ? path :
+            OutputDirectory.For(Path.GetFileNameWithoutExtension(Require(options, "input")) + suffix);
+
     private static int WriteVersion()
     {
         Console.WriteLine(JsonSerializer.Serialize(new
@@ -89,7 +100,7 @@ internal static class WingenAudioHost
         var options = ParseOptions(args);
         var result = CubeLayers.Generate(
             Require(options, "input"),
-            Require(options, "output"),
+            Artifact(options, ".cube.json"),
             options.GetValueOrDefault("png") ?? string.Empty,
             Require(options, "stem"),
             Require(options, "engine"),
@@ -129,9 +140,9 @@ internal static class WingenAudioHost
         string input = Require(options, "input");
         object result = args[0] switch
         {
-            "encode" => CompactAudioCodec.Encode(input, Require(options, "output"), CodecInt(options, "bits") ?? 8,
+            "encode" => CompactAudioCodec.Encode(input, Artifact(options, ".wac"), CodecInt(options, "bits") ?? 8,
                 CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw")),
-            "decode" => CompactAudioCodec.Decode(input, Require(options, "output")),
+            "decode" => CompactAudioCodec.Decode(input, Artifact(options, ".decoded.wav")),
             _ => CompactAudioCodec.Measure(input, Require(options, "decoded")),
         };
         Console.WriteLine(JsonSerializer.Serialize(new
@@ -160,7 +171,7 @@ internal static class WingenAudioHost
                 throw new ArgumentException($"Unexpected bitdot option --{key}.");
         var timer = Stopwatch.StartNew();
         string input = Require(options, "input");
-        string output = Require(options, "output");
+        string output = Artifact(options, args[0] == "pack" ? ".bdt" : ".decoded.wav");
         object result = args[0] == "pack"
             ? BitdotArchive.Pack(input, Require(options, "cube"), output, CodecInt(options, "bits") ?? 8,
                 CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw"))
@@ -180,8 +191,8 @@ internal static class WingenAudioHost
             throw new ArgumentException("Unknown bitcube option.");
         }
         var result = CubeLayers.Analyze(
-            Require(options, "input"), Require(options, "output"), Require(options, "png"),
-            Require(options, "spectrogram"), Require(options, "stem"),
+            Require(options, "input"), Artifact(options, ".cube.json"), Artifact(options, "-cube.png", "png"),
+            Artifact(options, "-spectrogram.png", "spectrogram"), Require(options, "stem"),
             options.GetValueOrDefault("repo-root") ?? Directory.GetCurrentDirectory());
         Console.WriteLine(JsonSerializer.Serialize(new
         {
@@ -381,7 +392,7 @@ internal static class WingenAudioHost
             Console.WriteLine(receipt.ToJsonString(JsonOptions));
             return 2;
         }
-        if (action == WorkerAction.Generate && options.TryGetValue("output", out var output))
+        if (action == WorkerAction.Generate && (options.ContainsKey("output") || (request?["output"] is null && File.Exists(receipt["output"]?.GetValue<string>()))))
         {
             var source = Path.GetFullPath(receipt["output"]?.GetValue<string>()
                 ?? throw new JsonException("Worker generation receipt omitted output."));
@@ -390,7 +401,8 @@ internal static class WingenAudioHost
                 throw new IOException($"Worker generation receipt names a missing output: {source}");
             }
 
-            var destination = Path.GetFullPath(output);
+            var destination = options.TryGetValue("output", out var output) ? Path.GetFullPath(output)
+                : OutputDirectory.For($"{engine}-{Guid.NewGuid():N}{Path.GetExtension(source)}");
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             var staging = destination + "." + Guid.NewGuid().ToString("N") + ".stage";
             try
@@ -505,9 +517,8 @@ internal static class WingenAudioHost
                     "script",
                     request?["scriptText"]?.GetValue<string>()),
                 voiceReferences,
-                Value(
-                    "output",
-                    request?["output"]?.GetValue<string>()),
+                generationOptions.GetValueOrDefault("output") ?? request?["output"]?.GetValue<string>()
+                    ?? OutputDirectory.For($"vibevoice-{Guid.NewGuid():N}.wav"),
                 int.Parse(Value(
                     "max-new-tokens",
                     request?["maxNewTokens"]?.ToString() ?? "256")),
@@ -767,20 +778,21 @@ internal static class WingenAudioHost
     {
         Console.WriteLine("""
 wingen.audio version
-wingen.audio cube-layers --input WAV --output JSON --stem STEM --engine ENGINE [--label LABEL] [--png PNG] [--repo-root ROOT]
-wingen.audio codec encode --input WAV --output WAC [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
-wingen.audio codec decode --input WAC --output WAV
+wingen.audio output-dir
+wingen.audio cube-layers --input WAV [--output JSON] --stem STEM --engine ENGINE [--label LABEL] [--png PNG] [--repo-root ROOT]
+wingen.audio codec encode --input WAV [--output WAC] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio codec decode --input WAC [--output WAV]
 wingen.audio codec measure --input WAV --decoded WAV
-wingen.audio bitdot pack --input WAV --cube CUBE_V4_JSON --output BDT [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
-wingen.audio bitdot unpack --input BDT --output WAV [--descriptors JSON] [--audio-payload WAC]
-wingen.audio bitcube --input WAV --output JSON --png PNG --spectrogram PNG --stem STEM [--repo-root ROOT]
+wingen.audio bitdot pack --input WAV --cube CUBE_V4_JSON [--output BDT] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot unpack --input BDT [--output WAV] [--descriptors JSON] [--audio-payload WAC]
+wingen.audio bitcube --input WAV [--output JSON] [--png PNG] [--spectrogram PNG] --stem STEM [--repo-root ROOT]
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe
 wingen.audio powertorch probe
 wingen.audio vibevoice capability --model-dir PATH [--tokenizer-dir PATH] [--script TEXT --voice-root PATH --voice-refs A;B]
 wingen.audio vibevoice synthetic [--tokenizer-dir PATH]
-wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B --output WAV [options]
+wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B [--output WAV] [options]
 wingen.audio mxc run --command COMMAND [--backend process|processcontainer|wslc] [--readonly P1;P2] [--readwrite P1;P2] [--deny P1;P2] [--host-loopback allow] [--network-egress allow] [--timeout-ms MS] [--gpu true]
 wingen.audio score --engine ENGINE --free-memory-gib N [placement signals]
 """);

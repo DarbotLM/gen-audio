@@ -580,7 +580,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     wrap.append(pill(bound ? "library-bound" : "unbound", !bound));
     wrap.append(paragraph(String(body.disclaimer ?? "")));
     wrap.append(paragraph(bound
-      ? "Interactive cube bound to library clip JSON - layers signal/tonality/confidence/quality."
+      ? "Open the Cube tab to inspect the measured layers for this clip."
       : "Visual toy only until a real Library clip binds cube JSON. Not a render pipeline output."));
     const cube = canvas("cube");
     if (body.cubeJsonUrl) cube.dataset.cubeJsonUrl = String(body.cubeJsonUrl);
@@ -655,7 +655,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
         wrap.append(img);
       }
       if (typeof body.inv_hdr === "number") {
-        wrap.append(paragraph("inv-HDR " + body.inv_hdr.toFixed(3) + " · layers signal/tonality/confidence/quality"));
+        wrap.append(paragraph("inv-HDR " + body.inv_hdr.toFixed(3)));
       }
     } else {
       wrap.append(paragraph("No WAV — honest empty tile."));
@@ -1116,13 +1116,6 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const legend = window.document.createElement("ul");
   legend.className = "cube-overlay cube-legend";
   legend.setAttribute("aria-label", "Cube layer legend");
-  for (const id of ["signal", "tonality", "confidence", "quality"]) {
-    const item = window.document.createElement("li");
-    item.dataset.layer = id;
-    item.textContent = id;
-    legend.append(item);
-  }
-
   const picker = window.document.createElement("div");
   picker.className = "cube-overlay cube-picker";
   const select = window.document.createElement("select");
@@ -1149,6 +1142,11 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   compareToggle.textContent = "Compare";
   compareToggle.setAttribute("aria-pressed", "false");
   compareToggle.setAttribute("aria-label", "Compare library formulas with pipeline formulas on the same WAV");
+  const fit = window.document.createElement("button");
+  fit.type = "button";
+  fit.id = "cube-fit";
+  fit.textContent = "Fit cube";
+  picker.append(fit);
   picker.append(cubeGlyph, select, play, compareToggle, layersToggle);
 
   const badge = window.document.createElement("p");

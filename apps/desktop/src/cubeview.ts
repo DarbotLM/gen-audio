@@ -90,12 +90,18 @@ const LIFT = 0.1;
 const COMPARE_FIT = 0.84;
 
 function zoomNow(view: CubeView): number {
+  const width = Math.max(1, view.canvas?.clientWidth ?? 1);
+  const height = Math.max(1, view.canvas?.clientHeight ?? 1);
+  const annotated = view.id !== "video";
+  const right = annotated ? 1 - Math.min(0.38, 2 * 72 / width) : 0.88;
+  const top = annotated ? 1 - Math.min(0.32, 2 * 22 / height) : 0.88;
+  const bottom = annotated ? 1 - Math.min(0.40, 2 * 40 / height) : 0.88;
   let fit = 2.4;
   for (const x of [-1, 1]) {
-    for (const y of [-1, 1]) {
+    for (const y of [-1.04, 1]) {
       for (const z of [-1, 1]) {
         const [nx, ny] = projectedUnit(view, x, y, z);
-        fit = Math.min(fit, 0.88 / Math.abs(nx), (0.88 - Math.sign(ny) * LIFT) / Math.abs(ny));
+        fit = Math.min(fit, (nx > 0 ? right : 0.90) / Math.abs(nx), (ny > 0 ? top - LIFT : bottom + LIFT) / Math.abs(ny));
       }
     }
   }
@@ -167,6 +173,17 @@ const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
 let videoFlat = false;
 let videoSpectrum: SpectrumTexture | null = null;
+let cubeSpectrum: SpectrumTexture | null = null;
+
+export function setCubeSpectrum(texture: SpectrumTexture | null): void {
+  cubeSpectrum = texture;
+  draw();
+}
+
+export function fitCube(): void {
+  state.zoom = 1;
+  draw();
+}
 const videoLayers = new Set(["spectrum", ...ACOUSTIC_LAYER_IDS, "grid"]);
 
 export function setVideoProjection(flat: boolean): void {
@@ -687,6 +704,7 @@ export function listCubeLayers(): LayerParams[] {
 }
 
 function resetCube(): void {
+  cubeSpectrum = null;
   state.semantic = null;
   state.semanticCaption = "";
   if (state.compare) exitCompare();
@@ -787,6 +805,7 @@ export async function loadCube(url: string, readJson?: () => Promise<unknown>): 
   state.semanticCaption = "";
   if (state.compare) exitCompare();
   setCompareChrome();
+  cubeSpectrum = null;
   primary.points = parsed.points;
   primary.doc = data;
   state.layerIds = [...parsed.names];
@@ -882,6 +901,7 @@ export function rebuildLayerMatrixUi(): void {
     for (const entry of entries) {
       const item = document.createElement("li");
       item.dataset.layer = entry.id;
+      item.style.setProperty("--swatch", layerCss(entry.id));
       item.textContent = entry.label;
       legend.append(item);
     }
@@ -1232,8 +1252,10 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.disableVertexAttribArray(col);
 }
 
-function drawVideoSpectrum(view: CubeView, cache: GlCache): void {
-  if (!videoSpectrum || !videoLayers.has("spectrum")) return;
+function drawSpectrum(view: CubeView, cache: GlCache): void {
+  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoSpectrum : null)
+    : view.id === "primary" && !state.semantic && !state.compare ? cubeSpectrum : null;
+  if (!spectrum) return;
   const { gl } = cache;
   if (!cache.spectrum) {
     const buffer = gl.createBuffer();
@@ -1262,21 +1284,21 @@ function drawVideoSpectrum(view: CubeView, cache: GlCache): void {
   const { buffer, texture, program } = cache.spectrum;
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  if (cache.spectrum.data !== videoSpectrum) {
-    const { width, height, rgba } = videoSpectrum;
+  if (cache.spectrum.data !== spectrum) {
+    const { width, height, rgba } = spectrum;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    cache.spectrum.data = videoSpectrum;
+    cache.spectrum.data = spectrum;
   }
-  const coverage = view.meta?.coversS ?? videoSpectrum.duration;
-  const end = Math.min(1, coverage / videoSpectrum.duration);
+  const coverage = view.meta?.coversS ?? spectrum.duration;
+  const end = Math.min(1, coverage / spectrum.duration);
   gl.useProgram(program);
   setShared(view, gl, program);
   gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
-  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), videoFlat ? 1 : 0.72);
+  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), view.id === "video" && videoFlat ? 1 : 0.72);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, end, 0, -1, 1, 0, 1, 1, 1, end, 1]), gl.STREAM_DRAW);
   const vertex = gl.getAttribLocation(program, "a_vertex");
@@ -1328,7 +1350,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   gl.disable(gl.DEPTH_TEST);
   gl.depthMask(false);
   gl.enable(gl.BLEND);
-  if (view.id === "video") drawVideoSpectrum(view, cache);
+  drawSpectrum(view, cache);
   if (view.id !== "video" || videoLayers.has("grid")) {
     if (view.id === "video" && videoFlat) drawVideoFlatGrid(view, cache);
     else drawLines(view, cache, cache.gridBuffer, cache.gridCount);

@@ -29,6 +29,20 @@ access; the public Gen-Audio package cannot anonymously download their wheels.
 See [docs/RELEASES.md](docs/RELEASES.md) for the release matrix, verification
 procedure, known limitations, and complete release notes.
 
+## Wingen Audio and the bitdot cube
+
+Wingen Audio generates and analyzes local audio. The native CLI writes media to
+the configured output directory and prints the effective path with
+`wingen.audio output-dir`. On an unconfigured Windows account the default is
+**Documents/Wingen Audio**. [Output configuration and CLI commands](docs/WINGEN_AUDIO.md)
+
+The **Cube** tab displays eight measured planes above the selected WAV's
+spectrogram. Time, frequency and layer height are the three axes. Open **Layers**
+to inspect the measurements and **Fit cube** to restore framing after zooming.
+A portable `.bdt` stores both a decodable audio stream and its quantized
+descriptor track. [Eight layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
+[Bitdot packing and decoding](docs/wingen-codec.md#bitdot-archive)
+
 ## Synthesis engines
 
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their

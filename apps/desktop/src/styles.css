@@ -1143,6 +1143,7 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   .cube-workspace .cube-layer-matrix { border-left: 0; border-top: 1px solid var(--line); }
 }
 .cube-stage .cube-plot {
+  min-width: 0;
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -1185,7 +1186,9 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   gap: 0.35rem 0.55rem;
   padding: 0.18rem 0.5rem;
 }
-.cube-stage .cube-picker { flex-wrap: wrap; }
+.cube-stage .cube-picker { flex-wrap: wrap; min-width: 0; }
+.cube-stage .cube-header { max-height: min(9rem, 24vh); overflow: auto; }
+.cube-stage .cube-footer { min-width: 0; }
 .cube-stage .cube-pane-head { top: 0.4rem; }
 .cube-stage .cube-compare-clock { bottom: 0.4rem; }
 .cube-footer {

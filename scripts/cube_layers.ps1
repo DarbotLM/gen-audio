@@ -14,7 +14,7 @@ param(
     [Parameter(Mandatory, Position = 0)]
     [Alias('Input')]
     [string]$InputPath,
-    [Parameter(Mandatory, Position = 1)]
+    [Parameter(Position = 1)]
     [string]$Output,
     [Parameter(Mandatory)]
     [string]$Stem,
@@ -49,18 +49,21 @@ if (-not $native) {
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $resolvedInput = if ([IO.Path]::IsPathFullyQualified($InputPath)) { $InputPath } else { Join-Path $repo $InputPath }
-$outputPath = if ([IO.Path]::IsPathFullyQualified($Output)) { $Output } else { Join-Path $repo $Output }
+
 if (-not (Test-Path -LiteralPath $resolvedInput -PathType Leaf)) {
     throw "Input WAV not found: $resolvedInput"
 }
 $arguments = @(
     'cube-layers',
     '--input', ([IO.Path]::GetFullPath($resolvedInput)),
-    '--output', ([IO.Path]::GetFullPath($outputPath)),
     '--stem', $Stem,
     '--engine', $Engine,
     '--repo-root', $repo
 )
+if ($Output) {
+    $outputPath = if ([IO.Path]::IsPathFullyQualified($Output)) { $Output } else { Join-Path $repo $Output }
+    $arguments += @('--output', ([IO.Path]::GetFullPath($outputPath)))
+}
 if ($Label) { $arguments += @('--label', $Label) }
 if ($Png) {
     $pngPath = if ([IO.Path]::IsPathFullyQualified($Png)) { $Png } else { Join-Path $repo $Png }

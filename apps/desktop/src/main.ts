@@ -1,6 +1,8 @@
 import releaseDoc from "../../../schemas/examples/viewport.release.json";
 import {
   bindCompareCube,
+  fitCube,
+  setCubeSpectrum,
   bindCube,
   boundCubeUrl,
   clearCube,
@@ -70,6 +72,7 @@ import { applySidepane, bindStudio, promptNote, promptText, readSelection, type 
 import { drawCube, drawSpectrogram, makeFixture, play } from "./signal";
 import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type ToolReply } from "./cube-mode";
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
+import { waveformSpectrum } from "./video-spectrum";
 import { bindVideo, type VideoClip } from "./video";
 import { FIXTURES_BUILD, UNDER_VITE, fixturesFlag, installFixtureHooks } from "./env";
 
@@ -192,6 +195,7 @@ async function openAgentVoiceCube(tileId: string, url: string, uid: string, labe
   setCubeClockClip(tileId, uid || null);
   const message = await loadCube(url);
   if (seq !== cubeBindSeq) return;
+  refreshCubeFloor(tileId, seq);
   const caption = document.querySelector<HTMLElement>("#cube-caption");
   if (caption) caption.textContent = `AgentVoice ${label}: ${message}`;
   syncCubeChrome();
@@ -421,6 +425,24 @@ function ensureDefaultCube(): void {
   reportAsync(bindCubeSource(preferred.clipId, preferred.url, "default"), "cube");
 }
 
+let cubeFloorRequest: AbortController | undefined;
+function refreshCubeFloor(clipId: string, seq: number): void {
+  cubeFloorRequest?.abort();
+  const request = new AbortController();
+  cubeFloorRequest = request;
+  const tile = board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
+  const path = savedVideoClips.get(clipId)?.wav ?? tile?.dataset.wavUrl;
+  if (!path || !boundCubeUrl() || isSemanticCube()) return;
+  const load = async () => {
+    const blob = path.startsWith("/library/generated/") ? await nativeLibraryBlob(path)
+      : await fetch(path, { signal: request.signal }).then(response => response.ok ? response.blob() : null);
+    if (!blob || request.signal.aborted || seq !== cubeBindSeq) return;
+    const texture = await waveformSpectrum(await blob.arrayBuffer(), request.signal);
+    if (seq === cubeBindSeq && !request.signal.aborted && !isSemanticCube()) setCubeSpectrum(texture);
+  };
+  void load().catch(error => { if (!request.signal.aborted) failUi(error, "Cube spectrogram"); });
+}
+
 /** Bind a clip's Library cube to the Cube tab. False when a newer binding won. Never touches the Cube mode. */
 async function loadBoundCube(clipId: string, url: string, source: string): Promise<boolean> {
   const seq = ++cubeBindSeq;
@@ -435,6 +457,7 @@ async function loadBoundCube(clipId: string, url: string, source: string): Promi
   } : undefined;
   const message = await loadCube(url, nativeRead);
   if (seq !== cubeBindSeq) return false; // a newer binding won
+  refreshCubeFloor(clipId, seq);
   setCubeClockClip(clipId, clipUid(clipId));
   if (caption) caption.textContent = source === "default" ? message : `${source}: ${message}`;
   syncCubeChrome();
@@ -612,6 +635,7 @@ function bindCubeCanvas(): void {
   }
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
+  document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
   bindCube(canvas, document.querySelector<HTMLCanvasElement>("#cube-labels"));
   const compareCanvas = document.querySelector<HTMLCanvasElement>("#cube-compare-viewport");
   if (compareCanvas) bindCompareCube(compareCanvas, document.querySelector<HTMLCanvasElement>("#cube-compare-labels"));

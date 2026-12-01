@@ -182,6 +182,10 @@ The command checks each PNG against its catalog hash and writes separate `.spect
 
 The Windows release build stages these previews automatically. Pass `-PreviewPython` to select a Python environment with NumPy and Pillow. For a frontend-only build, point the command’s output at `apps/desktop/public/library/agentvoice/previews` before starting Vite. In the AgentVoice and Audio views, a tile plays its verified original when present, otherwise it plays its labeled spectrogram preview when available. Each preview is matched to the catalog by both its source WAV and image hashes.
 
+The Studio Ignite `curious_builder` tile uses a **Bitdot preview**. Its recipe matches the original recording’s hash. The renderer uses the original cube’s signal, tonality, confidence and quality cells to protect salient bands during noise reduction. It estimates periodic excitation from harmonics visible in the spectrogram and retains noise excitation for unvoiced sounds. Wingen then analyzes the reconstruction into eight layers, decimates the audio from 16 to 12 kHz, packs it with 8-bit μ-law and supplies the archive’s decoded WAV to the player. The inferred excitation cannot establish the original speaker’s waveform or exact words.
+
+Use `--bitdot-host PATH` to select the Wingen executable outside a Windows release build. Use `--bitdot-artifacts DIRECTORY` to retain the intermediate WAV, eight-layer cube, archive and decoded WAV for comparison.
+
 The card contract is `schemas/card-viewport.schema.json`. The example board is `schemas/examples/viewport.example.json`.
 
 ## MCP, ACP, and harness

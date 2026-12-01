@@ -21,7 +21,7 @@ import { setTileFaceState } from "./render";
 export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
 const APPEARANCE_PAGE = 6;
-declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean }>;
+declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean; bitdot?: boolean }>;
 
 export interface Appearance {
   start_s: number;
@@ -390,12 +390,13 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   row.append(el("div", "kind", "AgentVoice"));
   const original = model.clip && mediaUrl(model.clip, "wav");
   const media = model.clip && (typeof __AGENTVOICE_AUDIO__ === "undefined"
-    ? (original ? { url: original, preview: false } : null)
+    ? (original ? { url: original, preview: false, bitdot: false } : null)
     : __AGENTVOICE_AUDIO__[model.clip.uid]);
+  const previewLabel = media?.bitdot ? "Bitdot preview" : "Spectrogram preview";
   const badge = el("span", media ? "live-mark" : "live-mark is-unavailable",
-    media?.preview ? "Spectrogram preview" : media ? "Real WAV" : "Unavailable");
+    media?.preview ? previewLabel : media ? "Real WAV" : "Unavailable");
   article.dataset.audioSource = media?.preview ? "spectrogram" : media ? "original" : "missing";
-  if (!media) article.dataset.status = "wav-missing";
+  if (model.clip && !media) article.dataset.status = "wav-missing";
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
   if (model.clip) {
@@ -419,10 +420,11 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
       badge.classList.add("is-unavailable");
       article.dataset.status = "wav-missing";
     });
-    const hint = media?.preview ? "Approximate audio reconstructed from frequency bands."
+    const hint = media?.bitdot ? "Spectrogram reconstruction with inverse-HDR cleanup."
+      : media?.preview ? "Approximate audio reconstructed from frequency bands."
       : media ? "Combined source excerpts" : "Audio unavailable in this library.";
     front.append(el("p", "av-hint", hint), transport);
-    front.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio).root : emptyStrip("no spectrogram was computed for this voice."));
+    front.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio, media?.preview ? previewLabel : undefined).root : emptyStrip("no spectrogram was computed for this voice."));
   } else {
     front.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
     front.append(emptyStrip("this voice has no WAV, so there is nothing to analyze."));

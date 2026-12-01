@@ -69,7 +69,7 @@ test("contract: the Play button's ui_playback body is schemas/examples/control/d
   const fixture = load("schemas/examples/control/desktop-user-play.json");
   const request = userPlayControl(fixture.params.arguments.tileId);
   assert.deepEqual(mcpRequestBody(request.name, request.args), fixture);
-  // main.ts posts through these exact builders (Play click and Cube tab Play).
+  // The clip, Cube, and Video Play controls all post through these builders.
   const main = readFileSync(repo("apps/desktop/src/main.ts"), "utf8");
   // mcpCall goes through postMcp on the discovered origin (8765–8770), which posts
   // exactly mcpRequestBody (tested against a live listener below).
@@ -78,7 +78,11 @@ test("contract: the Play button's ui_playback body is schemas/examples/control/d
   assert.match(main, /const origin = await mcpReady/);
   const control = readFileSync(repo("apps/desktop/src/play-control.ts"), "utf8");
   assert.match(control, /body: JSON\.stringify\(mcpRequestBody\(name, args\)\)/);
-  assert.equal(main.match(/const request = userPlayControl\(/g)?.length, 2);
+  assert.deepEqual(
+    [...main.matchAll(/const request = userPlayControl\([^)]+\);\s*reportAsync\(mcpCall\(request\.name, request\.args\), "([^"]+)"/g)]
+      .map((match) => match[1]),
+    ["play", "play", "video play"],
+  );
 });
 
 test("contract: the window's seek report body is the seek-round-trip fixture", () => {
@@ -239,8 +243,9 @@ test("csp: connect-src is exactly self, Tauri IPC and the MCP origin mcpCall pos
   const main = readFileSync(repo("apps/desktop/src/main.ts"), "utf8");
   const control = readFileSync(repo("apps/desktop/src/play-control.ts"), "utf8");
   assert.match(main, /postMcp\(fetch, `\$\{origin\}\/mcp`, name, args, mcpFailures, mcpToken\)/);
-  assert.equal(main.match(/fetch\(/g)?.length ?? 0, 0, "main.ts does not open its own fetch");
-  assert.equal(main.match(/fetchLibraryBlob\(fetch,/g)?.length, 1, "library media is the only other fetch");
+  assert.equal(main.match(/\bfetch\(/g)?.length, 1, "only the Cube floor reads media directly");
+  assert.match(main, /path\.startsWith\("\/library\/generated\/"\) \? await nativeLibraryBlob\(path\)\s*:\s*await fetch\(path, \{ signal: request\.signal \}\)/);
+  assert.equal(main.match(/fetchLibraryBlob\(fetch,/g)?.length, 2, "both MCP library media readers use authenticated fetch");
   assert.equal(control.match(/fetchImpl\(/g)?.length, 3, "tool POST, library GET, and SSE GET");
   // Only connect-src changed.
   assert.deepEqual(directives.get("default-src"), ["'self'"]);

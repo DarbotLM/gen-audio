@@ -1,4 +1,4 @@
-// Cube tab Compare mode: the misaki Library cube (library_r3) beside the same
+// Cube tab Compare mode: the Misaki Library cube (library_r4) beside the same
 // WAV's pipeline_r2 cube, driven by ONE clock. Uses the committed cube JSON
 // files and asset envelopes from public/library (real data, no fixtures).
 import { test } from "node:test";
@@ -69,7 +69,7 @@ test("layer methods are read from the cube JSON, never guessed", () => {
   assert.equal(layerMethodOf({ provenance: { layer_method: "library_r3" } }), "library_r3");
   assert.equal(layerMethodOf({ provenance: { layer_method: "library_r4" } }), "library_r4");
   assert.equal(layerMethodOf(read(MISAKI_R2)), "pipeline_r2");
-  // Every Library cube now names its method in provenance (#5 E4: all five at rev 3).
+  // Every Library cube names its method in provenance.
   const kokoro = read("library_kokoro_onnx_cube3d.json");
   assert.equal(layerMethodOf(kokoro), `library_r${kokoro.cube_revision}`);
   // Never guessed: a JSON that records no method is unknown, layer_score or not.
@@ -82,8 +82,10 @@ test("layer methods are read from the cube JSON, never guessed", () => {
 test("pane headings carry the exact label, inv_hdr and layer_score of each cube", () => {
   const left = side(MISAKI);
   const right = side(MISAKI_R2);
-  assert.equal(paneHeading(left), `Library formulas, rev 3 \u00b7 inv_hdr ${read(MISAKI).inv_hdr.toFixed(4)} \u00b7 layer_score ${read(MISAKI).layer_score.toFixed(4)}`);
-  assert.match(paneHeading(right), /^Pipeline formulas, rev 2 \(PR #4\) \u00b7 inv_hdr 0\.0702 \u00b7 layer_score 0\.\d{4}$/);
+  const libraryDoc = read(MISAKI);
+  const pipelineDoc = read(MISAKI_R2);
+  assert.equal(paneHeading(left), `Library acoustic measurements, rev 4 \u00b7 inv_hdr ${libraryDoc.inv_hdr.toFixed(4)} \u00b7 layer_score ${libraryDoc.layer_score.toFixed(4)}`);
+  assert.equal(paneHeading(right), `Pipeline formulas, rev 2 (PR #4) \u00b7 inv_hdr ${pipelineDoc.inv_hdr.toFixed(4)} \u00b7 layer_score ${pipelineDoc.layer_score.toFixed(4)}`);
   assert.equal(left.invHdr, right.invHdr, "inv_hdr is rms/peak of the same WAV for both methods");
   assert.deepEqual(checkPair(left, right), { ok: true });
 });
@@ -104,7 +106,7 @@ test("a mismatched source_sha256 is refused", () => {
   assert.match(String(sideFromDoc(`/library/${MISAKI}`, noSha, null)), /no source_sha256/);
 });
 
-test("seek maps seconds to each cube's own bin on one shared slice (bitdot: 0.619 s vs 0.352 s bins)", () => {
+test("seek maps seconds to each Bitdot cube's own bin on one shared slice", () => {
   const sides = [side(BITDOT), side(BITDOT_R2)];
   assert.deepEqual(checkPair(sides[0], sides[1]), { ok: true });
   const axes = sharedAxes(sides);
@@ -119,7 +121,10 @@ test("seek maps seconds to each cube's own bin on one shared slice (bitdot: 0.61
   assert.equal(end[0].bin, read(BITDOT).cube_shape_f_t[1] - 1);
   assert.equal(end[1].bin, read(BITDOT_R2).cube_shape_f_t[1] - 1);
   assert.ok(end.every((head) => head.beyond));
-  assert.match(sliceReadout(end, read(BITDOT).duration_s), /^Slice 4:07\.0 \/ 4:07\.0 \u00b7 library_r[34] bin 398 \/ 398 \(beyond cube\) \u00b7 pipeline_r2 bin 700 \/ 700 \(beyond cube\)$/);
+  const libraryEnd = read(BITDOT).cube_shape_f_t[1] - 1;
+  const pipelineEnd = read(BITDOT_R2).cube_shape_f_t[1] - 1;
+  assert.equal(sliceReadout(end, read(BITDOT).duration_s),
+    `Slice 4:07.0 / 4:07.0 \u00b7 library_r4 bin ${libraryEnd} / ${libraryEnd} (beyond cube) \u00b7 pipeline_r2 bin ${pipelineEnd} / ${pipelineEnd} (beyond cube)`);
 });
 
 test("one clock drives both slices: play, pause, seek and scrub; drift 0", async () => {

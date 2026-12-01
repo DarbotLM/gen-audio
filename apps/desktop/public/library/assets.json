@@ -494,11 +494,11 @@
                 },
                 {
                   "title": "Cube points",
-                  "value": "3600"
+                  "value": "6023"
                 },
                 {
                   "title": "Cube",
-                  "value": "rev 3 · 395 time bins · 0:00–6:15"
+                  "value": "rev 4 · 391 time bins · 0:00–6:15"
                 }
               ],
               "type": "FactSet"
@@ -769,11 +769,11 @@
                 },
                 {
                   "title": "Cube points",
-                  "value": "3600"
+                  "value": "5928"
                 },
                 {
                   "title": "Cube",
-                  "value": "rev 3 · 399 time bins · 0.619 s/bin · 0:00–4:06"
+                  "value": "rev 4 · 386 time bins · 0.640 s/bin · 0:00–4:07"
                 }
               ],
               "type": "FactSet"
@@ -1014,11 +1014,11 @@
                 },
                 {
                   "title": "Cube points",
-                  "value": "3600"
+                  "value": "5836"
                 },
                 {
                   "title": "Cube",
-                  "value": "rev 3 · 395 time bins · 0:00–2:19"
+                  "value": "rev 4 · 396 time bins · 0:00–2:19"
                 }
               ],
               "type": "FactSet"

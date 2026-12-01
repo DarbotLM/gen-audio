@@ -1303,13 +1303,15 @@ mod tests {
         let agent = Agent::new();
         let clip = gen_audio_core::asset_catalog::uid_for_legacy("audio_clip", "lib-misaki-kokoro")
             .unwrap();
+        let cube = gen_audio_core::asset_catalog::uid_for_legacy("cube_ihdr", "lib-misaki-kokoro.cube")
+            .unwrap();
         let out = handle(
             &agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":".","assets":[clip, "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"]}}),
+            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":".","assets":[clip, cube]}}),
         )
         .unwrap();
         let result = &out.response.unwrap()["result"];
-        assert_eq!(result["assets"][0], clip);
+        assert_eq!(result["assets"], json!([clip, cube]));
         let session = result["sessionId"].as_str().unwrap();
         assert_eq!(
             agent.sessions.get(session).unwrap().unwrap().assets.len(),
@@ -1320,7 +1322,7 @@ mod tests {
             json!(["lib-misaki-kokoro"]),
             json!([clip, clip]),
             json!(vec![clip; 9]),
-            json!("ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"),
+            json!(cube),
         ] {
             let err = handle(
                 &agent,

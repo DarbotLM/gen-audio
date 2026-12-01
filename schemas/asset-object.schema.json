@@ -1661,6 +1661,42 @@
           "items": {
             "type": "integer"
           }
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Acoustic measurement used by a revision-4 layer."
+        },
+        "unit": {
+          "enum": [
+            "Hz",
+            "onsets/s",
+            "dBFS"
+          ]
+        },
+        "frequency_encoding": {
+          "enum": [
+            "measured_bin",
+            "time_only_at_f_zero"
+          ]
+        },
+        "measurement_median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Median measured value in the layer's unit, or null when no values were measured."
+        },
+        "detected_onsets": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of detected onsets in the pace layer."
+        },
+        "voiced_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of frames with a pitch measurement."
         }
       }
     },

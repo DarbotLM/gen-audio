@@ -234,7 +234,9 @@ test("E4: every audio clip with a WAV has a source-matched Library cube", () => 
       const doc = load(`apps/desktop/public${mediaPath(cube)}`);
       assert.equal(doc.source_sha256, wav.sha256, `${clip.legacy_id} cube JSON source_sha256`);
       assert.equal(doc.provenance.layer_method, `library_r${revision}`);
-      assert.equal(doc.provenance.generator, "src/gen_audio/cube_layers.py");
+      assert.equal(doc.provenance.generator, revision === 4
+        ? "src/WingenAudio.Contracts/CubeLayers.fs"
+        : "src/gen_audio/cube_layers.py");
       assert.deepEqual(Object.keys(doc.layers), revision === 4
         ? ["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"]
         : ["signal", "tonality", "confidence", "quality"]);

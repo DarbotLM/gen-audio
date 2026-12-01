@@ -112,12 +112,17 @@ mod tests {
         serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
     }
 
+    fn misaki_cube_uid() -> String {
+        asset_catalog::uid_for_legacy("cube_ihdr", "lib-misaki-kokoro.cube").unwrap()
+    }
+
     #[test]
     fn resolve_returns_library_urls_and_no_absolute_paths() {
-        let response = call("asset_resolve", json!({"uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"}));
+        let uid = misaki_cube_uid();
+        let response = call("asset_resolve", json!({"uid": uid}));
         assert_eq!(response["result"]["isError"], false);
         let body = payload(&response);
-        assert_eq!(body["glyph"], "\u{280a}\u{2801}");
+        assert_eq!(body["glyph"], gen_audio_core::asset::glyph_from_uid(&uid).unwrap());
         assert_eq!(body["hueClass"], "ga-kind-cube_ihdr");
         assert_eq!(body["tileId"], "lib-misaki-kokoro");
         assert_eq!(body["absolutePathsOmitted"], true);
@@ -140,8 +145,11 @@ mod tests {
         let missing = call("asset_resolve", json!({"uid": "ga:cube_ihdr:aaaaaaaaaaaaaaaaaaaaaaaaaa"}));
         assert_eq!(missing["result"]["isError"], true);
         assert_eq!(payload(&missing)["code"], "asset_not_found");
-        let prefix = call("asset_resolve", json!({"uid": "ga:cube_ihdr:biaxxmni"}));
-        assert_eq!(payload(&prefix)["uid"], "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4");
+        let uid = misaki_cube_uid();
+        let (kind, hash) = uid.rsplit_once(':').unwrap();
+        let prefix = format!("{kind}:{}", &hash[..asset_catalog::MIN_PREFIX_CHARS]);
+        let response = call("asset_resolve", json!({"uid": prefix}));
+        assert_eq!(payload(&response)["uid"], uid);
     }
 
     #[test]

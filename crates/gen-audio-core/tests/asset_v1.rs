@@ -566,16 +566,12 @@ fn from_lock_refuses_a_hand_edited_layer_score() {
             return bytes;
         }
         let text = String::from_utf8(bytes).unwrap();
-        assert!(
-            text.contains("\"layer_score\": 0.2396223396062851"),
-            "repro anchor moved"
-        );
-        text.replacen(
-            "\"layer_score\": 0.2396223396062851",
-            "\"layer_score\": 0.2996223396062851",
-            1,
-        )
-        .into_bytes()
+        let (before, score_and_after) = text
+            .split_once("\"layer_score\":")
+            .expect("cube JSON has a layer_score");
+        let (score, after) = score_and_after.split_once(',').unwrap();
+        let edited = score.trim().parse::<f64>().unwrap() + 0.06;
+        format!("{before}\"layer_score\":{edited},{after}").into_bytes()
     });
     let errors = verify_cube_lock(&locked, &actual).unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
@@ -619,7 +615,7 @@ fn cube_lock_check_fails_on_unlocked_and_stale_entries() {
 #[test]
 fn cube_uid_is_generator_content_and_a_commit_is_provenance_only() {
     let catalog = json(ASSETS);
-    // The clips' own cubes (library_r3); comparison cubes are `<clip>.cube.<layer_method>`.
+    // The clips' own cubes (library_r4); comparison cubes are `<clip>.cube.<layer_method>`.
     let cubes: Vec<&Value> = catalog["assets"]
         .as_array()
         .unwrap()
@@ -642,7 +638,7 @@ fn cube_uid_is_generator_content_and_a_commit_is_provenance_only() {
             "{id}: fields.generator_sha256"
         );
         assert_eq!(cube["provenance"]["generator_sha256"], sha, "{id}");
-        assert_eq!(cube["fields"]["layer_method"], "library_r3", "{id}");
+        assert_eq!(cube["fields"]["layer_method"], "library_r4", "{id}");
         assert!(
             cube["fields"]
                 .as_object()
@@ -670,7 +666,7 @@ fn cube_uid_is_generator_content_and_a_commit_is_provenance_only() {
 }
 
 /// Each formula lives in its own module, so each cube's identity names the
-/// module that produced it: Library cubes gen_audio.cube_layers (library_r3),
+/// module that produced it: Library cubes gen_audio.cube_layers (library_r4),
 /// comparison cubes gen_audio.cube_pipeline_r2 (pipeline_r2). An edit to one
 /// module cannot move the other's uids.
 #[test]
@@ -965,7 +961,7 @@ fn speech_facts_reject_nine_speakers_overlap_and_overrun() {
     let cube = assets
         .iter()
         .find(|asset| {
-            asset["kind"] == "cube_ihdr" && asset["fields"]["layer_method"] == "library_r3"
+            asset["kind"] == "cube_ihdr" && asset["fields"]["layer_method"] == "library_r4"
         })
         .unwrap();
     assert_eq!(cube["body"]["speakers"], "unresolved");

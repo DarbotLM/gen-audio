@@ -25,7 +25,7 @@ type ElementMock = {
     toggle: (...values: unknown[]) => boolean;
     contains: (value: string) => boolean;
   };
-  append: (...nodes: ElementMock[]) => void;
+  append: (...nodes: (ElementMock | string)[]) => void;
   appendChild: (node: ElementMock) => ElementMock;
   prepend: (...nodes: ElementMock[]) => void;
   replaceChildren: (...nodes: ElementMock[]) => void;
@@ -41,10 +41,12 @@ type ElementMock = {
 };
 
 function matches(node: ElementMock, selector: string): boolean {
-  const attr = /^\[data-([A-Za-z0-9-]+)(?:="([^"]*)")?\]$/.exec(selector);
+  const attr = /^(?:\.([A-Za-z0-9-]+))?\[data-([A-Za-z0-9-]+)(?:="([^"]*)")?\]$/.exec(selector);
   if (attr) {
-    const value = node.dataset[attr[1]];
-    return attr[2] === undefined ? value !== undefined : value === attr[2];
+    if (attr[1] && !node.className.split(/\s+/).includes(attr[1])) return false;
+    const datasetKey = attr[2].replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    const value = node.dataset[datasetKey];
+    return attr[3] === undefined ? value !== undefined : value === attr[3];
   }
   if (selector.startsWith("#") && !selector.includes(" ") && !selector.includes(".")) {
     return node.id === selector.slice(1);
@@ -124,8 +126,12 @@ function element(tag = "div"): ElementMock {
       },
       contains(value: string) { return node.className.split(/\s+/).includes(value); },
     },
-    append(...nodes: ElementMock[]) {
+    append(...nodes: (ElementMock | string)[]) {
       for (const child of nodes) {
+        if (typeof child === "string") {
+          node.textContent += child;
+          continue;
+        }
         child.parent = node;
         node.children.push(child);
       }
@@ -216,6 +222,12 @@ function installDom(): { body: ElementMock; board: ElementMock; toolbar: Element
   Object.assign(globalThis, {
     document: documentMock,
     window: windowMock,
+    Option: function OptionMock(label: string, value: string) {
+      const option = element("option");
+      option.textContent = label;
+      option.value = value;
+      return option;
+    },
     Image: class ImageMock {
       naturalWidth = 0;
       naturalHeight = 0;
@@ -268,6 +280,7 @@ test("bindEnv=1 boots the fixture deck and controls, never the release-only defa
   const ids = new Set(dom.board.querySelectorAll(".card").map((card) => card.dataset.id));
   assert.ok(ids.has("cube-fixture"));
   assert.ok(ids.has("cast-sample"));
+  assert.ok(dom.board.querySelector("[data-video-preset]"), "the Video preset selector renders during fixture boot");
   assert.ok(dom.toolbar.querySelector("#show-example"), "fixture controls load through the env seam");
   assert.equal(typeof (window as unknown as { __genAudioScrub?: unknown }).__genAudioScrub, "function");
 });

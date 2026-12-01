@@ -19,7 +19,7 @@ type El = {
   children: El[];
   parent: El | null;
   classList: { add: () => void; remove: () => void; toggle: () => boolean; contains: () => boolean };
-  append: (...nodes: El[]) => void;
+  append: (...nodes: (El | string)[]) => void;
   appendChild: (node: El) => El;
   prepend: (...nodes: El[]) => void;
   replaceChildren: (...nodes: El[]) => void;
@@ -36,10 +36,12 @@ type El = {
 };
 
 function matches(el: El, sel: string): boolean {
-  const attr = /^\[data-([A-Za-z0-9-]+)(?:="([^"]*)")?\]$/.exec(sel);
+  const attr = /^(?:\.([A-Za-z0-9-]+))?\[data-([A-Za-z0-9-]+)(?:="([^"]*)")?\]$/.exec(sel);
   if (attr) {
-    const value = el.dataset[attr[1]];
-    return attr[2] === undefined ? value !== undefined : value === attr[2];
+    if (attr[1] && !el.className.split(/\s+/).includes(attr[1])) return false;
+    const datasetKey = attr[2].replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    const value = el.dataset[datasetKey];
+    return attr[3] === undefined ? value !== undefined : value === attr[3];
   }
   if (sel.startsWith("#") && !sel.includes(" ") && !sel.includes(".")) return el.id === sel.slice(1);
   if (sel.startsWith(".")) return el.className.split(/\s+/).includes(sel.slice(1));
@@ -109,8 +111,12 @@ function makeEl(tag = "div"): El {
         return false;
       },
     },
-    append(...nodes: El[]) {
+    append(...nodes: (El | string)[]) {
       for (const node of nodes) {
+        if (typeof node === "string") {
+          el.textContent += node;
+          continue;
+        }
         node.parent = el as El;
         el.children.push(node);
       }
@@ -230,6 +236,12 @@ function installDom(): { root: El; byId: Map<string, El>; timers: number[] } {
   Object.assign(globalThis, {
     document: documentMock,
     window: windowMock,
+    Option: function OptionMock(label: string, value: string) {
+      const option = makeEl("option");
+      option.textContent = label;
+      option.value = value;
+      return option;
+    },
     CSS: { escape: (value: string) => value },
     requestAnimationFrame() {
       return 1;

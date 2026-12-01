@@ -172,6 +172,14 @@ Viewport tabs are Voice models, AgentVoice, Audio, Video and Cube. AgentVoice sh
 
 Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. "Clear viewport" shows the empty state inside the same border. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture"; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
 
+When the original AgentVoice WAV is missing, the catalog still records its SHA-256. Use that hash to identify an exact copy. To hear the frequency and timing information retained by the library images, run this command from an installed Gen-Audio Python environment:
+
+```powershell
+python scripts/spectrogram_preview.py apps/desktop/public/library "$env:TEMP/agentvoice-previews"
+```
+
+The command checks each PNG against its catalog hash and writes separate `.spectrogram-preview.wav` files plus a manifest. Each preview interpolates the image's frequency bands, supplies synthetic phase, and scales the peak to −3 dBFS. The image stores ten columns per second and has discarded absolute level and phase. Use the previews to hear broad spectral changes. For the original words, speaker audio, and timing within each column, recover the original WAV or a sample-bearing archive.
+
 The card contract is `schemas/card-viewport.schema.json`. The example board is `schemas/examples/viewport.example.json`.
 
 ## MCP, ACP, and harness

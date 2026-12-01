@@ -1048,6 +1048,9 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .av-timeline { position: relative; height: 6px; border-radius: 3px; background: #0b1118; flex: 0 0 auto; overflow: hidden; margin: 0.15rem 0; }
 .av-timeline i { position: absolute; top: 0; bottom: 0; background: #b5f36b; border-radius: 1px; }
 .agentvoice-tile .transport { margin-top: 0.05rem; }
+.av-profile-script { font-size: 0.79rem; margin: 0.3rem 0; }
+.av-archive { overflow: auto; min-height: 1.3rem; font-size: 0.74rem; }
+.av-archive summary { cursor: pointer; }
 .agentvoice-tile .spec-strip { margin-top: 0.15rem; }
 .av-flip { margin-top: auto; align-self: flex-start; padding: 0.12rem 0.5rem; font-size: 0.68rem; }
 .av-cube { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.1rem; }

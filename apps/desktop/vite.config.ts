@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { agentVoiceAudio } from "./agentvoice-media";
+import { voiceProfiles } from "./voice-profiles";
 
 /**
  * Dev-only and stand-in cards. The generator split (is_dev_fixture) is what
@@ -106,7 +107,7 @@ if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 
 export default defineConfig({
   define: { __AGENTVOICE_AUDIO__: JSON.stringify(agentVoiceAudio(resolve("public/library"))) },
   clearScreen: false,
-  plugins: [failReleaseStubs()],
+  plugins: [failReleaseStubs(), voiceProfiles(process.env.GEN_AUDIO_VOICE_PROFILES)],
   server: {
     port: configuredPort,
     strictPort: true,

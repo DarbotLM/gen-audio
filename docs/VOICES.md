@@ -239,3 +239,9 @@ without `--require-assets`, because the runner has no voice library.
 5. Add an example under `voices/<id>/`, point `voices/catalog.example.json` at it, and validate it through the PowerShell-native voice preflight. That path validates the schema and model/voice confinement before `.NET` execution.
 
 Set `speaker_limit` when the model cannot take as many speakers as the cast map (8). VibeVoice is 4, livevoice and PersonaPlex are 1.
+
+## Generated persona auditions
+
+The Audio and AgentVoice cards play each generated profile with its own WAV and clock. Expand **Source recording** to inspect the original excerpts or their spectrogram preview. The source cube and appearances use the source recording timeline.
+
+The Windows release build looks under `persona-voice-casting/profiles` in the configured Wingen Audio output directory. To package another cast, pass `-VoiceProfileSource <directory>` to `scripts/build-tauri-windows.ps1`. For a Vite development session, set `GEN_AUDIO_VOICE_PROFILES` to the same directory. Each record in `casting.json` supplies an alias, direction, audition text, engine, stock voice, duration in `measurements.duration_s`, and SHA-256 for the corresponding `<alias>.wav`. The build verifies each WAV before packaging it.

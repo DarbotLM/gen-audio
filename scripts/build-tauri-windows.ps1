@@ -37,10 +37,12 @@ param(
     # node, a share, SMAX D:\gen-audio\artifacts\library). Only files with the
     # locked sha256 are staged; the gate below still refuses anything missing.
     [string]$WavSource,
-    [string]$PreviewPython
+    [string]$PreviewPython,
+    [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
 )
 
 $ErrorActionPreference = 'Stop'
+$previousVoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
@@ -282,6 +284,13 @@ try {
     Write-Step "staged Windows execution host $stagedWingen (sha256 $stagedWingenHash)"
 
     Write-Step 'stage AgentVoice spectrogram previews for the desktop audio library'
+    if (-not $VoiceProfileSource) {
+        $outputDirectory = & $stagedWingen output-dir
+        if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the Wingen Audio output directory' }
+        $defaultProfiles = Join-Path $outputDirectory 'persona-voice-casting\profiles'
+        if (Test-Path -LiteralPath (Join-Path $defaultProfiles 'casting.json')) { $VoiceProfileSource = $defaultProfiles }
+    }
+    if ($VoiceProfileSource) { $env:GEN_AUDIO_VOICE_PROFILES = (Resolve-Path -LiteralPath $VoiceProfileSource).Path }
     $library = Join-Path $desktop 'public\library'
     $previewScript = Join-Path $root 'scripts\spectrogram_preview.py'
     $previewOutput = Join-Path $library 'agentvoice\previews'
@@ -483,6 +492,7 @@ try {
     Write-Output "BUILD_FAIL log=$buildLog $($_.Exception.Message)"
     throw
 } finally {
+    $env:GEN_AUDIO_VOICE_PROFILES = $previousVoiceProfileSource
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }

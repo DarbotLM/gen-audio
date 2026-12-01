@@ -53,6 +53,7 @@ impl Bus {
 }
 
 pub const CAP: usize = 128;
+const MAX_GENERATION_SECONDS: f64 = 7200.0;
 
 fn process_bus() -> Arc<Bus> {
     static BUS: OnceLock<Arc<Bus>> = OnceLock::new();
@@ -802,7 +803,7 @@ fn face_renders_section(face_id: &str, section: &str) -> bool {
 static TEST_STDERR_CAPTURE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn write_stderr_line(line: &str) {
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     let text = format!("{line}\n");
     #[cfg(test)]
     {
@@ -821,7 +822,21 @@ fn write_stderr_line(line: &str) {
         }
         let _ = unsafe { write(2, text.as_ptr() as *const std::ffi::c_void, text.len()) };
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        unsafe extern "C" {
+            #[link_name = "_write"]
+            fn write(fd: i32, buf: *const std::ffi::c_void, count: u32) -> i32;
+        }
+        let _ = unsafe {
+            write(
+                2,
+                text.as_ptr().cast(),
+                u32::try_from(text.len()).unwrap_or(u32::MAX),
+            )
+        };
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         eprintln!("{line}");
     }
@@ -1039,10 +1054,13 @@ pub fn ui_set_sidepane(args: &Value) -> Result<Value, (i32, String)> {
     let model = catalog::voice_model(voice).expect("voice checked");
     if let Some(minutes) = args.get("durationMin") {
         let minutes = minutes
-            .as_u64()
-            .ok_or((-32602, "durationMin must be an integer".to_string()))?;
-        if !(1..=30).contains(&minutes) {
-            return Err((-32602, "durationMin must be from 1 to 30".into()));
+            .as_f64()
+            .ok_or((-32602, "durationMin must be a number".to_string()))?;
+        if !(5.0 / 60.0..=120.0).contains(&minutes) {
+            return Err((
+                -32602,
+                "durationMin must be from 0.0833333333 to 120".into(),
+            ));
         }
     }
     let mut payload = queued(
@@ -1099,10 +1117,16 @@ pub fn ui_generate(args: &Value) -> Result<Value, (i32, String)> {
         .and_then(Value::as_f64)
         .or_else(|| {
             args.get("durationMin")
-                .and_then(Value::as_u64)
-                .map(|minutes| minutes as f64 * 60.0)
+                .and_then(Value::as_f64)
+                .map(|minutes| minutes * 60.0)
         })
         .unwrap_or(180.0);
+    if !(0.5..=MAX_GENERATION_SECONDS).contains(&duration_s) {
+        return Err((
+            -32602,
+            format!("duration_s must be from 0.5 to {MAX_GENERATION_SECONDS} seconds"),
+        ));
+    }
     let personas: Vec<String> = args
         .get("agents")
         .and_then(Value::as_array)
@@ -1259,7 +1283,7 @@ fn request_cancel(job: &str) -> Result<Value, (i32, String)> {
 }
 
 fn generate_timeout(duration_s: f64) -> Duration {
-    let secs = (duration_s * 3.0 + 90.0).clamp(30.0, 1800.0);
+    let secs = (duration_s * 3.0 + 90.0).clamp(30.0, 21_690.0);
     Duration::from_secs_f64(secs)
 }
 

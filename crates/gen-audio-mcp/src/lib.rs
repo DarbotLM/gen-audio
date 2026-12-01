@@ -424,11 +424,11 @@ fn tool(name: &str, description: &str) -> Value {
             json!([]),
         ),
         "ui_set_sidepane" => (
-            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "integer"}, "promptNote": {"type": "string"}}),
+            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "number", "minimum": 0.0833333333, "maximum": 120}, "promptNote": {"type": "string"}}),
             json!(["agents", "voice"]),
         ),
         "ui_generate" => (
-            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "integer"}, "duration_s": {"type": "number"}, "prompt": {"type": "string"}, "promptNote": {"type": "string"}, "prompt_ref": {"type": "string"}, "focus": {"type": "boolean"}, "cancel": {"type": "boolean"}, "job": {"type": "string"}, "provider": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*ExecutionProvider$"}, "vocab": {"type": "string"}, "trim": {"type": "boolean"}, "continuous": {"type": "boolean"}, "misakiG2p": {"type": "boolean"}, "sentencePause": {"type": "number", "minimum": 0, "maximum": 5}, "clausePause": {"type": "number", "minimum": 0, "maximum": 5}}),
+            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "number", "minimum": 0.0833333333, "maximum": 120}, "duration_s": {"type": "number", "minimum": 0.5, "maximum": 7200}, "prompt": {"type": "string"}, "promptNote": {"type": "string"}, "prompt_ref": {"type": "string"}, "focus": {"type": "boolean"}, "cancel": {"type": "boolean"}, "job": {"type": "string"}, "provider": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*ExecutionProvider$"}, "vocab": {"type": "string"}, "trim": {"type": "boolean"}, "continuous": {"type": "boolean"}, "misakiG2p": {"type": "boolean"}, "sentencePause": {"type": "number", "minimum": 0, "maximum": 5}, "clausePause": {"type": "number", "minimum": 0, "maximum": 5}}),
             json!(["agents", "voice"]),
         ),
         "ui_compare" => (

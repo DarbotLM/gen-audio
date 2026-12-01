@@ -62,6 +62,7 @@ gen-audio-agent-yankers = "gen_audio.cli.agent_yankers:main"
 gen-audio-7b = "gen_audio.cli.model7b:main"
 gen-audio-7b-worker = "gen_audio.model_workers.service:main"
 gen-audio-cluster = "gen_audio.cli.cluster:main"
+gen-audio-media-presets = "gen_audio.media_presets:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

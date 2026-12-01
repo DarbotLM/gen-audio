@@ -62,8 +62,8 @@ def main(argv: list[str] | None = None) -> int:
     personas = [part.strip() for part in (args.personas or "").split(",") if part.strip()]
     try:
         prompt = prompt_path.read_text(encoding="utf-8")
-        if not 0.5 <= args.duration_s <= 1800:
-            raise ValueError("duration must be from 0.5 to 1800 seconds")
+        if not 0.5 <= args.duration_s <= 7200:
+            raise ValueError("duration must be from 0.5 to 7200 seconds")
         if args.cast_map:
             cast_path = args.cast_map.resolve()
             cast_path.relative_to(out_dir)

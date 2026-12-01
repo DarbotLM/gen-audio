@@ -293,8 +293,8 @@ pub fn plan_generate(
     {
         return Err("engine id must be a short lowercase slug".into());
     }
-    if !(0.5..=1800.0).contains(&duration_s) {
-        return Err("duration must be from 0.5 to 1800 seconds".into());
+    if !(0.5..=7200.0).contains(&duration_s) {
+        return Err("duration must be from 0.5 to 7200 seconds".into());
     }
     let prompt = work.join("scripts").join("prompt.txt");
     let prompt = prompt

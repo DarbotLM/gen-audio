@@ -1667,39 +1667,39 @@
     },
     {
       "body": {
-        "bin_seconds": 0.352,
-        "cube_covers_s": 139.04,
+        "bin_seconds": 0.416,
+        "cube_covers_s": 156.832,
         "cube_shape_f_t": [
           102,
-          395
+          377
         ],
-        "duration_s": 139.375,
-        "inv_hdr": 0.07021075781225594,
-        "json_url": "/library/library_genaid_full_misaki_kokoro_cube3d.json",
-        "layer_score": 0.23948296904563904,
-        "png_url": "/library/genaid_full_misaki_kokoro_cube3d.png",
+        "duration_s": 157.134,
+        "inv_hdr": 0.0696362514287276,
+        "json_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
+        "layer_score": 0.2576589317491926,
+        "png_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
         "speakers": "unresolved"
       },
       "display": {
-        "glyph": "⠊⠁",
-        "summary": "Inverse-HDR cube rev 3 over the full 139.375 s WAV (stft 1024/256 @ 24 kHz, downsample 5x33; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.352 s).",
-        "title": "Inverse-HDR cube — misaki→kokoro"
+        "glyph": "⠆⢞",
+        "summary": "Inverse-HDR cube rev 4 over the full 157.134 s WAV (stft 1024/768 @ 24 kHz, downsample 5x13; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.416 s).",
+        "title": "Inverse-HDR cube — Cube explainer (kokoro-onnx)"
       },
       "fields": {
-        "bin_frames": 8448,
-        "covers_ms": 139040,
-        "cube_revision": 3,
-        "duration_ms": 139375,
+        "bin_frames": 9984,
+        "covers_ms": 156832,
+        "cube_revision": 4,
+        "duration_ms": 157134,
         "freq_bins": 102,
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "hop_frames": 256,
-        "inv_hdr_ppm": 70211,
-        "layer_method": "library_r3",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "hop_frames": 768,
+        "inv_hdr_ppm": 69636,
+        "layer_method": "library_r4",
         "n_fft": 1024,
-        "n_points": 3600,
+        "n_points": 5846,
         "sample_rate_hz": 24000,
-        "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
-        "time_bins": 395
+        "source_sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9",
+        "time_bins": 377
       },
       "honesty": {
         "claims": [
@@ -1709,32 +1709,32 @@
         "synthesized_speech": false
       },
       "kind": "cube_ihdr",
-      "legacy_id": "lib-misaki-kokoro.cube",
+      "legacy_id": "lib-cube-explainer.cube",
       "media": [
         {
-          "bytes": 295385,
+          "bytes": 501616,
           "mime": "application/json",
-          "path": "library_genaid_full_misaki_kokoro_cube3d.json",
+          "path": "library_cube_explainer_kokoro_onnx_cube3d.json",
           "role": "cube_json",
-          "sha256": "995ff66a4e251c912dc69c1068fbbbea613131c8bdfcaf46381f4a7f8b62ebec"
+          "sha256": "6993c9224c297796112ec44b61e1b68f83c7cb202b63babd1ce8960d8ac4e4b3"
         },
         {
-          "bytes": 1206082,
+          "bytes": 166155,
           "mime": "image/png",
-          "path": "genaid_full_misaki_kokoro_cube3d.png",
+          "path": "library_cube_explainer_kokoro_onnx_cube3d.png",
           "role": "cube_png",
-          "sha256": "d21e741825dff7f955b49617246d6331ba0c4161af1e8b1b52fd94c459805533"
+          "sha256": "8fa94e1fbd8c6d16c821c9f8bb85ce927400cff9ca68c9dccb0fcc65f0f7c395"
         }
       ],
       "provenance": {
-        "generator": "src/gen_audio/cube_layers.py",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "layer_method": "library_r3",
+        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "layer_method": "library_r4",
         "params": {
           "bins_inferred_from_shape": false,
-          "hop": 256,
+          "hop": 768,
           "max_f": 128,
+          "max_stft_frames": 6000,
           "max_t": 400,
           "n_fft": 1024,
           "per_layer": 900,
@@ -1744,10 +1744,180 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [
-        "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
+        "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy"
       ],
       "status": "ok",
-      "uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4",
+      "uid": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "bin_seconds": 0.96,
+        "cube_covers_s": 374.4,
+        "cube_shape_f_t": [
+          102,
+          390
+        ],
+        "duration_s": 374.76591666666667,
+        "inv_hdr": 0.09736873190278225,
+        "json_url": "/library/library_kokoro_onnx_cube3d.json",
+        "layer_score": 0.21559904747062802,
+        "png_url": "/library/library_kokoro_onnx_cube3d.png",
+        "speakers": "unresolved"
+      },
+      "display": {
+        "glyph": "⠆⣛",
+        "summary": "Inverse-HDR cube rev 4 over the full 374.766 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s).",
+        "title": "Inverse-HDR cube — kokoro-onnx"
+      },
+      "fields": {
+        "bin_frames": 23040,
+        "covers_ms": 374400,
+        "cube_revision": 4,
+        "duration_ms": 374766,
+        "freq_bins": 102,
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "hop_frames": 1536,
+        "inv_hdr_ppm": 97369,
+        "layer_method": "library_r4",
+        "n_fft": 1024,
+        "n_points": 6180,
+        "sample_rate_hz": 24000,
+        "source_sha256": "0c8390299ad40f7d9eea753614f0293630f2c48769e4672ac2472101eb03b25a",
+        "time_bins": 390
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "cube_ihdr",
+      "legacy_id": "lib-kokoro-onnx.cube",
+      "media": [
+        {
+          "bytes": 624127,
+          "mime": "application/json",
+          "path": "library_kokoro_onnx_cube3d.json",
+          "role": "cube_json",
+          "sha256": "2ba86fcced47a1345d9cd430185a1c4144ac76a9e26ccd81a667a96ef61bb4f4"
+        },
+        {
+          "bytes": 153251,
+          "mime": "image/png",
+          "path": "library_kokoro_onnx_cube3d.png",
+          "role": "cube_png",
+          "sha256": "c6b0ff4d710dc60ec5117082e149601a096fdcb7c6c028f73d4051c22d8d4f27"
+        }
+      ],
+      "provenance": {
+        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "layer_method": "library_r4",
+        "params": {
+          "bins_inferred_from_shape": false,
+          "hop": 1536,
+          "max_f": 128,
+          "max_stft_frames": 6000,
+          "max_t": 400,
+          "n_fft": 1024,
+          "per_layer": 900,
+          "thresh": 0.12
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:tlpralovoabmu44zazgsxm62uy"
+      ],
+      "status": "ok",
+      "uid": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "bin_seconds": 0.64,
+        "cube_covers_s": 247.04,
+        "cube_shape_f_t": [
+          102,
+          386
+        ],
+        "duration_s": 247.06666666666666,
+        "inv_hdr": 0.0667773777452339,
+        "json_url": "/library/library_bitdot_braille_vibevoice_cube3d.json",
+        "layer_score": 0.18688862845043996,
+        "png_url": "/library/bitdot_braille_vibevoice_cube3d.png",
+        "speakers": "unresolved"
+      },
+      "display": {
+        "glyph": "⠑⢨",
+        "summary": "Inverse-HDR cube rev 4 over the full 247.067 s WAV (stft 1024/1024 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.64 s).",
+        "title": "Inverse-HDR cube — Bitdot braille (VibeVoice-1.5B)"
+      },
+      "fields": {
+        "bin_frames": 15360,
+        "covers_ms": 247040,
+        "cube_revision": 4,
+        "duration_ms": 247067,
+        "freq_bins": 102,
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "hop_frames": 1024,
+        "inv_hdr_ppm": 66777,
+        "layer_method": "library_r4",
+        "n_fft": 1024,
+        "n_points": 5928,
+        "sample_rate_hz": 24000,
+        "source_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
+        "time_bins": 386
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "cube_ihdr",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube",
+      "media": [
+        {
+          "bytes": 551667,
+          "mime": "application/json",
+          "path": "library_bitdot_braille_vibevoice_cube3d.json",
+          "role": "cube_json",
+          "sha256": "86f0c18d869f4307266c7106c7ad9292acf5b25da98cba71665ab3dd03349a78"
+        },
+        {
+          "bytes": 130864,
+          "mime": "image/png",
+          "path": "bitdot_braille_vibevoice_cube3d.png",
+          "role": "cube_png",
+          "sha256": "05add446a434e8548d06b58df9dcac13cdc26aac2a92bc8c38543f377d16f458"
+        }
+      ],
+      "provenance": {
+        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "layer_method": "library_r4",
+        "params": {
+          "bins_inferred_from_shape": false,
+          "hop": 1024,
+          "max_f": 128,
+          "max_stft_frames": 6000,
+          "max_t": 400,
+          "n_fft": 1024,
+          "per_layer": 900,
+          "thresh": 0.12
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a"
+      ],
+      "status": "ok",
+      "uid": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam",
       "uid_scheme": "ga1"
     },
     {
@@ -1816,7 +1986,7 @@
         "layer_method": "pipeline_r2",
         "params": {
           "bins_inferred_from_shape": false,
-          "compare_to": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4",
+          "compare_to": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
           "grid_sf_st": [
             5,
             33
@@ -1840,124 +2010,39 @@
     },
     {
       "body": {
-        "bin_seconds": 0.6186666666666667,
-        "cube_covers_s": 246.848,
+        "bin_seconds": 0.96,
+        "cube_covers_s": 375.36,
         "cube_shape_f_t": [
           102,
-          399
-        ],
-        "duration_s": 247.06666666666666,
-        "inv_hdr": 0.0667773777452339,
-        "json_url": "/library/library_bitdot_braille_vibevoice_cube3d.json",
-        "layer_score": 0.18686723709106445,
-        "png_url": "/library/bitdot_braille_vibevoice_cube3d.png",
-        "speakers": "unresolved"
-      },
-      "display": {
-        "glyph": "⠜⠨",
-        "summary": "Inverse-HDR cube rev 3 over the full 247.067 s WAV (stft 1024/256 @ 24 kHz, downsample 5x58; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.618667 s).",
-        "title": "Inverse-HDR cube — Bitdot braille (VibeVoice-1.5B)"
-      },
-      "fields": {
-        "bin_frames": 14848,
-        "covers_ms": 246848,
-        "cube_revision": 3,
-        "duration_ms": 247067,
-        "freq_bins": 102,
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "hop_frames": 256,
-        "inv_hdr_ppm": 66777,
-        "layer_method": "library_r3",
-        "n_fft": 1024,
-        "n_points": 3600,
-        "sample_rate_hz": 24000,
-        "source_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
-        "time_bins": 399
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "cube_ihdr",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube",
-      "media": [
-        {
-          "bytes": 294618,
-          "mime": "application/json",
-          "path": "library_bitdot_braille_vibevoice_cube3d.json",
-          "role": "cube_json",
-          "sha256": "db383ad7a31dd2c34f7c72f546508c5d5fd3f899e1267806f1aced8ef676924e"
-        },
-        {
-          "bytes": 1124509,
-          "mime": "image/png",
-          "path": "bitdot_braille_vibevoice_cube3d.png",
-          "role": "cube_png",
-          "sha256": "1ea85c43b0d04aa43bab466be3c5adb7e5fc8579da78cd7fd52f1dc2e01ec57c"
-        }
-      ],
-      "provenance": {
-        "generator": "src/gen_audio/cube_layers.py",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "layer_method": "library_r3",
-        "params": {
-          "bins_inferred_from_shape": false,
-          "hop": 256,
-          "max_f": 128,
-          "max_t": 400,
-          "n_fft": 1024,
-          "per_layer": 900,
-          "thresh": 0.12
-        }
-      },
-      "relations": {},
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a"
-      ],
-      "status": "ok",
-      "uid": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "bin_seconds": 0.9493333333333334,
-        "cube_covers_s": 374.987,
-        "cube_shape_f_t": [
-          102,
-          395
+          391
         ],
         "duration_s": 375.625,
         "inv_hdr": 0.06455033665251082,
         "json_url": "/library/library_kokoro_cube3d.json",
-        "layer_score": 0.2396223396062851,
+        "layer_score": 0.2395896697108415,
         "png_url": "/library/library_kokoro_cube3d.png",
         "speakers": "unresolved"
       },
       "display": {
-        "glyph": "⠢⠓",
-        "summary": "Inverse-HDR cube rev 3 over the full 375.625 s WAV (stft 1024/256 @ 24 kHz, downsample 5x89; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.949333 s).",
+        "glyph": "⡤⠐",
+        "summary": "Inverse-HDR cube rev 4 over the full 375.625 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s).",
         "title": "Inverse-HDR cube — dayour/kokoro"
       },
       "fields": {
-        "bin_frames": 22784,
-        "covers_ms": 374987,
-        "cube_revision": 3,
+        "bin_frames": 23040,
+        "covers_ms": 375360,
+        "cube_revision": 4,
         "duration_ms": 375625,
         "freq_bins": 102,
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "hop_frames": 256,
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "hop_frames": 1536,
         "inv_hdr_ppm": 64550,
-        "layer_method": "library_r3",
+        "layer_method": "library_r4",
         "n_fft": 1024,
-        "n_points": 3600,
+        "n_points": 6023,
         "sample_rate_hz": 24000,
         "source_sha256": "8c12bc70c2a2e4ec19c431210b25ad3e9e18cab61a6f0af5774b5027d6d1c462",
-        "time_bins": 395
+        "time_bins": 391
       },
       "honesty": {
         "claims": [
@@ -1970,29 +2055,29 @@
       "legacy_id": "lib-kokoro.cube",
       "media": [
         {
-          "bytes": 294733,
+          "bytes": 613542,
           "mime": "application/json",
           "path": "library_kokoro_cube3d.json",
           "role": "cube_json",
-          "sha256": "8fb7a7041c23b67f7a6cfa51e94886e59d44956b134e160fc104096774a6dcd1"
+          "sha256": "3c4104c7e937963c7ac5cdcb9f25b2b3d2b2f623f5e8b1fd83ab9f54536cdef5"
         },
         {
-          "bytes": 1183578,
+          "bytes": 160792,
           "mime": "image/png",
           "path": "library_kokoro_cube3d.png",
           "role": "cube_png",
-          "sha256": "817f85e3075199a34c2c0b8f6f17bea95d8131d41607ef935641fc9a06d5f495"
+          "sha256": "0fe15512ec25f31daa09d77746f9978e08f6222fa9e3f128cc77a56d5f0f92c0"
         }
       ],
       "provenance": {
-        "generator": "src/gen_audio/cube_layers.py",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "layer_method": "library_r3",
+        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "layer_method": "library_r4",
         "params": {
           "bins_inferred_from_shape": false,
-          "hop": 256,
+          "hop": 1536,
           "max_f": 128,
+          "max_stft_frames": 6000,
           "max_t": 400,
           "n_fft": 1024,
           "per_layer": 900,
@@ -2005,92 +2090,7 @@
         "ga:audio_clip:suixeici2fik7yjih5qlave3kq"
       ],
       "status": "ok",
-      "uid": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "bin_seconds": 0.9386666666666666,
-        "cube_covers_s": 374.528,
-        "cube_shape_f_t": [
-          102,
-          399
-        ],
-        "duration_s": 374.76591666666667,
-        "inv_hdr": 0.09736873190278225,
-        "json_url": "/library/library_kokoro_onnx_cube3d.json",
-        "layer_score": 0.21517692506313324,
-        "png_url": "/library/library_kokoro_onnx_cube3d.png",
-        "speakers": "unresolved"
-      },
-      "display": {
-        "glyph": "⡂⡸",
-        "summary": "Inverse-HDR cube rev 3 over the full 374.766 s WAV (stft 1024/256 @ 24 kHz, downsample 5x88; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.938667 s).",
-        "title": "Inverse-HDR cube — kokoro-onnx"
-      },
-      "fields": {
-        "bin_frames": 22528,
-        "covers_ms": 374528,
-        "cube_revision": 3,
-        "duration_ms": 374766,
-        "freq_bins": 102,
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "hop_frames": 256,
-        "inv_hdr_ppm": 97369,
-        "layer_method": "library_r3",
-        "n_fft": 1024,
-        "n_points": 3600,
-        "sample_rate_hz": 24000,
-        "source_sha256": "0c8390299ad40f7d9eea753614f0293630f2c48769e4672ac2472101eb03b25a",
-        "time_bins": 399
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "cube_ihdr",
-      "legacy_id": "lib-kokoro-onnx.cube",
-      "media": [
-        {
-          "bytes": 292987,
-          "mime": "application/json",
-          "path": "library_kokoro_onnx_cube3d.json",
-          "role": "cube_json",
-          "sha256": "0ddf8f6cb7a3616202eb126a94106a23d03f170d558d8fe1ec4bc9d118216789"
-        },
-        {
-          "bytes": 1143876,
-          "mime": "image/png",
-          "path": "library_kokoro_onnx_cube3d.png",
-          "role": "cube_png",
-          "sha256": "d423f12eadb42646b49e89e6b7430ca5ec667ae2b68dd50a2a6d592b34e0e926"
-        }
-      ],
-      "provenance": {
-        "generator": "src/gen_audio/cube_layers.py",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "layer_method": "library_r3",
-        "params": {
-          "bins_inferred_from_shape": false,
-          "hop": 256,
-          "max_f": 128,
-          "max_t": 400,
-          "n_fft": 1024,
-          "per_layer": 900,
-          "thresh": 0.12
-        }
-      },
-      "relations": {},
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:audio_clip:tlpralovoabmu44zazgsxm62uy"
-      ],
-      "status": "ok",
-      "uid": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu",
+      "uid": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva",
       "uid_scheme": "ga1"
     },
     {
@@ -2159,7 +2159,7 @@
         "layer_method": "pipeline_r2",
         "params": {
           "bins_inferred_from_shape": false,
-          "compare_to": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe",
+          "compare_to": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam",
           "grid_sf_st": [
             5,
             33
@@ -2183,39 +2183,39 @@
     },
     {
       "body": {
-        "bin_seconds": 0.39466666666666667,
-        "cube_covers_s": 157.077,
+        "bin_seconds": 0.352,
+        "cube_covers_s": 139.375,
         "cube_shape_f_t": [
           102,
-          398
+          396
         ],
-        "duration_s": 157.134,
-        "inv_hdr": 0.06963625142871165,
-        "json_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
-        "layer_score": 0.2574136555194855,
-        "png_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
+        "duration_s": 139.375,
+        "inv_hdr": 0.07021075781225594,
+        "json_url": "/library/library_genaid_full_misaki_kokoro_cube3d.json",
+        "layer_score": 0.23939924178354427,
+        "png_url": "/library/genaid_full_misaki_kokoro_cube3d.png",
         "speakers": "unresolved"
       },
       "display": {
-        "glyph": "⣋⡘",
-        "summary": "Inverse-HDR cube rev 3 over the full 157.134 s WAV (stft 1024/256 @ 24 kHz, downsample 5x37; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.394667 s).",
-        "title": "Inverse-HDR cube — Cube explainer (kokoro-onnx)"
+        "glyph": "⣄⡸",
+        "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+        "title": "Inverse-HDR cube — misaki→kokoro"
       },
       "fields": {
-        "bin_frames": 9472,
-        "covers_ms": 157077,
-        "cube_revision": 3,
-        "duration_ms": 157134,
+        "bin_frames": 8448,
+        "covers_ms": 139375,
+        "cube_revision": 4,
+        "duration_ms": 139375,
         "freq_bins": 102,
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "hop_frames": 256,
-        "inv_hdr_ppm": 69636,
-        "layer_method": "library_r3",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "hop_frames": 768,
+        "inv_hdr_ppm": 70211,
+        "layer_method": "library_r4",
         "n_fft": 1024,
-        "n_points": 3600,
+        "n_points": 5836,
         "sample_rate_hz": 24000,
-        "source_sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9",
-        "time_bins": 398
+        "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
+        "time_bins": 396
       },
       "honesty": {
         "claims": [
@@ -2225,32 +2225,32 @@
         "synthesized_speech": false
       },
       "kind": "cube_ihdr",
-      "legacy_id": "lib-cube-explainer.cube",
+      "legacy_id": "lib-misaki-kokoro.cube",
       "media": [
         {
-          "bytes": 295214,
+          "bytes": 493557,
           "mime": "application/json",
-          "path": "library_cube_explainer_kokoro_onnx_cube3d.json",
+          "path": "library_genaid_full_misaki_kokoro_cube3d.json",
           "role": "cube_json",
-          "sha256": "2536728879d069d96fc14e7c3eac515631dfedcc5cba7ce2f789d3a2d35798d6"
+          "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
         },
         {
-          "bytes": 1232624,
+          "bytes": 160994,
           "mime": "image/png",
-          "path": "library_cube_explainer_kokoro_onnx_cube3d.png",
+          "path": "genaid_full_misaki_kokoro_cube3d.png",
           "role": "cube_png",
-          "sha256": "b410800589bc706ef7c03af9ed14fac5d1f61403b53ba8e28261fcaa29e01d74"
+          "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
         }
       ],
       "provenance": {
-        "generator": "src/gen_audio/cube_layers.py",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
-        "generator_sha256": "410fa703e71f9e52bc0b8774f5f850f5ee1daa562c22c22641b89e247d62db35",
-        "layer_method": "library_r3",
+        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
+        "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+        "layer_method": "library_r4",
         "params": {
           "bins_inferred_from_shape": false,
-          "hop": 256,
+          "hop": 768,
           "max_f": 128,
+          "max_stft_frames": 6000,
           "max_t": 400,
           "n_fft": 1024,
           "per_layer": 900,
@@ -2260,30 +2260,30 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [
-        "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy"
+        "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
       ],
       "status": "ok",
-      "uid": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24",
+      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.560182075697888,
-        "mean": 0.47129711508750916,
-        "p50": 0.5527646541595459,
-        "p90": 1.0,
+        "active_frac": 0.5605183573653925,
+        "mean": 0.4721883641261299,
+        "p50": 0.5553381946090911,
+        "p90": 1,
         "shape": [
           102,
-          398
+          377
         ],
-        "std": 0.4413144290447235
+        "std": 0.4416730012465812
       },
       "display": {
-        "glyph": "⣔⠼",
+        "glyph": "⣔⠰",
         "title": "confidence layer"
       },
       "fields": {
-        "index": 2,
+        "index": 3,
         "name": "confidence"
       },
       "honesty": {
@@ -2300,30 +2300,677 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
       ],
       "status": "ok",
-      "uid": "ga:layer:2q6lu2vgbm3xpusv3axsmk2w3q",
+      "uid": "ga:layer:2qyfuqyj5xxkkd5l2wbqzvxmsy",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.16780395780971194,
-        "mean": 0.11188489943742752,
-        "p50": 0.051206737756729126,
-        "p90": 0.2960496246814728,
+        "active_frac": 0.001592081745121645,
+        "detected_onsets": 397,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0006155473152628477,
+        "measurement_median": 2.5201612903225805,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0,
+        "p90": 0,
         "shape": [
           102,
-          395
+          377
         ],
-        "std": 0.16166508197784424
+        "std": 0.014663361275966388,
+        "unit": "onsets/s"
       },
       "display": {
-        "glyph": "⣕⠄",
+        "glyph": "⣛⡓",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:3nj3nmn5tuifk25uzaljdicmta",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0009260590760446958,
+        "detected_onsets": 636,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.00041343391350703423,
+        "measurement_median": 1.46484375,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.010294127815559436,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⣡⡞",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4fpigzbvq6xpzl6zedzw7sm4ya",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.387310550122884,
+        "mean": 0.21142983423837242,
+        "p50": 0,
+        "p90": 0.5766873126743858,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.26897488418447696
+      },
+      "display": {
+        "glyph": "⣡⡱",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4fysvw3xmgcbncyut7qgmnw76q",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.34922005410694756,
+        "mean": 0.2775262355304127,
+        "p50": 0,
+        "p90": 1,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.4004217552114709
+      },
+      "display": {
+        "glyph": "⣢⣷",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4l32vilwa2kfrqmjuuvcltflju",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0016087527581595679,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0009595745286129568,
+        "measurement_median": 1942.6889878808379,
+        "method": "magnitude_weighted_spectral_centroid",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          377
+        ],
+        "std": 0.025812134850069824,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⣤⣔",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4tkopzrnomcxm4uue2n6q3hd6i",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0014100659657740064,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0007363006828679619,
+        "measurement_median": -33.69325980187222,
+        "method": "windowed_rms",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.019749130627288027,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⣮⢘",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:52mout2gjmyhrzgdqbi5syacjy",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0015472287814719949,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0008809717823648859,
+        "measurement_median": -26.92462886506286,
+        "method": "windowed_rms",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          377
+        ],
+        "std": 0.022643104449521986,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⣯⢖",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:56lg2h3kr23se3qx5mlppmgdra",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.27711549446728356,
+        "mean": 0.16054427260774493,
+        "p50": 0,
+        "p90": 0.5773863896810244,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.2602930793859472
+      },
+      "display": {
+        "glyph": "⣱⣴",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:6h2adborpgugryjsleb3spy7ne",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.763556679342558,
+        "mean": 0.2527002110636821,
+        "p50": 0.24508999188696295,
+        "p90": 0.38209638690162384,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.08685113968421034
+      },
+      "display": {
+        "glyph": "⣼⠦",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:7qtnkz5sltiqx3mnuirn6xnfta",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0015172456033830783,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0008189833880134556,
+        "measurement_median": -29.39362625250016,
+        "method": "windowed_rms",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.021236843671577237,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⣾⠭",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:7yw7blssx6n2hzdnovqjhouali",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.39002029017271556,
+        "mean": 0.2127338647269126,
+        "p50": 0,
+        "p90": 0.5768853777504571,
+        "shape": [
+          102,
+          391
+        ],
+        "std": 0.26915336568859594
+      },
+      "display": {
+        "glyph": "⠉⣰",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:bhydye7i4xm6yygbdhe6sotpmu",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.448689598835887,
+        "mean": 0.24458620424201621,
+        "p50": 0,
+        "p90": 0.5841569603671053,
+        "shape": [
+          102,
+          377
+        ],
+        "std": 0.2746879304707444
+      },
+      "display": {
+        "glyph": "⠌⣃",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:btbvrzchgvof7yh7b2hwwqz5rm",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.3456507179454404,
+        "mean": 0.1905084985948291,
+        "p50": 0,
+        "p90": 0.5740286239820304,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.2645073973184945
+      },
+      "display": {
+        "glyph": "⠍⢸",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:bw4iyzyigijwvirv74mvf534eu",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.001015220566429793,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.00041164055170832124,
+        "measurement_median": 153.84615384615384,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.013594814398187402,
+        "unit": "Hz",
+        "voiced_fraction": 0.5208081505784838
+      },
+      "display": {
+        "glyph": "⠙⡛",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:dfnx43e35eokudsxaqltaoxh34",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.16835231178457216,
+        "mean": 0.11206569146978049,
+        "p50": 0.051124385587925265,
+        "p90": 0.2967224453568758,
+        "shape": [
+          102,
+          391
+        ],
+        "std": 0.16186699934879262
+      },
+      "display": {
+        "glyph": "⠨⡪",
         "title": "signal layer"
       },
       "fields": {
@@ -2344,35 +2991,137 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       ],
       "status": "ok",
-      "uid": "ga:layer:2ucpcdq4x2gjjvzf3ortjx7k5i",
+      "uid": "ga:layer:fbvml5asnny37ojkbj3kqqb32q",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.38760050726716455,
-        "mean": 0.2116197943687439,
-        "p50": 0.0,
-        "p90": 0.5767661333084106,
+        "active_frac": 0.0010685325499544922,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.00041755105422209535,
+        "measurement_median": 150.9433962264151,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0,
+        "p90": 0,
         "shape": [
           102,
-          395
+          377
         ],
-        "std": 0.2690403163433075
+        "std": 0.013288798822075842,
+        "unit": "Hz",
+        "voiced_fraction": 0.5481571981266544
       },
       "display": {
-        "glyph": "⣟⡬",
-        "title": "tonality layer"
+        "glyph": "⠰⢤",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:gcsiaceejd5oq2xiov5sepkleq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.00102880658436214,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.00041347674093526564,
+        "measurement_median": 162.16216216216216,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.013436710295954233,
+        "unit": "Hz",
+        "voiced_fraction": 0.5277777777777778
+      },
+      "display": {
+        "glyph": "⠹⠡",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:heq7zrqjp2lcridc3q77flgm4e",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0013874242375824198,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0007779251767973803,
+        "measurement_median": 1370.1043026327661,
+        "method": "magnitude_weighted_spectral_centroid",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.022544411201490946,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⡅⠲",
+        "title": "timbre layer"
       },
       "fields": {
         "index": 1,
-        "name": "tonality"
+        "name": "timbre"
       },
       "honesty": {
         "claims": [
@@ -2382,41 +3131,46 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-misaki-kokoro.cube.tonality",
+      "legacy_id": "lib-kokoro-onnx.cube.timbre",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
       ],
       "status": "ok",
-      "uid": "ga:layer:35wkilafc57ynkxap3w6la7dcu",
+      "uid": "ga:layer:iuzlod4utmwlreehfsxic6kee4",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.2770619843992305,
-        "mean": 0.16051141917705536,
-        "p50": 0.0,
-        "p90": 0.5772971510887146,
+        "active_frac": 0.0010367580886723718,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.00041006159832775743,
+        "measurement_median": 155.84415584415584,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0,
+        "p90": 0,
         "shape": [
           102,
-          399
+          391
         ],
-        "std": 0.260272741317749
+        "std": 0.013275998089712686,
+        "unit": "Hz",
+        "voiced_fraction": 0.5318568994889268
       },
       "display": {
-        "glyph": "⠇⢡",
-        "title": "tonality layer"
+        "glyph": "⡊⡻",
+        "title": "pitch layer"
       },
       "fields": {
-        "index": 1,
-        "name": "tonality"
+        "index": 5,
+        "name": "pitch"
       },
       "honesty": {
         "claims": [
@@ -2426,612 +3180,40 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.tonality",
+      "legacy_id": "lib-kokoro.cube.pitch",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       ],
       "status": "ok",
-      "uid": "ga:layer:a6qv4nplpf23n64iaudpnxqzoa",
+      "uid": "ga:layer:jj535h7kkta26i7s3d42zpoywm",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.9321140398425634,
-        "mean": 0.3006399869918823,
-        "p50": 0.2951991558074951,
-        "p90": 0.3960772454738617,
+        "active_frac": 0.5035605766261195,
+        "mean": 0.45169555969894826,
+        "p50": 0.2915851148923612,
+        "p90": 1,
         "shape": [
           102,
-          399
+          391
         ],
-        "std": 0.07366328686475754
+        "std": 0.46350765726064447
       },
       "display": {
-        "glyph": "⠂⠗",
-        "title": "quality layer"
-      },
-      "fields": {
-        "index": 3,
-        "name": "quality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.quality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:ailxo44umlepulsivjka7stfpi",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.3497712920022093,
-        "mean": 0.27757853269577026,
-        "p50": 0.0,
-        "p90": 1.0,
-        "shape": [
-          102,
-          399
-        ],
-        "std": 0.40017232298851013
-      },
-      "display": {
-        "glyph": "⠂⣋",
+        "glyph": "⡗⢷",
         "title": "confidence layer"
       },
       "fields": {
-        "index": 2,
-        "name": "confidence"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.confidence",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:alfwayz77y2onhnip2ehwpwm3q",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.872433287669741,
-        "mean": 0.2844323217868805,
-        "p50": 0.2750851511955261,
-        "p90": 0.4068130850791931,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.08593077957630157
-      },
-      "display": {
-        "glyph": "⠌⢋",
-        "title": "quality layer"
-      },
-      "fields": {
         "index": 3,
-        "name": "quality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-misaki-kokoro.cube.quality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:bsfqvxezymzc764qxzuflbdjrm",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.7636542536709562,
-        "mean": 0.2527732849121094,
-        "p50": 0.24521766602993011,
-        "p90": 0.38315829634666443,
-        "shape": [
-          102,
-          399
-        ],
-        "std": 0.08729265630245209
-      },
-      "display": {
-        "glyph": "⠍⡩",
-        "title": "quality layer"
-      },
-      "fields": {
-        "index": 3,
-        "name": "quality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-kokoro-onnx.cube.quality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:bvuxgu5ayopzpononyffef5pqm",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.34420385197612885,
-        "mean": 0.1898023635149002,
-        "p50": 0.0,
-        "p90": 0.5738851428031921,
-        "shape": [
-          102,
-          399
-        ],
-        "std": 0.26434260606765747
-      },
-      "display": {
-        "glyph": "⠑⡯",
-        "title": "tonality layer"
-      },
-      "fields": {
-        "index": 1,
-        "name": "tonality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-kokoro-onnx.cube.tonality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:cfxquoyhdvybajka7qfffmp73u",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.8697407930509853,
-        "mean": 0.2843199074268341,
-        "p50": 0.2763459086418152,
-        "p90": 0.4069651663303375,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.08665962517261505
-      },
-      "display": {
-        "glyph": "⠜⢖",
-        "title": "quality layer"
-      },
-      "fields": {
-        "index": 3,
-        "name": "quality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-kokoro.cube.quality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:dslbhfs4yrnlsd66kfwoxe2rve",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.4663221309285737,
-        "mean": 0.4144707918167114,
-        "p50": 0.0,
-        "p90": 1.0,
-        "shape": [
-          102,
-          399
-        ],
-        "std": 0.45777633786201477
-      },
-      "display": {
-        "glyph": "⠶⡤",
-        "title": "confidence layer"
-      },
-      "fields": {
-        "index": 2,
-        "name": "confidence"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-kokoro-onnx.cube.confidence",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:gzsihb7djs2hbmuu6rm44osqmi",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.20228577749620377,
-        "mean": 0.12820687890052795,
-        "p50": 0.0654275119304657,
-        "p90": 0.3331701457500458,
-        "shape": [
-          102,
-          398
-        ],
-        "std": 0.17025187611579895
-      },
-      "display": {
-        "glyph": "⡌⠌",
-        "title": "signal layer"
-      },
-      "fields": {
-        "index": 0,
-        "name": "signal"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.signal",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:jqghdq5oya5rm4gvm64yumeyqm",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.4481694779078205,
-        "mean": 0.24431386590003967,
-        "p50": 0.0,
-        "p90": 0.5842949151992798,
-        "shape": [
-          102,
-          398
-        ],
-        "std": 0.2747093439102173
-      },
-      "display": {
-        "glyph": "⡐⣴",
-        "title": "tonality layer"
-      },
-      "fields": {
-        "index": 1,
-        "name": "tonality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.tonality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:kd2g3vtliaojxpheh2vwdtdnh4",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.5016531234807085,
-        "mean": 0.4542897045612335,
-        "p50": 0.2546636760234833,
-        "p90": 1.0,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.46652406454086304
-      },
-      "display": {
-        "glyph": "⡝⢛",
-        "title": "confidence layer"
-      },
-      "fields": {
-        "index": 2,
-        "name": "confidence"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-misaki-kokoro.cube.confidence",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:lwnr5znkei3xfkouivokreh4o4",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.13922881815869043,
-        "mean": 0.08884477615356445,
-        "p50": 0.017054392024874687,
-        "p90": 0.2711089551448822,
-        "shape": [
-          102,
-          399
-        ],
-        "std": 0.16468018293380737
-      },
-      "display": {
-        "glyph": "⡨⣬",
-        "title": "signal layer"
-      },
-      "fields": {
-        "index": 0,
-        "name": "signal"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.signal",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:ndwpt2wenlb3ukjhxu6h3i6kwe",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.3897640752614336,
-        "mean": 0.21266710758209229,
-        "p50": 0.0,
-        "p90": 0.5770143270492554,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.2692248225212097
-      },
-      "display": {
-        "glyph": "⡪⠭",
-        "title": "tonality layer"
-      },
-      "fields": {
-        "index": 1,
-        "name": "tonality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-kokoro.cube.tonality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:niwytwnfserqtxb3xlggquufzu",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.16614118478598305,
-        "mean": 0.1109532043337822,
-        "p50": 0.05062229558825493,
-        "p90": 0.29338619112968445,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.1606433093547821
-      },
-      "display": {
-        "glyph": "⡸⣸",
-        "title": "signal layer"
-      },
-      "fields": {
-        "index": 0,
-        "name": "signal"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-misaki-kokoro.cube.signal",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:pd4mrgsaz6f2mj6tovwb7ncide",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.504019059749647,
-        "mean": 0.4521593451499939,
-        "p50": 0.3018002212047577,
-        "p90": 1.0,
-        "shape": [
-          102,
-          395
-        ],
-        "std": 0.46349480748176575
-      },
-      "display": {
-        "glyph": "⢙⠳",
-        "title": "confidence layer"
-      },
-      "fields": {
-        "index": 2,
         "name": "confidence"
       },
       "honesty": {
@@ -3048,34 +3230,78 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry"
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
       ],
       "status": "ok",
-      "uid": "ga:layer:tez6eyfovjftv7txhzx4kipd2a",
+      "uid": "ga:layer:k63623x5isstvvfsayicpmnb4i",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.8626440221893014,
-        "mean": 0.28601670265197754,
-        "p50": 0.27685973048210144,
-        "p90": 0.41804537177085876,
+        "active_frac": 0.8680627368155388,
+        "mean": 0.28422049787450265,
+        "p50": 0.27617768284879196,
+        "p90": 0.4066873345555293,
         "shape": [
           102,
-          398
+          391
         ],
-        "std": 0.09000493586063385
+        "std": 0.08705745605235429
       },
       "display": {
-        "glyph": "⢵⣋",
+        "glyph": "⡘⣴",
         "title": "quality layer"
       },
       "fields": {
-        "index": 3,
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:ld2l5a2eti2wttizznsipql7be",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.8621049217990563,
+        "mean": 0.28585581217321604,
+        "p50": 0.276597475550277,
+        "p90": 0.41774575465560143,
+        "shape": [
+          102,
+          377
+        ],
+        "std": 0.09003995274559574
+      },
+      "display": {
+        "glyph": "⡛⣷",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
         "name": "quality"
       },
       "honesty": {
@@ -3092,30 +3318,30 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24"
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
       ],
       "status": "ok",
-      "uid": "ga:layer:wxfyt6vsquhvqhmin4twirhyb4",
+      "uid": "ga:layer:lp32yizrjn2cuh3piy43wxuqd4",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.13498166775825132,
-        "mean": 0.0979357436299324,
-        "p50": 0.04428858682513237,
-        "p90": 0.25130605697631836,
+        "active_frac": 0.13581911290064871,
+        "mean": 0.09811864732548989,
+        "p50": 0.044358467206801415,
+        "p90": 0.2519439586517494,
         "shape": [
           102,
-          399
+          390
         ],
-        "std": 0.14989115297794342
+        "std": 0.1498276920782477
       },
       "display": {
-        "glyph": "⢸⢓",
+        "glyph": "⡜⢝",
         "title": "signal layer"
       },
       "fields": {
@@ -3136,14 +3362,758 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu"
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
       ],
       "status": "ok",
-      "uid": "ga:layer:xcjxzfz2vdnotala36nfj6ex6q",
+      "uid": "ga:layer:lso2qsw6hm7dyk2j3i74kvdb3q",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.1394834291161623,
+        "mean": 0.08898061931511661,
+        "p50": 0.01702994167596071,
+        "p90": 0.2717668996375919,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.16496727594190283
+      },
+      "display": {
+        "glyph": "⡪⠋",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:niftrql24nehurbfmh6yqasopy",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0014543807738916724,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0007582682964561246,
+        "measurement_median": -30.746214812279412,
+        "method": "windowed_rms",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.020089562658670252,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⡭⠘",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:numdsf2ccpokmhzuzzijeytlyi",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.4669275077493369,
+        "mean": 0.4154517702263144,
+        "p50": 0,
+        "p90": 1,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.4581329889175948
+      },
+      "display": {
+        "glyph": "⡵⢥",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:owsrcay2ykter2rxs3futt6xga",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.001573659200284908,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0007970714455221459,
+        "measurement_median": 1522.6816909782285,
+        "method": "magnitude_weighted_spectral_centroid",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.021891611703307688,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⡾⢥",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:p2s6jjrn3nbnajev3xhu6o2o6q",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9321081344547886,
+        "mean": 0.30052048216065197,
+        "p50": 0.29516372570819543,
+        "p90": 0.39605403599772077,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.07367283078561153
+      },
+      "display": {
+        "glyph": "⡺⢍",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:pkgz5ced6xzzlkelzqxj6adyai",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0015470136416441574,
+        "detected_onsets": 377,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.000660635204636545,
+        "measurement_median": 2.5201612903225805,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.016144074994498922,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⢋⡤",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:rnskksd2c6wehysrn3fxfbjj5q",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.001340488820716028,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0005625884783809051,
+        "measurement_median": 161.0738255033557,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          390
+        ],
+        "std": 0.016373030181679238,
+        "unit": "Hz",
+        "voiced_fraction": 0.6876707650273224
+      },
+      "display": {
+        "glyph": "⢐⠲",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro-onnx.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:sazifulmwgj2sko3kui6g64fuq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0014674676469709196,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0007647375346432964,
+        "measurement_median": -30.563404810929235,
+        "method": "windowed_rms",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          391
+        ],
+        "std": 0.020164758166594274,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⢕⣗",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:sxl767qofqgw7jz36rosqupqxe",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0014780983680505212,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0008592859753807602,
+        "measurement_median": 1813.2875666997638,
+        "method": "magnitude_weighted_spectral_centroid",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.024154668336478797,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⢦⣟",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:u3pt572joutr3an3xp7pwvcaua",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.5015076334853049,
+        "mean": 0.4542877833488589,
+        "p50": 0.24911774715901808,
+        "p90": 1,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.4666087054748211
+      },
+      "display": {
+        "glyph": "⢠⢻",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:uc5wufjlji63ufhqwcf7tcij5i",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.165970353902305,
+        "mean": 0.11087094831693622,
+        "p50": 0.050590260481654055,
+        "p90": 0.29370001033201554,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.16050573087597172
+      },
+      "display": {
+        "glyph": "⢢⡼",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.2025964705877683,
+        "mean": 0.128295844082341,
+        "p50": 0.06559958473946478,
+        "p90": 0.3337031471498502,
+        "shape": [
+          102,
+          377
+        ],
+        "std": 0.17023566377277657
+      },
+      "display": {
+        "glyph": "⢰⣊",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:wdfbsybmvnkago3g22led3kzs4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.0014917095881858725,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.0008717556547410928,
+        "measurement_median": 1793.106437070152,
+        "method": "magnitude_weighted_spectral_centroid",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          391
+        ],
+        "std": 0.024391249011497324,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⢿⡎",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:x5hpmumawv4aiwokpbfpwu6i24",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.001088894866353846,
+        "detected_onsets": 689,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0004470627953044678,
+        "measurement_median": 1.953125,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          391
+        ],
+        "std": 0.010986767719787984,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⢼⠅",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-kokoro.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:xqctp725swvy3e4qn54rw22aga",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.001637615403077236,
+        "detected_onsets": 662,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.0006528209242167677,
+        "measurement_median": 2.547554347826087,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0,
+        "p90": 0,
+        "shape": [
+          102,
+          386
+        ],
+        "std": 0.015592752141983465,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⣄⡁",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:yrarfezw7jco7qfsusm5mhpx4u",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.8760258978228144,
+        "mean": 0.28439697321625856,
+        "p50": 0.2749488830355692,
+        "p90": 0.40732790302368815,
+        "shape": [
+          102,
+          396
+        ],
+        "std": 0.08594260402358694
+      },
+      "display": {
+        "glyph": "⣊⠱",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-misaki-kokoro.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:ziywinf743cdvgq5nwjtj2pkke",
       "uid_scheme": "ga1"
     },
     {
@@ -4037,33 +5007,53 @@
     "card:profile-khortana": "ga:card:f34lg4dv277pdlfsede7sr7ulm",
     "card:profile-optimus": "ga:card:4qprunbbtl3h3teawtaq5agmc4",
     "card:profile-rocky": "ga:card:pj4ogcnj42gzli7ql2daqz53em",
-    "cube_ihdr:lib-bitdot-braille-vibevoice.cube": "ga:cube_ihdr:dqufjgk2q4nj575exlfy7ecxqe",
+    "cube_ihdr:lib-bitdot-braille-vibevoice.cube": "ga:cube_ihdr:cgue4v7ufalla4xp75433a7uam",
     "cube_ihdr:lib-bitdot-braille-vibevoice.cube.pipeline_r2": "ga:cube_ihdr:psnp5dni7r7eq6h3irwu4eictq",
-    "cube_ihdr:lib-cube-explainer.cube": "ga:cube_ihdr:znmjwrevfm6tvmujjlotq54c24",
-    "cube_ihdr:lib-kokoro-onnx.cube": "ga:cube_ihdr:ij4if3vzqezezjhbf64ugiridu",
-    "cube_ihdr:lib-kokoro.cube": "ga:cube_ihdr:eijw35etu6fq4ajayl4fz33kry",
-    "cube_ihdr:lib-misaki-kokoro.cube": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4",
+    "cube_ihdr:lib-cube-explainer.cube": "ga:cube_ihdr:a2pccx5cq4qjc7lagbwpp27bwu",
+    "cube_ihdr:lib-kokoro-onnx.cube": "ga:cube_ihdr:a3n3auyu2o5keumcggk6eipaui",
+    "cube_ihdr:lib-kokoro.cube": "ga:cube_ihdr:mqipzpyr26algckeaevsrqlbva",
+    "cube_ihdr:lib-misaki-kokoro.cube": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
     "cube_ihdr:lib-misaki-kokoro.cube.pipeline_r2": "ga:cube_ihdr:dauacqg67wyxenhkmgfeqtwwtq",
-    "layer:lib-bitdot-braille-vibevoice.cube.confidence": "ga:layer:alfwayz77y2onhnip2ehwpwm3q",
-    "layer:lib-bitdot-braille-vibevoice.cube.quality": "ga:layer:ailxo44umlepulsivjka7stfpi",
-    "layer:lib-bitdot-braille-vibevoice.cube.signal": "ga:layer:ndwpt2wenlb3ukjhxu6h3i6kwe",
-    "layer:lib-bitdot-braille-vibevoice.cube.tonality": "ga:layer:a6qv4nplpf23n64iaudpnxqzoa",
-    "layer:lib-cube-explainer.cube.confidence": "ga:layer:2q6lu2vgbm3xpusv3axsmk2w3q",
-    "layer:lib-cube-explainer.cube.quality": "ga:layer:wxfyt6vsquhvqhmin4twirhyb4",
-    "layer:lib-cube-explainer.cube.signal": "ga:layer:jqghdq5oya5rm4gvm64yumeyqm",
-    "layer:lib-cube-explainer.cube.tonality": "ga:layer:kd2g3vtliaojxpheh2vwdtdnh4",
-    "layer:lib-kokoro-onnx.cube.confidence": "ga:layer:gzsihb7djs2hbmuu6rm44osqmi",
-    "layer:lib-kokoro-onnx.cube.quality": "ga:layer:bvuxgu5ayopzpononyffef5pqm",
-    "layer:lib-kokoro-onnx.cube.signal": "ga:layer:xcjxzfz2vdnotala36nfj6ex6q",
-    "layer:lib-kokoro-onnx.cube.tonality": "ga:layer:cfxquoyhdvybajka7qfffmp73u",
-    "layer:lib-kokoro.cube.confidence": "ga:layer:tez6eyfovjftv7txhzx4kipd2a",
-    "layer:lib-kokoro.cube.quality": "ga:layer:dslbhfs4yrnlsd66kfwoxe2rve",
-    "layer:lib-kokoro.cube.signal": "ga:layer:2ucpcdq4x2gjjvzf3ortjx7k5i",
-    "layer:lib-kokoro.cube.tonality": "ga:layer:niwytwnfserqtxb3xlggquufzu",
-    "layer:lib-misaki-kokoro.cube.confidence": "ga:layer:lwnr5znkei3xfkouivokreh4o4",
-    "layer:lib-misaki-kokoro.cube.quality": "ga:layer:bsfqvxezymzc764qxzuflbdjrm",
-    "layer:lib-misaki-kokoro.cube.signal": "ga:layer:pd4mrgsaz6f2mj6tovwb7ncide",
-    "layer:lib-misaki-kokoro.cube.tonality": "ga:layer:35wkilafc57ynkxap3w6la7dcu",
+    "layer:lib-bitdot-braille-vibevoice.cube.confidence": "ga:layer:4l32vilwa2kfrqmjuuvcltflju",
+    "layer:lib-bitdot-braille-vibevoice.cube.pace": "ga:layer:yrarfezw7jco7qfsusm5mhpx4u",
+    "layer:lib-bitdot-braille-vibevoice.cube.pitch": "ga:layer:dfnx43e35eokudsxaqltaoxh34",
+    "layer:lib-bitdot-braille-vibevoice.cube.quality": "ga:layer:pkgz5ced6xzzlkelzqxj6adyai",
+    "layer:lib-bitdot-braille-vibevoice.cube.signal": "ga:layer:niftrql24nehurbfmh6yqasopy",
+    "layer:lib-bitdot-braille-vibevoice.cube.timbre": "ga:layer:p2s6jjrn3nbnajev3xhu6o2o6q",
+    "layer:lib-bitdot-braille-vibevoice.cube.tonality": "ga:layer:6h2adborpgugryjsleb3spy7ne",
+    "layer:lib-bitdot-braille-vibevoice.cube.volume": "ga:layer:52mout2gjmyhrzgdqbi5syacjy",
+    "layer:lib-cube-explainer.cube.confidence": "ga:layer:2qyfuqyj5xxkkd5l2wbqzvxmsy",
+    "layer:lib-cube-explainer.cube.pace": "ga:layer:3nj3nmn5tuifk25uzaljdicmta",
+    "layer:lib-cube-explainer.cube.pitch": "ga:layer:gcsiaceejd5oq2xiov5sepkleq",
+    "layer:lib-cube-explainer.cube.quality": "ga:layer:lp32yizrjn2cuh3piy43wxuqd4",
+    "layer:lib-cube-explainer.cube.signal": "ga:layer:wdfbsybmvnkago3g22led3kzs4",
+    "layer:lib-cube-explainer.cube.timbre": "ga:layer:4tkopzrnomcxm4uue2n6q3hd6i",
+    "layer:lib-cube-explainer.cube.tonality": "ga:layer:btbvrzchgvof7yh7b2hwwqz5rm",
+    "layer:lib-cube-explainer.cube.volume": "ga:layer:56lg2h3kr23se3qx5mlppmgdra",
+    "layer:lib-kokoro-onnx.cube.confidence": "ga:layer:owsrcay2ykter2rxs3futt6xga",
+    "layer:lib-kokoro-onnx.cube.pace": "ga:layer:4fpigzbvq6xpzl6zedzw7sm4ya",
+    "layer:lib-kokoro-onnx.cube.pitch": "ga:layer:sazifulmwgj2sko3kui6g64fuq",
+    "layer:lib-kokoro-onnx.cube.quality": "ga:layer:7qtnkz5sltiqx3mnuirn6xnfta",
+    "layer:lib-kokoro-onnx.cube.signal": "ga:layer:lso2qsw6hm7dyk2j3i74kvdb3q",
+    "layer:lib-kokoro-onnx.cube.timbre": "ga:layer:iuzlod4utmwlreehfsxic6kee4",
+    "layer:lib-kokoro-onnx.cube.tonality": "ga:layer:bw4iyzyigijwvirv74mvf534eu",
+    "layer:lib-kokoro-onnx.cube.volume": "ga:layer:7yw7blssx6n2hzdnovqjhouali",
+    "layer:lib-kokoro.cube.confidence": "ga:layer:k63623x5isstvvfsayicpmnb4i",
+    "layer:lib-kokoro.cube.pace": "ga:layer:xqctp725swvy3e4qn54rw22aga",
+    "layer:lib-kokoro.cube.pitch": "ga:layer:jj535h7kkta26i7s3d42zpoywm",
+    "layer:lib-kokoro.cube.quality": "ga:layer:ld2l5a2eti2wttizznsipql7be",
+    "layer:lib-kokoro.cube.signal": "ga:layer:fbvml5asnny37ojkbj3kqqb32q",
+    "layer:lib-kokoro.cube.timbre": "ga:layer:x5hpmumawv4aiwokpbfpwu6i24",
+    "layer:lib-kokoro.cube.tonality": "ga:layer:bhydye7i4xm6yygbdhe6sotpmu",
+    "layer:lib-kokoro.cube.volume": "ga:layer:sxl767qofqgw7jz36rosqupqxe",
+    "layer:lib-misaki-kokoro.cube.confidence": "ga:layer:uc5wufjlji63ufhqwcf7tcij5i",
+    "layer:lib-misaki-kokoro.cube.pace": "ga:layer:rnskksd2c6wehysrn3fxfbjj5q",
+    "layer:lib-misaki-kokoro.cube.pitch": "ga:layer:heq7zrqjp2lcridc3q77flgm4e",
+    "layer:lib-misaki-kokoro.cube.quality": "ga:layer:ziywinf743cdvgq5nwjtj2pkke",
+    "layer:lib-misaki-kokoro.cube.signal": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+    "layer:lib-misaki-kokoro.cube.timbre": "ga:layer:u3pt572joutr3an3xp7pwvcaua",
+    "layer:lib-misaki-kokoro.cube.tonality": "ga:layer:4fysvw3xmgcbncyut7qgmnw76q",
+    "layer:lib-misaki-kokoro.cube.volume": "ga:layer:numdsf2ccpokmhzuzzijeytlyi",
     "spectrogram_2d:lib-bitdot-braille-vibevoice.spec2d": "ga:spectrogram_2d:hf7clfpowg7zajxke6rqhorcve",
     "spectrogram_2d:lib-cube-explainer.spec2d": "ga:spectrogram_2d:udrjd5wyfbgssasvbvkgc2tpxy",
     "spectrogram_2d:lib-kokoro-onnx.spec2d": "ga:spectrogram_2d:54kcseq3lsdqetwmds45vbhhya",

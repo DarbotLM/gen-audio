@@ -96,7 +96,7 @@ test("the Compare button posts exactly the contract's ui_cube call; states parse
   assert.equal(cubeStateFrom({ cube_mode: "side-by-side", cube_compare: null }), null);
   const { right_method: _drop, ...noRight } = ENTER.cube_compare;
   assert.equal(cubeStateFrom({ cube_mode: "compare", cube_compare: noRight }), null);
-  assert.equal(cubeStateFrom({ cube_mode: "compare", cube_compare: { ...ENTER.cube_compare, right_method: "library_r3" } }), null);
+  assert.equal(cubeStateFrom({ cube_mode: "compare", cube_compare: { ...ENTER.cube_compare, right_method: ENTER.cube_compare.left_method } }), null);
   assert.equal(cubeStateFrom({ cube_mode: "compare", cube_compare: { ...ENTER.cube_compare, clip_uid: "lib-misaki-kokoro" } }), null);
 });
 
@@ -110,7 +110,7 @@ test("the button and an agent's ui_cube produce the same state, through the same
   assert.deepEqual(mcp.calls, [{ name: "ui_cube", args: contract.enter.call.arguments }]);
   assert.deepEqual(button.state(), ENTER);
   assert.equal(fx.cube.isCompareOn(), true, "the handler drew Compare");
-  assert.deepEqual(fx.cube.getCompareSides()!.map((side) => side.method), ["library_r3", "pipeline_r2"]);
+  assert.deepEqual(fx.cube.getCompareSides()!.map((side) => side.method), [ENTER.cube_compare.left_method, ENTER.cube_compare.right_method]);
 
   // Our own bus echo (same state) is not drawn twice.
   await button.applyControl(ENTER);

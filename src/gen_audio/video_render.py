@@ -37,12 +37,17 @@ YAW = -0.45
 PITCH = -0.55
 ZOOM = 1.0
 LAYER_COLORS = {
+    "timbre": (0.68, 0.48, 1.0),
+    "pitch": (0.23, 0.86, 0.87),
+    "pace": (1.0, 0.52, 0.22),
+    "volume": (0.78, 0.90, 0.30),
     "signal": (0.12, 0.53, 1.0),
     "tonality": (0.16, 0.87, 0.36),
     "confidence": (1.0, 0.75, 0.12),
     "quality": (0.94, 0.27, 0.56),
 }
-EXPECTED = ("signal", "tonality", "confidence", "quality")
+LEGACY = ("signal", "tonality", "confidence", "quality")
+EXPECTED = ("signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume")
 CLEAR = (0.035, 0.045, 0.07)
 GRID_BOX = (0.62, 0.7, 0.82, 0.55)
 GRID_FAINT = (0.5, 0.58, 0.7, 0.16)
@@ -73,6 +78,7 @@ class CubeMeta:
     bin_seconds: float
     covers_s: float
     revision: int | None
+    layers: tuple[str, ...] = LEGACY
 
 
 @dataclass(frozen=True)
@@ -97,14 +103,14 @@ def plane_y(z: float) -> float:
 
 
 def parse_cube(doc: dict, name: str) -> tuple[list[dict], CubeMeta]:
-    """``parseCubeDoc``: the four honesty layers only, and the clock metadata."""
+    """``parseCubeDoc``: the revision-specific audio descriptor layers, and the clock metadata."""
     points = doc.get("points_preview") if isinstance(doc.get("points_preview"), list) else []
     layers = doc.get("layers")
     names = list(layers.keys()) if isinstance(layers, dict) else [str(n) for n in layers or []]
-    names = [n for n in names if n in EXPECTED]
-    if not points or any(n not in names for n in EXPECTED):
-        raise VideoError("cube JSON has no signal/tonality/confidence/quality preview")
-    kept = [p for p in points if p.get("layer") in names]
+    expected = EXPECTED if doc.get("cube_revision") == 4 else LEGACY
+    if not points or not set(expected).issubset(names):
+        raise VideoError(f"cube JSON lacks the required {len(expected)}-layer preview")
+    kept = [p for p in points if p.get("layer") in expected]
     shape = doc.get("cube_shape_f_t") or [0, 0]
     freq_bins, time_bins = int(shape[0]), int(shape[1])
     duration = float(doc.get("duration_s") or 0.0)
@@ -124,6 +130,7 @@ def parse_cube(doc: dict, name: str) -> tuple[list[dict], CubeMeta]:
         duration_s=duration,
         bin_seconds=bin_seconds,
         covers_s=covers,
+        layers=expected,
         revision=int(rev) if isinstance(rev, int) else None,
     )
 
@@ -250,8 +257,8 @@ def grid_segments(meta: CubeMeta) -> list[tuple]:
         z = f * 2 - 1
         out.append(((-1, -1, z), (1, -1, z), GRID_FAINT))
         out.append(((-1, -1, z), (-1, 1, z), GRID_FAINT))
-    for index in range(len(EXPECTED)):
-        y = plane_y(index / 3)
+    for index in range(len(meta.layers)):
+        y = plane_y(index / (len(meta.layers) - 1))
         out.append(((-1, y, 1), (1, y, 1), GRID_FAINT))
         out.append(((-1, y, -1), (-1, y, 1), GRID_FAINT))
     return out
@@ -307,7 +314,7 @@ class CubeFrames:
         # Every point in its normal (not-near) state, premultiplied RGBA, in layer order.
         self.points_rgba = np.zeros((height, width, 4), dtype=np.float32)
         self.screen = []
-        for layer in EXPECTED:
+        for layer in self.meta.layers:
             color = np.asarray(LAYER_COLORS[layer], dtype=np.float32)
             for p in self.points:
                 if p["layer"] != layer:
@@ -373,9 +380,9 @@ class CubeFrames:
         for b in range(0, meta.freq_bins, f_step):
             text(str(b), p(1, -1, (b / (meta.freq_bins - 1)) * 2 - 1), 14, 8, "left")
         text("freq bin", p(1.3, -1, 0), 20, 18, "left")
-        for index, layer in enumerate(EXPECTED):
+        for index, layer in enumerate(meta.layers):
             c = LAYER_COLORS[layer]
-            text(layer, p(1, plane_y(index / 3), 1), 10, 0, "left", tuple(round(v * 255) for v in c) + (255,))
+            text(layer, p(1, plane_y(index / (len(meta.layers) - 1)), 1), 10, 0, "left", tuple(round(v * 255) for v in c) + (255,))
         text("layer (+value)", p(-1, 1, 1), 0, -14, "left")
         self._overlays(draw)
         return _premultiplied(image)
@@ -397,10 +404,10 @@ class CubeFrames:
         small = _font(round(0.72 * rem))
         # Legend (top-left).
         x, y = 0.5 * rem, 0.5 * rem
-        rows = len(EXPECTED)
+        rows = len(meta.layers)
         row_h = 0.72 * rem * 1.35
         draw.rounded_rectangle((x, y, x + 8 * rem, y + rows * row_h + 0.6 * rem), radius=8, fill=(8, 12, 20, 158), outline=(138, 243, 226, 56))
-        for i, layer in enumerate(EXPECTED):
+        for i, layer in enumerate(meta.layers):
             cy = y + 0.3 * rem + row_h * (i + 0.5)
             c = tuple(round(v * 255) for v in LAYER_COLORS[layer])
             r = 0.275 * rem

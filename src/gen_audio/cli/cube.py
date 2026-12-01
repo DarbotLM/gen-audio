@@ -5,12 +5,12 @@ Two commands share this entry point (scripts/cube_revision.py):
 - ``cube_revision.py INPUT -o OUTPUT [...]`` runs the revision sketch and writes
   WAV, JSON and an optional plot (unchanged).
 - ``cube_revision.py layers WAV OUT_JSON --stem STEM --engine ENGINE
-  [--label LABEL] [--png PNG]`` builds the rev 3 four-layer Library cube JSON
+  [--label LABEL] [--png PNG]`` builds the rev 4 eight-layer Library cube JSON
   (and PNG) that the Library tiles and the Cube tab load, with the WAV sha256
   and the generator's normalized sha256. See gen_audio.cube_layers.
   ``--method pipeline_r2`` instead writes the comparison cube (PR #4's
   formulas, gen_audio.cube_pipeline_r2) that the Cube tab's Compare mode draws
-  next to the library_r3 cube. The command dispatches by method to the module
+  next to the library_r4 cube. The command dispatches by method to the module
   that owns the formulas (``LAYER_METHODS``), and each cube's provenance names
   that module and its own normalized sha256.
 - ``cube_revision.py manifest [--manifest PATH] [--record-generator-commit]
@@ -40,8 +40,8 @@ LIBRARY_MANIFEST = Path(__file__).resolve().parents[3] / "apps" / "desktop" / "p
 # layer_method -> the module that owns those formulas. Each module's bytes are
 # its cubes' identity (provenance.generator_sha256), so an edit to one method
 # never moves the other's uids. Modules load lazily (numpy), see above.
-LAYER_METHODS = {"library_r3": "gen_audio.cube_layers", "pipeline_r2": "gen_audio.cube_pipeline_r2"}
-DEFAULT_LAYER_METHOD = "library_r3"
+LAYER_METHODS = {"library_r4": "gen_audio.cube_layers", "library_r3": "gen_audio.cube_layers", "pipeline_r2": "gen_audio.cube_pipeline_r2"}
+DEFAULT_LAYER_METHOD = "library_r4"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,19 +60,19 @@ def build_parser() -> argparse.ArgumentParser:
 def build_layers_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cube_revision.py layers",
-        description="Build the four-layer inverse-HDR Library cube JSON for one WAV (covers the full WAV).",
+        description="Build the eight-layer inverse-HDR Library cube JSON for one WAV (covers the full WAV).",
     )
     parser.add_argument("wav", type=Path, help="input WAV")
     parser.add_argument("out", type=Path, help="output cube JSON, e.g. apps/desktop/public/library/library_<stem>_cube3d.json")
     parser.add_argument("--stem", required=True, help="clip file stem; sets wavUrl, pngUrl and source_wav")
     parser.add_argument("--engine", required=True, help="engine id recorded in the cube JSON")
-    parser.add_argument("--label", help="clip name in the title, e.g. misaki\u2192kokoro (default: the stem; library_r3 only)")
+    parser.add_argument("--label", help="clip name in the title, e.g. misaki\u2192kokoro (default: the stem; library_r4 only)")
     parser.add_argument("--png", type=Path, help="also write the 3D scatter PNG here")
     parser.add_argument(
         "--method",
         choices=tuple(LAYER_METHODS),
         default=DEFAULT_LAYER_METHOD,
-        help="layer formulas: library_r3 (default, the Library cube, gen_audio.cube_layers) or "
+        help="layer formulas: library_r4 (default, the eight-layer Library cube), library_r3 (legacy four layers), or "
         "pipeline_r2 (PR #4's formulas, comparison only, gen_audio.cube_pipeline_r2)",
     )
     return parser
@@ -81,7 +81,7 @@ def build_layers_parser() -> argparse.ArgumentParser:
 def manifest_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="cube_revision.py manifest",
-        description="Rewrite the Library manifest cube blocks from the four-layer cube JSON (no WAVs needed).",
+        description="Rewrite the Library manifest cube blocks from the cube JSON (no WAVs needed).",
     )
     parser.add_argument("--manifest", type=Path, default=LIBRARY_MANIFEST, help="manifest.json (default: the app's)")
     parser.add_argument(
@@ -121,11 +121,12 @@ def build_cube(method: str, audio, sample_rate: int, *, stem: str, engine: str, 
         from gen_audio.cube_pipeline_r2 import pipeline_r2_cube
 
         return pipeline_r2_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256)
-    if method != DEFAULT_LAYER_METHOD:
+    if method not in (DEFAULT_LAYER_METHOD, "library_r3"):
         raise ValueError(f"unknown layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)}")
     from gen_audio.cube_layers import library_cube
 
-    return library_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256, label=label)
+    return library_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256,
+                        label=label, revision=3 if method == "library_r3" else 4)
 
 
 def layers_main(argv: list[str]) -> int:
@@ -148,7 +149,7 @@ def layers_main(argv: list[str]) -> int:
         args.out.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
         written = [args.out]
         if args.png is not None:
-            written.append(write_cube_png(args.png, cloud, doc["title"]))
+            written.append(write_cube_png(args.png, cloud, doc["title"], layer_names=tuple(doc["layers"])))
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

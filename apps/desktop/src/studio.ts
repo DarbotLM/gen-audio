@@ -186,7 +186,7 @@ function renderAgents(ids: string[]): void {
     row.className = "agent-row";
     const select = document.createElement("select");
     select.className = "agent-slot";
-    select.setAttribute("aria-label", `Agent ${index + 1}`);
+    select.setAttribute("aria-label", `Agent Voice Profile ${index + 1}`);
     for (const persona of PERSONAS) {
       const option = document.createElement("option");
       option.value = persona.id;

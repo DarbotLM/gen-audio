@@ -65,10 +65,13 @@ function side(name: string): CompareSide {
 }
 
 test("layer methods are read from the cube JSON, never guessed", () => {
-  assert.equal(layerMethodOf(read(MISAKI)), "library_r3");
+  assert.equal(layerMethodOf(read(MISAKI)), `library_r${read(MISAKI).cube_revision}`);
+  assert.equal(layerMethodOf({ provenance: { layer_method: "library_r3" } }), "library_r3");
+  assert.equal(layerMethodOf({ provenance: { layer_method: "library_r4" } }), "library_r4");
   assert.equal(layerMethodOf(read(MISAKI_R2)), "pipeline_r2");
   // Every Library cube now names its method in provenance (#5 E4: all five at rev 3).
-  assert.equal(layerMethodOf(read("library_kokoro_onnx_cube3d.json")), "library_r3");
+  const kokoro = read("library_kokoro_onnx_cube3d.json");
+  assert.equal(layerMethodOf(kokoro), `library_r${kokoro.cube_revision}`);
   // Never guessed: a JSON that records no method is unknown, layer_score or not.
   assert.equal(layerMethodOf({ layer_score: 0.25 }), null);
   assert.equal(layerMethodOf({ provenance: { layer_method: "pipeline_r9" } }), null);
@@ -116,7 +119,7 @@ test("seek maps seconds to each cube's own bin on one shared slice (bitdot: 0.61
   assert.equal(end[0].bin, read(BITDOT).cube_shape_f_t[1] - 1);
   assert.equal(end[1].bin, read(BITDOT_R2).cube_shape_f_t[1] - 1);
   assert.ok(end.every((head) => head.beyond));
-  assert.match(sliceReadout(end, read(BITDOT).duration_s), /^Slice 4:07\.0 \/ 4:07\.0 \u00b7 library_r3 bin 398 \/ 398 \(beyond cube\) \u00b7 pipeline_r2 bin 700 \/ 700 \(beyond cube\)$/);
+  assert.match(sliceReadout(end, read(BITDOT).duration_s), /^Slice 4:07\.0 \/ 4:07\.0 \u00b7 library_r[34] bin 398 \/ 398 \(beyond cube\) \u00b7 pipeline_r2 bin 700 \/ 700 \(beyond cube\)$/);
 });
 
 test("one clock drives both slices: play, pause, seek and scrub; drift 0", async () => {
@@ -175,7 +178,7 @@ test("one clock drives both slices: play, pause, seek and scrub; drift 0", async
   assert.equal(entered.ok, true, JSON.stringify(entered));
   assert.equal(cube.isCompareOn(), true);
   const [left, right] = cube.getCompareSides()!;
-  assert.deepEqual([left.method, right.method], ["library_r3", "pipeline_r2"]);
+  assert.deepEqual([left.method, right.method], [`library_r${read(MISAKI).cube_revision}`, "pipeline_r2"]);
 
   const binSeconds = read(MISAKI).bin_seconds;
   const expectBoth = (seconds: number) => {

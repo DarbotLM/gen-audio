@@ -20,14 +20,15 @@ import { SLIDE_SCHEMAS, layerForSlide, slideForLayer } from "../src/render.ts";
 const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const CATALOG = repo("apps/desktop/public/library/agentvoice/assets.json");
 
-test("viewport tabs read Voice models, AgentVoice, Audio, Video, Cube", () => {
+test("viewport tabs include Agent Voice Models, AgentVoice, Audio, Plugins, Video, and Cube", () => {
   const html = readFileSync(repo("apps/desktop/index.html"), "utf8");
   const strip = html.slice(html.indexOf('id="layer-switch"'), html.indexOf("</div>", html.indexOf('id="layer-switch"')));
   const tabs = [...strip.matchAll(/data-layer="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2].trim()]);
   assert.deepEqual(tabs, [
-    ["models", "Voice models"],
+    ["models", "Agent Voice Models"],
     ["agentvoice", "AgentVoice"],
     ["audio", "Audio"],
+    ["connectors", "Plugins"],
     ["video", "Video"],
     ["cube", "Cube"],
   ]);
@@ -57,6 +58,7 @@ test("tab ids resolve to slides; the old clips id still opens Audio", () => {
   assert.equal(slideForLayer("clips"), "library");
   assert.equal(slideForLayer("agentvoice"), "agentvoice");
   assert.equal(slideForLayer("cube"), "spatial");
+  assert.equal(slideForLayer("connectors"), "connectors");
   assert.equal(slideForLayer("nope"), "");
   assert.equal(layerForSlide("library"), "audio");
   assert.equal(layerForSlide("audio-agentvoice"), "audio");

@@ -278,7 +278,7 @@ fn tool_defs() -> Vec<Value> {
         tool("ui_flip", "Queue an explicit card flip. next:true advances one face and wraps. face selects an applicable id, or the front/back aliases. A bare call still means back. Optional personaId attaches the voice-profile payload. Does not render audio."),
         tool("ui_playback", "Queue play, pause, or seek for a library tile. A seek waits (waitMs, default 2000) for the window and returns {requested_t, landed_t, ok, reason}. Does not open the WAV in this process."),
         tool("ui_seek_report", "Desktop window only: report where a queued ui_playback seek (bus seq) landed. Records the result ui_playback returns."),
-        tool("ui_cube", "Set the Cube tab mode: single, or compare (the clip's Library cube, library_r3, beside the same WAV's pipeline_r2 cube, one playback slice). compare takes tileId or uid. The desktop Compare button posts this same tool."),
+        tool("ui_cube", "Set the Cube tab mode: single, or compare (the clip's Library cube beside the same WAV's pipeline_r2 cube, one playback slice). compare takes tileId or uid. The desktop Compare button posts this same tool."),
         tool("ui_set_sidepane", "Queue Agent personas (max 8) and a Voice TTS model. Connector ids are rejected."),
         tool("ui_generate", "Start generation and return a job id. The clip lands in the library when the job reaches done. Unset model env vars refuse and invent no speech. cancel=true stops a running job."),
         tool("ui_compare", "Set the A/B compare list (max 2). Optional select is a user Play: focus and clock.source follow that side."),
@@ -1362,7 +1362,7 @@ mod tests {
             read["cube_compare"],
             contract["enter"]["state"]["cube_compare"]
         );
-        assert_eq!(read["cube_compare"]["left_method"], "library_r3");
+        assert_eq!(read["cube_compare"]["left_method"], "library_r4");
         assert_eq!(read["cube_compare"]["right_method"], "pipeline_r2");
         assert_eq!(read["cube_seq"], seq);
 

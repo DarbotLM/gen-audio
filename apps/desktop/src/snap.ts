@@ -100,7 +100,10 @@ export class SnapAnimator {
     this.target = index;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (!animate || reduced || Math.abs(to - from) < 1) {
+      // Temporarily drop mandatory snap so direct tabs can pass intervening slides.
+      board.classList.add("is-snapping");
       board.scrollTop = to;
+      board.classList.remove("is-snapping");
       this.target = -1;
       this.onLand(index);
       return;

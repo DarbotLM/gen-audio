@@ -1,3 +1,5 @@
+import { ACOUSTIC_LAYERS } from "./acoustic-layers";
+import type { SpectrumTexture } from "./video-spectrum";
 /** Interactive library cube. Points come from cube JSON only. No invented layers. */
 
 import { surfaceUiError } from "./play-control";
@@ -41,9 +43,13 @@ export interface LayerParams {
 /** Legend colors match the matplotlib reference PNG: blue / green / orange / pink. */
 export const LAYER_COLORS: Record<string, [number, number, number]> = {
   signal: [0.12, 0.53, 1],
+  timbre: [0.63, 0.43, 1],
   tonality: [0.16, 0.87, 0.36],
   confidence: [1, 0.75, 0.12],
   quality: [0.94, 0.27, 0.56],
+  pitch: [0.22, 0.86, 0.93],
+  pace: [1, 0.54, 0.23],
+  volume: [0.83, 0.91, 0.39],
 };
 
 export interface CubeMeta {
@@ -72,7 +78,8 @@ export interface CubePlayhead {
   beyond: boolean; // audio time is past what the cube covers
 }
 
-const EXPECTED = ["signal", "tonality", "confidence", "quality"] as const;
+const CORE_LAYERS = ["signal", "tonality", "confidence", "quality"] as const;
+const ACOUSTIC_LAYER_IDS: readonly string[] = ACOUSTIC_LAYERS.map(([id]) => id);
 
 /** Box half-extents: time is the long axis (like the reference), freq is depth, layers are height. */
 const BOX: [number, number, number] = [1.5, 0.85, 1.05];
@@ -82,8 +89,24 @@ const LIFT = 0.1;
 /** Compare halves each canvas; pull the camera back so the plane names stay on screen. */
 const COMPARE_FIT = 0.84;
 
-function zoomNow(): number {
-  return state.zoom * (state.compare ? COMPARE_FIT : 1);
+function zoomNow(view: CubeView): number {
+  const width = Math.max(1, view.canvas?.clientWidth ?? 1);
+  const height = Math.max(1, view.canvas?.clientHeight ?? 1);
+  const annotated = view.id !== "video";
+  const right = annotated ? 1 - Math.min(0.38, 2 * 72 / width) : 0.88;
+  const top = annotated ? 1 - Math.min(0.32, 2 * 22 / height) : 0.88;
+  const bottom = annotated ? 1 - Math.min(0.40, 2 * 40 / height) : 0.88;
+  let fit = 2.4;
+  for (const x of [-1, 1]) {
+    for (const y of [-1.04, 1]) {
+      for (const z of [-1, 1]) {
+        const [nx, ny] = projectedUnit(view, x, y, z);
+        fit = Math.min(fit, (nx > 0 ? right : 0.90) / Math.abs(nx), (ny > 0 ? top - LIFT : bottom + LIFT) / Math.abs(ny));
+      }
+    }
+  }
+  const compareScale = view.id !== "video" && state.compare ? COMPARE_FIT : 1;
+  return fit * cameraFor(view).zoom * compareScale;
 }
 
 interface GlCache {
@@ -94,6 +117,8 @@ interface GlCache {
   gridBuffer: WebGLBuffer | null;
   gridCount: number;
   headBuffer: WebGLBuffer | null;
+  flatGrid?: { buffer: WebGLBuffer; count: number };
+  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | null };
 }
 
 /**
@@ -102,7 +127,8 @@ interface GlCache {
  * params and the clock are shared; each view has its own canvas and data.
  */
 interface CubeView {
-  id: "primary" | "compare";
+  id: "primary" | "compare" | "video";
+  layerNames?: string[];
   canvas: HTMLCanvasElement | null;
   labels: HTMLCanvasElement | null;
   points: CubePoint[];
@@ -142,6 +168,84 @@ function newView(id: CubeView["id"], fallbackSelector: string): CubeView {
 
 const primary = newView("primary", "#cube-fallback");
 const compareView = newView("compare", "#cube-compare-fallback");
+const videoView = newView("video", "#video-bitcube-fallback");
+const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
+let videoSeconds = 0;
+let videoFlat = false;
+let videoSpectrum: SpectrumTexture | null = null;
+let cubeSpectrum: SpectrumTexture | null = null;
+
+export function setCubeSpectrum(texture: SpectrumTexture | null): void {
+  cubeSpectrum = texture;
+  draw();
+}
+
+export function fitCube(): void {
+  state.zoom = 1;
+  draw();
+}
+const videoLayers = new Set(["spectrum", ...ACOUSTIC_LAYER_IDS, "grid"]);
+
+export function setVideoProjection(flat: boolean): void {
+  videoFlat = flat;
+  drawView(videoView, null);
+}
+
+export function setVideoSpectrum(spectrum: SpectrumTexture | null): void {
+  videoSpectrum = spectrum;
+  drawView(videoView, null);
+}
+
+export function setVideoLayer(id: string, visible: boolean): void {
+  if (visible) videoLayers.add(id);
+  else videoLayers.delete(id);
+  drawView(videoView, null);
+}
+
+function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number } {
+  return view.id === "video" ? videoCamera : state;
+}
+
+function layersFor(view: CubeView): LayerParams[] {
+  if (view.id !== "video") return listCubeLayers();
+  return (view.layerNames ?? []).map((id, order) => ({
+    id, order, on: videoLayers.has(id), opacity: 1, gain: 1, blend: "normal",
+  }));
+}
+
+export function bindVideoCube(canvas: HTMLCanvasElement): void {
+  bindView(videoView, canvas, null);
+}
+
+export function unbindVideoCube(): void {
+  unbindView(videoView);
+  videoView.canvas = null;
+  videoSpectrum = null;
+  videoView.points = [];
+  videoView.meta = null;
+  videoView.layerNames = [];
+}
+
+export function setVideoCube(source: unknown, url = ""): string | null {
+  const parsed = source && typeof source === "object" ? parseCubeDoc(url, source as CubeDoc) : null;
+  videoView.points = typeof parsed === "object" && parsed ? parsed.points : [];
+  videoView.meta = typeof parsed === "object" && parsed ? parsed.meta : null;
+  videoView.layerNames = typeof parsed === "object" && parsed ? parsed.names : [];
+  videoView.dataVersion += 1;
+  hideFallback(videoView);
+  if (videoView.glFailed && videoView.meta) showFallback(videoView, videoView.glFailed);
+  drawView(videoView, null);
+  return typeof parsed === "string" ? parsed : videoView.glFailed || null;
+}
+
+export function videoAvailableLayers(): readonly string[] {
+  return videoView.layerNames ?? [];
+}
+
+export function setVideoCubeTime(seconds: number): void {
+  videoSeconds = seconds;
+  drawView(videoView, null);
+}
 
 let loadRevision = 0;
 const state = {
@@ -206,7 +310,11 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
   view.canvas = canvas;
   view.labels = labels;
   view.glCache = null;
+  view.glLost = false;
+  view.builtVersion = -1;
   view.glFailed = "";
+  const camera = cameraFor(view);
+  const redraw = view.id === "video" ? () => drawView(view, null) : draw;
   const fit = () => {
     const ratio = dpr();
     const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
@@ -216,7 +324,7 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
       if (node.width !== width) node.width = width;
       if (node.height !== height) node.height = height;
     }
-    draw();
+    redraw();
   };
   view.fit = fit;
   if (typeof ResizeObserver !== "undefined") {
@@ -245,19 +353,19 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     view.glLost = false;
     view.glCache = null;
     view.builtVersion = -1;
-    draw();
+    redraw();
   }, { signal });
   fit();
   let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
   canvas.addEventListener("pointerdown", (event) => {
-    drag = { x: event.clientX, y: event.clientY, yaw: state.yaw, pitch: state.pitch };
+    drag = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    state.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
-    state.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
-    draw();
+    camera.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
+    camera.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
+    redraw();
   }, { signal });
   const end = () => {
     drag = null;
@@ -268,8 +376,8 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     "wheel",
     (event) => {
       event.preventDefault();
-      state.zoom = Math.max(0.4, Math.min(2.4, state.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
-      draw();
+      camera.zoom = Math.max(0.4, Math.min(2.4, camera.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
+      redraw();
     },
     { passive: false, signal },
   );
@@ -315,10 +423,12 @@ export function formatClock(seconds: number): string {
  * `beyond` is true.
  */
 export function getCubePlayhead(): CubePlayhead | null {
-  const meta = primary.meta;
+  return playheadAt(primary.meta, state.scrub * (primary.meta?.durationS ?? 0));
+}
+
+function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
   if (!meta || meta.timeBins < 2) return null;
   const duration = meta.durationS ?? 0;
-  const seconds = state.scrub * duration;
   const binSeconds = meta.binSeconds ?? (duration > 0 ? duration / meta.timeBins : 0);
   if (!(binSeconds > 0)) return null;
   const raw = Math.floor(seconds / binSeconds);
@@ -483,6 +593,7 @@ export async function loadCompareCube(url: string, shas: { primary: string | nul
   const parsed = parseCubeDoc(url, data);
   if (typeof parsed === "string") return refuse(`Comparison cube: ${parsed}`);
   compareView.points = parsed.points;
+  compareView.layerNames = parsed.names;
   compareView.meta = parsed.meta;
   compareView.doc = data;
   const sides: [CompareSide, CompareSide] = [left, right];
@@ -500,6 +611,7 @@ export function exitCompare(): void {
   const was = state.compare !== null;
   state.compare = null;
   compareView.points = [];
+  compareView.layerNames = undefined;
   compareView.meta = null;
   compareView.doc = null;
   compareView.dataVersion += 1;
@@ -592,6 +704,7 @@ export function listCubeLayers(): LayerParams[] {
 }
 
 function resetCube(): void {
+  cubeSpectrum = null;
   state.semantic = null;
   state.semanticCaption = "";
   if (state.compare) exitCompare();
@@ -618,18 +731,15 @@ type CubeDoc = CubeDocFields & {
   layers?: Record<string, unknown> | string[];
 };
 
-/** Points (the four honesty layers only) and meta from a cube JSON, or why not. */
+/** Parse measured acoustic layers. Legacy documents supply only the four original layers. */
 export function parseCubeDoc(url: string, data: CubeDoc): { points: CubePoint[]; names: string[]; meta: CubeMeta } | string {
   const points = Array.isArray(data.points_preview) ? data.points_preview : [];
-  const namesFromDict = data.layers && !Array.isArray(data.layers) ? Object.keys(data.layers) : [];
-  const namesFromArr = Array.isArray(data.layers) ? data.layers.map(String) : [];
-  const names = (namesFromDict.length ? namesFromDict : namesFromArr).filter((name) =>
-    (EXPECTED as readonly string[]).includes(name),
-  );
-  // Only accept the four honesty layers present in JSON — do not invent extras.
-  const missing = EXPECTED.filter((name) => !names.includes(name));
+  const declared = Array.isArray(data.layers) ? data.layers : Object.keys(data.layers ?? {});
+  const names = ACOUSTIC_LAYER_IDS.filter(name => declared.includes(name));
+  const missing = CORE_LAYERS.filter(name => !names.includes(name));
   if (points.length === 0 || missing.length > 0) return "Cube JSON has no signal/tonality/confidence/quality preview.";
-  const kept = points.filter((point) => names.includes(point.layer));
+  const kept = points.filter(point => point && names.includes(point.layer)
+    && [point.t, point.f, point.z, point.v].every(value => Number.isFinite(value) && value >= 0 && value <= 1));
   const name = cubeNameFromUrl(url);
   const shape = shapeOf(data);
   const durationS = typeof data.duration_s === "number" && data.duration_s > 0 ? data.duration_s : null;
@@ -661,18 +771,21 @@ export function parseCubeDoc(url: string, data: CubeDoc): { points: CubePoint[];
   return { points: kept, names, meta };
 }
 
-export async function loadCube(url: string): Promise<string> {
+export async function loadCube(url: string, readJson?: () => Promise<unknown>): Promise<string> {
   const revision = ++loadRevision;
   let data: CubeDoc;
   try {
-    const response = await fetch(url);
-    if (revision !== loadRevision) return "Cube load superseded.";
-    if (!response.ok) {
-      resetCube();
-      draw();
-      return `Cube JSON did not load (${response.status}).`;
+    if (readJson) data = await readJson() as CubeDoc;
+    else {
+      const response = await fetch(url);
+      if (revision !== loadRevision) return "Cube load superseded.";
+      if (!response.ok) {
+        resetCube();
+        draw();
+        return `Cube JSON did not load (${response.status}).`;
+      }
+      data = await response.json();
     }
-    data = await response.json();
   } catch (error) {
     if (revision !== loadRevision) return "Cube load superseded.";
     resetCube();
@@ -692,6 +805,7 @@ export async function loadCube(url: string): Promise<string> {
   state.semanticCaption = "";
   if (state.compare) exitCompare();
   setCompareChrome();
+  cubeSpectrum = null;
   primary.points = parsed.points;
   primary.doc = data;
   state.layerIds = [...parsed.names];
@@ -783,10 +897,11 @@ export function rebuildLayerMatrixUi(): void {
   const legend = document.querySelector<HTMLElement>(".cube-legend");
   if (legend) {
     legend.replaceChildren();
-    const entries = state.semantic ? layers.map(layer => ({ id: layer.id, label: layer.label ?? layer.id })) : EXPECTED.map(id => ({ id, label: id }));
+    const entries = layers.map(layer => ({ id: layer.id, label: layer.label ?? ACOUSTIC_LAYERS.find(([id]) => id === layer.id)?.[1] ?? layer.id }));
     for (const entry of entries) {
       const item = document.createElement("li");
       item.dataset.layer = entry.id;
+      item.style.setProperty("--swatch", layerCss(entry.id));
       item.textContent = entry.label;
       legend.append(item);
     }
@@ -875,9 +990,29 @@ export function rebuildLayerMatrixUi(): void {
     row.append(toggle, name, opacity, gain, blend, up, down);
     host.append(row);
   }
+  if (!state.semantic) {
+    const missing = ACOUSTIC_LAYERS.filter(([id]) => !state.layers.has(id));
+    if (missing.length) {
+      const note = document.createElement("p");
+      note.className = "summary";
+      note.textContent = `${missing.map(([, name]) => name).join(", ")} unavailable for this clip. Generate or analyze a new clip to measure them.`;
+      host.append(note);
+    }
+  }
 }
 
 /** Layer planes stack vertically like the matplotlib reference: signal bottom, quality top. Flat, no jitter. */
+function acousticPlanes(view: CubeView): Array<{ id: string; label: string; position: number }> {
+  const names = view.layerNames ?? (view.id === "primary" ? state.layerIds : []);
+  const positions = new Map<string, number>();
+  for (const point of view.points) {
+    if (!positions.has(point.layer)) positions.set(point.layer, point.z);
+  }
+  return ACOUSTIC_LAYERS.filter(([id]) => names.includes(id)).map(([id, label], index) => ({
+    id, label, position: positions.get(id) ?? index / Math.max(1, names.length - 1),
+  }));
+}
+
 function planeY(z: number): number {
   return -0.9 + z * 1.8;
 }
@@ -888,14 +1023,12 @@ function aspect(view: CubeView): number {
   return canvas.clientWidth / canvas.clientHeight;
 }
 
-/** Same transform as the vertex shaders, for the 2D label overlay. Returns buffer pixel coords. */
-function project(view: CubeView, x: number, y: number, z: number): { px: number; py: number } | null {
-  const canvas = view.canvas;
-  if (!canvas) return null;
-  const cy = Math.cos(state.yaw);
-  const sy = Math.sin(state.yaw);
-  const cx = Math.cos(state.pitch);
-  const sx = Math.sin(state.pitch);
+/** The shader's projection before zoom and vertical lift. */
+function projectedUnit(view: CubeView, x: number, y: number, z: number): [number, number] {
+  const cy = Math.cos(cameraFor(view).yaw);
+  const sy = Math.sin(cameraFor(view).yaw);
+  const cx = Math.cos(cameraFor(view).pitch);
+  const sx = Math.sin(cameraFor(view).pitch);
   x *= BOX[0];
   y *= BOX[1];
   z *= BOX[2];
@@ -905,12 +1038,19 @@ function project(view: CubeView, x: number, y: number, z: number): { px: number;
   const z2 = y * sx + z1 * cx;
   const w = Math.max(0.2, CAMERA + z2);
   const a = aspect(view);
-  let nx = (x1 * zoomNow() * SCALE) / w;
-  let ny = (y2 * zoomNow() * SCALE) / w;
-  if (a > 1) nx /= a;
-  else ny *= a;
-  ny += LIFT;
-  return { px: ((nx + 1) / 2) * canvas.width, py: ((1 - ny) / 2) * canvas.height };
+  return [(x1 * SCALE) / (w * Math.max(1, a)), (y2 * SCALE * Math.min(1, a)) / w];
+}
+
+/** Same transform as the vertex shaders, for the 2D label overlay. Returns buffer pixel coords. */
+function project(view: CubeView, x: number, y: number, z: number): { px: number; py: number } | null {
+  const canvas = view.canvas;
+  if (!canvas) return null;
+  const [xUnit, yUnit] = projectedUnit(view, x, y, z);
+  const zoom = zoomNow(view);
+  return {
+    px: ((xUnit * zoom + 1) / 2) * canvas.width,
+    py: ((1 - yUnit * zoom - LIFT) / 2) * canvas.height,
+  };
 }
 
 const SHARED_VS = `
@@ -922,7 +1062,9 @@ const SHARED_VS = `
   uniform float u_camera;
   uniform float u_scale;
   uniform float u_lift;
+  uniform float u_flat;
   vec4 place(vec3 a) {
+    if (u_flat > 0.5) return vec4(a.x * 0.96, a.z * 0.90, 0.0, 1.0);
     vec3 p = a * u_box;
     float cy = cos(u_yaw);
     float sy = sin(u_yaw);
@@ -1042,7 +1184,7 @@ function glCache(view: CubeView): GlCache | null {
 /** The compare side for a view while Compare is on (shared seconds/Hz axes), else null (bin axes). */
 function sideOf(view: CubeView): CompareSide | null {
   const compare = state.compare;
-  if (!compare) return null;
+  if (!compare || view.id === "video") return null;
   return view.id === "primary" ? compare.sides[0] : compare.sides[1];
 }
 
@@ -1053,8 +1195,8 @@ function buildBuffers(view: CubeView, cache: GlCache): void {
   for (const entry of cache.layerBuffers.values()) gl.deleteBuffer(entry.buffer);
   cache.layerBuffers.clear();
   const side = sideOf(view);
-  const axes = state.compare?.axes ?? null;
-  for (const id of state.layerIds) {
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
+  for (const { id } of layersFor(view)) {
     const data: number[] = [];
     for (const point of view.points) {
       if (point.layer !== id) continue;
@@ -1082,14 +1224,15 @@ function buildBuffers(view: CubeView, cache: GlCache): void {
 }
 
 function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProgram): void {
-  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), state.yaw);
-  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), state.pitch);
-  gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow());
+  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), cameraFor(view).yaw);
+  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), cameraFor(view).pitch);
+  gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow(view));
   gl.uniform1f(gl.getUniformLocation(program, "u_aspect"), aspect(view));
   gl.uniform3f(gl.getUniformLocation(program, "u_box"), BOX[0], BOX[1], BOX[2]);
   gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
   gl.uniform1f(gl.getUniformLocation(program, "u_scale"), SCALE);
   gl.uniform1f(gl.getUniformLocation(program, "u_lift"), LIFT);
+  gl.uniform1f(gl.getUniformLocation(program, "u_flat"), view.id === "video" && videoFlat ? 1 : 0);
 }
 
 function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number): void {
@@ -1107,6 +1250,81 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArrays(gl.LINES, 0, count);
   gl.disableVertexAttribArray(col);
+}
+
+function drawSpectrum(view: CubeView, cache: GlCache): void {
+  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoSpectrum : null)
+    : view.id === "primary" && !state.semantic && !state.compare ? cubeSpectrum : null;
+  if (!spectrum) return;
+  const { gl } = cache;
+  if (!cache.spectrum) {
+    const buffer = gl.createBuffer();
+    const texture = gl.createTexture();
+    if (!buffer || !texture) return;
+    const program = link(gl, `
+      attribute vec4 a_vertex;
+      varying vec2 v_uv;
+      ${SHARED_VS}
+      void main() {
+        v_uv = a_vertex.zw;
+        gl_Position = place(vec3(a_vertex.x, -1.04, a_vertex.y));
+      }
+    `, `
+      precision mediump float;
+      uniform sampler2D u_map;
+      uniform float u_intensity;
+      varying vec2 v_uv;
+      void main() {
+        vec3 color = texture2D(u_map, v_uv).rgb;
+        gl_FragColor = vec4(color * u_intensity, 1.0);
+      }
+    `);
+    cache.spectrum = { buffer, texture, program, data: null };
+  }
+  const { buffer, texture, program } = cache.spectrum;
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  if (cache.spectrum.data !== spectrum) {
+    const { width, height, rgba } = spectrum;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    cache.spectrum.data = spectrum;
+  }
+  const coverage = view.meta?.coversS ?? spectrum.duration;
+  const end = Math.min(1, coverage / spectrum.duration);
+  gl.useProgram(program);
+  setShared(view, gl, program);
+  gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
+  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), view.id === "video" && videoFlat ? 1 : 0.72);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, end, 0, -1, 1, 0, 1, 1, 1, end, 1]), gl.STREAM_DRAW);
+  const vertex = gl.getAttribLocation(program, "a_vertex");
+  gl.enableVertexAttribArray(vertex);
+  gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.disableVertexAttribArray(vertex);
+}
+
+function drawVideoFlatGrid(view: CubeView, cache: GlCache): void {
+  const { gl } = cache;
+  if (!cache.flatGrid) {
+    const buffer = gl.createBuffer();
+    if (!buffer) return;
+    const color = [0.07, 0.10, 0.14, 0.25];
+    const segments: number[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const at = i / 4 - 1;
+      pushSeg(segments, [at, 0, -1], [at, 0, 1], color);
+      pushSeg(segments, [-1, 0, at], [1, 0, at], color);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(segments), gl.STATIC_DRAW);
+    cache.flatGrid = { buffer, count: segments.length / 7 };
+  }
+  drawLines(view, cache, cache.flatGrid.buffer, cache.flatGrid.count);
 }
 
 /** Draw every bound view from the same clock (state.scrub), so Compare's two slices never drift. */
@@ -1127,16 +1345,20 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   gl.clearColor(0.035, 0.045, 0.07, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   drawLabels(view, slice);
-  if (view.points.length === 0) return;
+  if (view.points.length === 0 && !(view.id === "video" && videoSpectrum)) return;
   buildBuffers(view, cache);
   gl.disable(gl.DEPTH_TEST);
   gl.depthMask(false);
   gl.enable(gl.BLEND);
-  drawLines(view, cache, cache.gridBuffer, cache.gridCount);
+  drawSpectrum(view, cache);
+  if (view.id !== "video" || videoLayers.has("grid")) {
+    if (view.id === "video" && videoFlat) drawVideoFlatGrid(view, cache);
+    else drawLines(view, cache, cache.gridBuffer, cache.gridCount);
+  }
   let headX = -1;
   let planeX = -1;
   let band = 0;
-  if (state.semantic) {
+  if (view.id !== "video" && state.semantic) {
     headX = state.scrub * 2 - 1;
     planeX = headX;
     band = 0.04;
@@ -1147,13 +1369,19 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     headX = slice.binX * 2 - 1;
     band = 1.01 * 2 * slice.binWidth;
   } else {
-    const head = getCubePlayhead();
+    const head = view.id === "video" ? playheadAt(view.meta, videoSeconds) : getCubePlayhead();
     headX = head ? head.x * 2 - 1 : -1;
-    planeX = headX;
+    const coverage = view.meta?.coversS ?? (view.id === "video" ? videoSpectrum?.duration : null);
+    planeX = view.id === "video" && coverage ? 2 * Math.min(1, videoSeconds / coverage) - 1 : headX;
     band = head ? 1.01 * (2 / Math.max(1, head.timeBins - 1)) : 0;
   }
   // Playhead frame + translucent plane at the bound clip's current time.
-  const headLines = playheadLines(planeX);
+  const headLines: number[] = [];
+  if (view.id === "video" && videoFlat) {
+    pushSeg(headLines, [planeX, 0, -1], [planeX, 0, 1], [0.16, 0.83, 1, 1]);
+  } else {
+    headLines.push(...playheadLines(planeX));
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, cache.headBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(headLines), gl.DYNAMIC_DRAW);
   drawLines(view, cache, cache.headBuffer, headLines.length / 7);
@@ -1168,7 +1396,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   );
   const loc = gl.getAttribLocation(points, "a_pt");
   gl.enableVertexAttribArray(loc);
-  for (const layer of listCubeLayers()) {
+  for (const layer of layersFor(view)) {
     if (!layer.on) continue;
     const entry = cache.layerBuffers.get(layer.id);
     if (!entry || entry.count === 0) continue;
@@ -1184,6 +1412,8 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.POINTS, 0, entry.count);
   }
+  gl.disableVertexAttribArray(loc);
+  if (view.id === "video" && videoFlat) drawLines(view, cache, cache.headBuffer, headLines.length / 7);
 }
 
 function pushSeg(out: number[], a: number[], b: number[], rgba: number[]): void {
@@ -1201,20 +1431,22 @@ function gridLines(view: CubeView): number[] {
   }
   for (const x of [-1, 1]) for (const z of [-1, 1]) pushSeg(out, [x, -1, z], [x, 1, z], box);
   const meta = view.meta;
-  const axes = state.compare?.axes ?? null;
-  const timeTicks = state.semantic ? [0, 0.25, 0.5, 0.75, 1] : axes ? secondTicks(axes.timeMaxS).map((s) => s / axes.timeMaxS) : ticks(meta?.timeBins ?? 0, tickStep(meta?.timeBins ?? 0, 50));
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
+  const timeTicks = view.id !== "video" && state.semantic ? [0, 0.25, 0.5, 0.75, 1] : axes ? secondTicks(axes.timeMaxS).map((s) => s / axes.timeMaxS) : ticks(meta?.timeBins ?? 0, tickStep(meta?.timeBins ?? 0, 50));
   for (const t of timeTicks) {
     const x = t * 2 - 1;
     pushSeg(out, [x, -1, -1], [x, -1, 1], faint);
     pushSeg(out, [x, -1, 1], [x, 1, 1], faint);
   }
-  const freqTicks = state.semantic ? [0, 0.25, 0.5, 0.75, 1] : axes ? hzTicks(axes.freqMaxHz).map((hz) => hz / axes.freqMaxHz) : ticks(meta?.freqBins ?? 0, tickStep(meta?.freqBins ?? 0, 20));
+  const freqTicks = view.id !== "video" && state.semantic ? [0, 0.25, 0.5, 0.75, 1] : axes ? hzTicks(axes.freqMaxHz).map((hz) => hz / axes.freqMaxHz) : ticks(meta?.freqBins ?? 0, tickStep(meta?.freqBins ?? 0, 20));
   for (const f of freqTicks) {
     const z = f * 2 - 1;
     pushSeg(out, [-1, -1, z], [1, -1, z], faint);
     pushSeg(out, [-1, -1, z], [-1, 1, z], faint);
   }
-  const planes = state.semantic ? state.semantic.layers.map(layer => layer.position) : EXPECTED.map((_, index) => index / 3);
+  const planes = view.id !== "video" && state.semantic
+    ? state.semantic.layers.map(layer => layer.position)
+    : acousticPlanes(view).map(layer => layer.position);
   planes.forEach(position => {
     const y = planeY(position);
     pushSeg(out, [-1, y, 1], [1, y, 1], faint);
@@ -1293,10 +1525,14 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
   ctx.fillStyle = ink;
   const text = (value: string, p: { px: number; py: number } | null, dx = 0, dy = 0, align: CanvasTextAlign = "center") => {
     if (!p) return;
+    const width = ctx.measureText(value).width;
+    const offset = align === "center" ? width / 2 : align === "right" ? width : 0;
+    const x = Math.max(4 + offset, Math.min(labels.width - 4 - width + offset, p.px + dx * ratio));
+    const y = Math.max(font / 2, Math.min(labels.height - font / 2, p.py + dy * ratio));
     ctx.textAlign = align;
-    ctx.fillText(value, p.px + dx * ratio, p.py + dy * ratio);
+    ctx.fillText(value, x, y);
   };
-  const axes = state.compare?.axes ?? null;
+  const axes = view.id === "video" ? null : state.compare?.axes ?? null;
   if (state.semantic) {
     const doc = state.semantic;
     for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
@@ -1323,7 +1559,7 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     }
     text("freq bin", project3(1.3, -1, 0), 20, 18, "left");
   }
-  const labelPlanes = state.semantic ? state.semantic.layers.map(layer => ({ id: layer.id, label: layer.label, position: layer.position })) : EXPECTED.map((id, index) => ({ id, label: id, position: index / 3 }));
+  const labelPlanes = state.semantic ? state.semantic.layers.map(layer => ({ id: layer.id, label: layer.label, position: layer.position })) : acousticPlanes(view);
   labelPlanes.forEach(layer => {
     ctx.fillStyle = layerCss(layer.id);
     text(layer.label, project3(1, planeY(layer.position), 1), 10, 0, "left");
@@ -1351,8 +1587,9 @@ function showFallback(view: CubeView, reason: string): void {
     img.alt = `Static cube image (${reason})`;
     img.hidden = false;
   }
-  const caption = document.querySelector<HTMLElement>("#cube-caption");
-  if (caption) caption.textContent = view.meta?.pngUrl ? `${reason} Showing the static cube PNG.` : `${reason} No static cube image is available.`;
+  const selector = view.id === "video" ? "[data-video-status]" : "#cube-caption";
+  const caption = document.querySelector<HTMLElement>(selector);
+  if (caption) caption.textContent = view.meta?.pngUrl ? `${reason} Showing the static cube PNG.` : reason;
 }
 
 function hideFallback(view: CubeView): void {

@@ -181,7 +181,7 @@ test("E: every engine with no in-app adapter is offline_only or unavailable", as
 });
 
 // E4: the voice model cards' Cube tabs, from the real release catalog.
-test("E4: each voice model's Cube tab lists that engine's real rev 3 cubes", () => {
+test("E4: each voice model's Cube tab lists that engine's recorded Library cubes", () => {
   const assets: AssetEnvelope[] = load("apps/desktop/public/library/assets.json").assets;
   const manifest = load("apps/desktop/public/library/manifest.json");
   const titles = (view: ReturnType<typeof modelCubes>) => (view.state === "cubes" ? view.rows.map((row) => row.clipTitle).sort() : view.state);
@@ -197,8 +197,8 @@ test("E4: each voice model's Cube tab lists that engine's real rev 3 cubes", () 
   for (const view of [onnx, dayour, vibe]) {
     assert.ok(view.state === "cubes");
     for (const row of view.rows) {
-      assert.equal(row.revision, 3);
-      assert.equal(row.layerMethod, "library_r3");
+      assert.ok(row.revision === 3 || row.revision === 4);
+      assert.equal(row.layerMethod, `library_r${row.revision}`);
       assert.ok(row.shape && row.invHdr !== null && row.layerScore !== null && row.jsonUrl.startsWith("/library/"), row.clipTitle);
     }
   }
@@ -211,7 +211,7 @@ test("E4: each voice model's Cube tab lists that engine's real rev 3 cubes", () 
   assert.deepEqual(modelCubes(assets, "nope"), { state: "unknown" });
 });
 
-test("E4: every audio clip with a WAV has exactly one rev 3 cube made from that WAV", () => {
+test("E4: every audio clip with a WAV has a source-matched Library cube", () => {
   const assets: AssetEnvelope[] = load("apps/desktop/public/library/assets.json").assets;
   const clips = assets.filter((asset) => asset.kind === "audio_clip" && asset.media.some((item) => item.role === "wav"));
   assert.equal(clips.length, 5);
@@ -223,14 +223,23 @@ test("E4: every audio clip with a WAV has exactly one rev 3 cube made from that 
       assert.equal(compare.fields.source_sha256, wav.sha256, `${compare.legacy_id} is of ${clip.legacy_id}'s WAV`);
     }
     const cubes = derived.filter((asset) => comparisonMethod(asset) === null);
-    assert.equal(cubes.length, 1, clip.legacy_id);
-    assert.equal(cubes[0].fields.cube_revision, 3, clip.legacy_id);
-    assert.equal(cubes[0].fields.source_sha256, wav.sha256, clip.legacy_id);
-    const doc = load(`apps/desktop/public${mediaPath(cubes[0])}`);
-    assert.equal(doc.source_sha256, wav.sha256, `${clip.legacy_id} cube JSON source_sha256`);
-    assert.equal(doc.provenance.layer_method, "library_r3");
-    assert.equal(doc.provenance.generator, "src/gen_audio/cube_layers.py");
-    assert.equal((cubes[0].provenance?.params as Record<string, unknown>).bins_inferred_from_shape, false, clip.legacy_id);
+    assert.ok(cubes.length > 0, clip.legacy_id);
+    const revisions = new Set();
+    for (const cube of cubes) {
+      const revision = cube.fields.cube_revision;
+      assert.ok(revision === 3 || revision === 4);
+      assert.ok(!revisions.has(revision), "one owned cube per revision");
+      revisions.add(revision);
+      assert.equal(cube.fields.source_sha256, wav.sha256, clip.legacy_id);
+      const doc = load(`apps/desktop/public${mediaPath(cube)}`);
+      assert.equal(doc.source_sha256, wav.sha256, `${clip.legacy_id} cube JSON source_sha256`);
+      assert.equal(doc.provenance.layer_method, `library_r${revision}`);
+      assert.equal(doc.provenance.generator, "src/gen_audio/cube_layers.py");
+      assert.deepEqual(Object.keys(doc.layers), revision === 4
+        ? ["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"]
+        : ["signal", "tonality", "confidence", "quality"]);
+      assert.equal((cube.provenance?.params as Record<string, unknown>).bins_inferred_from_shape, false, clip.legacy_id);
+    }
   }
 });
 

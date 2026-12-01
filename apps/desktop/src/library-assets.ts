@@ -2,7 +2,7 @@
 // The UI never mints uids; it only reads the generated catalog. Entries with a
 // malformed uid or an unsafe media path are dropped rather than trusted.
 
-import { checkMediaPath, isUid } from "./asset";
+import { assetCubeMethod, checkMediaPath, isUid } from "./asset";
 import { surfaceUiError } from "./play-control";
 
 export interface AssetMedia {
@@ -70,9 +70,7 @@ export function modelCubes(assets: readonly AssetEnvelope[], modelId: string): M
   const rows: ModelCubeRow[] = [];
   for (const clip of clipsBy("voice_model")) {
     // The clip's own cube; a comparison cube (another layer_method) of the same WAV is not the model's cube.
-    const cube = assets.find(
-      (asset) => asset.kind === "cube_ihdr" && asset.src.length === 1 && asset.src[0] === clip.uid && !comparisonMethod(asset),
-    );
+    const cube = ownCube(assets, clip.uid);
     if (!cube) continue;
     const shape = cube.body?.cube_shape_f_t;
     rows.push({
@@ -83,7 +81,7 @@ export function modelCubes(assets: readonly AssetEnvelope[], modelId: string): M
       shape: Array.isArray(shape) && shape.length === 2 && shape.every((n) => typeof n === "number") ? [shape[0], shape[1]] : null,
       invHdr: num(cube.body?.inv_hdr),
       layerScore: num(cube.body?.layer_score),
-      layerMethod: typeof cube.provenance?.layer_method === "string" ? cube.provenance.layer_method : null,
+      layerMethod: assetCubeMethod(cube),
       jsonUrl: mediaUrl(cube, "cube_json") ?? "",
     });
   }
@@ -110,8 +108,16 @@ export interface LibraryCatalog {
 
 /** layer_method of a comparison cube envelope; null for a clip's own cube. */
 export function comparisonMethod(asset: AssetEnvelope): string | null {
-  const method = asset.provenance?.params?.layer_method;
-  return asset.kind === "cube_ihdr" && typeof method === "string" && method !== "library_r3" ? method : null;
+  const method = assetCubeMethod(asset);
+  return method === "library_r3" || method === "library_r4" ? null : method;
+}
+
+function ownCube(assets: readonly AssetEnvelope[], clipUid: string): AssetEnvelope | null {
+  const candidates = assets.filter(asset => asset.kind === "cube_ihdr"
+    && asset.src.length === 1 && asset.src[0] === clipUid && !comparisonMethod(asset));
+  return candidates.find(asset => assetCubeMethod(asset) === "library_r4")
+    ?? candidates.find(asset => assetCubeMethod(asset) === "library_r3")
+    ?? candidates[0] ?? null;
 }
 
 /** fields.source_sha256 of a derived asset, when it is a sha256. */
@@ -170,8 +176,9 @@ export function loadLibraryCatalog(extraAssets: Promise<unknown[]> = Promise.res
         assets,
         modelCubes: (modelId) => modelCubes(assets, modelId),
         clipForTile: (tileId) => assets.find((asset) => asset.kind === "audio_clip" && asset.legacy_id === tileId) ?? null,
-        derivedFrom: (clipUid, kind) =>
-          assets.find((asset) => asset.kind === kind && asset.src.length === 1 && asset.src[0] === clipUid && !comparisonMethod(asset)) ?? null,
+        derivedFrom: (clipUid, kind) => kind === "cube_ihdr"
+          ? ownCube(assets, clipUid)
+          : assets.find(asset => asset.kind === kind && asset.src.length === 1 && asset.src[0] === clipUid) ?? null,
         cubeForUrl: (url) => assets.find((asset) => asset.kind === "cube_ihdr" && mediaUrl(asset, "cube_json") === url) ?? null,
         compareCubesFor: (clipUid) =>
           assets.filter((asset) => comparisonMethod(asset) !== null && asset.src.length === 1 && asset.src[0] === clipUid),

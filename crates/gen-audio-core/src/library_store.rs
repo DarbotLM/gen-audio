@@ -298,6 +298,18 @@ pub struct Imported {
     pub clip_in_src: bool,
 }
 
+fn learner_cube_url(legacy: &str, wav_sha: Option<&str>) -> Option<String> {
+    let expected = wav_sha?;
+    let relative = format!("generated/{legacy}/cube-r4.json");
+    let (path, _) = open_library_media(&relative).ok()?;
+    if std::fs::metadata(&path).ok()?.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    let doc: Value = serde_json::from_reader(std::io::BufReader::new(std::fs::File::open(path).ok()?)).ok()?;
+    (doc["cube_revision"].as_u64() == Some(4) && doc["source_sha256"].as_str() == Some(expected))
+        .then(|| format!("/library/{relative}"))
+}
+
 /// Rows for `library_list`: generated clips, plus display overrides of baked clips.
 pub fn list_overlays() -> Vec<Value> {
     runtime_assets()
@@ -310,12 +322,16 @@ pub fn list_overlays() -> Vec<Value> {
                 .or_else(|| asset.pointer("/display/title"))
                 .and_then(Value::as_str)
                 .unwrap_or(legacy);
-            let wav = asset
+            let wav_media = asset
                 .get("media")
                 .and_then(Value::as_array)
-                .and_then(|items| items.iter().find(|item| item.get("role").and_then(Value::as_str) == Some("wav")))
-                .and_then(|item| item.get("path").and_then(Value::as_str))
-                .map(|path| format!("/library/{path}"));
+                .and_then(|items| items.iter().find(|item| item.get("role").and_then(Value::as_str) == Some("wav")));
+            let wav = wav_media.and_then(|item| item["path"].as_str()).map(|path| format!("/library/{path}"));
+            let wav_sha = wav_media.and_then(|item| item["sha256"].as_str());
+            let derived_url = |file: &str| {
+                let rel = format!("generated/{legacy}/{file}");
+                open_library_media(&rel).ok().map(|_| format!("/library/{rel}"))
+            };
             json!({
                 "id": legacy,
                 "title": title,
@@ -323,7 +339,9 @@ pub fn list_overlays() -> Vec<Value> {
                 "status": asset.get("status").cloned().unwrap_or(json!("ok")),
                 "synthesizedSpeech": asset.pointer("/honesty/synthesized_speech").cloned().unwrap_or(json!(false)),
                 "wavUrl": wav,
-                "cubeJsonUrl": Value::Null,
+                "wavSha256": wav_sha,
+                "cubeJsonUrl": learner_cube_url(legacy, wav_sha).or_else(|| derived_url("cube.json")),
+                "videoUrl": derived_url("clip.mp4"),
                 "sidecarUrl": Value::Null,
                 "summary": asset.pointer("/display/summary").cloned().unwrap_or(json!("Generated clip")),
                 "uid": asset.get("uid").cloned().unwrap_or(Value::Null),

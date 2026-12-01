@@ -36,7 +36,8 @@ param(
     # Folder holding verified copies of the media.lock.json WAVs (another
     # node, a share, SMAX D:\gen-audio\artifacts\library). Only files with the
     # locked sha256 are staged; the gate below still refuses anything missing.
-    [string]$WavSource
+    [string]$WavSource,
+    [string]$PreviewPython
 )
 
 $ErrorActionPreference = 'Stop'
@@ -135,6 +136,21 @@ try {
     # the file mtime: a no-op rebuild does not rewrite gen-audio-mcp.exe, so the
     # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
     # clean of the two crates to get past it).
+    Write-Step 'stage AgentVoice spectrogram previews for the desktop audio library'
+    $library = Join-Path $desktop 'public\library'
+    $previewScript = Join-Path $root 'scripts\spectrogram_preview.py'
+    $previewOutput = Join-Path $library 'agentvoice\previews'
+    $repoPython = Join-Path $root '.venv\Scripts\python.exe'
+    if ($PreviewPython) {
+        Invoke-Checked $PreviewPython $previewScript $library $previewOutput
+    } elseif (Test-Path -LiteralPath $repoPython -PathType Leaf) {
+        Invoke-Checked $repoPython $previewScript $library $previewOutput
+    } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
+        Invoke-Checked uv run --no-project --with numpy --with pillow python $previewScript $library $previewOutput
+    } else {
+        Invoke-Checked python $previewScript $library $previewOutput
+    }
+
     Write-Step 'build gen-audio-mcp sidecar'
     $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release')
     $sidecar = Get-Item -LiteralPath $artifact.Executable

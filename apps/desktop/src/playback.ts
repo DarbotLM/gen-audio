@@ -60,6 +60,8 @@ async function seekTo(clipId: string, audio: HTMLAudioElement, seconds: number):
 
 /** Test seam: register a transport element without building the tile DOM. */
 export function registerPlayer(clipId: string, audio: HTMLAudioElement): void {
+  const previous = players.get(clipId);
+  if (previous && previous !== audio && !previous.paused) previous.pause();
   const source = audio.src;
   const prior = playerSources.get(clipId);
   // Same clip, new source: its cached blob copies the old file, so revoke it.
@@ -76,6 +78,7 @@ export function releaseDetachedTransports(): string[] {
   const released: string[] = [];
   for (const [clipId, audio] of players) {
     if (audio.isConnected !== false) continue;
+    if (!audio.paused) audio.pause();
     players.delete(clipId);
     playerSources.delete(clipId);
     seeker.release(clipId);
@@ -152,6 +155,8 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   wrap.className = "transport";
   wrap.dataset.clipId = clipId;
   const audio = document.createElement("audio");
+  // Reserve 1.5 dB for reconstructed inter-sample peaks on the output device.
+  audio.volume = 10 ** (-1.5 / 20);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
   if (wavUrl) audio.src = wavUrl;

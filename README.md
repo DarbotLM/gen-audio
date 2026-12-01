@@ -178,7 +178,9 @@ When the original AgentVoice WAV is missing, the catalog still records its SHA-2
 python scripts/spectrogram_preview.py apps/desktop/public/library "$env:TEMP/agentvoice-previews"
 ```
 
-The command checks each PNG against its catalog hash and writes separate `.spectrogram-preview.wav` files plus a manifest. Each preview interpolates the image's frequency bands, supplies synthetic phase, and scales the peak to −3 dBFS. The image stores ten columns per second and has discarded absolute level and phase. Use the previews to hear broad spectral changes. For the original words, speaker audio, and timing within each column, recover the original WAV or a sample-bearing archive.
+The command checks each PNG against its catalog hash and writes separate `.spectrogram-preview.wav` files plus a manifest. Each preview interpolates the image’s frequency bands, supplies synthetic phase, and tapers both ends. Rendering targets −20 dBFS active RMS with a −3 dBFS sample-peak ceiling. The images store ten columns per second and discard phase and absolute level. Use the previews to hear broad spectral changes. Recover the original WAV or a sample-bearing archive for faithful speech.
+
+The Windows release build stages these previews automatically. Pass `-PreviewPython` to select a Python environment with NumPy and Pillow. For a frontend-only build, point the command’s output at `apps/desktop/public/library/agentvoice/previews` before starting Vite. In the AgentVoice and Audio views, a tile plays its verified original when present, otherwise it plays its labeled spectrogram preview when available. Each preview is matched to the catalog by both its source WAV and image hashes.
 
 The card contract is `schemas/card-viewport.schema.json`. The example board is `schemas/examples/viewport.example.json`.
 

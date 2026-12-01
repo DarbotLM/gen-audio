@@ -32,6 +32,7 @@ out/
 outputs/
 voice-library/
 *.wav
+/apps/desktop/public/library/agentvoice/previews/
 *.flac
 *.mp3
 *.ogg

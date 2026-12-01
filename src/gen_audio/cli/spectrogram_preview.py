@@ -45,6 +45,7 @@ def render(image: Path, fields: dict, params: dict, samples: int, target: Path) 
     width, bands = fields["width_px"], fields["n_bands"]
     values = band_levels(image, (width, bands))
     amplitudes = 10 ** ((1 - values) * fields["db_floor"] / 20)
+    amplitudes[values == 0] = 0  # Pixels clamped to the display floor carry no measurable energy.
     edges = np.geomspace(params["f_min_hz"], params["f_max_hz"], bands + 1)
     frequencies = np.fft.rfftfreq(n_fft, 1 / rate)
     bins = np.searchsorted(edges, frequencies, side="right") - 1
@@ -69,8 +70,20 @@ def render(image: Path, fields: dict, params: dict, samples: int, target: Path) 
         for center, frame in zip(batch, frames):
             audio[center:center + n_fft] += frame
     audio = audio[n_fft // 2:n_fft // 2 + covered]
-    # Frame-wise magnitudes have lost absolute gain; select a consistent preview peak.
-    gain = 32767 * 10 ** (-3 / 20) / max(float(np.abs(audio).max()), 1e-12)
+    # The image discards absolute gain. Match active-level RMS across previews and
+    # reserve peak headroom. Short tapers prevent a click where coverage starts or ends.
+    taper = min(round(rate * .008), covered // 2)
+    if taper:
+        ramp = np.sin(np.linspace(0, np.pi / 2, taper)) ** 2
+        audio[:taper] *= ramp
+        audio[-taper:] *= ramp[::-1]
+    block = min(max(1, round(rate * .05)), covered)
+    windows = audio[:covered // block * block].reshape(-1, block)
+    power = np.einsum("ij,ij->i", windows, windows, dtype=np.float64) / block
+    active = power[power > max(power.max() * .001, 1e-24)]
+    rms = np.sqrt(active.mean()) if len(active) else 0.0
+    gain = 32767 * min(10 ** (-20 / 20) / max(rms, 1e-12),
+                       10 ** (-3 / 20) / max(float(np.abs(audio).max()), 1e-12))
     with wave.open(str(target), "wb") as wav:
         wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
         for start in range(0, len(audio), rate * 10):
@@ -125,7 +138,7 @@ def main() -> None:
                             preview_sha256=sha256(dest)))
         print(f"{voice['alias']} ({samples / rate:.3f} s)", flush=True)
     (args.output / "manifest.json").write_text(json.dumps({
-        "method": "ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, -3 dBFS peak; uncovered tail zero-filled",
+        "method": "ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
         "identity": "Approximate sonifications. Phase, fine temporal structure, level, and original voice identity are unknown.",
         "clips": records}, indent=2) + "\n", encoding="utf-8")
 

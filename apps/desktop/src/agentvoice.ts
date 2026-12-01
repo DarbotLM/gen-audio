@@ -21,6 +21,7 @@ import { setTileFaceState } from "./render";
 export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
 const APPEARANCE_PAGE = 6;
+declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean }>;
 
 export interface Appearance {
   start_s: number;
@@ -387,7 +388,14 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   front.dataset.faceId = "voice";
   const row = el("div", "live-row");
   row.append(el("div", "kind", "AgentVoice"));
-  const badge = el("span", model.status === "ok" ? "live-mark" : "live-mark is-unavailable", model.status === "ok" ? "Real WAV" : "Unavailable");
+  const original = model.clip && mediaUrl(model.clip, "wav");
+  const media = model.clip && (typeof __AGENTVOICE_AUDIO__ === "undefined"
+    ? (original ? { url: original, preview: false } : null)
+    : __AGENTVOICE_AUDIO__[model.clip.uid]);
+  const badge = el("span", media ? "live-mark" : "live-mark is-unavailable",
+    media?.preview ? "Spectrogram preview" : media ? "Real WAV" : "Unavailable");
+  article.dataset.audioSource = media?.preview ? "spectrogram" : media ? "original" : "missing";
+  if (!media) article.dataset.status = "wav-missing";
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
   if (model.clip) {
@@ -403,8 +411,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   front.append(el("p", "av-summary", summaryLine(model)), timeline(model));
   let audio: HTMLAudioElement | null = null;
   if (model.clip) {
-    const wavUrl = mediaUrl(model.clip, "wav") ?? undefined;
-    const transport = renderTransport(id, wavUrl, num(model.clip.body?.duration_s));
+    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s));
     audio = transport.querySelector("audio");
     if (audio) audio.preload = "none";
     audio?.addEventListener("error", () => {
@@ -412,7 +419,9 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
       badge.classList.add("is-unavailable");
       article.dataset.status = "wav-missing";
     });
-    front.append(el("p", "av-hint", "Combined source excerpts"), transport);
+    const hint = media?.preview ? "Approximate audio reconstructed from frequency bands."
+      : media ? "Combined source excerpts" : "Audio unavailable in this library.";
+    front.append(el("p", "av-hint", hint), transport);
     front.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio).root : emptyStrip("no spectrogram was computed for this voice."));
   } else {
     front.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
@@ -484,7 +493,8 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     const tiles = models.map((model) => renderAgentVoiceTile(model, placement, options));
     const pages = pageCount(tiles.length, AGENTVOICE_PAGE_SIZE);
     let page = 0;
-    const withAudio = models.filter((model) => model.status === "ok").length;
+    const originals = tiles.filter(tile => tile.dataset.audioSource === "original").length;
+    const previews = tiles.filter(tile => tile.dataset.audioSource === "spectrogram").length;
     const pager = el("span", "av-slide-pager");
     const prev = el("button", "", "\u2039 Prev");
     const next = el("button", "", "Next \u203a");
@@ -509,7 +519,7 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     });
     pager.append(prev, where, next);
     const sets = [...new Set(models.map((model) => model.set))].join(", ");
-    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) \u00b7 ${withAudio} with real WAV, spectrogram and cube`;
+    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) · ${originals} original WAVs · ${previews} spectrogram previews`;
     section?.querySelector(".slide-banner")?.append(pager);
     slot.append(...tiles);
     slot.dataset.count = String(tiles.length);

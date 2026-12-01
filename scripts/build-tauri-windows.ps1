@@ -290,7 +290,7 @@ try {
         $defaultProfiles = Join-Path $outputDirectory 'persona-voice-casting\profiles'
         if (Test-Path -LiteralPath (Join-Path $defaultProfiles 'casting.json')) { $VoiceProfileSource = $defaultProfiles }
     }
-    if ($VoiceProfileSource) { $env:GEN_AUDIO_VOICE_PROFILES = (Resolve-Path -LiteralPath $VoiceProfileSource).Path }
+    if ($VoiceProfileSource) { $env:GEN_AUDIO_VOICE_PROFILES = (Resolve-Path -LiteralPath $VoiceProfileSource).ProviderPath }
     $library = Join-Path $desktop 'public\library'
     $previewScript = Join-Path $root 'scripts\spectrogram_preview.py'
     $previewOutput = Join-Path $library 'agentvoice\previews'

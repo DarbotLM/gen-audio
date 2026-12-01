@@ -49,21 +49,23 @@ if (-not $native) {
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $resolvedInput = if ([IO.Path]::IsPathFullyQualified($InputPath)) { $InputPath } else { Join-Path $repo $InputPath }
-
+if (-not $Output) {
+    $outputRoot = & $native output-dir
+    if ($LASTEXITCODE -ne 0) { throw 'Set -Output explicitly with older Wingen Audio hosts.' }
+    $Output = Join-Path $outputRoot ([IO.Path]::GetFileNameWithoutExtension($InputPath) + '.cube.json')
+}
+$outputPath = if ([IO.Path]::IsPathFullyQualified($Output)) { $Output } else { Join-Path $repo $Output }
 if (-not (Test-Path -LiteralPath $resolvedInput -PathType Leaf)) {
     throw "Input WAV not found: $resolvedInput"
 }
 $arguments = @(
     'cube-layers',
     '--input', ([IO.Path]::GetFullPath($resolvedInput)),
+    '--output', ([IO.Path]::GetFullPath($outputPath)),
     '--stem', $Stem,
     '--engine', $Engine,
     '--repo-root', $repo
 )
-if ($Output) {
-    $outputPath = if ([IO.Path]::IsPathFullyQualified($Output)) { $Output } else { Join-Path $repo $Output }
-    $arguments += @('--output', ([IO.Path]::GetFullPath($outputPath)))
-}
 if ($Label) { $arguments += @('--label', $Label) }
 if ($Png) {
     $pngPath = if ([IO.Path]::IsPathFullyQualified($Png)) { $Png } else { Join-Path $repo $Png }

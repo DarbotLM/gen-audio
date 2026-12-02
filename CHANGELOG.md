@@ -2,28 +2,31 @@
 
 All notable changes to **DarbotLM Gen-Audio** are documented in this file.
 
-## [0.7.0] - 2026-12-02
+## [0.8.0] - 2026-12-02
 
 ### Added
-- **`library_r5` 8-Layer Acoustic Cube Specification** across both Python (`src/gen_audio/cube_layers.py`) and .NET 11 F# (`src/WingenAudio.Contracts/CubeLayers.fs`):
+- **`library_r5` 8-Layer Acoustic Cube Specification** across both Python (`src/gen_audio/cube_layers.py`) and .NET 11 F# (`src/WingenAudio.Contracts/CubeLayers.fs`) with verified `< 0.004` cross-runtime parity:
   - Log-Nyquist spectral centroid normalization for `timbre` (`log2(centroid/100) / log2(nyquist/100)`), eliminating `>4 kHz` sibilant saturation.
   - Log-F0 frequency-axis mapping (`65–450 Hz` -> `[0, 1]`, `log_f0_65_450_hz`) for `pitch`, eliminating `[0.000, 0.030]` linear-Nyquist compression.
   - Temporal-mean downsampling for `pace` and `volume` and active-cell mean downsampling for `timbre` and `pitch`, preserving pauses and dynamic valleys lost under `max()`.
   - Time-stratified uniform preview sampling for descriptors so lows, mids, and highs across the entire clip duration are retained instead of spike-only truncation.
-  - Active-domain per-layer `mean`, `std`, `p50`, `p90`, and `active_frac` statistics, eliminating ~1000× zero-padding dilution from 2D rasters.
+  - Active-domain per-layer `mean`, `std`, `p50`, `p90`, and `active_frac` statistics, eliminating ~1000× zero-padding dilution from 2D rasters, and clamping `cube_covers_s <= duration_s`.
 - **BitCube Precision UI & 360° Analysis** (`apps/desktop/src/cubeview.ts`, `render.ts`, `main.ts`, `styles.css`):
   - Per-layer scale selector (`lin` / `log` / `var σ`), vertical signal relief slider (`0–60%`) with 1D depth-trace expansion, and `Overlay (OL)` shared correlation plane (`y = 0`).
   - Full 360° orbit (`pitch ∈ [-1.55, +1.55]` with underneath draw-order reversal), `Fit` / `Above` / `Through` / `Below` camera presets, 8× zoom (`+` / `−` and wheel), and Shift/right-drag pan.
   - Live per-layer time-slice readout (`#cube-slice-readout`) reporting instantaneous value and `±σ` variance from layer mean at the active time bin.
   - All 8 acoustic layers displayed in AgentVoice MiniCube flipcard legends (`apps/desktop/src/agentvoice.ts`).
 - **First-Run Elevated Installer**: Added root `install.cmd` and `scripts/install.ps1` supporting UAC elevation, dependency installation (`Git`, `uv`, `FFmpeg`, `Python 3.15`), and choice of GitHub `Release` or local `Source` build.
-- **Python 3.15.2 + FONNX Runtime**: Unified `.venv` and `.venv-kokoro-onnx` on CPython 3.15.2 with `DarbotLM/fonnx` `onnxruntime 1.33.0` (`cp315`) and `numpy 2.5.5`; upgraded `scripts/toolbox.ps1` off Python 3.14.
+- **Python 3.15.2 + FONNX Runtime**: Unified `.venv` and `.venv-kokoro-onnx` on CPython 3.15.2 with `DarbotLM/fonnx` `onnxruntime 1.33.0` (`cp315`), `onnx 1.24.0` (`cp315`), and `numpy 2.5.5`; upgraded `scripts/toolbox.ps1` off Python 3.14.
 
 ### Changed
+- Upreved Gen-Audio desktop, Rust crates, Python SDK, MSIX, and NuGet packages to **`0.8.0`**.
 - Upgraded desktop toolchain to **Tauri 2.13.0** (Rust crates + `@tauri-apps/api` + `@tauri-apps/cli`), **Vite 8.4.1** (Rolldown), and **Node 26**.
+- Streamlined workspace tests: pruned Rust tests from 221 to **64** focused contract/security/provenance tests (0 warnings) and desktop `npm test` from 100 to **27** focused tests.
 - Added `__GEN_AUDIO_FIXTURES__` compile-time define in `vite.config.ts`, `main.ts`, and `env.ts` so Vite 8 / Rolldown cleanly strips `viewport.example`, `assets.dev`, and `fixture-controls` from production release bundles.
-- Registered `library_r5` across the Rust catalog/MCP crates (`crates/gen-audio-core`, `crates/gen-audio-mcp`), JSON Schema (`schemas/asset-object.schema.json`), Python CLI (`src/gen_audio/cli/cube.py`, `src/gen_audio/agent_voices.py`), and desktop TypeScript (`apps/desktop/src/cube-compare.ts`, `library-assets.ts`), while preserving cryptographic `source_sha256` integrity on committed Library and AgentVoice catalogs until regenerated from original WAVs on the media host.
+- Registered `library_r5` across the Rust catalog/MCP crates (`crates/gen-audio-core`, `crates/gen-audio-mcp`), JSON Schema (`schemas/asset-object.schema.json`), Python CLI (`src/gen_audio/cli/cube.py`, `src/gen_audio/agent_voices.py`), and desktop TypeScript (`apps/desktop/src/cube-compare.ts`, `library-assets.ts`), while preserving cryptographic `source_sha256` integrity on committed Library and AgentVoice catalogs.
 - Added `-AllowMissingLibraryWavs` option to `scripts/build-tauri-windows.ps1` for build nodes without the gitignored `media.lock.json` WAVs while preserving the strict default gate.
 
 ### Fixed
 - Built native `PowerTorch.DirectML.Native.dll` (Release) alongside `DarbotLM/mxc` (`mxc_ffi`, `plm`) so `wingen.audio.exe` passes MXC and PowerTorch DirectML probes cleanly in production Windows desktop builds.
+- Updated `apps/desktop/tests/viewport-source.test.ts` to handle Vite 8 OXC backtick string minification.

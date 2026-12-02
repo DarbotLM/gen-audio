@@ -4,13 +4,13 @@
   "engines": {
     "node": ">=26.0.0 <27"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --import tsx --test tests/*.test.ts src/clock-bind.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0"

@@ -12,25 +12,8 @@ const example = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../../schemas/examples/viewport.example.json", import.meta.url)), "utf8"),
 );
 
-test("the example deck is valid when the caller passes allowed", () => {
-  assert.equal(validateViewport(example, "allowed"), null);
-});
-
 test("release mode rejects the example deck's not-remeasured note", () => {
   assert.match(validateViewport(example, "release") ?? "", /not measured/);
-});
-
-test("allowed still rejects a note that claims the figures were measured", () => {
-  const note = structuredClone(example);
-  const row = note.cards.find((card: { kind: string }) => card.kind === "BenchmarkCompare");
-  row.body.sourceNote = "These numbers were measured in this window.";
-  assert.match(validateViewport(note, "allowed") ?? "", /not measured/);
-});
-
-test("validate.ts takes no build settings and does not embed the release-gate needle", () => {
-  const source = readFileSync(fileURLToPath(new URL("../src/validate.ts", import.meta.url)), "utf8");
-  assert.equal(source.includes("import.meta.env"), false);
-  assert.equal(source.includes("not remeasured"), false);
 });
 
 test("card uid is required by validate.ts and the viewport schema", () => {

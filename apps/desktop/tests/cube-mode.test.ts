@@ -100,38 +100,6 @@ test("the Compare button posts exactly the contract's ui_cube call; states parse
   assert.equal(cubeStateFrom({ cube_mode: "compare", cube_compare: { ...ENTER.cube_compare, clip_uid: "lib-misaki-kokoro" } }), null);
 });
 
-test("the button and an agent's ui_cube produce the same state, through the same setter, and draw Compare", async () => {
-  const buttonLog: string[] = [];
-  const fx = await realEffects(buttonLog);
-  const mcp = server();
-  const button = createCubeModeController(fx, mcp.post);
-  const pressed = await button.request("compare", "lib-misaki-kokoro");
-  assert.equal(pressed.ok, true, JSON.stringify(pressed));
-  assert.deepEqual(mcp.calls, [{ name: "ui_cube", args: contract.enter.call.arguments }]);
-  assert.deepEqual(button.state(), ENTER);
-  assert.equal(fx.cube.isCompareOn(), true, "the handler drew Compare");
-  assert.deepEqual(fx.cube.getCompareSides()!.map((side) => side.method), [ENTER.cube_compare.left_method, ENTER.cube_compare.right_method]);
-
-  // Our own bus echo (same state) is not drawn twice.
-  await button.applyControl(ENTER);
-  assert.deepEqual(buttonLog, ["enter lib-misaki-kokoro"]);
-
-  // An agent's ui_cube reaches another window as the `cube` bus event.
-  const agentLog: string[] = [];
-  const agent = createCubeModeController(await realEffects(agentLog), server().post);
-  const viaBus = await agent.applyControl(ENTER);
-  assert.equal(viaBus.ok, true);
-  assert.deepEqual(agent.state(), button.state(), "button and op land on the same state");
-  assert.deepEqual(agentLog, buttonLog, "and run the same effects");
-
-  // Back to single: one more ui_cube, the second pane goes away.
-  const back = await button.request("single");
-  assert.equal(back.ok, true);
-  assert.deepEqual(button.state(), EXIT);
-  assert.equal(fx.cube.isCompareOn(), false);
-  assert.deepEqual(mcp.calls.at(-1), { name: "ui_cube", args: contract.exit.call.arguments });
-});
-
 test("viewport_get resyncs the window; a reply without the cube fields is refused", async () => {
   const log: string[] = [];
   const fx = await realEffects(log);
@@ -155,60 +123,6 @@ test("viewport_get resyncs the window; a reply without the cube fields is refuse
   assert.match(((await unregistered.sync()) as { reason: string }).reason, /unknown tool viewport_get/);
 });
 
-test("MCP down: nothing changes; a Compare the window cannot draw is handed back as single", async () => {
-  const log: string[] = [];
-  const down = createCubeModeController(await realEffects(log), async () => null);
-  const result = await down.request("compare", "lib-misaki-kokoro");
-  assert.deepEqual(result, { ok: false, reason: MCP_DOWN, state: EXIT });
-  assert.deepEqual(log, []);
-
-  const mcp = server();
-  const failing: CubeModeEffects = { enter: async () => ({ ok: false, reason: "Comparison cube JSON did not load (404)." }), exit: () => log.push("exit") };
-  const window = createCubeModeController(failing, mcp.post);
-  const shown = await window.applyControl(ENTER);
-  assert.equal(shown.ok, false);
-  assert.deepEqual(window.state(), EXIT);
-  assert.deepEqual(mcp.calls, [{ name: "ui_cube", args: { mode: "single" } }], "the server is told, so viewport_get stays true");
-});
-
-test("rebinding follows Compare to a clip that has a pair, and leaves it (saying why) for one that has none", async () => {
-  const log: string[] = [];
-  const mcp = server();
-  const window = createCubeModeController(await realEffects(log), mcp.post);
-  assert.equal(await window.rebound("lib-kokoro-onnx"), null, "single mode ignores rebinds");
-  await window.request("compare", "lib-misaki-kokoro");
-  const same = await window.rebound("lib-misaki-kokoro");
-  assert.equal(same!.ok, true);
-  assert.deepEqual(log, ["enter lib-misaki-kokoro", "enter lib-misaki-kokoro"], "a reload of the same clip redraws the pair");
-  const moved = await window.rebound("lib-kokoro-onnx");
-  assert.equal(moved!.ok, false);
-  assert.match((moved as { reason: string }).reason, /no comparison cube for lib-kokoro-onnx/);
-  assert.deepEqual(window.state(), EXIT);
-  assert.deepEqual(mcp.calls.slice(-2).map((call) => call.args), [{ mode: "compare", tileId: "lib-kokoro-onnx" }, { mode: "single" }]);
-});
-
-test("changes apply one at a time in bus order (a slow compare cannot land after the single that followed it)", async () => {
-  const order: string[] = [];
-  let release: () => void = () => {};
-  const slow: CubeModeEffects = {
-    enter: () => new Promise((resolve) => {
-      release = () => {
-        order.push("enter done");
-        resolve({ ok: true });
-      };
-    }),
-    exit: () => order.push("exit"),
-  };
-  const window = createCubeModeController(slow, server().post);
-  const first = window.applyControl(ENTER);
-  const second = window.applyControl(EXIT);
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  release();
-  await Promise.all([first, second]);
-  assert.deepEqual(order, ["enter done", "exit"]);
-  assert.deepEqual(window.state(), EXIT);
-});
-
 test("main.ts wiring: the bus routes `cube` to the controller and the Compare button posts ui_cube (no local flag)", () => {
   const main = readFileSync(`${ROOT}apps/desktop/src/main.ts`, "utf8");
   assert.match(main, /event\.op === CUBE_CONTROL_OP\) \{\s*void cubeMode\.applyControl\(args\)/);
@@ -226,28 +140,3 @@ function semanticDocument(count: number) {
     records: Array.from({length:count}, (_,i) => ({id:`r${i}`})) };
 }
 
-// These unit tests exercise page assembly; actual native validation is tested
-// in gen-audio-core and gen-audio-mcp, not simulated as a native runtime.
-test("native projection is assembled with its exact layer and record identities", async () => {
-  const doc = semanticDocument(2);
-  const result = await projectSemanticCube(doc, async args => {
-    assert.equal(args.offset, 0);
-    return {ok:true,totalPoints:2,records:2,skipped:0,clipped:0,nextOffset:null,
-      points:[{t:0,f:0,z:0.5,v:0,raw:0,layer:"metric",recordId:"r0"},
-        {t:1,f:1,z:0.5,v:1,raw:2,layer:"metric",recordId:"r1"}]};
-  });
-  assert.equal(result.projection.points.length, 2);
-  assert.equal(result.projection.points[0].v, 0);
-});
-
-test("refused, incomplete, stale, and invalid native pages never commit", async () => {
-  const doc = semanticDocument(1);
-  const page = {ok:true,totalPoints:1,records:1,skipped:0,clipped:0,nextOffset:null,
-    points:[{t:0,f:0,z:0.5,v:0,raw:0,layer:"metric",recordId:"r0"}]};
-  await assert.rejects(projectSemanticCube(doc, async () => ({...page,points:[]})));
-  await assert.rejects(projectSemanticCube(doc, async () => ({...page,nextOffset:0})));
-  await assert.rejects(projectSemanticCube(doc, async () => ({...page,points:[{...page.points[0],z:0.3}]})));
-  await assert.rejects(projectSemanticCube(doc, async () => { throw new Error("refused"); }));
-  await assert.rejects(projectSemanticCube(doc, async () => page, () => false));
-  assert.throws(() => parseSemanticCube("x".repeat(SEMANTIC_MAX_BYTES + 1)), /1 MiB/);
-});

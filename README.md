@@ -11,23 +11,26 @@ This repo does not ship model weights, voice binaries, API keys, or podcast rend
 
 ## Releases
 
-`v0.1.0` is the initial public Gen-Audio release. The GitHub release carries
-the Python wheel and source archive, Windows NSIS/MSI installers, an unsigned
-by default MSIX, a tools-only NuGet package, native MCP, ACP, and harness
-executables, checksums, and source provenance. The release does not bundle
+`v0.8.0` is the current Gen-Audio release on **Python 3.15.2**, **Tauri 2.13.0**,
+**Vite 8.4.1**, **Node 26**, and **.NET 11 / F#** (`wingen.audio.exe` with MXC and
+PowerTorch DirectML). The GitHub release carries the Python wheel and source
+archive, Windows NSIS/MSI installers, an unsigned-by-default MSIX, a tools-only
+NuGet package, native MCP, ACP, and harness executables, checksums, and source
+provenance. Run `install.cmd` (elevated Windows first-run installer) to install
+from GitHub Releases or build locally from source. The release does not bundle
 model weights or generated audio.
 
-The optional speech forks are published separately under the pinned
-`py315-2026.11.24` tag for Misaki/Kokoro and the isolated `py314-2026.11.22` tag for Kokoro-ONNX in
-[`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.11.24),
-[`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.11.24),
+All optional speech forks are unified on **Python 3.15.2** under the
+`py315-2026.12.02` tag — including native `cp315` ONNX Runtime 1.33.0 from
+[`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/py315-2026.12.02),
+[`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.12.02),
+[`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.12.02),
 and
-[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/py314-2026.11.22).
-Those repositories are private, so installers use authenticated GitHub CLI
-access; the public Gen-Audio package cannot anonymously download their wheels.
+[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/py315-2026.12.02).
 
-See [docs/RELEASES.md](docs/RELEASES.md) for the release matrix, verification
-procedure, known limitations, and complete release notes.
+See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASES.md](docs/RELEASES.md) for
+the full release matrix, verification procedure, known limitations, and complete
+release notes.
 
 ## Wingen Audio and the bitdot cube
 
@@ -36,17 +39,20 @@ the configured output directory and prints the effective path with
 `wingen.audio output-dir`. On an unconfigured Windows account the default is
 **Documents/Wingen Audio**. [Output configuration and CLI commands](docs/WINGEN_AUDIO.md)
 
-The **Cube** tab displays eight measured planes above the selected WAV's
-spectrogram. Time, frequency and layer height are the three axes. Open **Layers**
-to inspect the measurements and **Fit cube** to restore framing after zooming.
-A portable `.bdt` stores both a decodable audio stream and its quantized
-descriptor track. [Eight layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
+The **Cube** tab displays eight measured `library_r5` acoustic planes above the
+selected WAV's spectrogram (`signal`, `timbre`, `tonality`, `confidence`,
+`quality`, `pitch`, `pace`, `volume`), with per-layer `lin`/`log`/`var σ`
+scaling, 3D vertical signal relief, `Overlay (OL)` correlation plane, full 360°
+orbit + 8× zoom/pan, and live `±σ` time-slice readout. A portable `.bdt` stores
+both a decodable audio stream and its quantized descriptor track.
+[Eight layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
 [Bitdot packing and decoding](docs/wingen-codec.md#bitdot-archive)
 
 ## Synthesis engines
 
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their
-`py315-2026.11.24` release wheels:
+`py315-2026.12.02` release wheels:
+[fonnx](https://github.com/DarbotLM/fonnx) (`onnxruntime==1.33.0` `cp315`, `onnx==1.24.0` `cp315`),
 [misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.1`,
 [kokoro](https://github.com/DarbotLM/kokoro) `0.9.4`, and
 [kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.6.1`.
@@ -110,7 +116,7 @@ codec and keeps its own voice preset format.
 
 ## Speech recognition
 
-Use Transformers 5.23.0 with Accelerate for the Microsoft VibeVoice ASR-HF
+Use Transformers 5.24.1+ with Accelerate for the Microsoft VibeVoice ASR-HF
 checkpoint. The command reads local weights and emits JSON with plain text,
 speaker segments, and timestamps. Use `--context` for vocabulary hints. Set
 `GEN_AUDIO_VIBEVOICE_ASR_MODEL` to the ASR-HF directory to use it for Gen-Audio

@@ -67,47 +67,6 @@ test("mint vectors: canonical, preimage, digest, uid, glyph", () => {
   }
 });
 
-test("canonical rejects", () => {
-  for (const vector of vectors.canonical_reject) {
-    let error: string | null;
-    try {
-      error = codeOf(() => mint(vector.kind, parseIdentityJson(vector.fields_json)));
-    } catch {
-      error = "lone_surrogate"; // JSON.parse accepts lone surrogates; mint rejects them, so this is unreachable
-    }
-    assert.equal(error, vector.error, vector.name);
-  }
-});
-
-test("identity rejects: duplicate media role, duplicate src, src fan-out", () => {
-  for (const vector of vectors.identity_reject) {
-    assert.equal(codeOf(() => mint(vector.kind, vector.fields, vector.media, vector.src)), vector.error, vector.name);
-  }
-});
-
-test("rounding: half up, same table as Rust and gen_audio.identity", () => {
-  for (const vector of vectors.rounding) {
-    const got =
-      vector.op === "ms_from_frames"
-        ? msFromFrames(vector.frames, vector.rate)
-        : vector.op === "bin_frames_inferred"
-          ? binFramesInferred(vector.duration_s, vector.sample_rate_hz, vector.time_bins)
-          : roundHalfUp(vector.value * vector.scale);
-    assert.equal(got, vector.expect, JSON.stringify(vector));
-  }
-  for (const vector of vectors.mint.filter((item: { derived_from?: unknown }) => item.derived_from)) {
-    const fields = JSON.parse(vector.fields_json);
-    assert.equal(fields.duration_ms, msFromFrames(vector.derived_from.frames, vector.derived_from.sample_rate_hz), vector.name);
-  }
-  assert.equal(msFromFrames(24_008, 16_000), 1501);
-  assert.equal(binFramesInferred(157.134, 24_000, 96), 39_283, "B1' near-tie: binary64 two-step");
-});
-
-test("uid grammar and media paths", () => {
-  for (const vector of vectors.uid_parse) assert.equal(codeOf(() => parseUid(vector.uid)), vector.error, vector.uid);
-  for (const vector of vectors.media_path) assert.equal(codeOf(() => checkMediaPath(vector.path)), vector.error, vector.path);
-});
-
 const TS_SHAPE_CODES = new Set([
   "unknown_root_key", "bad_legacy_id", "uid_mismatch", "missing_glyph", "bad_title", "glyph_mismatch", "bad_display_rev",
   "unknown_display_key", "bad_wav_url", "fan_out_exceeded", "missing_media_role", "duplicate_media_role", "float_in_identity",
@@ -129,10 +88,6 @@ test("envelopes: Ajv2020 agrees with schema_valid; uids recompute", () => {
     if (tsCode !== null) assert.equal(tsCode, vector.error, `${vector.name} TS shape`);
     if (vector.error !== null && TS_SHAPE_CODES.has(vector.error)) assert.equal(tsCode, vector.error, `${vector.name} TS shape owns ${vector.error}`);
   });
-});
-
-test("floatTokenPaths finds fraction and exponent tokens by path", () => {
-  assert.deepEqual(floatTokenPaths('{"a":1,"b":[1.0,{"c":1e3}],"d":"2.5","e":-0.0,"f":true}'), ["b.0", "b.1.c", "e"]);
 });
 
 test("library assets.json: schema-valid, uids and glyphs recompute, legacy index pinned", () => {

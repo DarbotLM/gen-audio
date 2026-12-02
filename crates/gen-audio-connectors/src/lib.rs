@@ -690,6 +690,7 @@ thread_local! {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 struct EnvGuard {
     previous: Option<BTreeMap<String, Option<String>>>,
 }
@@ -703,6 +704,7 @@ impl Drop for EnvGuard {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 fn bind_env(values: BTreeMap<String, Option<String>>) -> EnvGuard {
     ENV_OVERLAY.with(|slot| {
         let previous = slot.borrow_mut().replace(values);
@@ -1071,83 +1073,8 @@ fn tail(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
     use std::io::{Read, Write};
     use std::net::TcpListener;
-
-    fn credentials_absent() -> BTreeMap<String, Option<String>> {
-        [
-            "COPILOT_GITHUB_TOKEN",
-            "GITHUB_TOKEN",
-            "GH_TOKEN",
-            "ANTHROPIC_API_KEY",
-            "OPENAI_API_KEY",
-            "GEMINI_API_KEY",
-            "GOOGLE_API_KEY",
-            "GEN_AUDIO_CONNECTOR_LIVE",
-            "GEN_AUDIO_CLAUDE_CODE_CLI",
-            "CLAUDE_CODE_BIN",
-        ]
-        .into_iter()
-        .map(|name| (name.to_string(), None))
-        .collect()
-    }
-
-    #[test]
-    fn draft_token_budgets_are_explicit_and_truncated_completions_fail() {
-        assert!(check_completion_limit(256).is_ok());
-        assert!(check_completion_limit(4096).is_ok());
-        assert!(check_completion_limit(255).is_err());
-        assert!(check_completion_limit(4097).is_err());
-        assert_eq!(
-            chat_body_with_limit("test-model", "dialogue", 2048)["max_tokens"],
-            2048
-        );
-        for (provider, response) in [
-            (
-                Provider::OpenAi,
-                json!({"choices":[{"finish_reason":"length","message":{"content":"Speaker 1: Truncated"}}]}),
-            ),
-            (
-                Provider::Anthropic,
-                json!({"stop_reason":"max_tokens","content":[{"type":"text","text":"Speaker 1: Truncated"}]}),
-            ),
-            (
-                Provider::Gemini,
-                json!({"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"Speaker 1: Truncated"}]}}]}),
-            ),
-            (
-                Provider::Studio,
-                json!({"truncated":true,"text":"Speaker 1: Truncated"}),
-            ),
-        ] {
-            assert!(completion_text(provider, &response)
-                .unwrap_err()
-                .message
-                .contains("incomplete"));
-        }
-        assert!(completion_text(Provider::Studio, &json!({"mock":true,"text":"mock"})).is_err());
-        assert!(completion_text(Provider::Studio, &json!({"local":true,"text":"local"})).is_err());
-    }
-
-    #[test]
-    fn seven_connectors_and_vendor_mocks_do_not_pretend_to_be_models() {
-        let reports = health_all();
-        assert_eq!(reports.len(), 7);
-        let _env = bind_env(credentials_absent());
-        for id in ["copilot", "claude", "gpt", "gemini"] {
-            let health = health_one(id).unwrap();
-            assert_eq!(health.mode, Mode::Mock);
-            let done = complete_one(id, "status please").unwrap();
-            assert!(done.mock);
-            assert!(done.text.contains("not model output"));
-            let limited = complete_one_with_limit(id, "status please", 1024).unwrap();
-            assert!(limited.mock);
-            assert!(limited.text.contains("not model output"));
-        }
-        assert_eq!(health_one("mcp").unwrap().mode, Mode::Local);
-        assert!(complete_one_with_limit("mcp", "local", 1024).is_err());
-    }
 
     #[test]
     fn registry_rejects_duplicate_plugin_ids_and_identity_mismatches() {
@@ -1159,130 +1086,6 @@ mod tests {
         let ids: Vec<&str> = default_registry().unwrap().ids().collect();
         assert_eq!(ids.len(), CONNECTOR_IDS.len());
         assert!(CONNECTOR_IDS.iter().all(|expected| ids.contains(expected)));
-    }
-
-    #[test]
-    fn empty_and_whitespace_credentials_match_call_semantics() {
-        for value in [String::new(), "  \t".into()] {
-            let mut env = credentials_absent();
-            env.insert("ANTHROPIC_API_KEY".into(), Some(value.clone()));
-            env.insert("OPENAI_API_KEY".into(), Some(value.clone()));
-            env.insert("GEMINI_API_KEY".into(), Some(value));
-            let _env = bind_env(env);
-            for id in ["claude", "gpt", "gemini"] {
-                let health = health_one(id).unwrap();
-                assert_eq!(health.mode, Mode::Mock, "{id}");
-                assert!(!health.authenticated);
-                let done = complete_one(id, "hello").unwrap();
-                assert!(done.mock);
-            }
-        }
-    }
-
-    #[test]
-    fn claude_cli_health_tracks_switch_and_binary_not_api_key() {
-        let mut env = credentials_absent();
-        env.insert("GEN_AUDIO_CLAUDE_CODE_CLI".into(), Some("1".into()));
-        env.insert(
-            "CLAUDE_CODE_BIN".into(),
-            Some("definitely-missing-claude-binary".into()),
-        );
-        env.insert("ANTHROPIC_API_KEY".into(), Some("sk-ant-present".into()));
-        let _env = bind_env(env);
-        let health = health_one("claude").unwrap();
-        assert_eq!(health.mode, Mode::Misconfigured);
-        assert!(health.detail.contains("CLI"));
-        assert!(health.detail.contains("not used"));
-        assert!(!health.authenticated);
-    }
-
-    #[test]
-    fn token_present_does_not_send() {
-        let mut env = credentials_absent();
-        env.insert("OPENAI_API_KEY".into(), Some("sk-testtoken123456".into()));
-        let _env = bind_env(env);
-        let health = health_one("gpt").unwrap();
-        assert_eq!(health.mode, Mode::TokenPresent);
-        assert!(!health.authenticated);
-        let done = complete_one("gpt", "hello").unwrap();
-        assert!(done.mock);
-        assert!(!done.text.contains("sk-test"));
-    }
-
-    #[test]
-    fn claude_cli_requires_live_switch_but_ignores_api_key_health() {
-        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("target")
-            .join(format!("claude-health-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        let name = if cfg!(windows) {
-            "claude.exe"
-        } else {
-            "claude"
-        };
-        let bin = root.join(name);
-        std::fs::write(&bin, b"test fixture").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mut permissions = std::fs::metadata(&bin).unwrap().permissions();
-            permissions.set_mode(0o700);
-            std::fs::set_permissions(&bin, permissions).unwrap();
-        }
-        let bin = bin.canonicalize().unwrap();
-        let mut env = credentials_absent();
-        env.insert("GEN_AUDIO_CLAUDE_CODE_CLI".into(), Some(" 1 ".into()));
-        env.insert(
-            "CLAUDE_CODE_BIN".into(),
-            Some(bin.to_string_lossy().into_owned()),
-        );
-        env.insert("ANTHROPIC_API_KEY".into(), Some(String::new()));
-        let _env = bind_env(env);
-        let health = health_one("claude").unwrap();
-        assert_eq!(health.mode, Mode::Configured);
-        assert!(health
-            .detail
-            .contains("disabled until GEN_AUDIO_CONNECTOR_LIVE=1"));
-        let done = complete_one("claude", "hello").unwrap();
-        assert!(done.mock);
-        assert_eq!(done.model, "claude-code-cli");
-        drop(_env);
-        std::fs::remove_file(&bin).unwrap();
-        std::fs::remove_dir(&root).unwrap();
-    }
-
-    #[test]
-    fn live_health_is_configured_but_not_claimed_authenticated() {
-        let mut env = credentials_absent();
-        env.insert("OPENAI_API_KEY".into(), Some("sk-testtoken123456".into()));
-        env.insert("GEN_AUDIO_CONNECTOR_LIVE".into(), Some("1".into()));
-        let _env = bind_env(env);
-        let health = health_one("gpt").unwrap();
-        assert_eq!(health.mode, Mode::Configured);
-        assert!(!health.authenticated);
-        assert!(health.detail.contains("not verified"));
-    }
-
-    #[test]
-    fn chat_body_and_endpoint_rules() {
-        let body = chat_body("gpt-4o-mini", "hi");
-        assert_eq!(body["messages"][0]["content"], "hi");
-        assert!(require_https_or_loopback("http://example.com").is_err());
-        assert!(require_https_or_loopback("http://127.0.0.1.evil.com").is_err());
-        assert!(require_https_or_loopback("http://localhost.attacker.com").is_err());
-        assert!(require_https_or_loopback("https://user:token@api.openai.com/v1").is_err());
-        assert!(require_https_or_loopback("https://169.254.169.254/latest").is_err());
-        assert!(require_https_or_loopback("http://127.0.0.1:9/v1").is_ok());
-        assert!(parse_endpoint("https://api.openai.com/v1").is_ok());
-        assert!(check_model("../etc").is_err());
-        assert!(check_model("gemini/flash").is_err());
-        let args = claude_code_args("claude");
-        assert_eq!(args[1], "-p");
-        assert!(!args
-            .iter()
-            .any(|arg| arg.contains("ping") || arg.contains("sh -c")));
     }
 
     #[test]

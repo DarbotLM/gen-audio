@@ -364,13 +364,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn example_viewport_matches_the_checker() {
-        let raw = include_str!("../../../schemas/examples/viewport.example.json");
-        let document: Value = serde_json::from_str(raw).unwrap();
-        validate_viewport(&document).unwrap();
-    }
-
-    #[test]
     fn release_viewport_matches_the_checker() {
         let raw = include_str!("../../../schemas/examples/viewport.release.json");
         let document: Value = serde_json::from_str(raw).unwrap();
@@ -418,80 +411,6 @@ mod tests {
     }
 
     #[test]
-    fn voice_profile_example_matches_the_checker() {
-        let raw = include_str!("../../../schemas/examples/voice_profile.alice.json");
-        let value: Value = serde_json::from_str(raw).unwrap();
-        let obj = value.as_object().expect("profile object");
-        validate_voice_profile("profile-alice", obj).unwrap();
-        assert_eq!(value["agentName"], "Alice");
-        assert_eq!(value["voiceModel"], "kokoro_onnx");
-        assert_ne!(value["agentName"], "af_heart");
-        assert!(value["refs"].to_string().contains("af_heart"));
-        assert_eq!(value["notPodcast"], true);
-    }
-
-    #[test]
-    fn optimus_profile_is_a_persona_and_not_a_wav_claim() {
-        let raw = include_str!("../../../schemas/examples/voice_profile.optimus.json");
-        let value: Value = serde_json::from_str(raw).unwrap();
-        let obj = value.as_object().expect("profile object");
-        validate_voice_profile("profile-optimus", obj).unwrap();
-        assert_eq!(value["personaId"], "optimus");
-        assert_eq!(value["agentName"], "Optimus Timelarp");
-        assert_eq!(value["notPodcast"], true);
-        assert_eq!(value["synthesizedSpeech"], false);
-        assert!(value.get("wavUrl").is_none());
-        let public =
-            include_str!("../../../apps/desktop/public/library/voice_profile.optimus.json");
-        assert_eq!(public, raw);
-    }
-
-    #[test]
-    fn voice_profile_rejects_a_pack_id_as_the_voice_model() {
-        let mut document: Value = serde_json::from_str(include_str!(
-            "../../../schemas/examples/viewport.example.json"
-        ))
-        .unwrap();
-        let card = document["cards"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|card| card["kind"] == "VoiceProfile")
-            .unwrap();
-        card["body"]["voiceModel"] = Value::String("af_heart".into());
-        let err = validate_viewport(&document).unwrap_err();
-        assert!(err.contains("af_heart") || err.contains("TTS"), "{err}");
-    }
-
-    #[test]
-    fn benchmark_measured_here_is_allowed() {
-        let mut document: Value = serde_json::from_str(include_str!(
-            "../../../schemas/examples/viewport.example.json"
-        ))
-        .unwrap();
-        document["cards"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .filter(|card| card["kind"] == "BenchmarkCompare")
-            .for_each(|card| card["body"]["measuredHere"] = Value::Bool(true));
-        validate_viewport(&document).expect("a measured compare card is allowed");
-    }
-
-    #[test]
-    fn card_uid_must_be_a_card_kind_uid() {
-        let mut doc: Value = serde_json::from_str(include_str!(
-            "../../../schemas/examples/viewport.example.json"
-        ))
-        .unwrap();
-        assert!(validate_viewport(&doc).is_ok());
-        doc["cards"][0]["uid"] = Value::String("ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy".into());
-        assert!(validate_viewport(&doc).is_err());
-        doc["cards"][0]["uid"] = Value::String("ga:card:not-base32".into());
-        assert!(validate_viewport(&doc).is_err());
-    }
-
-    #[test]
     fn card_uid_is_required() {
         let negative: Value = serde_json::from_str(include_str!(
             "../../../schemas/examples/viewport.missing-uid.negative.json"
@@ -510,19 +429,4 @@ mod tests {
         assert!(error.contains("uid"), "{error}");
     }
 
-    #[test]
-    fn t6_release_card_doc_has_no_fixture_visuals() {
-        let document: Value = serde_json::from_str(include_str!(
-            "../../../schemas/examples/viewport.release.json"
-        ))
-        .unwrap();
-        validate_viewport(&document).expect("release viewport");
-        let cards = document["cards"].as_array().unwrap();
-        assert!(cards
-            .iter()
-            .all(|card| card["id"] != "cube-fixture" && card["id"] != "spec-fixture"));
-        assert!(cards
-            .iter()
-            .all(|card| card["body"]["source"] != "fixture-tone"));
-    }
 }

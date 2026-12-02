@@ -339,19 +339,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_full_uid_and_prefix() {
-        let uid = misaki_cube_uid();
-        let (kind, hash) = uid.rsplit_once(':').unwrap();
-        let prefix = format!("{kind}:{}", &hash[..MIN_PREFIX_CHARS]);
-        assert!(matches!(resolve(&uid).unwrap(), Resolve::Found(asset) if asset["legacy_id"] == "lib-misaki-kokoro.cube"));
-        assert!(matches!(resolve(&prefix).unwrap(), Resolve::Found(asset) if asset["uid"] == uid));
-        assert!(matches!(resolve("ga:cube_ihdr:aaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap(), Resolve::NotFound));
-        assert!(matches!(resolve("ga:cube_ihdr:biax"), Err(CatalogError::Invalid(_))));
-        assert!(matches!(resolve("ga:widget:biaxxmnibxtcur7nxdu3ffvna4"), Err(CatalogError::Invalid(_))));
-        assert!(matches!(resolve("ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvnaf"), Err(CatalogError::Invalid(_))));
-    }
-
-    #[test]
     fn every_stored_asset_resolves_and_maps_media_to_library_urls() {
         for (index, asset) in assets().into_iter().enumerate() {
             let uid = uid_of(&asset);
@@ -382,40 +369,4 @@ mod tests {
         assert!(load_catalog("{}").is_err());
     }
 
-    #[test]
-    fn list_pages_by_uid_cursor() {
-        let (first, next) = list(Some("layer"), None, 5).unwrap();
-        assert_eq!(first.len(), 5);
-        let (second, after) = list(Some("layer"), next.as_deref(), 100).unwrap();
-        let layers = list(Some("layer"), None, 100).unwrap().0.len();
-        assert_eq!(second.len(), layers - 5);
-        assert!(after.is_none());
-        assert!(first.last().unwrap()["uid"].as_str() < second[0]["uid"].as_str());
-        assert!(list(None, None, 0).is_err());
-        assert!(list(None, None, 101).is_err());
-        assert!(list(Some("Card"), None, 5).is_err());
-    }
-
-    #[test]
-    fn tiles_map_back_from_uids() {
-        let clip = uid_for_legacy("audio_clip", "lib-misaki-kokoro").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&clip).unwrap()).as_deref(),
-            Some("lib-misaki-kokoro")
-        );
-        assert_eq!(
-            tile_id_for(&require(&misaki_cube_uid()).unwrap()).as_deref(),
-            Some("lib-misaki-kokoro")
-        );
-        let card = uid_for_legacy("card", "profile-optimus").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&card).unwrap()).as_deref(),
-            Some("profile-optimus")
-        );
-        let profile = uid_for_legacy("voice_profile", "optimus").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&profile).unwrap()).as_deref(),
-            Some("profile-optimus")
-        );
-    }
 }

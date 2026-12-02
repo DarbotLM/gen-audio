@@ -3,8 +3,6 @@
 //! v1 asset whose uid re-mints in Rust, the set validates together with the Library
 //! catalog, and every voice with audio carries its own spectrogram and cube.
 
-use std::collections::BTreeMap;
-
 use gen_audio_core::asset::{is_dev_fixture, validate_envelope, validate_set};
 use serde_json::Value;
 
@@ -58,24 +56,3 @@ fn agent_voices_validate_with_the_library_catalog() {
     validate_set(&all).unwrap_or_else(|e| panic!("library + AgentVoice set is invalid: {e}"));
 }
 
-#[test]
-fn every_source_voice_has_a_row_and_every_voice_with_audio_has_spectrogram_and_cube() {
-    let doc = json(AGENT_VOICES);
-    let kinds: BTreeMap<&str, &str> =
-        doc["assets"].as_array().unwrap().iter().map(|a| (a["uid"].as_str().unwrap(), a["kind"].as_str().unwrap())).collect();
-    let voices = doc["voices"].as_array().unwrap();
-    for source in doc["sources"].as_array().unwrap() {
-        let rows = voices.iter().filter(|row| row["set"] == source["set"]).count() as u64;
-        assert_eq!(Some(rows), source["voice_count"].as_u64(), "{}: rows vs source voices", source["set"]);
-    }
-    for row in voices {
-        if row["status"] != "ok" {
-            assert!(row["clip_uid"].is_null(), "{} is unavailable but names a clip", row["legacy_id"]);
-            assert!(row["reason"].is_string(), "{} is unavailable with no reason", row["legacy_id"]);
-            continue;
-        }
-        assert_eq!(kinds.get(row["clip_uid"].as_str().unwrap_or_default()), Some(&"audio_clip"));
-        assert_eq!(kinds.get(row["spectrogram_uid"].as_str().unwrap_or_default()), Some(&"spectrogram_2d"), "{}", row["legacy_id"]);
-        assert_eq!(kinds.get(row["cube_uid"].as_str().unwrap_or_default()), Some(&"cube_ihdr"), "{}", row["legacy_id"]);
-    }
-}

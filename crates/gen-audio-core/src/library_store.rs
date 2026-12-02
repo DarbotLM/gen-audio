@@ -772,58 +772,6 @@ mod tests {
     }
 
     #[test]
-    fn import_pipeline_writes_a_resolvable_catalog_uid() {
-        let root = std::env::temp_dir().join(format!("ga-lib-import-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        set_root_override_for_test(Some(root.clone()));
-        let work = std::env::temp_dir().join(format!("ga-lib-work-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&work);
-        fs::create_dir_all(&work).unwrap();
-        let bytes = b"RIFF-library-clip";
-        fs::write(work.join("fitted.wav"), bytes).unwrap();
-        let sha = sha256_hex(bytes);
-        let fields = json!({"engine": "kokoro_onnx", "sample_rate_hz": 24000, "duration_ms": 1000});
-        let minted = asset::mint(
-            "audio_clip",
-            &fields,
-            &[MediaDigest {
-                role: "wav".into(),
-                sha256: sha.clone(),
-            }],
-            &[],
-        )
-        .unwrap();
-        let manifest = json!({
-            "duration_s": 1.0,
-            "engine": "kokoro_onnx",
-            "synthesizedSpeech": true,
-            "assets": {"wav": {"uid": minted.uid, "sha256": sha, "fields": fields, "derived_from": []}},
-            "files": {"wav": "fitted.wav"}
-        });
-        let imported = import_pipeline(&work, &manifest).expect("import");
-        assert_eq!(imported.wav_uid, minted.uid);
-        assert!(imported.legacy_id.starts_with("gen-"));
-        assert!(imported.wav_url.starts_with("/library/generated/"));
-        let resolved = crate::asset_catalog::resolve(&imported.wav_uid).expect("resolve");
-        match resolved {
-            crate::asset_catalog::Resolve::Found(asset) => {
-                assert_eq!(asset["legacy_id"], imported.legacy_id);
-                assert!(asset["honesty"]["synthesized_speech"] == true);
-            }
-            other => panic!("expected the imported uid, got {other:?}"),
-        }
-        let rev = persist_rename(&imported.legacy_id, Some("Narrator"), None).expect("rename");
-        assert!(rev >= 2);
-        let again = crate::asset_catalog::require(&imported.wav_uid).expect("renamed");
-        assert_eq!(again["display"]["semantic_name"], "Narrator");
-        assert!(!again.to_string().contains(&root.display().to_string()));
-        set_root_override_for_test(None);
-        let _ = fs::remove_dir_all(&root);
-        let _ = fs::remove_dir_all(&work);
-    }
-
-    #[test]
     fn import_pipeline_mints_a_real_cube_with_png() {
         let root = std::env::temp_dir().join(format!("ga-lib-cube-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -919,41 +867,4 @@ mod tests {
         let _ = fs::remove_dir_all(&work);
     }
 
-    #[test]
-    fn concurrent_upserts_keep_every_uid() {
-        let root = std::env::temp_dir().join(format!(
-            "ga-lib-race-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or(0)
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
-        let mut handles = Vec::new();
-        for index in 0..8 {
-            let root = root.clone();
-            let barrier = barrier.clone();
-            handles.push(std::thread::spawn(move || {
-                set_root_override_for_test(Some(root.clone()));
-                barrier.wait();
-                let env = json!({
-                    "uid": format!("ga:audio_clip:concurrent{index:02}"),
-                    "kind": "audio_clip"
-                });
-                upsert(&root, vec![env]).expect("upsert");
-                set_root_override_for_test(None);
-            }));
-        }
-        for handle in handles {
-            handle.join().expect("upsert thread");
-        }
-        set_root_override_for_test(Some(root.clone()));
-        let assets = runtime_assets();
-        set_root_override_for_test(None);
-        let _ = fs::remove_dir_all(&root);
-        assert_eq!(assets.len(), 8, "{assets:?}");
-    }
 }

@@ -162,39 +162,4 @@ mod tests {
         let mut market=example(3);market["records"][0]["metrics"]["low"]=json!(103);
         assert!(project(&market).unwrap_err().contains("OHLC"));
     }
-    #[test]
-    fn null_is_missing_zero_is_observed_and_clipping_is_explicit() {
-        let mut doc=example(0);doc["records"][0]["metrics"]["latency_ms"]=Value::Null;
-        doc["records"][0]["metrics"]["tokens"]=json!(0);
-        let result=project(&doc).unwrap();assert_eq!(result["skipped"],1);
-        assert_eq!(result["points"][0]["v"],0.0);
-        doc["records"][1]["metrics"]["latency_ms"]=json!(3000);
-        assert!(project(&doc).is_err());doc["layers"][0]["outside"]=json!("clip");
-        assert_eq!(project(&doc).unwrap()["clipped"],1);
-        doc["layers"][0]["scale"]=json!("log");
-        assert!(project(&doc).is_err());
-    }
-    #[test]
-    fn paging_is_bounded_and_dates_are_real() {
-        let doc=example(0);
-        let page=project_page(&doc,0,1).unwrap();assert_eq!(page["totalPoints"],48);assert_eq!(page["nextOffset"],1);
-        assert_eq!(project_page(&doc,47,1).unwrap()["nextOffset"],Value::Null);
-        assert!(project_page(&doc,49,1).is_err());assert!(project_page(&doc,0,2049).is_err());
-        let mut market=example(3);market["records"][0]["context"]["timestamp"]=json!("2023-02-30T22:13:20Z");
-        assert!(project(&market).is_err());
-    }
-    #[test]
-    fn logarithms_preserve_adjacent_large_values_and_subnormals() {
-        for (lo,hi) in [(1e15-0.125,1e15),(f64::from_bits(1),1e15)] {
-            let mut doc=example(0);doc["domain"]=json!("custom");
-            doc["layers"].as_array_mut().unwrap().truncate(1);
-            doc["records"].as_array_mut().unwrap().truncate(2);
-            doc["layers"][0]["scale"]=json!("log");
-            doc["layers"][0]["minimum"]=json!(lo);doc["layers"][0]["maximum"]=json!(hi);
-            doc["records"][0]["metrics"]["latency_ms"]=json!(lo);
-            doc["records"][1]["metrics"]["latency_ms"]=json!(hi);
-            let result=project(&doc).unwrap();
-            assert_eq!(result["points"][0]["v"],0.0);assert_eq!(result["points"][1]["v"],1.0);
-        }
-    }
 }

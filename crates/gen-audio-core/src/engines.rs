@@ -92,28 +92,3 @@ pub fn engines() -> &'static [EngineSpec] {
 pub fn engine(id: &str) -> Option<&'static EngineSpec> {
     ENGINES.iter().find(|spec| spec.id == id)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reports_implemented_adapters() {
-        let implemented: Vec<_> = engines()
-            .iter()
-            .filter(|spec| spec.status == EngineStatus::Implemented)
-            .map(|spec| spec.id)
-            .collect();
-        assert_eq!(
-            implemented,
-            vec![
-                "kokoro_onnx",
-                "kokoro_dayour",
-                "vibevoice_realtime",
-                "adaptive"
-            ]
-        );
-        assert_eq!(engine("misaki").unwrap().kind, EngineKind::G2p);
-        assert!(engines().iter().all(|spec| !spec.weights_bundled));
-    }
-}

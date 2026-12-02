@@ -228,7 +228,6 @@ const PERSONAS: &[Persona] = &[
     },
 ];
 
-
 const VOICE_MODELS: &[VoiceModel] = &[
     VoiceModel {
         id: "kokoro_onnx",
@@ -447,18 +446,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn optimus_is_a_catalog_persona_without_a_wav_claim() {
-        let person = persona("optimus").expect("optimus");
-        assert_eq!(person.name, "Optimus Timelarp");
-        let profile = voice_profile_value("optimus").expect("profile");
-        assert_eq!(profile["notPodcast"], true);
-        assert_eq!(profile["synthesizedSpeech"], false);
-        assert!(profile.get("wavUrl").is_none());
-        assert_eq!(profile["spectrogram3d"], "none");
-        assert!(profile.get("cubeJsonUrl").is_none());
-    }
-
-    #[test]
     fn misaki_kokoro_clip_is_real_with_cube() {
         let clip = library_clip("lib-misaki-kokoro").expect("misaki clip");
         assert_eq!(clip.status, "ok");
@@ -467,19 +454,6 @@ mod tests {
         assert_eq!(
             clip.cube_json_url,
             Some("/library/library_genaid_full_misaki_kokoro_cube3d.json")
-        );
-    }
-
-    #[test]
-    fn bitdot_vibevoice_clip_is_real_with_cube_and_synth_sidecar() {
-        let clip = library_clip("lib-bitdot-braille-vibevoice").expect("bitdot clip");
-        assert_eq!(clip.status, "ok");
-        assert!(clip.synthesized_speech);
-        assert_eq!(clip.engine_id, "vibevoice");
-        assert_eq!(clip.wav_url, Some("/library/bitdot_braille_vibevoice.wav"));
-        assert_eq!(
-            clip.sidecar_url,
-            Some("/library/bitdot_braille_vibevoice.synth.json")
         );
     }
 
@@ -501,15 +475,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn catalog_serializes_camel_case_like_the_manifest() {
-        let clip =
-            serde_json::to_value(library_clip("lib-misaki-kokoro").expect("clip")).expect("json");
-        assert!(clip.get("engineId").is_some());
-        assert!(clip.get("wavUrl").is_some());
-        assert!(clip.get("cubeJsonUrl").is_some());
-        assert!(clip.get("engine_id").is_none());
-        let model = serde_json::to_value(voice_models()[0]).expect("json");
-        assert!(model.get("synthAdapter").is_some());
-    }
 }

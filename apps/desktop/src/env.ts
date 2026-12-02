@@ -35,7 +35,12 @@ async function loadControls(context: FixtureHooksContext): Promise<void> {
   installFixtureControls(context);
 }
 
+declare const __GEN_AUDIO_FIXTURES__: boolean | undefined;
+
 export function installFixtureHooks(context: FixtureHooksContext): Promise<void> {
+  if (typeof __GEN_AUDIO_FIXTURES__ !== "undefined") {
+    return __GEN_AUDIO_FIXTURES__ ? loadControls(context) : Promise.resolve();
+  }
   const viteOn =
     typeof import.meta.env !== "undefined" && import.meta.env.VITE_GEN_AUDIO_FIXTURES === "1";
   if (viteOn || (bound !== null && bound.VITE_GEN_AUDIO_FIXTURES === "1")) {

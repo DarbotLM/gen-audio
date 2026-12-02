@@ -91,12 +91,14 @@ function required(id: string): HTMLElement {
  * (dynamic import). The Vite build fails if a stand-in is still in the
  * release deck or catalog.
  */
+declare const __GEN_AUDIO_FIXTURES__: boolean | undefined;
+
 const loadShippedDocument = async (): Promise<ViewportDocument> =>
-  FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag()))
+  (typeof __GEN_AUDIO_FIXTURES__ !== "undefined" ? __GEN_AUDIO_FIXTURES__ : FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag())))
     ? ((await import("../../../schemas/examples/viewport.example.json")).default as ViewportDocument)
     : (releaseDoc as ViewportDocument);
 const loadDevAssets = async (): Promise<unknown[]> =>
-  FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag()))
+  (typeof __GEN_AUDIO_FIXTURES__ !== "undefined" ? __GEN_AUDIO_FIXTURES__ : FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag())))
     ? (await import("../../../schemas/asset-object/fixtures/assets.dev.json")).default.assets
     : [];
 

@@ -47,6 +47,7 @@ vibevoice = [
 Homepage = "https://github.com/DarbotLM/gen-audio"
 Documentation = "https://github.com/DarbotLM/gen-audio/blob/main/docs/ARCHITECTURE.md"
 Issues = "https://github.com/DarbotLM/gen-audio/issues"
+Yumlog = "https://github.com/DarbotLM/yumlog"
 
 [project.scripts]
 gen-audio-synth = "gen_audio.cli.synth:main"

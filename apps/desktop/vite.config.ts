@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
-import { agentVoiceAudio } from "./agentvoice-media";
-import { voiceProfiles } from "./voice-profiles";
+import { agentVoiceAudio } from "./agentvoice-media.js";
+import { voiceProfiles } from "./voice-profiles.js";
 
 /**
  * Dev-only and stand-in cards. The generator split (is_dev_fixture) is what

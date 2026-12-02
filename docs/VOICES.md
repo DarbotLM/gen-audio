@@ -25,6 +25,20 @@ Asset paths on a voice are relative to a directory you choose:
 
 The example catalog leaves `library.path` empty. `gen-audio-voices validate` checks the documents without that directory. `--require-assets` fails until the files are actually there.
 
+For Yumlog integration, the shared distributed-language-model library should
+keep models and runtimes separate: DLM service checkouts belong under
+`<dlm-lib>\services\`, while recognition checkpoints belong under
+`<dlm-lib>\models\`. For VibeVoice ASR, the expected location is
+`<dlm-lib>\models\vibevoice-asr-hf`. Yumlog may suggest this path, but it only
+populates the active checkpoint setting after the directory exists.
+
+Kokoro ONNX is a separate synthesis contract. Yumlog's detected defaults are
+the `kokoro_onnx` engine and descriptor `kokoro_onnx.af_heart`; descriptor
+identity is not itself proof that the ONNX graph and style-pack assets exist.
+Keep `GENAID_VOICES_DIR` or the voice catalog pointed at the actual asset root
+and use `gen-audio-voices validate --require-assets` before publishing a
+profile.
+
 `voices/catalog.example.json` is a manifest scan of [DarbotLM/genaid-voices](https://github.com/DarbotLM/genaid-voices) at `2f749142420cfeb4b4ee881ffa68f305ad79a96a` (`catalog_source` `manifest:DarbotLM/genaid-voices@2f749142420cfeb4b4ee881ffa68f305ad79a96a`). The cloud agent could not read that private repo. The catalog was built from a verified local listing: `git ls-tree -r -l HEAD` plus `git lfs ls-files -l -s` (sha256 oid and the human size `git lfs` prints). Exact byte counts were not in that listing, so `size` is the LFS display size (`297 KB`, `7.0 MB`) and text files use the `ls-tree` byte count in `bytes`.
 
 That commit has 82 LFS files:

@@ -120,6 +120,41 @@ transcript QA. `GEN_AUDIO_VIBEVOICE_ASR_CONTEXT` supplies optional QA vocabulary
 gen-audio-transcribe-vibevoice recording.wav --model C:\models\vibevoice-asr-hf --context "Darbot, VibeVoice"
 ```
 
+### Yumlog Studio integration
+
+Yumlog discovers a gen-audio checkout, Python environment, Kokoro engine/voice,
+and VibeVoice ASR checkpoint without requiring files to move into Yumlog. The
+recommended local layout is:
+
+```text
+<dlm-lib>\
+  models\
+    vibevoice-asr-hf\
+  services\
+    gen-audio\
+```
+
+Yumlog first honors `GEN_AUDIO_ROOT`, `GEN_AUDIO_PYTHON`,
+`YUMLOG_GEN_AUDIO_ENGINE`, `YUMLOG_GEN_AUDIO_VOICE`, and
+`GEN_AUDIO_VIBEVOICE_ASR_MODEL`. When `GEN_AUDIO_ROOT` is unset it can discover
+an existing checkout such as `G:\gen-audio`. For the Kokoro ONNX environment,
+Yumlog uses the checkout's `.venv-kokoro-onnx\Scripts\python.exe`, engine
+`kokoro_onnx`, and voice descriptor `kokoro_onnx.af_heart` when those assets
+exist.
+
+`VibeVoice ASR checkpoint` is intentionally not inferred from a synthesis
+checkpoint. It must point to a VibeVoice ASR-HF directory. This keeps
+speech-synthesis weights separate from transcription weights and prevents a
+working TTS checkout from being advertised as usable ASR.
+
+Yumlog executes the same stable boundaries documented here:
+
+- `python -m gen_audio.cli.render_speech`
+- `python -m gen_audio.cli.transcribe_vibevoice`
+
+The JSON receipt remains authoritative; Yumlog verifies generated WAV SHA-256,
+sample rate, and duration before attaching output to a Studio card.
+
 Use a separate environment for the Microsoft streaming source, Transformers
 4.57.6, and either ASR Streaming checkpoint. Install this package in that
 environment and expose the upstream source on `PYTHONPATH`. Populate the Qwen

@@ -26,7 +26,9 @@ foreach ($pair in @(
     @('audio', $Audio)
 )) {
     $key, $requested = $pair
-    $found = @($catalog.($key + 'Presets') | Where-Object { $_.id -ceq $requested })
+    $property = $key + 'Presets'
+    $presets = $catalog.PSObject.Properties[$property].Value
+    $found = @($presets | Where-Object { $_.id -ceq $requested })
     if ($found.Count -ne 1) { throw "Unknown $key preset: $requested" }
     $plan[$key] = $found[0]
 }

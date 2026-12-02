@@ -1145,8 +1145,42 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const fit = window.document.createElement("button");
   fit.type = "button";
   fit.id = "cube-fit";
-  fit.textContent = "Fit cube";
-  picker.append(fit);
+  fit.textContent = "Fit";
+  fit.title = "Reset camera to isometric fit (drag=orbit 360°, Shift+drag=pan, wheel=zoom up to 8×)";
+
+  const viewAbove = window.document.createElement("button");
+  viewAbove.type = "button";
+  viewAbove.id = "cube-view-above";
+  viewAbove.textContent = "Above";
+  viewAbove.title = "Look straight down from above all 8 layers";
+
+  const viewThrough = window.document.createElement("button");
+  viewThrough.type = "button";
+  viewThrough.id = "cube-view-through";
+  viewThrough.textContent = "Through";
+  viewThrough.title = "Edge-on cross-section through all 8 layers to compare vertical signal relief";
+
+  const viewBelow = window.document.createElement("button");
+  viewBelow.type = "button";
+  viewBelow.id = "cube-view-below";
+  viewBelow.textContent = "Below";
+  viewBelow.title = "Inspect from underneath the BitCube";
+
+  const zoomIn = window.document.createElement("button");
+  zoomIn.type = "button";
+  zoomIn.id = "cube-zoom-in";
+  zoomIn.textContent = "+";
+  zoomIn.setAttribute("aria-label", "Zoom in");
+  zoomIn.title = "Zoom in (up to 8×)";
+
+  const zoomOut = window.document.createElement("button");
+  zoomOut.type = "button";
+  zoomOut.id = "cube-zoom-out";
+  zoomOut.textContent = "−";
+  zoomOut.setAttribute("aria-label", "Zoom out");
+  zoomOut.title = "Zoom out";
+
+  picker.append(fit, viewAbove, viewThrough, viewBelow, zoomIn, zoomOut);
   picker.append(cubeGlyph, select, play, compareToggle, layersToggle);
 
   const badge = window.document.createElement("p");
@@ -1200,9 +1234,14 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   workspace.className = "cube-workspace";
   workspace.append(plot, matrix);
 
+  const sliceReadoutEl = window.document.createElement("div");
+  sliceReadoutEl.id = "cube-slice-readout";
+  sliceReadoutEl.className = "cube-slice-readout";
+  sliceReadoutEl.setAttribute("aria-label", "Live per-layer time-slice measurements and variance");
+
   const footer = window.document.createElement("div");
   footer.className = "cube-footer";
-  footer.append(caption, clock, scrub);
+  footer.append(sliceReadoutEl, caption, clock, scrub);
   stage.append(header, workspace, footer);
   spatial.append(stage);
   board.append(spatial);

@@ -824,8 +824,8 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .cube-layer-matrix .summary { margin: 0; font-size: 0.68rem; }
 .cube-layer-row {
   display: grid;
-  grid-template-columns: auto minmax(5rem, auto) 1fr 1fr auto auto auto;
-  gap: 0.3rem;
+  grid-template-columns: auto minmax(4.6rem, auto) auto minmax(3.4rem, 1fr) auto minmax(3rem, 1fr) minmax(3rem, 1fr) auto auto auto;
+  gap: 0.25rem;
   align-items: center;
   font-size: 0.7rem;
   color: var(--muted);
@@ -1136,9 +1136,13 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   min-height: 0;
 }
 .cube-workspace:has(.cube-layer-matrix:not(.is-collapsed)) {
-  grid-template-columns: minmax(0, 1fr) min(20rem, 37%);
+  grid-template-columns: minmax(0, 1fr) min(27rem, 48%);
 }
-.cube-layer-row { min-width: 18rem; }
+.cube-layer-row { min-width: 24rem; }
+.cube-layer-head { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding-bottom: 0.1rem; border-bottom: 1px solid var(--line); }
+.cube-slice-readout { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem; font-size: 0.66rem; }
+.cube-slice-chip { display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.08rem 0.42rem; border-radius: 999px; border: 1px solid var(--line); background: rgba(12, 16, 24, 0.78); color: #e7fff6; white-space: nowrap; }
+.cube-slice-chip::before { content: ""; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: var(--swatch, #aaa); }
 @container cube-stage (max-width: 49rem) {
   .cube-workspace:has(.cube-layer-matrix:not(.is-collapsed)) {
     grid-template: minmax(0, 1fr) minmax(0, min(11rem, 38%)) / minmax(0, 1fr);

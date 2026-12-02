@@ -27,6 +27,8 @@ export interface CubePoint {
 }
 
 export type BlendMode = "normal" | "add" | "multiply";
+export type ScaleMode = "linear" | "log" | "variance";
+export type CameraPreset = "iso" | "above" | "through" | "below";
 
 export interface LayerParams {
   id: string;
@@ -34,10 +36,22 @@ export interface LayerParams {
   opacity: number; // 0..1
   gain: number; // 0.25..3
   blend: BlendMode;
+  scale: ScaleMode;
+  relief: number; // 0..0.60 vertical signal relief & 1D trace spread
+  overlay: boolean; // collapse layer onto shared y=0 correlation plane
   order: number; // draw order only; the plane height comes from the layer (z) in JSON
   label?: string;
   color?: string;
   position?: number;
+}
+
+interface LayerStats {
+  min: number;
+  max: number;
+  mean: number;
+  std: number;
+  fSpan: number;
+  count: number;
 }
 
 /** Legend colors match the matplotlib reference PNG: blue / green / orange / pink. */
@@ -181,7 +195,40 @@ export function setCubeSpectrum(texture: SpectrumTexture | null): void {
 }
 
 export function fitCube(): void {
+  state.yaw = -0.45;
+  state.pitch = -0.55;
   state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  draw();
+}
+
+export function setCubeCameraPreset(preset: CameraPreset): void {
+  state.panX = 0;
+  state.panY = 0;
+  if (preset === "above") {
+    state.yaw = 0;
+    state.pitch = -1.52;
+    state.zoom = 1.15;
+  } else if (preset === "below") {
+    state.yaw = -0.25;
+    state.pitch = 1.15;
+    state.zoom = 1.1;
+  } else if (preset === "through") {
+    state.yaw = 0;
+    state.pitch = 0;
+    state.zoom = 1.25;
+  } else {
+    state.yaw = -0.45;
+    state.pitch = -0.55;
+    state.zoom = 1;
+  }
+  draw();
+}
+
+export function zoomCube(factor: number): void {
+  if (!Number.isFinite(factor) || factor <= 0) return;
+  state.zoom = Math.max(0.35, Math.min(8.0, state.zoom * factor));
   draw();
 }
 const videoLayers = new Set(["spectrum", ...ACOUSTIC_LAYER_IDS, "grid"]);
@@ -202,7 +249,7 @@ export function setVideoLayer(id: string, visible: boolean): void {
   drawView(videoView, null);
 }
 
-function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number } {
+function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number; panX?: number; panY?: number } {
   return view.id === "video" ? videoCamera : state;
 }
 
@@ -210,6 +257,9 @@ function layersFor(view: CubeView): LayerParams[] {
   if (view.id !== "video") return listCubeLayers();
   return (view.layerNames ?? []).map((id, order) => ({
     id, order, on: videoLayers.has(id), opacity: 1, gain: 1, blend: "normal",
+    scale: id === "volume" || id === "pace" || id === "pitch" || id === "timbre" ? "log" : "linear",
+    relief: id === "volume" || id === "pace" || id === "pitch" ? 0.28 : 0.14,
+    overlay: false,
   }));
 }
 
@@ -256,6 +306,8 @@ const state = {
   yaw: -0.45,
   pitch: -0.55,
   zoom: 1,
+  panX: 0,
+  panY: 0,
   scrub: 0,
   sourceUrl: "",
   clockListeners: new Set<(fraction: number) => void>(),
@@ -268,18 +320,29 @@ const state = {
 function ensureLayer(id: string, order: number): LayerParams {
   const existing = state.layers.get(id);
   if (existing) return existing;
-  const created: LayerParams = { id, on: true, opacity: 1, gain: 1, blend: "normal", order };
+  const isScalar = id === "volume" || id === "pace" || id === "pitch";
+  const created: LayerParams = {
+    id,
+    on: true,
+    opacity: 1,
+    gain: 1,
+    blend: "normal",
+    scale: isScalar || id === "timbre" ? "log" : "linear",
+    relief: isScalar ? 0.30 : 0.14,
+    overlay: false,
+    order,
+  };
   state.layers.set(id, created);
   return created;
 }
 
 /**
- * Pitch stays above the horizon (pitch 0 is edge-on, negative looks down).
- * The planes have a fixed draw order (signal first ... quality last), which
- * only stacks correctly when viewed from above.
+ * Full vertical orbit: negative pitch looks from above (-1.55), 0 looks straight
+ * through edge-on, positive pitch looks from below (+1.55). Draw order reverses
+ * automatically when viewing from underneath.
  */
-const PITCH_MIN = -1.45;
-const PITCH_MAX = -0.08;
+const PITCH_MIN = -1.55;
+const PITCH_MAX = 1.55;
 function clampPitch(pitch: number): number {
   return Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch));
 }
@@ -356,15 +419,32 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     redraw();
   }, { signal });
   fit();
-  let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  let drag: { x: number; y: number; yaw: number; pitch: number; panX: number; panY: number; pan: boolean } | null = null;
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
   canvas.addEventListener("pointerdown", (event) => {
-    drag = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch };
+    const pan = event.shiftKey || event.button === 1 || event.button === 2;
+    drag = {
+      x: event.clientX,
+      y: event.clientY,
+      yaw: camera.yaw,
+      pitch: camera.pitch,
+      panX: camera.panX ?? 0,
+      panY: camera.panY ?? 0,
+      pan,
+    };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    camera.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
-    camera.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
+    if (drag.pan && view.id !== "video") {
+      const w = Math.max(1, canvas.clientWidth);
+      const h = Math.max(1, canvas.clientHeight);
+      state.panX = Math.max(-2.5, Math.min(2.5, drag.panX + ((event.clientX - drag.x) / w) * 2));
+      state.panY = Math.max(-2.5, Math.min(2.5, drag.panY - ((event.clientY - drag.y) / h) * 2));
+    } else {
+      camera.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
+      camera.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
+    }
     redraw();
   }, { signal });
   const end = () => {
@@ -376,7 +456,7 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
     "wheel",
     (event) => {
       event.preventDefault();
-      camera.zoom = Math.max(0.4, Math.min(2.4, camera.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
+      camera.zoom = Math.max(0.35, Math.min(8.0, camera.zoom * (event.deltaY > 0 ? 0.90 : 1.11)));
       redraw();
     },
     { passive: false, signal },
@@ -497,6 +577,7 @@ function syncClockUi(): void {
       badge.textContent = "";
     }
   }
+  syncSliceReadout();
 }
 
 /**
@@ -667,6 +748,7 @@ export function setCubeLayer(layer: string, on: boolean): void {
   if (!state.layers.has(layer)) return; // never invent layers
   state.layers.get(layer)!.on = on;
   draw();
+  syncSliceReadout();
 }
 
 export function setLayerOpacity(layer: string, opacity: number): void {
@@ -685,6 +767,108 @@ export function setLayerBlend(layer: string, blend: BlendMode): void {
   if (!state.layers.has(layer)) return;
   state.layers.get(layer)!.blend = blend;
   draw();
+}
+
+export function setLayerScale(layer: string, scale: ScaleMode): void {
+  if (!state.layers.has(layer)) return;
+  state.layers.get(layer)!.scale = scale;
+  draw();
+  syncSliceReadout();
+}
+
+export function setLayerRelief(layer: string, relief: number): void {
+  if (!state.layers.has(layer)) return;
+  state.layers.get(layer)!.relief = Math.max(0, Math.min(0.6, relief));
+  draw();
+}
+
+export function setLayerOverlay(layer: string, overlay: boolean): void {
+  if (!state.layers.has(layer)) return;
+  state.layers.get(layer)!.overlay = overlay;
+  draw();
+}
+
+const statsCache = new WeakMap<CubeView, { version: number; byLayer: Map<string, LayerStats> }>();
+
+function layerStatsFor(view: CubeView): Map<string, LayerStats> {
+  const cached = statsCache.get(view);
+  if (cached && cached.version === view.dataVersion) return cached.byLayer;
+  const groups = new Map<string, { vs: number[]; fMin: number; fMax: number }>();
+  for (const pt of view.points) {
+    let g = groups.get(pt.layer);
+    if (!g) {
+      g = { vs: [], fMin: pt.f, fMax: pt.f };
+      groups.set(pt.layer, g);
+    }
+    g.vs.push(pt.v);
+    if (pt.f < g.fMin) g.fMin = pt.f;
+    if (pt.f > g.fMax) g.fMax = pt.f;
+  }
+  const byLayer = new Map<string, LayerStats>();
+  for (const [id, g] of groups) {
+    let min = Infinity;
+    let max = -Infinity;
+    let sum = 0;
+    for (const v of g.vs) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+      sum += v;
+    }
+    const count = g.vs.length;
+    const mean = count ? sum / count : 0;
+    let varSum = 0;
+    for (const v of g.vs) varSum += (v - mean) * (v - mean);
+    const std = count ? Math.sqrt(varSum / count) : 0;
+    byLayer.set(id, { min, max, mean, std, fSpan: g.fMax - g.fMin, count });
+  }
+  statsCache.set(view, { version: view.dataVersion, byLayer });
+  return byLayer;
+}
+
+function syncSliceReadout(): void {
+  const host = document.querySelector<HTMLElement>("#cube-slice-readout");
+  if (!host) return;
+  if (state.semantic || primary.points.length === 0) {
+    host.replaceChildren();
+    return;
+  }
+  const head = getCubePlayhead();
+  const targetT = head ? head.x : state.scrub;
+  const tol = head && head.timeBins > 1 ? 1.05 / (head.timeBins - 1) : 0.015;
+  const stats = layerStatsFor(primary);
+  const layers = listCubeLayers().filter((l) => l.on);
+  const items: HTMLElement[] = [];
+  for (const layer of layers) {
+    const st = stats.get(layer.id);
+    if (!st) continue;
+    let sum = 0;
+    let n = 0;
+    let peak = -Infinity;
+    for (const pt of primary.points) {
+      if (pt.layer === layer.id && Math.abs(pt.t - targetT) <= tol) {
+        sum += pt.v;
+        if (pt.v > peak) peak = pt.v;
+        n += 1;
+      }
+    }
+    const label = layer.label ?? ACOUSTIC_LAYERS.find(([id]) => id === layer.id)?.[1] ?? layer.id;
+    const chip = document.createElement("span");
+    chip.className = "cube-slice-chip";
+    chip.dataset.layer = layer.id;
+    const scaleTag = layer.scale === "log" ? "log" : layer.scale === "variance" ? "σ" : "lin";
+    if (n > 0) {
+      const avg = sum / n;
+      const z = st.std > 1e-4 ? (avg - st.mean) / st.std : 0;
+      const zSign = z >= 0 ? "+" : "";
+      chip.textContent = `${label} ${avg.toFixed(3)} (${zSign}${z.toFixed(1)}σ · ${scaleTag}${layer.overlay ? "·OL" : ""})`;
+      chip.title = `${label}: slice mean=${avg.toFixed(4)}, peak=${peak.toFixed(4)}, layer range=[${st.min.toFixed(4)}, ${st.max.toFixed(4)}], μ=${st.mean.toFixed(4)}, σ=${st.std.toFixed(4)}`;
+    } else {
+      chip.textContent = `${label} — (μ${st.mean.toFixed(2)} ±${st.std.toFixed(2)} · ${scaleTag})`;
+      chip.title = `${label}: no active points at this time slice. Layer μ=${st.mean.toFixed(4)}, σ=${st.std.toFixed(4)}`;
+    }
+    items.push(chip);
+  }
+  host.replaceChildren(...items);
 }
 
 /** Reorder by id list. Unknown ids ignored; missing kept at end. JSON layer set only. */
@@ -876,7 +1060,8 @@ export function loadSemanticCube(result: SemanticResult): string {
   state.layerIds = doc.layers.map(layer => layer.id);
   doc.layers.forEach((layer, order) => state.layers.set(layer.id, {
     id: layer.id, label: layer.label, color: layer.color, position: layer.position,
-    on: layer.enabled, opacity: layer.opacity, gain: layer.gain, blend: layer.blend, order,
+    on: layer.enabled, opacity: layer.opacity, gain: layer.gain, blend: layer.blend,
+    scale: "linear", relief: 0, overlay: false, order,
   }));
   state.scrub = 0;
   primary.meta = { url: "", name: doc.id, title: doc.title, invHdr: null, points: projection.points.length,
@@ -913,6 +1098,14 @@ export function rebuildLayerMatrixUi(): void {
     host.append(empty);
     return;
   }
+  const head = document.createElement("div");
+  head.className = "cube-layer-row cube-layer-head";
+  for (const label of ["", "Layer", "Scale", "Relief", "OL", "Opac", "Gain", "Blend", "", ""]) {
+    const cell = document.createElement("span");
+    cell.textContent = label;
+    head.append(cell);
+  }
+  host.append(head);
   for (const layer of layers) {
     const row = document.createElement("div");
     row.className = "cube-layer-row";
@@ -925,10 +1118,42 @@ export function rebuildLayerMatrixUi(): void {
     toggle.setAttribute("aria-label", `Toggle ${layer.id}`);
     toggle.addEventListener("change", () => setCubeLayer(layer.id, toggle.checked));
 
+    const stats = layerStatsFor(primary).get(layer.id);
     const name = document.createElement("span");
     name.className = "cube-layer-name";
     name.textContent = layer.label ?? layer.id;
     name.dataset.layer = layer.id; // swatch color via CSS class rules (CSP style-src self)
+    if (stats) {
+      name.title = `μ=${stats.mean.toFixed(4)} σ=${stats.std.toFixed(4)} [${stats.min.toFixed(4)}..${stats.max.toFixed(4)}] (${stats.count} pts)`;
+    }
+
+    const scaleSel = document.createElement("select");
+    scaleSel.setAttribute("aria-label", `${layer.id} scale mode`);
+    scaleSel.title = "Per-layer transfer curve: linear, log10, or variance (z-score σ)";
+    for (const [val, txt] of [["linear", "lin"], ["log", "log"], ["variance", "var σ"]] as Array<[ScaleMode, string]>) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = txt;
+      if (val === layer.scale) opt.selected = true;
+      scaleSel.append(opt);
+    }
+    scaleSel.addEventListener("change", () => setLayerScale(layer.id, scaleSel.value as ScaleMode));
+
+    const relief = document.createElement("input");
+    relief.type = "range";
+    relief.min = "0";
+    relief.max = "60";
+    relief.value = String(Math.round(layer.relief * 100));
+    relief.setAttribute("aria-label", `${layer.id} vertical relief`);
+    relief.title = "Vertical signal relief / 1D waveform expansion (0=flat, 60=high relief)";
+    relief.addEventListener("input", () => setLayerRelief(layer.id, Number(relief.value) / 100));
+
+    const overlay = document.createElement("input");
+    overlay.type = "checkbox";
+    overlay.checked = layer.overlay;
+    overlay.setAttribute("aria-label", `Overlay ${layer.id} on shared correlation plane`);
+    overlay.title = "Overlay: project onto shared y=0 plane to correlate directly with other overlaid layers";
+    overlay.addEventListener("change", () => setLayerOverlay(layer.id, overlay.checked));
 
     const opacity = document.createElement("input");
     opacity.type = "range";
@@ -936,6 +1161,7 @@ export function rebuildLayerMatrixUi(): void {
     opacity.max = "100";
     opacity.value = String(Math.round(layer.opacity * 100));
     opacity.setAttribute("aria-label", `${layer.id} opacity`);
+    opacity.title = "Layer opacity";
     opacity.addEventListener("input", () => setLayerOpacity(layer.id, Number(opacity.value) / 100));
 
     const gain = document.createElement("input");
@@ -944,6 +1170,7 @@ export function rebuildLayerMatrixUi(): void {
     gain.max = "300";
     gain.value = String(Math.round(layer.gain * 100));
     gain.setAttribute("aria-label", `${layer.id} gain`);
+    gain.title = "Signal gain multiplier";
     gain.addEventListener("input", () => setLayerGain(layer.id, Number(gain.value) / 100));
 
     const blend = document.createElement("select");
@@ -987,7 +1214,7 @@ export function rebuildLayerMatrixUi(): void {
       }
     });
 
-    row.append(toggle, name, opacity, gain, blend, up, down);
+    row.append(toggle, name, scaleSel, relief, overlay, opacity, gain, blend, up, down);
     host.append(row);
   }
   if (!state.semantic) {
@@ -1047,9 +1274,12 @@ function project(view: CubeView, x: number, y: number, z: number): { px: number;
   if (!canvas) return null;
   const [xUnit, yUnit] = projectedUnit(view, x, y, z);
   const zoom = zoomNow(view);
+  const cam = cameraFor(view);
+  const panX = cam.panX ?? 0;
+  const panY = cam.panY ?? 0;
   return {
-    px: ((xUnit * zoom + 1) / 2) * canvas.width,
-    py: ((1 - yUnit * zoom - LIFT) / 2) * canvas.height,
+    px: ((xUnit * zoom + panX + 1) / 2) * canvas.width,
+    py: ((1 - (yUnit * zoom + panY) - LIFT) / 2) * canvas.height,
   };
 }
 
@@ -1057,6 +1287,7 @@ const SHARED_VS = `
   uniform float u_yaw;
   uniform float u_pitch;
   uniform float u_zoom;
+  uniform vec2 u_pan;
   uniform float u_aspect;
   uniform vec3 u_box;
   uniform float u_camera;
@@ -1078,7 +1309,7 @@ const SHARED_VS = `
     float px = x1 * u_zoom * u_scale;
     float py = y2 * u_zoom * u_scale;
     if (u_aspect > 1.0) px = px / u_aspect; else py = py * u_aspect;
-    return vec4(px, py + u_lift * w, 0.0, w);
+    return vec4(px + u_pan.x * w, py + (u_lift + u_pan.y) * w, 0.0, w);
   }
 `;
 
@@ -1090,15 +1321,40 @@ const POINTS_VS = `
   uniform float u_head;
   uniform float u_band;
   uniform float u_point;
+  uniform float u_scale_mode; // 0=linear, 1=log10, 2=variance(z-score)
+  uniform float u_v_min;
+  uniform float u_v_max;
+  uniform float u_v_mean;
+  uniform float u_v_std;
+  uniform float u_relief;
+  uniform float u_overlay;
+  uniform float u_spread_1d;
   varying vec4 v_color;
   ${SHARED_VS}
   void main() {
-    gl_Position = place(a_pt.xyz);
-    float g = clamp(a_pt.w * u_gain, 0.0, 1.0);
+    float span = max(u_v_max - u_v_min, 1e-4);
+    float norm = clamp((a_pt.w - u_v_min) / span, 0.0, 1.0);
+    float scaled = norm;
+    if (u_scale_mode > 1.5) {
+      float zscore = (a_pt.w - u_v_mean) / max(u_v_std, 1e-4);
+      scaled = clamp(0.5 + zscore / 5.0, 0.0, 1.0);
+    } else if (u_scale_mode > 0.5) {
+      scaled = log(1.0 + 9.0 * norm) / 2.3025851;
+    }
+    vec3 pos = a_pt.xyz;
+    if (u_overlay > 0.5) {
+      pos.y = 0.0;
+    }
+    pos.y += (scaled - 0.5) * u_relief;
+    if (u_spread_1d > 0.5 && u_relief > 0.001) {
+      pos.z = mix(pos.z, (scaled * 2.0 - 1.0) * 0.85, clamp(u_relief * 3.0, 0.0, 1.0));
+    }
+    gl_Position = place(pos);
+    float g = clamp(scaled * u_gain, 0.0, 1.0);
     float near = 1.0 - step(u_band, abs(a_pt.x - u_head));
-    float alpha = (0.35 + 0.65 * g) * u_opacity * mix(0.72, 1.0, near);
+    float alpha = (0.35 + 0.65 * g) * u_opacity * mix(0.76, 1.0, near);
     v_color = vec4(mix(u_color, vec3(1.0), 0.45 * near), alpha);
-    gl_PointSize = u_point * (0.6 + 0.8 * g) * (1.0 + 0.9 * near);
+    gl_PointSize = u_point * (0.65 + 0.9 * g) * (1.0 + 0.9 * near);
   }
 `;
 
@@ -1224,9 +1480,11 @@ function buildBuffers(view: CubeView, cache: GlCache): void {
 }
 
 function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProgram): void {
-  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), cameraFor(view).yaw);
-  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), cameraFor(view).pitch);
+  const cam = cameraFor(view);
+  gl.uniform1f(gl.getUniformLocation(program, "u_yaw"), cam.yaw);
+  gl.uniform1f(gl.getUniformLocation(program, "u_pitch"), cam.pitch);
   gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow(view));
+  gl.uniform2f(gl.getUniformLocation(program, "u_pan"), cam.panX ?? 0, cam.panY ?? 0);
   gl.uniform1f(gl.getUniformLocation(program, "u_aspect"), aspect(view));
   gl.uniform3f(gl.getUniformLocation(program, "u_box"), BOX[0], BOX[1], BOX[2]);
   gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
@@ -1396,14 +1654,29 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   );
   const loc = gl.getAttribLocation(points, "a_pt");
   gl.enableVertexAttribArray(loc);
-  for (const layer of layersFor(view)) {
+  const stats = layerStatsFor(view);
+  const orderedLayers = layersFor(view);
+  const drawOrder = cameraFor(view).pitch > 0 ? [...orderedLayers].reverse() : orderedLayers;
+  for (const layer of drawOrder) {
     if (!layer.on) continue;
     const entry = cache.layerBuffers.get(layer.id);
     if (!entry || entry.count === 0) continue;
+    const st = stats.get(layer.id);
     const color = layer.color ? hexRgb(layer.color) : LAYER_COLORS[layer.id] ?? [0.7, 0.7, 0.7];
     gl.uniform3f(gl.getUniformLocation(points, "u_color"), color[0], color[1], color[2]);
     gl.uniform1f(gl.getUniformLocation(points, "u_opacity"), layer.opacity);
     gl.uniform1f(gl.getUniformLocation(points, "u_gain"), layer.gain);
+    gl.uniform1f(
+      gl.getUniformLocation(points, "u_scale_mode"),
+      layer.scale === "variance" ? 2.0 : layer.scale === "log" ? 1.0 : 0.0,
+    );
+    gl.uniform1f(gl.getUniformLocation(points, "u_v_min"), st ? st.min : 0.0);
+    gl.uniform1f(gl.getUniformLocation(points, "u_v_max"), st ? st.max : 1.0);
+    gl.uniform1f(gl.getUniformLocation(points, "u_v_mean"), st ? st.mean : 0.5);
+    gl.uniform1f(gl.getUniformLocation(points, "u_v_std"), st ? st.std : 0.25);
+    gl.uniform1f(gl.getUniformLocation(points, "u_relief"), state.semantic ? 0.0 : layer.relief);
+    gl.uniform1f(gl.getUniformLocation(points, "u_overlay"), !state.semantic && layer.overlay ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(points, "u_spread_1d"), !state.semantic && st && st.fSpan < 0.06 ? 1.0 : 0.0);
     // Premultiplied output: normal = over, add = additive, multiply = darken toward color.
     if (layer.blend === "add") gl.blendFunc(gl.ONE, gl.ONE);
     else if (layer.blend === "multiply") gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);

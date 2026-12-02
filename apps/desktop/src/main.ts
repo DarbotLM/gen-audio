@@ -17,8 +17,10 @@ import {
   loadCube,
   onCubeClock,
   rebuildLayerMatrixUi,
+  setCubeCameraPreset,
   setCubeScrub,
   unbindCube,
+  zoomCube,
 } from "./cubeview";
 import { getClipAudio, isClipPlaying, seekActiveFraction, seekClipFraction, setCubeClockClip } from "./playback";
 import { applyClipNames, harvestNames } from "./library-meta";
@@ -638,6 +640,11 @@ function bindCubeCanvas(): void {
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
   document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
+  document.querySelector("#cube-view-above")?.addEventListener("click", () => setCubeCameraPreset("above"));
+  document.querySelector("#cube-view-through")?.addEventListener("click", () => setCubeCameraPreset("through"));
+  document.querySelector("#cube-view-below")?.addEventListener("click", () => setCubeCameraPreset("below"));
+  document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));
+  document.querySelector("#cube-zoom-out")?.addEventListener("click", () => zoomCube(0.74));
   bindCube(canvas, document.querySelector<HTMLCanvasElement>("#cube-labels"));
   const compareCanvas = document.querySelector<HTMLCanvasElement>("#cube-compare-viewport");
   if (compareCanvas) bindCompareCube(compareCanvas, document.querySelector<HTMLCanvasElement>("#cube-compare-labels"));

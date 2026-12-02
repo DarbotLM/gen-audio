@@ -13,9 +13,9 @@ lease. Skipped validation or best-effort warnings produce a degraded exit code.
 
 The Speech step reuses or clones the DarbotLM misaki, kokoro and kokoro-onnx
 checkouts under adaptive_framework and preserves local WIP. It installs
-Misaki/Kokoro into a Python 3.15.2 venv, keeps kokoro-onnx in an isolated Python
-3.14 ABI environment until ONNX Runtime publishes cp315 wheels, verifies imports,
-and renders a real ONNX WAV. The MSVC check accepts only a Visual Studio whose
+Misaki/Kokoro into a Python 3.15.2 venv and provisions kokoro-onnx in an
+isolated Python 3.15.2 venv using the DarbotLM/fonnx cp315 ONNX Runtime wheel,
+verifies imports, and renders a real ONNX WAV. The MSVC check accepts only a Visual Studio whose
 toolset has both the x64 compiler and the x64 libraries, so a VS 2026 Build Tools
 install without them falls back to VS 2022 (or prompts for it).
 
@@ -903,14 +903,19 @@ function Install-SpeechSourceSet {
     $speech = Initialize-SpeechSourceCheckout
     $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Run -Step Build first: $python is missing." }
-    # kokoro-onnx stays in a separate Python 3.14 ABI environment until ONNX Runtime
-    # publishes cp315 wheels. The Gen-Audio Python 3.15 control plane never imports it.
+    # kokoro-onnx runs in an isolated Python 3.15.2 environment with DarbotLM/fonnx cp315 wheels.
     $uv = Get-Tool @('uv.exe')
     $onnxPython = Join-Path $RepoRoot '.venv-kokoro-onnx\Scripts\python.exe'
     if (-not (Test-Path -LiteralPath $onnxPython -PathType Leaf)) {
-        Invoke-External $uv @('venv', '--python', '3.14', '--seed', (Join-Path $RepoRoot '.venv-kokoro-onnx')) $RepoRoot
+        Invoke-External $uv @('venv', '--python', $PythonVersion, '--seed', (Join-Path $RepoRoot '.venv-kokoro-onnx')) $RepoRoot
     }
-    Invoke-External $uv @('pip', 'install', '--python', $onnxPython, '-e', $speech['kokoro-onnx']) $RepoRoot
+    $localWheelhouse = Join-Path (Split-Path -Parent $RepoRoot) 'dist\wheels-cp315'
+    $onnxPipArgs = @('pip', 'install', '--python', $onnxPython)
+    if (Test-Path -LiteralPath $localWheelhouse -PathType Container) {
+        $onnxPipArgs += @('--find-links', $localWheelhouse)
+    }
+    $onnxPipArgs += @('-e', $speech['kokoro-onnx'])
+    Invoke-External $uv $onnxPipArgs $RepoRoot
     Invoke-External $onnxPython @('-m', 'pip', 'install', '--disable-pip-version-check', 'soundfile>=0.14', 'scipy>=1.18') $RepoRoot
     Test-SpeechImport -Python $onnxPython -Expected @{ 'kokoro-onnx' = $speech['kokoro-onnx'] }
 

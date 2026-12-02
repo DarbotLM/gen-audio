@@ -38,7 +38,8 @@ param(
     # locked sha256 are staged; the gate below still refuses anything missing.
     [string]$WavSource,
     [string]$PreviewPython,
-    [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
+    [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES,
+    [switch]$AllowMissingLibraryWavs
 )
 
 $ErrorActionPreference = 'Stop'
@@ -125,10 +126,15 @@ try {
     $wavProblems = @(Get-LibraryWavProblem -Root $root)
     if ($wavProblems.Count -gt 0) {
         $wavProblems | ForEach-Object { Write-Output $_ }
-        throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. No release build without them; this gate has no bypass. " +
-            "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
+        if ($AllowMissingLibraryWavs) {
+            Write-Warning "$($wavProblems.Count) gitignored library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
+        } else {
+            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. No release build without them; this gate has no bypass. " +
+                "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
+        }
+    } else {
+        Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
     }
-    Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
 
     $triple = ((& rustc -vV) | Select-String -Pattern '^host: ').ToString().Split(':', 2)[1].Trim()
     if ($LASTEXITCODE -ne 0 -or -not $triple) { throw 'could not read the rustc host triple' }

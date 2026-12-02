@@ -27,14 +27,15 @@ type CubeLayerResult =
       InvHdr: float }
 
 module CubeLayers =
-    let private revision = 4
-    let private layerMethod = "library_r4"
+    let private revision = 5
+    let private layerMethod = "library_r5"
     let private generatorPath = "src/WingenAudio.Contracts/CubeLayers.fs"
     let private layerNames = [| "signal"; "timbre"; "tonality"; "confidence"; "quality"; "pitch"; "pace"; "volume" |]
     let private layerColors = [| 0.15, 0.55, 1.0; 0.85, 0.62, 1.0; 0.2, 0.9, 0.35; 1.0, 0.75, 0.1; 0.95, 0.25, 0.55; 0.24, 0.9, 0.96; 1.0, 0.42, 0.16; 0.83, 0.91, 0.35 |]
+    let private timeOnlyDescriptors = set [ "pace"; "volume" ]
     let private descriptors =
-        dict [ "timbre", ("magnitude_weighted_spectral_centroid", "Hz", "measured_bin");
-               "pitch", ("hann_corrected_normalized_autocorrelation_peak", "Hz", "measured_bin");
+        dict [ "timbre", ("log_nyquist_spectral_centroid", "Hz", "measured_bin");
+               "pitch", ("hann_corrected_normalized_autocorrelation_peak", "Hz", "log_f0_65_450_hz");
                "pace", ("spectral_flux_local_onsets", "onsets/s", "time_only_at_f_zero");
                "volume", ("windowed_rms", "dBFS", "time_only_at_f_zero") ]
     let private nFft = 1024
@@ -380,15 +381,21 @@ module CubeLayers =
         let pace = Array.init frames (fun frame ->
             let left, right = max 0 (frame - radius), min frames (frame + radius)
             float (totals[right] - totals[left]) * sampleHz / float ((right - left) * analysisHop))
-        let measuredBin hz = int (Math.Round(hz * float nFft / sampleHz))
+        let measuredBin hz = max 0 (min (bins - 1) (int (Math.Round(hz * float nFft / sampleHz))))
+        let nyquist = max (sampleHz / 2.0) 200.0
+        let logNyquist = Math.Log2(nyquist / 100.0)
+        let logF0Span = Math.Log2(450.0 / 65.0)
         let timbreLayer, pitchLayer, paceLayer, volumeLayer =
             Array2D.zeroCreate bins frames, Array2D.zeroCreate bins frames,
             Array2D.zeroCreate bins frames, Array2D.zeroCreate bins frames
         for frame = 0 to frames - 1 do
             if dbfs[frame] > -65.0 then
-                timbreLayer[measuredBin centroid[frame], frame] <- clamp01 (centroid[frame] / 4000.0)
+                let timbreNorm = clamp01 (Math.Log2(max centroid[frame] 100.0 / 100.0) / logNyquist)
+                timbreLayer[measuredBin centroid[frame], frame] <- timbreNorm
             if f0[frame] > 0.0 then
-                pitchLayer[measuredBin f0[frame], frame] <- 0.2 + 0.8 * clamp01 ((f0[frame] - 65.0) / 385.0)
+                let f0LogNorm = clamp01 (Math.Log2(max f0[frame] 65.0 / 65.0) / logF0Span)
+                let pitchBin = max 0 (min (bins - 1) (int (Math.Round(f0LogNorm * float (bins - 1)))))
+                pitchLayer[pitchBin, frame] <- 0.15 + 0.85 * f0LogNorm
             paceLayer[0, frame] <- clamp01 (pace[frame] / 8.0)
             volumeLayer[0, frame] <- clamp01 ((dbfs[frame] + 60.0) / 60.0)
         let full = Dictionary<string, float[,]>(layers)
@@ -411,16 +418,32 @@ module CubeLayers =
         for name in layerNames do
             let source = layers[name]
             let output = Array2D.zeroCreate<float> nf nt
-            for fi = 0 to nf - 1 do
+            if timeOnlyDescriptors.Contains name then
                 for ti = 0 to nt - 1 do
                     let mutable sum = 0.0
-                    let mutable peak = 0.0
-                    for df = 0 to sf - 1 do
-                        for dt = 0 to st - 1 do
-                            let value = source[fi * sf + df, ti * st + dt]
-                            sum <- sum + value
-                            peak <- max peak value
-                    output[fi, ti] <- if descriptors.ContainsKey name then peak else sum / float (sf * st)
+                    for dt = 0 to st - 1 do
+                        sum <- sum + source[0, ti * st + dt]
+                    output[0, ti] <- sum / float st
+            elif descriptors.ContainsKey name then
+                for fi = 0 to nf - 1 do
+                    for ti = 0 to nt - 1 do
+                        let mutable sum = 0.0
+                        let mutable count = 0
+                        for df = 0 to sf - 1 do
+                            for dt = 0 to st - 1 do
+                                let value = source[fi * sf + df, ti * st + dt]
+                                if value > 0.0 then
+                                    sum <- sum + value
+                                    count <- count + 1
+                        output[fi, ti] <- if count > 0 then sum / float count else 0.0
+            else
+                for fi = 0 to nf - 1 do
+                    for ti = 0 to nt - 1 do
+                        let mutable sum = 0.0
+                        for df = 0 to sf - 1 do
+                            for dt = 0 to st - 1 do
+                                sum <- sum + source[fi * sf + df, ti * st + dt]
+                        output[fi, ti] <- sum / float (sf * st)
             sampled.Add(name, output)
         sampled, sf, st
 
@@ -445,11 +468,23 @@ module CubeLayers =
                 |> Array.filter (fun (_, point) -> point.Layer = layer)
             counts[layerNames[layer]] <- JsonValue.Create candidates.Length
             let selected =
-                candidates
-                |> Array.sortWith (fun (leftIndex, left) (rightIndex, right) ->
-                    let descending = compare right.Value left.Value
-                    if descending = 0 then compare leftIndex rightIndex else descending)
-                |> Array.truncate perLayer
+                if descriptors.ContainsKey layerNames[layer] then
+                    let chrono =
+                        candidates
+                        |> Array.sortWith (fun (_, left) (_, right) ->
+                            let tx = compare left.X right.X
+                            if tx = 0 then compare left.Y right.Y else tx)
+                    if chrono.Length > perLayer then
+                        Array.init perLayer (fun i ->
+                            let idx = int (Math.Floor(float i * float (chrono.Length - 1) / float (max 1 (perLayer - 1))))
+                            chrono[idx])
+                    else chrono
+                else
+                    candidates
+                    |> Array.sortWith (fun (leftIndex, left) (rightIndex, right) ->
+                        let descending = compare right.Value left.Value
+                        if descending = 0 then compare leftIndex rightIndex else descending)
+                    |> Array.truncate perLayer
             if selected.Length > 0 then
                 let lo = selected |> Array.map (fun (_, point) -> point.Value) |> Array.min
                 let hi = selected |> Array.map (fun (_, point) -> point.Value) |> Array.max
@@ -475,7 +510,15 @@ module CubeLayers =
         let result = JsonObject()
         let nf, nt = Array2D.length1 sampled[layerNames[0]], Array2D.length2 sampled[layerNames[0]]
         for name in layerNames do
-            let values = flatten full[name]
+            let mat = full[name]
+            let values =
+                if timeOnlyDescriptors.Contains name then
+                    Array.init (Array2D.length2 mat) (fun t -> mat[0, t])
+                elif descriptors.ContainsKey name then
+                    let active = flatten mat |> Array.filter (fun v -> v > 0.0)
+                    if active.Length > 0 then active else [| 0.0 |]
+                else
+                    flatten mat
             let count = float values.Length
             let mean = values |> Array.average
             let variance = values |> Array.sumBy (fun value -> let delta = value - mean in delta * delta) |> fun sum -> sum / count
@@ -739,7 +782,7 @@ module CubeLayers =
         let provenance = JsonObject()
         provenance["generator"] <- JsonValue.Create generatorPath
         provenance["generator_sha256"] <- JsonValue.Create(generatorHash ())
-        provenance["layer_method"] <- JsonValue.Create(if String.IsNullOrWhiteSpace spectrogram then layerMethod else "native_bitcube_r4")
+        provenance["layer_method"] <- JsonValue.Create(if String.IsNullOrWhiteSpace spectrogram then layerMethod else "native_bitcube_r5")
         provenance["params"] <- parameters
         doc["provenance"] <- provenance
         let analysis = JsonObject()

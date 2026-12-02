@@ -963,7 +963,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method: library_r4 is eight-layer acoustic analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
+          "description": "Cube layer method: library_r5 is precision-calibrated eight-layer acoustic analysis (log-Nyquist timbre, log-F0 pitch, temporal-mean downsampling, active-domain stats); library_r4 is initial eight-layer analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         },
         "params": {
           "type": "object",
@@ -1293,7 +1293,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method: library_r4 is eight-layer acoustic analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
+          "description": "Cube layer method: library_r5 is precision-calibrated eight-layer acoustic analysis (log-Nyquist timbre, log-F0 pitch, temporal-mean downsampling, active-domain stats); library_r4 is initial eight-layer analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         }
       }
     },

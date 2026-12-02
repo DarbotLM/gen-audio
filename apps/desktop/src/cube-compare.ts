@@ -4,12 +4,13 @@
 // comes from one number, the bound clip's seconds, so both cubes always show
 // the same instant (drift 0 by construction). Formulas: gen_audio/cube_layers.py.
 
-export type LayerMethod = "library_r3" | "library_r4" | "pipeline_r2";
+export type LayerMethod = "library_r3" | "library_r4" | "library_r5" | "pipeline_r2";
 
 /** Exact pane labels (gen_audio.cube_layers.LAYER_METHOD_LABELS). */
 export const LAYER_METHOD_LABELS: Record<LayerMethod, string> = {
   library_r3: "Library formulas, rev 3",
   library_r4: "Library acoustic measurements, rev 4",
+  library_r5: "Library acoustic measurements, rev 5",
   pipeline_r2: "Pipeline formulas, rev 2 (PR #4)",
 };
 
@@ -39,7 +40,7 @@ export interface CubeDocFields {
  */
 export function layerMethodOf(doc: CubeDocFields): LayerMethod | null {
   const recorded = doc.layer_method ?? doc.provenance?.layer_method;
-  return recorded === "library_r3" || recorded === "library_r4" || recorded === "pipeline_r2" ? recorded : null;
+  return recorded === "library_r3" || recorded === "library_r4" || recorded === "library_r5" || recorded === "pipeline_r2" ? recorded : null;
 }
 
 /** One side of the comparison, read from its cube JSON (plus its asset envelope's sha). */

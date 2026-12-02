@@ -1966,7 +1966,7 @@ fn clip_relations(clip: &Value, rows: &[Value]) -> Value {
     for cube in rows.iter().filter(|asset| {
         asset.get("kind").and_then(Value::as_str) == Some("cube_ihdr")
             && src_contains(asset, clip_uid)
-            && !matches!(layer_method_of(asset), Some("library_r3" | "library_r4"))
+            && !matches!(layer_method_of(asset), Some("library_r3" | "library_r4" | "library_r5"))
     }) {
         links.push(derived_link("comparison", cube, clip));
     }
@@ -2157,7 +2157,7 @@ fn clips_for<'a>(rows: &'a [Value], engine_id: &str, key: &str) -> Vec<&'a Value
 }
 
 fn own_cube<'a>(rows: &'a [Value], clip_uid: &str) -> Option<&'a Value> {
-    ["library_r4", "library_r3"].into_iter().find_map(|method| {
+    ["library_r5", "library_r4", "library_r3"].into_iter().find_map(|method| {
         rows.iter().find(|asset| {
             asset.get("kind").and_then(Value::as_str) == Some("cube_ihdr")
                 && src_exact(asset, clip_uid)

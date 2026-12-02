@@ -109,13 +109,14 @@ export interface LibraryCatalog {
 /** layer_method of a comparison cube envelope; null for a clip's own cube. */
 export function comparisonMethod(asset: AssetEnvelope): string | null {
   const method = assetCubeMethod(asset);
-  return method === "library_r3" || method === "library_r4" ? null : method;
+  return method === "library_r3" || method === "library_r4" || method === "library_r5" ? null : method;
 }
 
 function ownCube(assets: readonly AssetEnvelope[], clipUid: string): AssetEnvelope | null {
   const candidates = assets.filter(asset => asset.kind === "cube_ihdr"
     && asset.src.length === 1 && asset.src[0] === clipUid && !comparisonMethod(asset));
-  return candidates.find(asset => assetCubeMethod(asset) === "library_r4")
+  return candidates.find(asset => assetCubeMethod(asset) === "library_r5")
+    ?? candidates.find(asset => assetCubeMethod(asset) === "library_r4")
     ?? candidates.find(asset => assetCubeMethod(asset) === "library_r3")
     ?? candidates[0] ?? null;
 }

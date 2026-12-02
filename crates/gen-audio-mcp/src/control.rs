@@ -939,7 +939,7 @@ pub fn compare_pair(tile: &str, clip_uid: &str) -> Result<CubeCompare, String> {
                 .is_some_and(|src| src.len() == 1 && src[0].as_str() == Some(clip_uid))
         })
         .collect();
-    let library = ["library_r4", "library_r3"]
+    let library = ["library_r5", "library_r4", "library_r3"]
         .iter()
         .find_map(|method| cubes.iter().find(|asset| cube_method(asset) == *method))
         .ok_or_else(|| {

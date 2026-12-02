@@ -94,7 +94,9 @@ const DEV_CHUNKS = ["viewport.example", "assets.dev", "fixture-controls"] as con
 const devChunkFile = (name: string) => new RegExp(`(^|/)${RegExp.escape(name)}-[\\w-]+\\.js$`);
 const devChunkRef = (name: string) => new RegExp(`["'\`]\\./${RegExp.escape(name)}-[\\w-]+\\.js["'\`]`);
 const DEV_BODY_MARKERS = ['id:"spec-fixture"', 'id:"cube-fixture"', 'source:"fixture-tone"', '"fixture_tone"', "<node>"];
-const unquoteKeys = (text: string) => text.replace(/"([A-Za-z_$][\w$]*)":/g, "$1:");
+const unquoteKeys = (text: string) => text
+  .replace(/"([A-Za-z_$][\w$]*)":/g, "$1:")
+  .replace(/`([^`${}\\]*)`/g, '"$1"');
 
 function devChunkHits(dist: Dist): string[] {
   const hits: string[] = [];

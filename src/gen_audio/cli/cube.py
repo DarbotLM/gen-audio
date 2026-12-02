@@ -40,8 +40,13 @@ LIBRARY_MANIFEST = Path(__file__).resolve().parents[3] / "apps" / "desktop" / "p
 # layer_method -> the module that owns those formulas. Each module's bytes are
 # its cubes' identity (provenance.generator_sha256), so an edit to one method
 # never moves the other's uids. Modules load lazily (numpy), see above.
-LAYER_METHODS = {"library_r4": "gen_audio.cube_layers", "library_r3": "gen_audio.cube_layers", "pipeline_r2": "gen_audio.cube_pipeline_r2"}
-DEFAULT_LAYER_METHOD = "library_r4"
+LAYER_METHODS = {
+    "library_r5": "gen_audio.cube_layers",
+    "library_r4": "gen_audio.cube_layers",
+    "library_r3": "gen_audio.cube_layers",
+    "pipeline_r2": "gen_audio.cube_pipeline_r2",
+}
+DEFAULT_LAYER_METHOD = "library_r5"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -72,7 +77,8 @@ def build_layers_parser() -> argparse.ArgumentParser:
         "--method",
         choices=tuple(LAYER_METHODS),
         default=DEFAULT_LAYER_METHOD,
-        help="layer formulas: library_r4 (default, the eight-layer Library cube), library_r3 (legacy four layers), or "
+        help="layer formulas: library_r5 (default, precision-calibrated eight-layer Library cube), "
+        "library_r4 (initial eight-layer cube), library_r3 (legacy four layers), or "
         "pipeline_r2 (PR #4's formulas, comparison only, gen_audio.cube_pipeline_r2)",
     )
     return parser
@@ -121,12 +127,13 @@ def build_cube(method: str, audio, sample_rate: int, *, stem: str, engine: str, 
         from gen_audio.cube_pipeline_r2 import pipeline_r2_cube
 
         return pipeline_r2_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256)
-    if method not in (DEFAULT_LAYER_METHOD, "library_r3"):
+    if method not in ("library_r5", "library_r4", "library_r3"):
         raise ValueError(f"unknown layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)}")
     from gen_audio.cube_layers import library_cube
 
+    rev = {"library_r5": 5, "library_r4": 4, "library_r3": 3}[method]
     return library_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256,
-                        label=label, revision=3 if method == "library_r3" else 4)
+                        label=label, revision=rev)
 
 
 def layers_main(argv: list[str]) -> int:

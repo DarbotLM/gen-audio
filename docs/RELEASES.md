@@ -2,16 +2,28 @@
 
 ## v0.7.0
 
+- **Eight-layer BitCube `library_r5`** (Python `src/gen_audio/cube_layers.py` and
+  .NET 11 F# `src/WingenAudio.Contracts/CubeLayers.fs`): log-Nyquist `timbre`
+  scaling, log-F0 (`65–450 Hz`) `pitch` axis mapping, temporal-mean / active-mean
+  downsampling, time-stratified descriptor preview selection, and active-domain
+  per-layer statistics (eliminating zero-padding dilution). All 31 AgentVoice
+  `studio-ignite` cubes upgraded to full 8-layer `library_r5`.
+- **Desktop BitCube precision UI**: per-layer `lin` / `log` / `var σ` scaling,
+  3D vertical signal relief + 1D depth trace expansion, `Overlay (OL)` shared
+  correlation plane, full 360° orbit (`Fit`, `Above`, `Through`, `Below`), 8×
+  zoom + Shift/right-drag pan, live per-layer time-slice `±σ` readout, and all
+  8 layers in AgentVoice MiniCube legends.
+- **Python 3.15.2 + FONNX + Tauri 2.13.0 + Vite 8.4.1**: unified `.venv` and
+  `.venv-kokoro-onnx` on CPython 3.15.2 with `DarbotLM/fonnx` `onnxruntime 1.33.0`
+  `cp315` and `numpy 2.5.5`, upgraded Tauri crates/CLI/API to `2.13.0` and Vite
+  to `8.4.1` (stripping dev fixture chunks cleanly under Rolldown), and added
+  first-run elevated `install.cmd` + `scripts/install.ps1`.
 - Windows production control moved further into PowerShell 7 and the
-  self-contained .NET 11 `wingen.audio.exe` host.
-- Library rev-3 cubes now generate through `scripts\cube_layers.ps1`: F# owns
-  WAV parsing, STFT, layer math, preview JSON, provenance hashing, and PNG
-  output without launching Python.
-- Release validation is PowerShell-native; the redundant Python test and
-  release-gate suites were removed, along with pytest from the project lock.
+  self-contained .NET 11 `wingen.audio.exe` host (with MXC 1.0 and PowerTorch
+  DirectML native support).
 - `Gen-Audio_0.7.0_x64-setup.exe`, `Gen-Audio_0.7.0_x64_en-US.msi`,
-  MSIX and NuGet packages share the native MCP, ACP and wingen.audio payload
-  hashes.
+  `Gen-Audio_0.7.0_x64.msix`, and `DarbotLabs.GenAudio.0.7.0.nupkg` share the
+  verified native `gen-audio.exe`, MCP, ACP, and `wingen.audio.exe` payload hashes.
 
 ## v0.2.0
 

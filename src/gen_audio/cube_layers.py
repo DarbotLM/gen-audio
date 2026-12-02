@@ -4,9 +4,13 @@ This is the generator behind every shipped Library cube JSON. It replaces
 the one-off ``make_library_cube.py`` and ``make_optimus_*`` generators, which
 each kept their own WAV reader, STFT and layer formulas.
 
-Revision 4 (``LIBRARY_REVISION``, ``LAYER_METHOD`` ``library_r4``) is the
-method for all Library clips: the same ``LIBRARY_PARAMS`` for every WAV, no
-per-clip overrides. Each cube JSON records ``source_sha256`` (sha256 of the
+Revision 5 (``LIBRARY_REVISION``, ``LAYER_METHOD`` ``library_r5``) is the
+precision-calibrated eight-layer method for Library clips (log-Nyquist timbre,
+log-F0 ``65–450 Hz`` pitch depth, temporal-mean / active-mean downsampling,
+time-stratified previews, and active-domain stats): the same ``LIBRARY_PARAMS``
+for every WAV, no per-clip overrides. Revision 4 (``library_r4``) and Revision 3
+(``library_r3``) remain selectable for backward compatibility. Each cube JSON
+records ``source_sha256`` (sha256 of the
 WAV bytes) and ``provenance``: ``generator`` (this file's repo path),
 ``generator_sha256`` (sha256 of this file's bytes with CRLF normalized to LF,
 :func:`generator_sha256`), ``layer_method`` and ``params``. Those bytes are
@@ -72,11 +76,12 @@ LAYER_NAMES = LEGACY_LAYERS
 LAYER_COLORS = tuple(LIBRARY_LAYER_COLORS[LIBRARY_LAYER_NAMES.index(name)] for name in LAYER_NAMES)
 LEGEND = {name: LIBRARY_LEGEND[name] for name in LAYER_NAMES}
 DESCRIPTORS = {
-    "timbre": {"method": "magnitude_weighted_spectral_centroid", "unit": "Hz", "frequency_encoding": "measured_bin"},
-    "pitch": {"method": "hann_corrected_normalized_autocorrelation_peak", "unit": "Hz", "frequency_encoding": "measured_bin"},
+    "timbre": {"method": "log_nyquist_spectral_centroid", "unit": "Hz", "frequency_encoding": "measured_bin"},
+    "pitch": {"method": "hann_corrected_normalized_autocorrelation_peak", "unit": "Hz", "frequency_encoding": "log_f0_65_450_hz"},
     "pace": {"method": "spectral_flux_local_onsets", "unit": "onsets/s", "frequency_encoding": "time_only_at_f_zero"},
     "volume": {"method": "windowed_rms", "unit": "dBFS", "frequency_encoding": "time_only_at_f_zero"},
 }
+TIME_ONLY_DESCRIPTORS = frozenset({"pace", "volume"})
 
 
 @dataclass(frozen=True)
@@ -89,9 +94,9 @@ class CubeParams:
     per_layer: int = 900
 
 
-# The one Library cube method. Every shipped cube uses exactly these.
-LIBRARY_REVISION = 4
-LAYER_METHOD = "library_r4"
+# The current Library cube method (rev 5: log-Nyquist timbre, log-F0 pitch, temporal mean downsampling, active-frame stats).
+LIBRARY_REVISION = 5
+LAYER_METHOD = "library_r5"
 LIBRARY_PARAMS = CubeParams()
 GENERATOR_PATH = "src/gen_audio/cube_layers.py"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -229,10 +234,20 @@ def acoustic_descriptors(mag, rate, n_fft, hop):
     onset_rate = (total[right] - total[left]) * rate / ((right - left) * hop)
 
     layers = {name: np.zeros(mag.shape, dtype=np.float32) for name in DESCRIPTORS}
-    layers["timbre"][np.rint(centroid * n_fft / rate).astype(int), times] = np.where(active, np.clip(centroid / 4000, 0, 1), 0)
-    layers["pitch"][np.rint(f0 * n_fft / rate).astype(int), times] = np.where(f0 > 0, 0.2 + 0.8 * np.clip((f0 - 65) / 385, 0, 1), 0)
-    layers["pace"][0] = np.clip(onset_rate / 8, 0, 1)
-    layers["volume"][0] = np.clip((dbfs + 60) / 60, 0, 1)
+    nyquist = max(rate / 2.0, 200.0)
+    log_nyq = np.log2(nyquist / 100.0)
+    timbre_norm = np.clip(np.log2(np.maximum(centroid, 100.0) / 100.0) / log_nyq, 0.0, 1.0)
+    timbre_bins = np.clip(np.rint(centroid * n_fft / rate).astype(int), 0, mag.shape[0] - 1)
+    layers["timbre"][timbre_bins, times] = np.where(active, timbre_norm, 0.0)
+
+    # Map speech F0 (65..450 Hz) logarithmically across the full frequency-bin axis so pitch spans [0, 1].
+    log_f0_span = np.log2(450.0 / 65.0)
+    f0_log_norm = np.clip(np.log2(np.maximum(f0, 65.0) / 65.0) / log_f0_span, 0.0, 1.0)
+    pitch_bins = np.clip(np.rint(f0_log_norm * (mag.shape[0] - 1)).astype(int), 0, mag.shape[0] - 1)
+    layers["pitch"][pitch_bins, times] = np.where(f0 > 0, 0.15 + 0.85 * f0_log_norm, 0.0)
+
+    layers["pace"][0] = np.clip(onset_rate / 8.0, 0.0, 1.0)
+    layers["volume"][0] = np.clip((dbfs + 60.0) / 60.0, 0.0, 1.0)
     stats = {}
     for name, values in (("timbre", centroid[active]), ("pitch", f0[f0 > 0]), ("pace", onset_rate), ("volume", dbfs)):
         stats[name] = {"measurement_median": float(np.median(values)) if values.size else None}
@@ -242,15 +257,31 @@ def acoustic_descriptors(mag, rate, n_fft, hop):
 
 
 def downsample_cube(layers: dict[str, np.ndarray], max_f: int, max_t: int) -> tuple[dict[str, np.ndarray], int, int]:
-    """Block-average every layer to at most max_f x max_t; returns (layers, sf, st)."""
+    """Downsample every layer to at most max_f x max_t; returns (layers, sf, st).
+
+    - 2D spectral layers: block mean across (sf, st).
+    - 1D time-only descriptors (pace, volume): temporal mean at row 0 (preserves pauses/valleys).
+    - Sparse bin-indexed descriptors (timbre, pitch): mean over active (> 0) cells per block.
+    """
     f, t = next(iter(layers.values())).shape
     sf = max(1, int(np.ceil(f / max_f)))
     st = max(1, int(np.ceil(t / max_t)))
     nf, nt = f // sf, t // st
     out = {}
     for name, layer in layers.items():
-        blocks = layer[: nf * sf, : nt * st].reshape(nf, sf, nt, st)
-        out[name] = blocks.max(axis=(1, 3)) if name in DESCRIPTORS else blocks.mean(axis=(1, 3))
+        if name in TIME_ONLY_DESCRIPTORS:
+            mat = np.zeros((nf, nt), dtype=np.float32)
+            mat[0] = layer[0, : nt * st].reshape(nt, st).mean(axis=1)
+            out[name] = mat
+        elif name in DESCRIPTORS:
+            blocks = layer[: nf * sf, : nt * st].reshape(nf, sf, nt, st)
+            active_mask = blocks > 0
+            counts = active_mask.sum(axis=(1, 3))
+            sums = blocks.sum(axis=(1, 3))
+            out[name] = np.where(counts > 0, sums / np.maximum(counts, 1), 0.0).astype(np.float32)
+        else:
+            blocks = layer[: nf * sf, : nt * st].reshape(nf, sf, nt, st)
+            out[name] = blocks.mean(axis=(1, 3))
     return out, sf, st
 
 
@@ -300,7 +331,16 @@ def preview_points(cloud: tuple, shape_f_t: tuple[int, int], per_layer: int, nam
         mask = lids == li
         tx, fy, vv = x[mask], yy[mask], vals[mask]
         counts[name] = int(mask.sum())
-        order = np.argsort(-vv, kind="stable")[:per_layer]
+        if name in DESCRIPTORS:
+            # Time-ordered uniform decimation preserves full dynamic range (lows, mids, highs) across the clip.
+            chrono = np.lexsort((fy, tx))
+            if len(chrono) > per_layer:
+                picks = np.linspace(0, len(chrono) - 1, per_layer, dtype=np.int64)
+                order = chrono[picks]
+            else:
+                order = chrono
+        else:
+            order = np.argsort(-vv, kind="stable")[:per_layer]
         if len(order):
             sel = vv[order]
             lo, hi = float(sel.min()), float(sel.max())
@@ -352,9 +392,9 @@ def library_cube(
         raise ValueError("sample rate must be positive")
     mag = stft_mag(y, n_fft=params.n_fft, hop=params.hop)
     full = compute_layers(mag, sample_rate, params.n_fft)
-    names = LIBRARY_LAYER_NAMES if revision == LIBRARY_REVISION else LEGACY_LAYERS
+    names = LIBRARY_LAYER_NAMES if revision >= 4 else LEGACY_LAYERS
     measurements = {}
-    if revision == LIBRARY_REVISION:
+    if revision >= 4:
         acoustic, measurements = acoustic_descriptors(mag, sample_rate, params.n_fft, params.hop)
         full.update(acoustic)
     elif revision != 3:
@@ -369,12 +409,19 @@ def library_cube(
     stats = {}
     for name in names:
         mat = full[name]
+        if name in TIME_ONLY_DESCRIPTORS:
+            measured_vals = mat[0]
+        elif name in DESCRIPTORS:
+            active_vals = mat[mat > 0]
+            measured_vals = active_vals if active_vals.size else np.zeros(1, dtype=np.float32)
+        else:
+            measured_vals = mat
         stats[name] = {
-            "mean": float(mat.mean()),
-            "std": float(mat.std()),
-            "p50": float(np.percentile(mat, 50)),
-            "p90": float(np.percentile(mat, 90)),
-            "active_frac": float((mat > 0.2).mean()),
+            "mean": float(measured_vals.mean()),
+            "std": float(measured_vals.std()),
+            "p50": float(np.percentile(measured_vals, 50)),
+            "p90": float(np.percentile(measured_vals, 90)),
+            "active_frac": float((measured_vals > 0.2).mean()),
             "shape": [int(nf), int(nt)],
         }
         if name in measurements:
@@ -398,7 +445,7 @@ def library_cube(
         "cube_shape_f_t": [int(nf), int(nt)],
         "downsample_sf_st": [int(sf), int(st)],
         "bin_seconds": bin_s,
-        "cube_covers_s": nt * bin_s,
+        "cube_covers_s": min(len(y) / sample_rate, nt * bin_s),
         "stft_frames": int(mag.shape[1]),
         "axes": {"x": "time bin", "y": "freq bin", "z": "layer (+value)"},
         "layers": stats,

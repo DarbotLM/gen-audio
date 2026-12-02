@@ -641,7 +641,7 @@ function Install-DarbotSpeechWheelSet {
             Tag = 'py315-2026.12.02'
             Name = 'misaki-0.9.4+py315.2-py3-none-any.whl'
             Requirement = 'misaki[en,zh,vi]'
-            Hash = '7c246c9f49752d5b6ba89937fd92157c357771171b3dc20c4c5279f89148b122'
+            Hash = 'b9687b99632c64adbf8c8b9938bd365b8883cdd5ef41135edbbbc93bc8db06af'
             Url = 'https://github.com/DarbotLM/misaki/releases/download/py315-2026.12.02/misaki-0.9.4%2Bpy315.2-py3-none-any.whl'
         },
         @{
@@ -649,7 +649,7 @@ function Install-DarbotSpeechWheelSet {
             Tag = 'py315-2026.12.02'
             Name = 'kokoro-0.9.4-py3-none-any.whl'
             Requirement = 'kokoro'
-            Hash = '7564b3e56c4398dd5a5e73fc0e4cb210f249e8314c82a1effeafe6558afc73c4'
+            Hash = '0178a1b52848c5110860b2e41a7e4ee0c89e1c33ee6c8a5caa17960d04967af6'
             Url = 'https://github.com/DarbotLM/kokoro/releases/download/py315-2026.12.02/kokoro-0.9.4-py3-none-any.whl'
         }
     )

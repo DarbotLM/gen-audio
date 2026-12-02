@@ -116,7 +116,7 @@ codec and keeps its own voice preset format.
 
 ## Speech recognition
 
-Use Transformers 5.24.1+ with Accelerate for the Microsoft VibeVoice ASR-HF
+Use Transformers 5.25.1+ with Accelerate for the Microsoft VibeVoice ASR-HF
 checkpoint. The command reads local weights and emits JSON with plain text,
 speaker segments, and timestamps. Use `--context` for vocabulary hints. Set
 `GEN_AUDIO_VIBEVOICE_ASR_MODEL` to the ASR-HF directory to use it for Gen-Audio

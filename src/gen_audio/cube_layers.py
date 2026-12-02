@@ -106,8 +106,11 @@ def generator_sha256(repo: Path | str = REPO_ROOT) -> str:
     """sha256 of this generator's bytes with CRLF normalized to LF.
 
     A Windows checkout with core.autocrlf=true hashes the same as a Linux one.
+    Falls back to ``__file__`` when imported from an installed wheel outside the repo.
     """
-    return normalized_sha256((Path(repo) / GENERATOR_PATH).read_bytes())
+    candidate = Path(repo) / GENERATOR_PATH
+    source = candidate if candidate.is_file() else Path(__file__).resolve()
+    return normalized_sha256(source.read_bytes())
 
 
 def check_generator(doc: dict, repo: Path | str = REPO_ROOT) -> None:

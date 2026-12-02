@@ -145,7 +145,7 @@ Schema for a voice's params is empty: Misaki is not a voice. The document you au
 `kokoro` pronunciation). `lexicon` is an optional UTF-8 JSON object or
 line-oriented `<word><tab><phonemes>` / `<word>=<phonemes>` file relative to
 `GENAID_VOICES_DIR`; its entries merge with `custom_entries` into
-`g2p.lexicon.golds`. `transformer` is `false`: the fork refuses `trf=True` on
+`g2p.lexicon.golds`. `transformer` defaults to `false` (`en_core_web_sm`), and `trf=True` (`en_core_web_trf`) is supported on Python 3.15.2 when `misaki[trf]` (spaCy 3.8.20 + Thinc 10.0.0 + curated-transformers) is installed.
 Python 3.15.2. `framework_lang_code` covers `a,b,e,f,h,i,j,p,z`; native Korean and
 Vietnamese configs leave it unset because that fork has no Kokoro voice prefix
 for those languages. `gen-audio-voices phonemize` and

@@ -11,6 +11,7 @@
 // spectrogram or cube is borrowed.
 
 import { checkMediaPath, isUid } from "./asset";
+import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { LAYER_COLORS, parseCubeDoc, type CubePoint } from "./cubeview";
 import { copyUidButton, flipGlyph, glyphMark } from "./glyph";
 import { mediaUrl, type AssetEnvelope } from "./library-assets";
@@ -220,8 +221,8 @@ function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: st
   canvas.setAttribute("role", "img");
   const label = el("p", "av-cube-label", "Inverse-HDR cube \u00b7 loading");
   const legend = el("ul", "av-cube-legend");
-  for (const name of ["signal", "tonality", "confidence", "quality"]) {
-    const item = el("li", "", name);
+  for (const [name, title] of ACOUSTIC_LAYERS) {
+    const item = el("li", "", title);
     item.dataset.layer = name;
     legend.append(item);
   }
@@ -268,7 +269,7 @@ function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: st
       ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
       ctx.fillRect(x - dot / 2, y - dot / 2, lit ? dot * 1.8 : dot, lit ? dot * 1.8 : dot);
     }
-    // The time-slice plane through all four layers at the playhead.
+    // The time-slice plane through all eight layers at the playhead.
     const [x0, y0] = project(slice, 0, 0);
     const [x1, y1] = project(slice, 1, 0);
     const [x2, y2] = project(slice, 1, 1);

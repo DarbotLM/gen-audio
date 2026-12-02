@@ -1056,7 +1056,7 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .av-cube { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.1rem; }
 .av-cube-canvas { width: 100%; height: auto; flex: 1 1 auto; min-height: 70px; max-height: none; border-radius: 8px; }
 .av-cube-label { margin: 0; font-size: 0.6rem; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.av-cube-legend { position: absolute; top: 0.2rem; right: 0.3rem; margin: 0; padding: 0; list-style: none; display: flex; gap: 0.3rem; font-size: 0.56rem; }
+.av-cube-legend { position: absolute; top: 0.2rem; right: 0.3rem; left: 0.3rem; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.15rem 0.3rem; font-size: 0.56rem; }
 .av-cube-legend li { display: inline-flex; align-items: center; gap: 0.15rem; color: var(--muted); }
 .av-cube-legend li::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 2px; background: var(--swatch); }
 .av-open-cube { position: absolute; bottom: 1.05rem; right: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.62rem; }

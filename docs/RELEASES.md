@@ -57,7 +57,7 @@ asset/cube validation stack.
   LiveVoice, Magpie, and Pocket TTS adapters, with explicit refusal paths when
   a runtime or model is unavailable.
 - Optional DarbotLM Kokoro 0.9.4, kokoro-onnx 0.6.1, and Misaki
-  0.9.4+py315.1 Python 3.15.2 wheels, including multi-language G2P, timed and
+  0.9.4+py315.2 Python 3.15.2 wheels, including multi-language G2P, timed and
   continuous ONNX output, streaming, provider selection, local checkpoints,
   and weighted voice blends.
 - A Tauri desktop app with a release-only card viewport, voice/persona
@@ -113,29 +113,20 @@ named code-signing certificate already present in a Windows certificate store.
 
 ### DarbotLM speech assets
 
-Misaki and Kokoro are pinned at `py315-2026.11.24`; Kokoro-ONNX remains on the
-isolated ABI release `py314-2026.11.22` until ONNX Runtime publishes cp315 wheels.
+All optional DarbotLM speech forks and the native `cp315` ONNX Runtime foundation
+are unified on **Python 3.15.2** under `py315-2026.12.02`:
 
 | Repository | Version | Required release assets |
 |---|---:|---|
-| `DarbotLM/misaki` (`py315`) | `0.9.4+py315.1` | wheel, sdist, `SHA256SUMS.txt` |
+| `DarbotLM/fonnx` (`py315`) | `0.2.0` / `ort 1.33.0` / `onnx 1.24.0` | `fonnx`, `onnxruntime` (`cp315`), `onnx` (`cp315`), `thinc` (`cp315`), `sympy`, `SHA256SUMS.txt` |
+| `DarbotLM/misaki` (`py315`) | `0.9.4+py315.2` | wheel, sdist, `SHA256SUMS.txt` |
 | `DarbotLM/kokoro` (`py315`) | `0.9.4` | Python wheel/sdist, `SHA256SUMS.txt` |
-| `DarbotLM/kokoro-onnx` (`py314`) | `0.6.1` | isolated wheel/sdist, `provenance.json`, `SHA256SUMS.txt` |
+| `DarbotLM/kokoro-onnx` (`py315`) | `0.6.1` | Python wheel/sdist, `SHA256SUMS.txt` |
 
-These repositories are private. A user installing the optional Kokoro
-extras must authenticate with `gh auth login` before running the supported
-toolbox installer. Do not copy a token or a wheel into this repository. Public
-`gen-audio` CI cannot anonymously fetch these direct URLs unless the hosting
-policy changes or CI receives an explicitly configured private-release
-credential.
-
-The November release includes Kokoro's corrected real-valued STFT
-reconstruction, the verified ONNX export workflow, and the paired Misaki
-wheel. The speech-fork release remains a prerelease and does not claim
-cross-platform production certification. The macOS ONNX INT8 regression is
-still open, and GPU availability depends on the driver, runtime, model, and
-provider. The September `py314-2026.09.17` assets remain immutable historical
-snapshots.
+The `py315-2026.12.02` stack includes Kokoro's corrected real-valued STFT
+reconstruction, the verified ONNX export workflow, native LTO `cp315` ONNX
+Runtime 1.33.0, and the paired `misaki==0.9.4+py315.2` wheel. GPU availability
+depends on the driver, runtime, model, and provider.
 
 ### Model and audio policy
 

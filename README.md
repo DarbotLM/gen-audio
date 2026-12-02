@@ -53,7 +53,7 @@ both a decodable audio stream and its quantized descriptor track.
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their
 `py315-2026.12.02` release wheels:
 [fonnx](https://github.com/DarbotLM/fonnx) (`onnxruntime==1.33.0` `cp315`, `onnx==1.24.0` `cp315`),
-[misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.1`,
+[misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.2`,
 [kokoro](https://github.com/DarbotLM/kokoro) `0.9.4`, and
 [kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.6.1`.
 They stay optional and import only when an engine is requested.
@@ -264,7 +264,7 @@ AgentYankers episodes are a format in that SDK. `gen_audio.agentyankers` mixes a
 | Engine compare on WAVs you already have | Implemented as measurement only; it does not rank engines |
 | VibeVoice, Magpie, Pocket TTS, DarbotLM Kokoro | VibeVoice and both Kokoro backends have adapters that run when real weights are configured. Magpie and Pocket stay separate optional runtimes |
 | AgentYankers episode format | Implemented. Dry-run tones, or VibeVoice commentary when weights are configured. Laugh, stinger, bed, spectrogram, and cube revision |
-| Misaki 0.9.4+py315.1 | Implemented as English/Japanese/Chinese/Korean/Vietnamese and eSpeak G2P. It is never presented as a waveform engine |
+| Misaki 0.9.4+py315.2 | Implemented as English/Japanese/Chinese/Korean/Vietnamese and eSpeak G2P. It is never presented as a waveform engine |
 | Node HTTP process | Not started by import. URL helpers plus `python -m gen_audio.node_http` |
 | Tauri desktop card viewport | Implemented. Agent is a persona and Voice is a TTS model. Library tiles play a WAV when the file loads. The spectrogram panel follows that profile. The pipeline cube card stays a fixture; the spatial slide draws library cube JSON when a clip has one |
 | Stateless MCP (`gen-audio-mcp`) | Implemented (stdio and loopback HTTP) |

@@ -3,17 +3,15 @@
 # Works on Windows PowerShell 5.1 and PowerShell 7.
 #
 # This is the only file allowed to import the MSVC environment (vcvars64).
-# The sprawl gate in scripts/test.ps1 fails if any other script does.
 
 Set-StrictMode -Version 2.0
 
 function Write-Step {
     # Console progress for a person watching the run. Results that other
     # tools read (BUILD_OK, TEST_SUMMARY, sha256 lines) go to the pipeline.
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Progress text for the console only; never parsed.')]
     [CmdletBinding()]
     param([Parameter(Mandatory = $true, Position = 0)][string]$Message)
-    Write-Host "[$((Get-Date).ToString('HH:mm:ss'))] $Message"
+    Write-Information -MessageData "[$((Get-Date).ToString('HH:mm:ss'))] $Message" -InformationAction Continue
 }
 
 function Invoke-Checked {
@@ -62,7 +60,7 @@ function Get-LibraryWavProblem {
     # one line per WAV that is missing, has the wrong byte count, or the wrong
     # sha256 (WAV_MISSING / WAV_BYTES / WAV_MISMATCH). No output means all
     # match. Shared by build-tauri-windows.ps1 (a release must embed the real
-    # WAVs) and test.ps1 -WithWav. A gate that passes by skipping is not a gate,
+    # WAVs) and a WAV-backed build_assets run. A gate that passes by skipping is not a gate,
     # so an empty or unreadable lock is an error too.
     [CmdletBinding()]
     [OutputType([string])]

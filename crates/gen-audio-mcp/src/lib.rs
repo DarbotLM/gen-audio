@@ -408,7 +408,7 @@ fn tool(name: &str, description: &str) -> Value {
         ),
         "ui_cube" => (
             json!({
-                "mode": {"type": "string", "enum": control::CUBE_MODES, "description": "single, or compare (Library formulas rev 3 beside Pipeline formulas rev 2 on the same WAV)"},
+                "mode": {"type": "string", "enum": control::CUBE_MODES, "description": "single, or compare (Library acoustic measurements rev 5 beside Pipeline formulas rev 2 on the same WAV)"},
                 "tileId": {"type": "string", "description": "library clip tile id, e.g. lib-misaki-kokoro; compare only needs it when no clip is in Compare yet"},
                 "uid": UID_PROP.clone()
             }),

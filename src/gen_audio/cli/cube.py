@@ -5,12 +5,12 @@ Two commands share this entry point (scripts/cube_revision.py):
 - ``cube_revision.py INPUT -o OUTPUT [...]`` runs the revision sketch and writes
   WAV, JSON and an optional plot (unchanged).
 - ``cube_revision.py layers WAV OUT_JSON --stem STEM --engine ENGINE
-  [--label LABEL] [--png PNG]`` builds the rev 4 eight-layer Library cube JSON
+  [--label LABEL] [--png PNG]`` builds the rev 5 eight-layer Library cube JSON
   (and PNG) that the Library tiles and the Cube tab load, with the WAV sha256
   and the generator's normalized sha256. See gen_audio.cube_layers.
   ``--method pipeline_r2`` instead writes the comparison cube (PR #4's
   formulas, gen_audio.cube_pipeline_r2) that the Cube tab's Compare mode draws
-  next to the library_r4 cube. The command dispatches by method to the module
+  next to the library_r5 cube. The command dispatches by method to the module
   that owns the formulas (``LAYER_METHODS``), and each cube's provenance names
   that module and its own normalized sha256.
 - ``cube_revision.py manifest [--manifest PATH] [--record-generator-commit]

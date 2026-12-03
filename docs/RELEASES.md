@@ -12,7 +12,7 @@ The Windows desktop uses the DarbotLM Tauri 3 CEF runtime. Its library includes 
   DirectML → CUDA → CPU provider selection).
 - **`purgatory/` retirement & zero Vite 8 dev-fixture chunks**: moved legacy
   `library_r3` / `library_r4` generators and `fixture-controls.ts` / `env.ts`
-  into `purgatory/`; removed all dev-fixture imports from `main.ts` and
+  into `purgatory/` (since deleted); removed all dev-fixture imports from `main.ts` and
   `vite.config.ts`. Active BitCube generation runs strictly on `library_r5`.
 - **Strict 64-test cap**: purged the 27 desktop test files (`apps/desktop/tests/`)
   and test-only `ajv`/`tsx` dependencies; `cargo test --workspace` stays at

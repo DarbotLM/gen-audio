@@ -1665,7 +1665,7 @@
         "method": {
           "type": "string",
           "minLength": 1,
-          "description": "Acoustic measurement used by a revision-4 layer."
+          "description": "Acoustic measurement used by a revision-4 or revision-5 layer."
         },
         "unit": {
           "enum": [
@@ -1677,6 +1677,7 @@
         "frequency_encoding": {
           "enum": [
             "measured_bin",
+            "log_f0_65_450_hz",
             "time_only_at_f_zero"
           ]
         },

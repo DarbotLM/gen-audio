@@ -8,8 +8,8 @@ Revision 5 (``LIBRARY_REVISION``, ``LAYER_METHOD`` ``library_r5``) is the
 precision-calibrated eight-layer method for Library clips (log-Nyquist timbre,
 log-F0 ``65–450 Hz`` pitch depth, temporal-mean / active-mean downsampling,
 time-stratified previews, and active-domain stats): the same ``LIBRARY_PARAMS``
-for every WAV, no per-clip overrides. Revision 4 (``library_r4``) and Revision 3
-(``library_r3``) remain selectable for backward compatibility. Each cube JSON
+for every WAV, no per-clip overrides. Revisions 3 and 4 (``library_r3``, ``library_r4``) are retired: their cubes
+stay readable, but this module no longer generates them. Each cube JSON
 records ``source_sha256`` (sha256 of the
 WAV bytes) and ``provenance``: ``generator`` (this file's repo path),
 ``generator_sha256`` (sha256 of this file's bytes with CRLF normalized to LF,
@@ -385,11 +385,11 @@ def library_cube(
     point_cloud feeds :func:`write_cube_png`. ``source_sha256`` is the sha256
     of the WAV file and ``label`` names the clip in the title (default: the
     stem). ``provenance.generator_sha256`` is :func:`generator_sha256`.
-    Retired ``library_r3`` and ``library_r4`` generators live under ``purgatory/``."""
+    The retired ``library_r3`` and ``library_r4`` generators were removed."""
     params = LIBRARY_PARAMS
     if revision != LIBRARY_REVISION:
         raise ValueError(
-            f"library_r{revision} was retired to purgatory/library_r{revision}; "
+            f"library_r{revision} was retired and removed; "
             f"active generator produces library_r{LIBRARY_REVISION} only"
         )
     if len(source_sha256) != 64 or any(c not in "0123456789abcdef" for c in source_sha256):

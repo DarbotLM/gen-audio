@@ -347,8 +347,8 @@ if ($script:withWav) {
 
 Invoke-Step 'Pssa' {
     param($log)
-    $module = Get-Module -ListAvailable -Name PSScriptAnalyzer | Where-Object { $_.Version -eq [version]'1.24.0' } | Select-Object -First 1
-    if (-not $module) { throw 'PSScriptAnalyzer 1.24.0 is not installed. Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser' }
+    $module = Get-Module -ListAvailable -Name PSScriptAnalyzer | Where-Object { $_.Version -eq [version]'1.25.0' } | Select-Object -First 1
+    if (-not $module) { throw 'PSScriptAnalyzer 1.25.0 is not installed. Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser' }
     Import-Module $module.Path -Force
     $settings = Join-Path $root 'PSScriptAnalyzerSettings.psd1'
     $found = @(Invoke-ScriptAnalyzer -Path (Join-Path $root 'scripts') -Recurse -Settings $settings) +
@@ -385,7 +385,7 @@ Invoke-Step 'Pester' {
             Sort-Object { $_.GetName().Version } -Descending |
             Select-Object -First 1
         $available = Get-Module -ListAvailable -Name Pester |
-            Where-Object { $_.Version -ge [version]'5.7.1' -and $_.Version.Major -eq 5 } |
+            Where-Object { $_.Version -ge [version]'5.7.1' -and $_.Version.Major -in 5, 6 } |
             Sort-Object Version -Descending
         $module = if ($loadedAssembly) {
             $loadedVersion = $loadedAssembly.GetName().Version
@@ -397,7 +397,7 @@ Invoke-Step 'Pester' {
             if ($loadedAssembly) {
                 throw "Pester $($loadedAssembly.GetName().Version) is loaded without a matching module; expose Invoke-Pester in this host or install that exact Pester version."
             }
-            throw 'Pester 5.7.1 or newer (major version 5) is not installed. Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser'
+            throw 'Pester 5.7.1+ or 6.x is required. Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser'
         }
         Import-Module $module.Path
     }

@@ -82,7 +82,8 @@ Describe 'toolbox.ps1 ownership contracts' {
         $text | Should -Match "'3.15.2'"
         ([regex]::Matches($text, "'3\.15\.2'")).Count | Should -Be 1
         $pip = $text.Substring($text.IndexOf('$pipArguments = @('), $text.IndexOf('Invoke-External $python $pipArguments') - $text.IndexOf('$pipArguments = @('))
-        $pip | Should -Match "'--require-hashes', '--ignore-requires-python'"
+        $pip | Should -Match "'--require-hashes'"
+        $pip | Should -Not -Match "'--ignore-requires-python'"
         $text | Should -Not -Match '--trusted-host'
     }
 

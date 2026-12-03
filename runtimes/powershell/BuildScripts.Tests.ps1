@@ -232,30 +232,28 @@ Describe 'build and packaging contracts' {
             $serializer.DeserializeObject($lockJson)
         }
         $package.engines.node | Should -Be '>=26.0.0 <27'
-        $package.dependencies.'@tauri-apps/api' | Should -Be '2.12.5'
-        $package.devDependencies.'@tauri-apps/cli' | Should -Be '2.12.6'
-        $package.devDependencies.vite | Should -Be '^6.4.5'
-        $packagesByName = if ($lock -is [Collections.IDictionary]) { $lock['packages'] } else { $lock.PSObject.Properties['packages'].Value }
-        $vite = if ($packagesByName -is [Collections.IDictionary]) {
-            $packagesByName['node_modules/vite']
-        } else {
-            $packagesByName.PSObject.Properties['node_modules/vite'].Value
+        $packagesByName = $lock['packages']
+        $rootPackage = $packagesByName['']
+        foreach ($tool in @('api', 'cli')) {
+            $name = "@tauri-apps/$tool"
+            $group = if ($tool -eq 'api') { 'dependencies' } else { 'devDependencies' }
+            $source = $package.$group.$name
+            $entry = $packagesByName["node_modules/$name"]
+            $expected = "https://github.com/DarbotLM/tauri/releases/download/v$($entry.version)/tauri-apps-$tool-$($entry.version).tgz"
+            $source | Should -BeExactly $expected
+            $rootPackage[$group][$name] | Should -BeExactly $expected
+            $entry.resolved | Should -BeExactly $expected
+            $entry.integrity | Should -Match '^sha512-'
         }
-        $vite.version | Should -Be '6.4.5'
-        $tauriApi = $packagesByName['node_modules/@tauri-apps/api']
-        $tauriCli = $packagesByName['node_modules/@tauri-apps/cli']
-        $tauriApi.version | Should -Be '2.12.5'
-        $tauriCli.version | Should -Be '2.12.6'
-        $packages = if ($packagesByName -is [Collections.IDictionary]) { $packagesByName.Values } else { $packagesByName.PSObject.Properties.Value }
-        $resolved = @($packages | ForEach-Object {
-            if ($_ -is [Collections.IDictionary]) {
-                if ($_.ContainsKey('resolved')) { $_['resolved'] }
-            } elseif ($_.PSObject.Properties['resolved']) {
-                $_.resolved
+        $packagesByName['node_modules/@tauri-apps/api'].version | Should -BeExactly $packagesByName['node_modules/@tauri-apps/cli'].version
+        $rootPackage['devDependencies']['vite'] | Should -BeExactly $package.devDependencies.vite
+        $packagesByName['node_modules/vite'].version | Should -Match '^8\.'
+        foreach ($key in $packagesByName.Keys) {
+            $entry = $packagesByName[$key]
+            if ($key -notin @('node_modules/@tauri-apps/api', 'node_modules/@tauri-apps/cli') -and $entry.ContainsKey('resolved')) {
+                $entry.resolved | Should -Match '^https://registry\.npmjs\.org/'
             }
-        })
-        $resolved | Should -Not -BeNullOrEmpty
-        $resolved | ForEach-Object { $_ | Should -Match '^https://registry\.npmjs\.org/' }
+        }
         (Get-Content -LiteralPath (Join-Path $script:RepoRoot 'apps\desktop\.npmrc') -Raw) |
             Should -Match 'registry=https://registry\.npmjs\.org/'
     }

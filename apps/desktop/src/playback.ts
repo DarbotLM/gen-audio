@@ -3,7 +3,7 @@ import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from
 import { surfaceUiError, type PlayOrigin } from "./play-control";
 import { Seeker, type MediaLike, type SeekResult } from "./seek";
 export type { PlayOrigin };
-/** What a play listener learns: who started it. Focus is not decided here (C1: Rust reducer, PR #4). */
+/** What a play listener learns: who started it. Focus is not decided here (C1: Rust reducer). */
 export interface PlayInfo {
   origin: PlayOrigin;
 }

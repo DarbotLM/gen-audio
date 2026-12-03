@@ -343,8 +343,11 @@ $env:GEN_AUDIO_KOKORO_VOICES = 'C:\models\voices-v1.0.bin'
 Those filenames are the v1 pair documented by kokoro-onnx. The model assets
 remain separate from the DarbotLM package wheels: the code fork has release
 wheels but no replacement graph release, so the toolbox verifies the upstream
-model asset independently. Do not commit model files here. `.gitignore` ignores
-`*.onnx`, `*.bin`, `*.wav`, and `models/`.
+model asset independently. Do not commit model files here. `.gitignore` ignores `*.onnx`, `*.bin`, and
+the `models/`, `artifacts/`, `audio/`, `outputs/`, and `voice-library/`
+directories. Repository WAVs are tracked with Git LFS. A fresh clone needs
+Git LFS: run `git lfs install`, then `git lfs pull` if any `*.wav` file is
+pointer text instead of audio.
 
 The `vibevoice` extra is the locked VibeVoice-1.5B inference runtime (torch
 2.14.1+cpu from the PyTorch CPU index, Transformers `>=5.17,<6`, Accelerate
@@ -366,8 +369,7 @@ It does not include VibeVoice code or weights. Upstream `datasets`,
 Keep downloaded `kokoro-v1.0.onnx` and `voices-v1.0.bin` in `models/`.
 Keep generated audio, harness results and logs in `artifacts/runtime/`; neither
 directory is committed. Install the Python package into `.venv` with the Kokoro
-extra before starting the services. The former sibling deployment folders are
-not required.
+extra before starting the services.
 
 From any working directory, run the checkout's `scripts\run.ps1`:
 
@@ -394,7 +396,8 @@ pre-existing files cannot be overwritten or read as scratch inputs.
 
 Build the native MCP with `cargo build --release -p gen-audio-mcp`. Build the
 desktop through `scripts\build-tauri-windows.ps1 -Mode NoBundle` (or `Full` for
-installers); its locked library WAV prerequisites still apply.
+installers); the locked library WAVs from Git LFS must be present and must
+match `schemas/asset-object/media.lock.json`.
 
 ## Quickstart
 

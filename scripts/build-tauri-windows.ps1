@@ -14,9 +14,10 @@ frontendDist, no installers. Faster, for local checks.
 Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Every native step is exit-code checked. Before any build step, every library
-WAV named in schemas/asset-object/media.lock.json must be staged with the
-locked sha256 and byte count (they are gitignored, and the release embeds
-them). The script prints exactly one BUILD_OK line, and only after the
+WAV named in schemas/asset-object/media.lock.json must be present with the
+locked sha256 and byte count (repository WAVs are tracked via Git LFS, and
+the release embeds the locked library clips). The script prints
+exactly one BUILD_OK line, and only after the
 outputs are verified by content (sha256, never mtime). Every run, failed ones included,
 saves its full transcript to target/logs/build-<sha>-<timestamp>.log; the
 first output line (BUILD_LOG) and BUILD_OK (log=) name it.
@@ -103,7 +104,7 @@ try {
     Import-VsDevEnv
 
     # Preflight: every file tauri.conf.json points at must exist before cargo
-    # runs. A missing icon used to surface as a tauri-build panic in build.rs.
+    # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
     foreach ($icon in @($conf.bundle.icon)) {
         if (-not (Test-Path -LiteralPath (Join-Path $srcTauri $icon))) { throw "tauri.conf.json bundle.icon $icon is missing under $srcTauri" }
@@ -114,11 +115,11 @@ try {
         throw "tauri.conf.json build.beforeBuildCommand must be 'npm run build' (it runs in apps/desktop); found '$($conf.build.beforeBuildCommand)'"
     }
 
-    # The release embeds apps/desktop/public/library through frontendDist, and
-    # *.wav is gitignored: a fresh worktree has none. SMAX printed BUILD_OK with
-    # zero WAVs and the installed app failed with 'NotSupportedError: no
-    # supported sources'. Every WAV in media.lock.json must be staged with the
-    # locked bytes, or the build stops here (no skip).
+    # The release embeds apps/desktop/public/library through frontendDist.
+    # Repository WAVs are in Git LFS; a clone without `git lfs pull` has pointer
+    # files or nothing, and the installed app then fails with
+    # 'NotSupportedError: no supported sources'. Every WAV in media.lock.json
+    # must be present with the locked bytes, or the build stops here (no skip).
     if ($WavSource) {
         Write-Step "stage library WAVs from $WavSource (locked sha256 only)"
         Import-LibraryWav -Root $root -From $WavSource | ForEach-Object { Write-Output $_ }
@@ -127,10 +128,10 @@ try {
     if ($wavProblems.Count -gt 0) {
         $wavProblems | ForEach-Object { Write-Output $_ }
         if ($AllowMissingLibraryWavs) {
-            Write-Warning "$($wavProblems.Count) gitignored library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
+            Write-Warning "$($wavProblems.Count) library WAV(s) are missing or do not match media.lock.json; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
             throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. No release build without them; this gate has no bypass. " +
-                "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
+                "Repository WAVs are tracked with Git LFS; run git lfs install and git lfs pull, or pass -WavSource <folder with verified copies>.")
         }
     } else {
         Write-Step 'library WAVs match media.lock.json (sha256, bytes)'

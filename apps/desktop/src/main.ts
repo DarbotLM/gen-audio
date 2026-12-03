@@ -564,10 +564,10 @@ function reportCubeMode(result: { ok: boolean; reason?: string; state: { cube_mo
 }
 
 /**
- * Play origin (Optimus ruling on PR #5, C1): TS never rebinds the Cube tab or
- * the shared clock on Play. A UI Play click plays locally and posts
+ * Play origin (C1): TS never rebinds the Cube tab or the shared clock on
+ * Play. A UI Play click plays locally and posts
  * `ui_playback {action:"play", origin:"user"}` on the control bus; focus and
- * rebind belong to the Rust viewport reducer (PR #4), not to this file.
+ * rebind belong to the Rust viewport reducer, not to this file.
  * Autoplay and other non-user starts use `playClip(..., "auto")` and change
  * nothing but the audio.
  */

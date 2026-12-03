@@ -25,8 +25,10 @@ The appearance timeline (source-recording seconds) is unhashed data under
 ``extensions["x-yumlog-agent-voice"]``. ``body.segments`` holds the same
 appearances in the combined-excerpt WAV's own time, so a tile can seek to one.
 
-The WAVs are gitignored (``*.wav``). Only the catalog, the strip PNGs and the
-cube JSON/PNG files are committed.
+Source meeting WAVs under ``agentvoice/<set>/<alias>.wav`` are produced at
+import time. Spectrogram-preview WAVs under ``agentvoice/previews/`` are
+tracked via Git LFS with the other repository WAVs. The catalog, strip PNGs
+and cube JSON/PNG files are also committed.
 """
 
 from __future__ import annotations
@@ -323,7 +325,7 @@ def _honesty_real() -> dict:
 def import_set(source_dir: Path | str, set_name: str, library: Path | str = LIBRARY) -> dict:
     """Import one Yumlog AgentVoice set. Returns ``{"voices": [...], "assets": [...], "source": {...}}``.
 
-    WAVs are copied to ``<library>/agentvoice/<set>/<alias>.wav`` (gitignored);
+    Source WAVs are copied to ``<library>/agentvoice/<set>/<alias>.wav``;
     strips and cubes are written beside them.
     """
     if not _SET.match(set_name):
@@ -588,7 +590,7 @@ def write_catalog(imported: list[dict], library: Path | str = LIBRARY, keep_exis
     ordered = [sets[name] for name in sorted(sets)]
     doc = {
         "schema_version": SCHEMA_VERSION,
-        "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. WAVs are gitignored.",
+        "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. Spectrogram-preview WAVs under agentvoice/previews/ are tracked via Git LFS.",
         "sources": [one["source"] for one in ordered],
         "voices": [row for one in ordered for row in one["voices"]],
         "assets": [asset for one in ordered for asset in one["assets"]],

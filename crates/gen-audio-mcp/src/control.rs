@@ -328,7 +328,7 @@ pub fn validate_track(agents: &[Value], voice: &str) -> Result<(), (i32, String)
     Ok(())
 }
 
-/// Resolve a `ui_navigate` slide reference (Optimus ruling C5). The canonical
+/// Resolve a `ui_navigate` slide reference (C5). The canonical
 /// form is `slide:<slug>` (the converged livetile object model's slide id);
 /// a bare slug is a deprecated alias that still resolves. Returns the slug and
 /// whether the deprecated alias was used.
@@ -441,9 +441,9 @@ pub fn ui_playback(args: &Value) -> Result<Value, (i32, String)> {
     if !matches!(action, "play" | "pause" | "seek") {
         return Err((-32602, "action must be play, pause, or seek".into()));
     }
-    // Who started it (Optimus ruling on PR #5, C1): "user" (default; a UI
-    // Play click posts it) or "auto". Carried on the bus as-is; focus and
-    // rebind are the viewport reducer's job (PR #4), not this tool's.
+    // Who started it (C1): "user" (default; a UI Play click posts it) or
+    // "auto". Carried on the bus as-is; focus and rebind are the viewport
+    // reducer's job, not this tool's.
     let mut args = args.clone();
     if action == "play" {
         let origin = args.get("origin").map_or(Some("user"), Value::as_str);
@@ -849,8 +849,8 @@ fn write_stderr_line(line: &str) {
 /// playback slice. The desktop Compare button posts `ui_cube` too, so this is
 /// the only place the mode changes, and `viewport_get` reads it from here.
 ///
-/// The field is `cube_compare`, not `compare`: PR #4's viewport snapshot
-/// already uses `compare` for its list of compared clip uids.
+/// The field is `cube_compare`, not `compare`: the viewport snapshot already
+/// uses `compare` for its list of compared clip uids.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CubeCompare {
     pub tile_id: String,

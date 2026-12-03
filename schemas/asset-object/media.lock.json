@@ -94,5 +94,5 @@
       "sha256": "0c8390299ad40f7d9eea753614f0293630f2c48769e4672ac2472101eb03b25a"
     }
   },
-  "note": "Identity facts of the gitignored library WAVs, and the sha256 of every cube file made from them, written by build_assets when every WAV is on disk. CI has no WAVs and runs build_assets --from-lock, which takes these facts for a missing WAV, checks each cube JSON's source_sha256 against them, and fails when a cube file's bytes differ from \"cubes\"."
+  "note": "Identity facts of the locked library WAVs listed in this file, and the sha256 of every cube file made from them, written by build_assets when every locked WAV is on disk. All repository WAVs are tracked via Git LFS. build_assets --from-lock takes these facts for a missing WAV, checks each cube JSON's source_sha256 against them, and fails when a cube file's bytes differ from \"cubes\". A present WAV must match its lock entry."
 }

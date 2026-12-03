@@ -2,9 +2,8 @@
 
 ``apps/desktop/public/library/manifest.json`` carries a short mirror of each
 four-layer cube (``gen_audio.cube_layers``): revision, inv_hdr, geometry and a
-one-line note. Those values used to be copied by hand and drifted (misaki said
-cube_revision 2 after the cube JSON moved to 3). :func:`sync_manifest` rewrites
-the mirror from the cube JSON; ``scripts/cube_revision.py manifest`` runs it and
+one-line note. :func:`sync_manifest` rewrites the mirror from the cube JSON so
+those values stay in step with the cube files; ``scripts/cube_revision.py manifest`` runs it and
 ``scripts/test.ps1`` (Regen) fails when the committed manifest differs.
 
 A ready clip with no cube block gets one when a four-layer cube JSON in the

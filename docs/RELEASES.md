@@ -149,8 +149,12 @@ depends on the driver, runtime, model, and provider.
 
 Model weights, voice binaries, API keys, and generated podcast audio are not
 release assets for this repository. Use local `models/`, voice-pack paths, and
-`artifacts/runtime/` as documented in the README. The Git-ignored Library WAVs
-are embedded in desktop builds from locked bytes but are not source-controlled.
+`artifacts/runtime/` as documented in the README. Repository WAVs are tracked
+with Git LFS, including the locked library clips under
+`apps/desktop/public/library/` that desktop builds embed from those locked
+bytes. Generated audio under `artifacts/`, `audio/`, `outputs/`, and
+`voice-library/` stays gitignored. A fresh clone needs `git lfs install` and
+`git lfs pull`.
 
 ### Verification
 

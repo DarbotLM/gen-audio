@@ -428,7 +428,7 @@
           "semanticName": "Spectrogram cube explainer · Optimus AgentVoice",
           "sidecarUrl": "/library/library_cube_explainer_kokoro_onnx.synth.json",
           "status": "ok",
-          "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Gen-Audio. Not a fixture.",
+          "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Darbot WinGEN. Not a fixture.",
           "synthesizedSpeech": true,
           "title": "Cube explainer (kokoro-onnx)",
           "wavUrl": "/library/library_cube_explainer_kokoro_onnx.wav"
@@ -515,7 +515,7 @@
           "inv_hdr": 0.06455033665251082,
           "sample_rate": 24000,
           "status": "ok",
-          "summary": "Real dayour/kokoro torch synth — 375.6s Gen-Audio briefing. Inverse-HDR cube attached. Not a fixture.",
+          "summary": "Real dayour/kokoro torch synth — 375.6s Darbot WinGEN briefing. Inverse-HDR cube attached. Not a fixture.",
           "synthesizedSpeech": true,
           "wavUrl": "/library/library_kokoro.wav"
         },
@@ -949,7 +949,7 @@
           "sample_rate": 24000,
           "sidecarUrl": "/library/library_kokoro_onnx.synth.json",
           "status": "ok",
-          "summary": "Real 6.2 min Gen-Audio briefing @ 24 kHz. 18 turns, 816 words. Not a fixture.",
+          "summary": "Real 6.2 min Darbot WinGEN briefing @ 24 kHz. 18 turns, 816 words. Not a fixture.",
           "synthesizedSpeech": true,
           "wavUrl": "/library/library_kokoro_onnx.wav"
         },

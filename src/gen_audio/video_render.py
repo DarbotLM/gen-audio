@@ -107,7 +107,7 @@ def parse_cube(doc: dict, name: str) -> tuple[list[dict], CubeMeta]:
     points = doc.get("points_preview") if isinstance(doc.get("points_preview"), list) else []
     layers = doc.get("layers")
     names = list(layers.keys()) if isinstance(layers, dict) else [str(n) for n in layers or []]
-    expected = EXPECTED if doc.get("cube_revision") == 4 else LEGACY
+    expected = EXPECTED if (doc.get("cube_revision") or 0) >= 4 else LEGACY
     if not points or not set(expected).issubset(names):
         raise VideoError(f"cube JSON lacks the required {len(expected)}-layer preview")
     kept = [p for p in points if p.get("layer") in expected]

@@ -33,8 +33,9 @@ internal static class BitdotArchive
             throw new InvalidDataException("Cube metadata exceeds the supported size.");
         using var document = JsonDocument.Parse(jsonSource, new JsonDocumentOptions { MaxDepth = 24 });
         var root = document.RootElement;
-        if (Int(root, "cube_revision") != 4 || Text(root, "source_sha256") != sourceSha)
-            throw new InvalidDataException("Pack requires Cube v4 for the exact input WAV SHA-256.");
+        int cubeRevision = Int(root, "cube_revision");
+        if (cubeRevision is < 4 or > 5 || Text(root, "source_sha256") != sourceSha)
+            throw new InvalidDataException("Pack requires Cube v4 or v5 for the exact input WAV SHA-256.");
 
         var shape = Required(root, "cube_shape_f_t", JsonValueKind.Array);
         var downsample = Required(root, "downsample_sf_st", JsonValueKind.Array);

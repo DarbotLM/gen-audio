@@ -107,7 +107,7 @@ fn main() {
                     media.insert(path.to_string(), locked.clone());
                 }
                 _ if wav && from_lock => missing.push(format!("{path} (not on disk and not in media.lock.json)")),
-                _ if wav => missing.push(format!("{path} (stage the WAV; CI uses --from-lock)")),
+                _ if wav => missing.push(format!("{path} (WAV missing from disk; run git lfs pull, or use --from-lock)")),
                 _ => missing.push(path.to_string()),
             }
             return;
@@ -229,8 +229,8 @@ fn main() {
     validate_set(&assets).unwrap_or_else(|e| panic!("migrated set is invalid: {e}"));
 
     let pretty = |value: &Value| serde_json::to_string_pretty(value).expect("json") + "\n";
-    // Release vs dev split (PR #5 review, fix 5): fixture-tone, reference-only,
-    // and stand-in cards never reach public/library (and so never dist).
+    // Release vs dev split: fixture-tone, reference-only, and stand-in cards
+    // never reach public/library (and so never dist).
     let (dev_assets, release_assets): (Vec<Value>, Vec<Value>) = assets.iter().cloned().partition(is_dev_fixture);
     validate_set(&release_assets).unwrap_or_else(|e| panic!("release set is invalid without the dev fixtures: {e}"));
     let dev_uids: Vec<&str> = dev_assets.iter().filter_map(|asset| asset["uid"].as_str()).collect();

@@ -31,10 +31,9 @@ out/
 /adaptive_framework/kokoro-onnx/
 outputs/
 voice-library/
-*.wav
-# The five locked library WAVs (schemas/asset-object/media.lock.json) are tracked via Git LFS.
-!/apps/desktop/public/library/*.wav
-/apps/desktop/public/library/agentvoice/previews/
+# WAV files are tracked via Git LFS (see .gitattributes). Generated audio still
+# stays out of git because of the directory ignores above (artifacts/, audio/,
+# outputs/, voice-library/, models/).
 *.flac
 *.mp3
 *.ogg

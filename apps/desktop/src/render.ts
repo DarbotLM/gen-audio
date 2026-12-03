@@ -1078,7 +1078,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   labels.className = "cube-labels";
   labels.setAttribute("aria-hidden", "true");
 
-  // Compare mode (Cube tab): the same WAV's cube under PR #4's pipeline formulas,
+  // Compare mode (Cube tab): the same WAV's pipeline_r2 comparison cube,
   // drawn beside the bound cube on shared axes with the same playback slice.
   const compareCanvas = window.document.createElement("canvas");
   compareCanvas.id = "cube-compare-viewport";

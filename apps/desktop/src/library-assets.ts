@@ -137,8 +137,8 @@ function safe(asset: unknown): asset is AssetEnvelope {
   try {
     record.media.forEach((item) => checkMediaPath(item.path));
   } catch (error) {
-    // A bad path is dropped, and the drop is logged. A silent false is how a
-    // path traversal used to disappear.
+    // A bad path is dropped, and the drop is logged, so a path traversal
+    // cannot fail silently.
     surfaceUiError(error, "library asset");
     return false;
   }

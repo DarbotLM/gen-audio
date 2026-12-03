@@ -23,10 +23,10 @@ Steps, in order (skip any with -Skip):
           python scripts/cube_revision.py manifest             (manifest.json
             cube mirror, from the cube JSON; *.synth.json outside-repo labels)
           then git diff --exit-code over those files, the same set CI's
-          Regen gate diffs. build_assets hashes the
-          gitignored library WAVs into clip uids: a missing WAV FAILS the step
-          (never a skip). -FromLock (CI, which has no WAVs) takes their facts
-          from schemas/asset-object/media.lock.json instead, still checks
+          Regen gate diffs. build_assets hashes the locked library WAVs
+          (Git LFS) into clip uids: a missing WAV
+          FAILS the step (never a skip). -FromLock takes their facts from
+          schemas/asset-object/media.lock.json when a WAV is missing, still checks
           each cube JSON's source_sha256 against them, and checks every cube
           file (JSON and PNG) byte for byte against media.lock.json "cubes".
           PNGs (*_spec2d.png, cube PNGs) are not byte-diffed: CPython on

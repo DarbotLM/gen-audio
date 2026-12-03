@@ -1,6 +1,6 @@
 // Cube tab Compare mode, DOM-free: the clip's Library cube (layer_method
-// library_r3) next to the same WAV's cube under PR #4's pipeline formulas
-// (pipeline_r2), on shared axes, with ONE playback slice. The slice position
+// library_r3) next to the same WAV's pipeline_r2 comparison cube, on shared
+// axes, with ONE playback slice. The slice position
 // comes from one number, the bound clip's seconds, so both cubes always show
 // the same instant (drift 0 by construction). Formulas: gen_audio/cube_layers.py.
 

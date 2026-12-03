@@ -21,7 +21,7 @@ function Invoke-Checked {
     # A simple function on purpose: it forwards $args untouched. An advanced
     # function (param block) binds common parameters, so on Windows
     # PowerShell 5.1 `cargo build -p x` lost `-p` to -PipelineVariable and
-    # on PowerShell 7.4+ it threw. Fix from Darbot's PR #3.
+    # on PowerShell 7.4+ it threw.
     $file = [string]$args[0]
     $commandArgs = [string[]]@($args | Select-Object -Skip 1)
     # Native stderr (cargo progress) must not become a terminating error
@@ -58,7 +58,7 @@ function Get-Sha256 {
 }
 
 function Get-LibraryWavProblem {
-    # The gitignored library WAVs against schemas/asset-object/media.lock.json:
+    # The locked library WAVs (Git LFS) against schemas/asset-object/media.lock.json:
     # one line per WAV that is missing, has the wrong byte count, or the wrong
     # sha256 (WAV_MISSING / WAV_BYTES / WAV_MISMATCH). No output means all
     # match. Shared by build-tauri-windows.ps1 (a release must embed the real
@@ -77,7 +77,7 @@ function Get-LibraryWavProblem {
         $entry = $lock.media.$name
         $path = Join-Path $library $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            "WAV_MISSING $name (stage it in apps/desktop/public/library; *.wav is gitignored)"
+            "WAV_MISSING $name (run git lfs pull; repository WAVs are tracked via Git LFS)"
             continue
         }
         $bytes = (Get-Item -LiteralPath $path).Length

@@ -562,7 +562,8 @@ is supported; encoded export is not.** The callable contract is:
 - Source paths are confined, symlinks/reparse points rejected, and the actual
   WAV bytes, SHA256, rate, channels and duration must match catalog metadata.
   Hash-verified source bytes are copied to private staging, including muted ones.
-  Baked sources require a checkout's staged locked library WAVs; generated
+  Baked sources require the locked library WAVs from the checkout (repository
+  WAVs are in Git LFS, including `apps/desktop/public/library`); generated
   sources use the existing user library. General audio uses
   `{"path":"relative/track.mp3","sha256":"<64 lowercase hex>"}` under the
   listener's absolute `GEN_AUDIO_INPUT_ROOT`, or

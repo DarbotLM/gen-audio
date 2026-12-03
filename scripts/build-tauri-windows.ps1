@@ -102,7 +102,7 @@ try {
     Import-VsDevEnv
 
     # Preflight: every file tauri.conf.json points at must exist before cargo
-    # runs. A missing icon used to surface as a tauri-build panic in build.rs.
+    # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
     foreach ($icon in @($conf.bundle.icon)) {
         if (-not (Test-Path -LiteralPath (Join-Path $srcTauri $icon))) { throw "tauri.conf.json bundle.icon $icon is missing under $srcTauri" }
@@ -126,7 +126,7 @@ try {
             Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
             throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. Run git lfs pull to hydrate the locked files. " +
-                "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
+                "Alternatively, pass -WavSource <folder with verified copies>.")
         }
     } else {
         Write-Step 'library WAVs match media.lock.json (sha256, bytes)'

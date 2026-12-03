@@ -216,7 +216,6 @@ function Get-CargoUnit {
 }
 
 function Get-SevenZip {
-    # 7z.exe on PATH or in Program Files; the installer payload check needs it.
     [CmdletBinding()]
     [OutputType([string])]
     param()
@@ -225,6 +224,10 @@ function Get-SevenZip {
     foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
         if (-not $base) { continue }
         $candidate = Join-Path $base '7-Zip\7z.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    if ($env:ChocolateyInstall) {
+        $candidate = Join-Path $env:ChocolateyInstall 'tools\7z.exe'
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
     }
     return $null

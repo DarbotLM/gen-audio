@@ -88,6 +88,10 @@ Start-Transcript -LiteralPath $buildLog -Force | Out-Null
 Write-Output "BUILD_LOG $buildLog"
 try {
     Write-Step "build-tauri-windows.ps1 -Mode $Mode (PowerShell $($PSVersionTable.PSVersion))"
+    if ($Mode -eq 'Full') {
+        $sevenZip = Get-SevenZip
+        if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to verify the NSIS and MSI installer payloads' }
+    }
     if (-not (Test-IsWindowsHost)) { throw 'build-tauri-windows.ps1 builds Windows installers; run it on Windows.' }
     foreach ($tool in 'cargo', 'rustc', 'npm', 'npx', 'node') {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is required on PATH" }
@@ -478,8 +482,6 @@ try {
     Write-Step "exe $($exe.Path) sha256 $($exe.Sha256) ($($exe.State))"
 
     if ($Mode -eq 'Full') {
-        $sevenZip = Get-SevenZip
-        if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to check the exe inside the NSIS and MSI installers against the built exe' }
         $bundleDir = Join-Path $releaseDir 'bundle'
         foreach ($kind in 'nsis', 'msi') {
             $found = @(Get-ChildItem -Path (Join-Path $bundleDir $kind) -Filter $installerGlob[$kind] -ErrorAction SilentlyContinue)

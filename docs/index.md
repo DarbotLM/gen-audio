@@ -25,7 +25,7 @@ guides:
 {% assign release_base = 'https://github.com/' | append: site.repository | append: '/releases' %}
 <header class="hero">
   <div class="hero-copy">
-    <p class="eyebrow">Darbot WinGEN</p>
+    <p class="eyebrow">Windows x64 · Python SDK</p>
     <h1>Multi-speaker audio production</h1>
     <p class="intro">Turn a script into speech, compare voices, and inspect recordings through eight acoustic layers. Work in the Windows desktop app or use the Gen-Audio Python SDK.</p>
     <div class="actions">
@@ -34,7 +34,7 @@ guides:
     </div>
     <a class="release-link" href="{{ release_base }}/tag/v{{ site.release }}">All {{ site.release }} downloads <span aria-hidden="true">→</span></a>
   </div>
-  <img class="hero-mark" src="{{ '/assets/wingen.png' | relative_url }}" alt="" width="192" height="192">
+  <div class="hero-mark" role="img" aria-label="Darbot WinGEN">{% include wordmark.html %}</div>
 </header>
 
 <section id="guides" aria-labelledby="guides-title">

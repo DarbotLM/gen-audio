@@ -36,9 +36,11 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; border-r
 .site-header { background: #08090a; border-bottom: 1px solid var(--border); }
 .nav, .nav-links, .brand, .footer-links { display: flex; align-items: center; }
 .nav { justify-content: space-between; gap: 1rem; min-height: 4rem; }
-.brand { gap: .4rem; color: var(--text); font-family: var(--mono); font-size: 1.15rem; }
-.brand img { border-radius: 6px; margin-right: .15rem; }
-.brand-label { color: var(--muted); text-transform: uppercase; font-size: .73rem; letter-spacing: .13em; font-weight: 700; }
+.brand { min-height: 44px; color: var(--text); }
+.wordmark { display: inline-flex; gap: .45em; align-items: baseline; white-space: nowrap; font-family: "Segoe UI", system-ui, sans-serif; }
+.brand-label { color: #b2bdce; font-size: .68em; letter-spacing: .18em; }
+.brand-product { color: #e7ecf5; font-weight: 650; line-height: 1.1; }
+.brand .wordmark { font-size: 1.2rem; }
 .brand, .nav-links a, .button, .guide { text-decoration: none; }
 .nav-links { gap: clamp(.7rem, 2.5vw, 1.7rem); }
 .nav-links a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); font-size: .95rem; }
@@ -52,7 +54,8 @@ h1, h2, h3 { line-height: 1.15; }
 h1 { margin: 0; font-size: clamp(2.35rem, 5.3vw, 4.5rem); letter-spacing: -.045em; }
 .hero h1 { max-width: 17ch; text-wrap: balance; }
 .intro { max-width: 61ch; margin: 1.3rem 0 1.7rem; color: var(--muted); font-size: clamp(1.06rem, 2vw, 1.2rem); }
-.hero-mark { width: clamp(8rem, 16vw, 12rem); height: auto; border: 1px solid var(--border); border-radius: 1.5rem; }
+.hero-mark { display: grid; place-items: center; padding: 2.5rem 1.5rem; background: #0b0d12; border: 1px solid #2a3142; border-radius: 8px; }
+.hero-mark .wordmark { font-size: clamp(1.65rem, 3vw, 2.6rem); }
 .actions { display: flex; flex-wrap: wrap; gap: .7rem; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: .62rem 1.12rem; border-radius: 6px; border: 1px solid transparent; font-weight: 650; }
 .primary { background: var(--blue); color: #071019; }
@@ -89,7 +92,8 @@ hr { border: 0; border-top: 1px solid var(--border); }
 @media (max-width: 640px) {
   .wrap { width: min(100% - 2rem, 68rem); }
   .hero { grid-template-columns: 1fr; gap: 1.1rem; }
-  .hero-mark { grid-row: 1; width: 4.8rem; border-radius: .7rem; }
+  .hero-mark { grid-row: 1; justify-self: start; padding: .7rem 1rem; }
+  .hero-mark .wordmark { font-size: 1.35rem; }
   .guides { grid-template-columns: 1fr; }
   .guide { padding: 1.05rem 1.15rem; }
 }

@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="{{ page.description | default: site.description | escape }}">
   <title>{% unless page.home %}{{ page.title | escape }} · {% endunless %}{{ site.title | escape }}</title>
-  <link rel="icon" type="image/png" href="{{ '/assets/wingen.png' | relative_url }}">
   <link rel="stylesheet" href="{{ '/assets/wingen.css' | relative_url }}?v={{ site.github.build_revision | slice: 0, 12 }}">
 </head>
 <body>
@@ -14,8 +13,7 @@
   <header class="site-header">
     <nav class="nav wrap" aria-label="Main navigation">
       <a class="brand" href="{{ '/' | relative_url }}" aria-label="Darbot WinGEN home">
-        <img src="{{ '/assets/wingen.png' | relative_url }}" width="36" height="36" alt="">
-        <span class="brand-label">Darbot</span><strong>WinGEN</strong>
+        {% include wordmark.html %}
       </a>
       <div class="nav-links">
         <a href="{{ '/' | relative_url }}#guides">Guides</a>

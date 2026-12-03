@@ -1,8 +1,8 @@
 ---
-title: Darbot Gen-Audio
+title: Darbot WinGEN
 ---
 
-# Darbot Gen-Audio
+# Darbot WinGEN
 
 Generate multi-speaker audio, inspect voices and spectrograms, and compare recordings with the Windows desktop app and Python SDK.
 

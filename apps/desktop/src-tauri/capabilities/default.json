@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Gen-Audio main window. Custom commands only. No shell, fs, or path plugins.",
+  "description": "Darbot WinGEN main window. Custom commands only. No shell, fs, or path plugins.",
   "windows": ["main"],
   "permissions": [
     "allow-connector-statuses",

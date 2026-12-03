@@ -235,7 +235,7 @@ $manifest = @"
          IgnorableNamespaces="uap rescap">
   <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Gen-Audio</DisplayName>
+    <DisplayName>Darbot WinGEN</DisplayName>
     <PublisherDisplayName>Darbot Labs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -247,7 +247,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Gen-Audio" Description="Darbot Gen-Audio desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="Darbot WinGEN" Description="Darbot WinGEN desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -291,9 +291,9 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Gen-Audio</title>
+    <title>Darbot WinGEN</title>
     <authors>Darbot Labs</authors>
-    <description>$(& $escapeXml 'Darbot Gen-Audio desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
+    <description>$(& $escapeXml 'Darbot WinGEN desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
     <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -336,7 +336,7 @@ try {
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
   <dc:creator>Darbot Labs</dc:creator>
-  <dc:description>Darbot Gen-Audio desktop</dc:description>
+  <dc:description>Darbot WinGEN desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>

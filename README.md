@@ -1,9 +1,9 @@
-# gen-audio
+# Darbot WinGEN
 
 The canonical public repository is
 [`DarbotLM/gen-audio`](https://github.com/DarbotLM/gen-audio).
 
-Darbot Gen-Audio is a desktop app plus a Python SDK for multi-speaker podcast tooling: a card viewport, fixture spectrogram and inverse-HDR cube views, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness, and connectors for Copilot, Claude, GPT, and Gemini.
+Darbot WinGEN is the desktop app in the gen-audio repository, which also provides a Python SDK for multi-speaker podcast tooling: a card viewport, fixture spectrogram and inverse-HDR cube views, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness, and connectors for Copilot, Claude, GPT, and Gemini.
 
 [genaid](https://github.com/darbotlabs/genaid) is a separate JavaScript prompting framework. This repository does not vendor that code.
 
@@ -484,7 +484,7 @@ Windows tooling uses a small set of canonical entry points. Compatibility script
 | `scripts\contracts.ps1`, `scripts\execution.ps1`, `scripts\preflight.ps1`, `scripts\vibevoice.ps1` | PowerShell-native VibeVoice contract, placement, safetensors/tokenizer/WAV preflight, and generation orchestration. The entry point imports the pinned DarbotLM/PowerTorch binary module and fails closed with named capability gaps until every required 7B operator is implemented; it never launches Python. |
 | `scripts\test.ps1 [-Tag name] [-Skip Pssa,Sprawl,Pester,Regen,Cargo,Npm] [-SprawlExclude path] [-FromLock \| -WithWav]` | Runs an EOL preflight, PSScriptAnalyzer 1.24.0, the script-sprawl gate, native Pester 5.7 contracts under `runtimes/powershell`, generated-output verification, `cargo test --workspace`, the desktop TypeScript gates, and a native PowerShell dist release gate. Pester tests use PowerShell's `TestDrive` and clean up automatically. `-FromLock` uses locked WAV facts in CI; `-WithWav` proves staged WAV bytes. Logs go to `artifacts/test-logs/`. |
 | `scripts\mcp-call.ps1 -Tool <name> [-ArgsJson <json>] [-Port <n>]` | One MCP `tools/call` over HTTP. Finds the server from `-Port`, `GEN_AUDIO_MCP_ADDR`, `127.0.0.1:8765`, then the loopback ports a `gen-audio` process listens on, and checks `initialize` says `gen-audio`. Example: `scripts\mcp-call.ps1 -Tool ui_navigate -ArgsJson '{"slide":"slide:library"}'`. |
-| `scripts\ui-shot.ps1 -Out <png>` | Captures the Gen-Audio window with Win32 `PrintWindow`. No input injection and no screen-scrape fallback. Fails on a blank capture and prints the PNG's sha256. |
+| `scripts\ui-shot.ps1 -Out <png>` | Captures the Darbot WinGEN window with Win32 `PrintWindow`. No input injection and no screen-scrape fallback. Fails on a blank capture and prints the PNG's sha256. |
 
 See [docs/WINGEN_AUDIO.md](docs/WINGEN_AUDIO.md) for the verified command
 surface, native model state, PowerTorch/MXC pinning, SSH/WSL/PowerShell remoting,

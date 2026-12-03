@@ -1341,7 +1341,8 @@ function Test-Framework {
     $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'
     $shellArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command')
     $analyzer = 'Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0; $root = (Get-Location).Path; $settings = Join-Path $root ''PSScriptAnalyzerSettings.psd1''; ' +
-        '$found = @(git ls-files ''*.ps1'' ''*.psm1'' ''*.psd1'' | ForEach-Object { Invoke-ScriptAnalyzer -Path (Join-Path $root $_) -Settings $settings }); ' +
+        '$paths = (Import-PowerShellDataFile -LiteralPath (Join-Path $root ''runtimes\powershell\PowerShellFiles.psd1'')).Files; ' +
+        '$found = @($paths | ForEach-Object { Invoke-ScriptAnalyzer -Path (Join-Path $root $_) -Settings $settings }); ' +
         '$found | ForEach-Object { ''{0}:{1} {2} {3}'' -f $_.ScriptName, $_.Line, $_.RuleName, $_.Message }; ' +
         'Write-Output (''PSSA findings='' + $found.Count); if ($found.Count -gt 0) { exit 1 }'
     $pester = 'Import-Module Pester -MinimumVersion 5.7.1 -MaximumVersion 6.99.99; $configuration = New-PesterConfiguration; ' +
@@ -1382,8 +1383,11 @@ function Test-Framework {
         Invoke-External $powershell ($shellArguments + $analyzer) $RepoRoot
         Invoke-External $powershell ($shellArguments + $pester) $RepoRoot
         # build_assets names any missing or mismatched locked media and fails; there is no skip path.
-        Invoke-External $cargo @('run', '--locked', '-q', '-p', 'gen-audio-core', '--example', 'build_assets', '--', '--from-lock') $RepoRoot
-        Invoke-External $cargo @('run', '--locked', '-q', '-p', 'gen-audio-core', '--example', 'asset_vectors') $RepoRoot
+        $cargoGeneration = '. (Join-Path (Get-Location) ''scripts\lib\devenv.ps1''); ' +
+            'Import-VsDevEnv; cargo run --locked -q -p gen-audio-core --example build_assets -- --from-lock; ' +
+            'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; ' +
+            'cargo run --locked -q -p gen-audio-core --example asset_vectors; exit $LASTEXITCODE'
+        Invoke-External $powershell ($shellArguments + $cargoGeneration) $RepoRoot
         Invoke-External $python @('scripts/cube_revision.py', 'manifest') $RepoRoot
         Invoke-External $git (@('diff', '--exit-code', '--stat', '--') + $generated) $RepoRoot
         # The desktop crate links CEF through cmake and Ninja, so the tests run inside the

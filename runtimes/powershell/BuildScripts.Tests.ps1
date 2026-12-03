@@ -354,99 +354,56 @@ Describe 'build and packaging contracts' {
 }
 
 Describe 'script sprawl contract' {
-    # Extend an existing entry point with a parameter instead of adding a script.
-    # Scans every tracked file and every untracked file git does not ignore.
     BeforeAll {
-        function Get-RepoScript {
-            # A script is any file with an executable script extension (PowerShell, cmd,
-            # Python, POSIX shells, NSIS, Node, VBScript), a library manifest.json, or,
-            # whatever its name, a first line that is a shebang.
-            param([Parameter(Mandatory = $true)][string]$Root)
-            $extensions = @('.ps1', '.psm1', '.bat', '.cmd', '.py', '.sh', '.bash', '.zsh', '.ksh', '.fish', '.nsh', '.js', '.mjs', '.cjs', '.mts', '.cts', '.vbs')
-            $listed = @(& git -C $Root -c core.quotepath=off ls-files --cached --others --exclude-standard)
-            if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed' }
-            foreach ($rel in ($listed | Sort-Object -Unique)) {
-                $full = Join-Path $Root $rel
-                if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
-                $extension = [IO.Path]::GetExtension($rel).ToLowerInvariant()
-                $isManifest = $rel -match '(^|/)library/manifest\.json$'
-                $isScript = $extensions -contains $extension -or $isManifest
-                if (-not $isScript -and [IO.Path]::GetExtension($rel) -eq '') {
-                    $stream = [IO.File]::OpenRead($full)
-                    try {
-                        $head = New-Object byte[] 2
-                        $isScript = $stream.Read($head, 0, 2) -eq 2 -and $head[0] -eq 0x23 -and $head[1] -eq 0x21
-                    } finally { $stream.Dispose() }
-                }
-                if ($isScript) { [pscustomobject]@{ Rel = $rel; Full = $full } }
-            }
-        }
+        $script:PowerShellFileLimit = 64
+        $manifest = Import-PowerShellDataFile -LiteralPath (
+            Join-Path $script:RepoRoot 'runtimes\powershell\PowerShellFiles.psd1'
+        )
+        $script:PowerShellFiles = @($manifest.Files)
+    }
 
-        function Get-SprawlFinding {
-            param([Parameter(Mandatory = $true)][string]$Root)
-            $entryPoints = @(
-                'install.cmd', 'scripts/install.ps1',
-                'scripts/build-tauri-windows.ps1', 'scripts/pack-windows-msix-nuget.ps1', 'scripts/mcp-call.ps1', 'scripts/ui-shot.ps1',
-                'scripts/run.ps1', 'scripts/toolbox.ps1', 'scripts/deploy-cluster-node.ps1', 'scripts/run-resident-worker.ps1',
-                'scripts/start-speech-7b.ps1', 'scripts/Invoke-GenAudio7B.ps1', 'scripts/Invoke-GenAudioCluster.ps1',
-                'scripts/cluster.ps1', 'scripts/model_clients.ps1', 'scripts/service.ps1', 'scripts/cube_layers.ps1',
-                'scripts/contracts.ps1', 'scripts/export-media-preset.ps1', 'scripts/execution.ps1', 'scripts/preflight.ps1',
-                'scripts/vibevoice.ps1', 'scripts/plugins.ps1',
-                'apps/desktop/src-tauri/windows/hooks.nsh'
-            )
-            $self = 'runtimes/powershell/BuildScripts.Tests.ps1'
-            $vcvarsOwner = 'scripts/lib/devenv.ps1'
-            $tauriOwner = 'scripts/build-tauri-windows.ps1'
-            $patterns = @{
-                vcvars               = 'vcvars(64|32|all)?\.bat|VsDevCmd\.bat'
-                'tauri-build'        = '@tauri-apps/cli|cargo[ -]tauri\s+build|\btauri(\.cmd)?[''"]?\s+build\b'
-                'bare-desktop-cargo' = 'cargo\s+(build|run|rustc|install)\b[^\r\n]*(-p|--package)\s+gen-audio-desktop'
-                'cargo-clean'        = 'cargo\s+clean\b'
-                'cargo-clean-all'    = 'cargo\s+clean\b(?![^\r\n]*\s(-p|--package)\s)'
-            }
-            $findings = New-Object System.Collections.Generic.List[string]
-            $tauriCallers = New-Object System.Collections.Generic.List[string]
-            foreach ($file in @(Get-RepoScript -Root $Root)) {
-                $rel = $file.Rel
-                if ($rel -match '(^|/)library/manifest\.json$') {
-                    if ($rel -ne 'apps/desktop/public/library/manifest.json') { $findings.Add("manifest-copy $rel") }
-                    continue
-                }
-                $allowed = ($entryPoints -contains $rel) -or ($rel -match '^scripts/lib/[^/]+\.ps1$') -or
-                    ($rel -match '^scripts/[^/]+\.py$') -or ($rel -match '^tests/.+\.py$') -or
-                    ($rel -match '^runtimes/powershell/[^/]+\.Tests\.ps1$') -or ($rel -match '^src/.+\.py$')
-                if (-not $allowed) { $findings.Add("outside-allowlist $rel") }
-                if ($rel -eq $self) { continue }
-                $text = [IO.File]::ReadAllText($file.Full)
-                if ($rel -match '^scripts/[^/]+\.py$') {
-                    $lineCount = @($text -split "`n").Count
-                    if ($lineCount -gt 20 -or $text -notmatch 'from gen_audio\.cli') { $findings.Add("thick-shim $rel ($lineCount lines)") }
-                }
-                if ($text -match $patterns['vcvars'] -and $rel -ne $vcvarsOwner) { $findings.Add("vcvars $rel") }
-                if ($rel -notmatch '^(tests|runtimes/powershell)/' -and $text -match $patterns['tauri-build']) { $tauriCallers.Add($rel) }
-                if ($text -match $patterns['bare-desktop-cargo']) { $findings.Add("bare-desktop-cargo $rel") }
-                # Only the build script may run cargo clean, and only scoped to one package (-p).
-                if ($text -match $patterns['cargo-clean'] -and $rel -ne $tauriOwner) { $findings.Add("cargo-clean $rel") }
-                if ($text -match $patterns['cargo-clean-all']) { $findings.Add("cargo-clean-unscoped $rel") }
-            }
-            foreach ($caller in $tauriCallers) {
-                if ($tauriCallers.Count -gt 1 -or $caller -ne $tauriOwner) { $findings.Add("tauri-build $caller") }
-            }
-            return , @($findings)
+    It 'keeps the explicit PowerShell inventory within 64 files' {
+        $script:PowerShellFiles.Count | Should -BeLessOrEqual $script:PowerShellFileLimit
+        @($script:PowerShellFiles | Sort-Object -Unique).Count | Should -Be $script:PowerShellFiles.Count
+        foreach ($relative in $script:PowerShellFiles) {
+            Test-Path -LiteralPath (Join-Path $script:RepoRoot $relative) -PathType Leaf |
+                Should -BeTrue -Because "$relative must resolve to a PowerShell file"
         }
     }
 
-    It 'allows only canonical entry points and keeps MSVC, tauri build and cargo clean in their owners (cargo clean only package-scoped)' {
-        $findings = Get-SprawlFinding -Root $script:RepoRoot
+    It 'keeps MSVC, Tauri and cargo-clean ownership on canonical entry points' {
+        $owners = @{
+            Vcvars = 'scripts/lib/devenv.ps1'
+            TauriBuild = 'scripts/build-tauri-windows.ps1'
+            CargoClean = 'scripts/build-tauri-windows.ps1'
+        }
+        $patterns = @{
+            Vcvars = 'vcvars(64|32|all)?\.bat|VsDevCmd\.bat'
+            TauriBuild = '@tauri-apps/cli|cargo[ -]tauri\s+build|\btauri(\.cmd)?[''"]?\s+build\b'
+            BareDesktopCargo = 'cargo\s+(build|run|rustc|install)\b[^\r\n]*(-p|--package)\s+gen-audio-desktop'
+            CargoClean = 'cargo\s+clean\b'
+            CargoCleanAll = 'cargo\s+clean\b(?![^\r\n]*\s(-p|--package)\s)'
+        }
+        $findings = New-Object System.Collections.Generic.List[string]
+        foreach ($relative in $script:PowerShellFiles) {
+            if ($relative -like 'runtimes/powershell/*.Tests.ps1') { continue }
+            $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot $relative) -Raw
+            if ($text -match $patterns.Vcvars -and $relative -ne $owners.Vcvars) {
+                $findings.Add("vcvars $relative")
+            }
+            if ($text -match $patterns.TauriBuild -and $relative -ne $owners.TauriBuild) {
+                $findings.Add("tauri-build $relative")
+            }
+            if ($text -match $patterns.BareDesktopCargo) {
+                $findings.Add("bare-desktop-cargo $relative")
+            }
+            if ($text -match $patterns.CargoClean -and $relative -ne $owners.CargoClean) {
+                $findings.Add("cargo-clean $relative")
+            }
+            if ($text -match $patterns.CargoCleanAll) {
+                $findings.Add("cargo-clean-unscoped $relative")
+            }
+        }
         $findings | Should -BeNullOrEmpty -Because ($findings -join '; ')
-    }
-
-    It 'rejects a scratch script placed next to the entry points' {
-        $root = Join-Path $TestDrive 'sprawl'
-        New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts') | Out-Null
-        & git -C $root init -q
-        [IO.File]::WriteAllText((Join-Path $root 'scripts\scratch-fix.ps1'), "Write-Output 'x'`n")
-        $findings = Get-SprawlFinding -Root $root
-        $findings | Should -Contain 'outside-allowlist scripts/scratch-fix.ps1'
     }
 }

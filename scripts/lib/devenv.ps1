@@ -352,7 +352,8 @@ function Get-MsvcBuildToolchain {
     if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { return $null }
     $json = & $installer -all -products '*' -format json 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $json) { return $null }
-    $installs = @(($json -join "`n") | ConvertFrom-Json) | Sort-Object { [version]$_.installationVersion } -Descending
+    $rawInstalls = ($json -join "`n") | ConvertFrom-Json
+    $installs = @($rawInstalls | ForEach-Object { $_ }) | Sort-Object { [version]$_.installationVersion } -Descending
     foreach ($install in $installs) {
         $vcvars = Join-Path $install.installationPath 'VC\Auxiliary\Build\vcvars64.bat'
         if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { continue }

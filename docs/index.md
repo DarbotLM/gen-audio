@@ -29,7 +29,8 @@ guides:
     <h1>Multi-speaker audio production</h1>
     <p class="intro">Turn a script into speech, compare voices, and inspect recordings through eight acoustic layers. Work in the Windows desktop app or use the Gen-Audio Python SDK.</p>
     <div class="actions">
-      <a class="button primary" href="{{ release_base }}/download/v{{ site.release }}/Gen-Audio_{{ site.release }}_x64-setup.exe">Download for Windows</a>
+      <a class="button primary" href="{{ release_base }}/download/v{{ site.release }}/Gen-Audio_{{ site.release }}_x64.msix">Download Windows MSIX</a>
+      <a class="button secondary" href="{{ release_base }}/download/v{{ site.release }}/Gen-Audio_{{ site.release }}_x64-setup.exe">Windows setup (.exe)</a>
       <a class="button secondary" href="{{ release_base }}/download/v{{ site.release }}/gen_audio-{{ site.release }}-py3-none-any.whl">Download Python SDK</a>
     </div>
     <a class="release-link" href="{{ release_base }}/tag/v{{ site.release }}">All {{ site.release }} downloads <span aria-hidden="true">→</span></a>

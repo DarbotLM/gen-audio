@@ -2,6 +2,22 @@
 
 ## v0.9.5
 
+### Install the Windows MSIX
+
+Download the [WinGEN 0.9.5 x64 MSIX](https://github.com/DarbotLM/gen-audio/releases/download/v0.9.5/Gen-Audio_0.9.5_x64.msix). The official release package is unsigned. Its Windows package version is **0.9.5.0**. After installation, open **Start → Darbot WinGEN**. If the setup edition is already running, quit it from its tray menu first. Both editions share one active desktop window.
+
+Use PowerShell to verify your download against the SHA-256 digest published on GitHub.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\Gen-Audio_0.9.5_x64.msix
+```
+
+The expected SHA-256 is `015f15f58f0a01db3914895fcb918afda5a7a5fa46d30f2bcd1d5d37b7fd0c4e`.
+
+The [Windows setup executable](https://github.com/DarbotLM/gen-audio/releases/download/v0.9.5/Gen-Audio_0.9.5_x64-setup.exe) and [Python SDK wheel](https://github.com/DarbotLM/gen-audio/releases/download/v0.9.5/gen_audio-0.9.5-py3-none-any.whl) are also available.
+
+### Release details
+
 The Windows desktop uses the DarbotLM Tauri 3 CEF runtime. Its library includes the five original WAVs tracked with Git LFS. The production build checks each file’s length and SHA-256 before bundling. The five analysis cubes were regenerated from those WAVs using revision 5 of the native eight-layer analyzer. MSIX and NuGet now include the Chromium runtime, and the Windows audio host reports its release version. The Python SDK updates Transformers to 5.25.1 and huggingface-hub to 2.5.0. Download the Windows installers and Python packages from [GitHub Releases](https://github.com/DarbotLM/gen-audio/releases).
 
 ## v0.9.4

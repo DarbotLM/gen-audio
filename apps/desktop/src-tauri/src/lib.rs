@@ -440,7 +440,7 @@ pub fn run() {
     // before setup, so it never starts a second sidecar or tray).
     let pending = runtime(preferred_addr(), None, false, "starting", "starting");
 
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().runtime(tauri_runtime_wry::Wry::default());
 
     #[cfg(desktop)]
     {

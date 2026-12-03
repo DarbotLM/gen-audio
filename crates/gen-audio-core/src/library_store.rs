@@ -306,7 +306,7 @@ fn learner_cube_url(legacy: &str, wav_sha: Option<&str>) -> Option<String> {
         return None;
     }
     let doc: Value = serde_json::from_reader(std::io::BufReader::new(std::fs::File::open(path).ok()?)).ok()?;
-    (doc["cube_revision"].as_u64() == Some(4) && doc["source_sha256"].as_str() == Some(expected))
+    (matches!(doc["cube_revision"].as_u64(), Some(4 | 5)) && doc["source_sha256"].as_str() == Some(expected))
         .then(|| format!("/library/{relative}"))
 }
 

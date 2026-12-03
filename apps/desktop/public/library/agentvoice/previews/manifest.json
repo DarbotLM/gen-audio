@@ -1,0 +1,323 @@
+{
+  "method": "Default unless overridden by the clip method: ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
+  "identity": "Approximate sonifications. Phase, fine temporal structure, level, and original voice identity are unknown.",
+  "clips": [
+    {
+      "alias": "enthusiastic_tech_lead",
+      "file": "enthusiastic_tech_lead.spectrogram-preview.wav",
+      "frames": 7280,
+      "sample_rate": 16000,
+      "represented_frames": 6400,
+      "source_wav_sha256": "97aec2ce9091bfd51fffebf3a3637045f2913ea84c629256b1d525d5c1b9f7ec",
+      "source_image_sha256": "fa77a93f1442a72585b4fe80b2336ca2bb6be268f4f3559eb6e0ad3d2eabe198",
+      "preview_sha256": "2cfd5e9cea32bcb53d66e3de926560bea4047182e42bbf1ed837b5f30eb2bf7e"
+    },
+    {
+      "alias": "curious_builder",
+      "file": "curious_builder.spectrogram-preview.wav",
+      "frames": 3324240,
+      "sample_rate": 12000,
+      "represented_frames": 3324000,
+      "cleaned_sha256": "9d233223653b7b80e30ce4e9ea550003b90bd9ac113ad8e21809242d51a57420",
+      "archive_sha256": "4327072c531b1df223fadd3800bc00c004c68b75f34271265ffd0ba5aa4801a5",
+      "bits": 8,
+      "law": "mulaw",
+      "input_rate": 16000,
+      "method": "inverse-hdr-voice-v1",
+      "source_cube_sha256": "e1a8a2b7c8b75254faed031bcab01e7381fe3eb6d10946a5a2238483fcf4cf1b",
+      "source_wav_sha256": "c5c33ce7f208a99cccd7be7b8c203678aa1e14e626500531884667a8b3158361",
+      "source_image_sha256": "38c10c2810d72e737984bc69743ae8e106ccdcbd8e091249a3d8716a4266e269",
+      "preview_sha256": "c163a7369ea3475e0b236c892ecfb7ab2a2d6e1418c30df3e0ea7cda31c2e1a4"
+    },
+    {
+      "alias": "thoughtful_guide",
+      "file": "thoughtful_guide.spectrogram-preview.wav",
+      "frames": 80720,
+      "sample_rate": 16000,
+      "represented_frames": 80000,
+      "source_wav_sha256": "82558f59c5ddb2512e4592fc76c6540b6775fe5be500b0cde4bfcd31d031d882",
+      "source_image_sha256": "a033030f03018bb172ef06c0fdc12e603b36fb4f6cf456c65ee3416dc1f3606f",
+      "preview_sha256": "633bd370518cb66952ef8baa918d04753d7f054af1bcfd9b6f6a716cc64afa55"
+    },
+    {
+      "alias": "practical_explorer",
+      "file": "practical_explorer.spectrogram-preview.wav",
+      "frames": 47666352,
+      "sample_rate": 16000,
+      "represented_frames": 47664000,
+      "source_wav_sha256": "8a9e0619fe7ff0580f68ec2e85a0b1b6e47ba6ab904b5cb44869af3e7f31dfee",
+      "source_image_sha256": "3d34ee73b1e952263366d883ab5835f72ce64fabbe714a101f6cbbf1443d44d5",
+      "preview_sha256": "eb2f5868c087268a2b80ab0b339212001eae7e3d462d5691aab51ce566b2b76d"
+    },
+    {
+      "alias": "creative_planner",
+      "file": "creative_planner.spectrogram-preview.wav",
+      "frames": 73984,
+      "sample_rate": 16000,
+      "represented_frames": 73600,
+      "source_wav_sha256": "7420e5e449aab1d09f67e09f5f33ef7b5dd59615af9609c924690190e5b435b9",
+      "source_image_sha256": "cd7394ab4439fe9b825a063abb6ff110d4a75c7337ca73776993fd9c7ac34ec6",
+      "preview_sha256": "77a58b79a9a9de68970a040f2d94216f91657d6f47caf094d74944aab72c3c7f"
+    },
+    {
+      "alias": "friendly_maker",
+      "file": "friendly_maker.spectrogram-preview.wav",
+      "frames": 474656,
+      "sample_rate": 16000,
+      "represented_frames": 473600,
+      "source_wav_sha256": "9992f4e37061594c8f389fee38d05b4d73d971e12bf76695bb1a6e2f851db11b",
+      "source_image_sha256": "984804eb48bf77620a90a8c23436a6a85b1994f9d55063fd4b29ac3c520beb39",
+      "preview_sha256": "0e32b6049bf2b6e408fc34b8c2410a5b61d7cbd865a3b0d62a2a563a86b9b58f"
+    },
+    {
+      "alias": "focused_navigator",
+      "file": "focused_navigator.spectrogram-preview.wav",
+      "frames": 575632,
+      "sample_rate": 16000,
+      "represented_frames": 574400,
+      "source_wav_sha256": "4654fafc0194c303ccedddc4865ebd685a92363d9287e858ef67c99d47df9de2",
+      "source_image_sha256": "ba7a6e4581768a3916159d0de45a5ff6fa44e1b06bb0c3bbff4eba6333ff9ce7",
+      "preview_sha256": "223da1e8f61f640b85ac88888785ef0b3f0a3ef29c94b911580df39ad2cd2039"
+    },
+    {
+      "alias": "bright_organizer",
+      "file": "bright_organizer.spectrogram-preview.wav",
+      "frames": 19168,
+      "sample_rate": 16000,
+      "represented_frames": 17600,
+      "source_wav_sha256": "dd7234e7833597273447dfbad0675ee3bb219ea635452101d95adf441cc53146",
+      "source_image_sha256": "13433901e596f1794d91ab79c98fc555bb3536d3654f6a173748120a573b1bec",
+      "preview_sha256": "4cc411c36d87841a41a7df48b0c829c122d6ec82a8686b14fe4035a23c6fd7eb"
+    },
+    {
+      "alias": "patient_mentor",
+      "file": "patient_mentor.spectrogram-preview.wav",
+      "frames": 19728,
+      "sample_rate": 16000,
+      "represented_frames": 19200,
+      "source_wav_sha256": "04c5435bdb46036ddb2ff2bfe2fb17332c4e32b87ed1d1a3bbda77056dcbdccb",
+      "source_image_sha256": "5cee71ab73f4309a3d85d9bdc937811e357be79338b570ebdcbff2b6306659a8",
+      "preview_sha256": "5fbca88bdc87ea179dfb9a2c793211bfdba01313751852ab20f44dea22ae2f36"
+    },
+    {
+      "alias": "inventive_designer",
+      "file": "inventive_designer.spectrogram-preview.wav",
+      "frames": 45360,
+      "sample_rate": 16000,
+      "represented_frames": 44800,
+      "source_wav_sha256": "a4a8e74d9241e7c1fa3cb91dfdf2cd7823e429af2295fab691a6f5b97e0c01c8",
+      "source_image_sha256": "975be37faabe06353b7d6d3d0b9b6a11b06106a136459ffeb8ed917ad51856dd",
+      "preview_sha256": "d96d8f178540a4c6b5939e5e88f2d5426af0bbc39dd5e08e81bbcf5c97aec16f"
+    },
+    {
+      "alias": "steady_facilitator",
+      "file": "steady_facilitator.spectrogram-preview.wav",
+      "frames": 229488,
+      "sample_rate": 16000,
+      "represented_frames": 228800,
+      "source_wav_sha256": "cb53819ce9911b6ba92ee28ad258b4aa56059373e1b96e995ef60dea5aaa99df",
+      "source_image_sha256": "09f7011fdef27093b1d0a8a48177bcaac279dbdc028d5aaa4afcddc6ec46f7d7",
+      "preview_sha256": "c0224fbb0f34293dcdc00bb642e6a3f7788eca94b9a7a52592b636539248bb7c"
+    },
+    {
+      "alias": "observant_reviewer",
+      "file": "observant_reviewer.spectrogram-preview.wav",
+      "frames": 31584,
+      "sample_rate": 16000,
+      "represented_frames": 30400,
+      "source_wav_sha256": "2822de152060b0bded6827fbdfc90cc23347aebbe564505224f505d9666ef67b",
+      "source_image_sha256": "63c4e2e6993cacb7f7ad93bf5fec6ee760c5b3da9a0ffc0d79fafc535587803a",
+      "preview_sha256": "bd09ec0ccc38fc05f911715d21334eb327bbdadb8b92ae4616cf5dc20fd7a037"
+    },
+    {
+      "alias": "curious_collaborator_13",
+      "file": "curious_collaborator_13.spectrogram-preview.wav",
+      "frames": 98016,
+      "sample_rate": 16000,
+      "represented_frames": 97600,
+      "source_wav_sha256": "c1af48175c7b9fc46b003c404ea3de3b1f91c1722ca0d27d5d41bd50b0a8a572",
+      "source_image_sha256": "fca383992ef2bce3bc91236d689406eaea4ba32624394886c12135ba1ee056e5",
+      "preview_sha256": "95511df87be4865aeaa8d16e472de73774764c9bbf007236badf2a668c4ef3e8"
+    },
+    {
+      "alias": "curious_collaborator_14",
+      "file": "curious_collaborator_14.spectrogram-preview.wav",
+      "frames": 8912,
+      "sample_rate": 16000,
+      "represented_frames": 8000,
+      "source_wav_sha256": "2e622a769397814e55bdb2e2514d95897d827b0735f76f113596ec2eea924ad8",
+      "source_image_sha256": "a171665fd41667e2c4ff33b6c2af1ad5732fbec3a372348f57a7cc508033f8c0",
+      "preview_sha256": "3e6164a6e6100022a2f2fe78a56be2d97ad71c14555a570d505762fc5483412d"
+    },
+    {
+      "alias": "curious_collaborator_15",
+      "file": "curious_collaborator_15.spectrogram-preview.wav",
+      "frames": 605056,
+      "sample_rate": 16000,
+      "represented_frames": 604800,
+      "source_wav_sha256": "5381de6adb042cc2f67b0e0c01c6a9cfa4521af1db19ed58b208b2e51b2356f3",
+      "source_image_sha256": "f09f63105d5bcac85e38a3c3f1ee910aee4274eec834ded015f4b53225776069",
+      "preview_sha256": "1ce45d5f20c92a870c9a0f95d88097e35e03539e8e5a732609646f17387c8a85"
+    },
+    {
+      "alias": "curious_collaborator_16",
+      "file": "curious_collaborator_16.spectrogram-preview.wav",
+      "frames": 17552,
+      "sample_rate": 16000,
+      "represented_frames": 16000,
+      "source_wav_sha256": "63d7729bc47763be0e8c699cb5721443aff4c7d579b6c4d0f00a04da5e4e1d03",
+      "source_image_sha256": "8daaa310fe4d3dd20e10fccbbcd02b2ac7a962372dcb7bc847ab723de98318af",
+      "preview_sha256": "ea854f32d37843ffad6087e26bd63b8cf56a4f7d09d0a3714c6163256adf6534"
+    },
+    {
+      "alias": "curious_collaborator_17",
+      "file": "curious_collaborator_17.spectrogram-preview.wav",
+      "frames": 73984,
+      "sample_rate": 16000,
+      "represented_frames": 73600,
+      "source_wav_sha256": "9001688fe51f325776e36b316aa801067a0e9adcb744bdec2d441b1d761039d7",
+      "source_image_sha256": "8b17f5fce25974a6ead74c23668c2f0cc15019fccb5574fe3725c3fb75ea2e2f",
+      "preview_sha256": "4f7f058b272fed8418938f63d1991f1833163dd06a1f4c80dcac69104a5d3cf8"
+    },
+    {
+      "alias": "curious_collaborator_18",
+      "file": "curious_collaborator_18.spectrogram-preview.wav",
+      "frames": 9984,
+      "sample_rate": 16000,
+      "represented_frames": 9600,
+      "source_wav_sha256": "c1ed0f6df454f272c9e046cfcf165962a89700e38691a99d0803287a50df2190",
+      "source_image_sha256": "275a4848e54cb539d7932acbe68975374fe2b88ae8b77a32922b63da7171af85",
+      "preview_sha256": "5a47bf038d66b29b4298df0e278e2bd7ef652484464de78920dd0f9af66b6c45"
+    },
+    {
+      "alias": "curious_collaborator_19",
+      "file": "curious_collaborator_19.spectrogram-preview.wav",
+      "frames": 391216,
+      "sample_rate": 16000,
+      "represented_frames": 390400,
+      "source_wav_sha256": "35048bcb1af76253113474e02de07bb88841da5c28e57b8053cc741fe1dedf7e",
+      "source_image_sha256": "d7dc18cdba596a0ed93a3df39d392758fb3c7f8481bca7837c4756b425889573",
+      "preview_sha256": "1f7ad34db91006d4969d2b25dae1f3f589ce118ca0a917f1c490dfc0701554b2"
+    },
+    {
+      "alias": "curious_collaborator_20",
+      "file": "curious_collaborator_20.spectrogram-preview.wav",
+      "frames": 6480,
+      "sample_rate": 16000,
+      "represented_frames": 6400,
+      "source_wav_sha256": "9b7b7ef06d7e9a8a037c87b8edec1c500162a6c411ff1c9b0e95869b8c05f40b",
+      "source_image_sha256": "9b131e89eb5d45253d2493c98f4c9f6d17363766f558cc8919156a28d6f3f27f",
+      "preview_sha256": "be43d20a59e8e9971d311db2cfb38583b833044349190495c519d6a2a3ef23ce"
+    },
+    {
+      "alias": "curious_collaborator_21",
+      "file": "curious_collaborator_21.spectrogram-preview.wav",
+      "frames": 46688,
+      "sample_rate": 16000,
+      "represented_frames": 46400,
+      "source_wav_sha256": "59a62ca0c265b6ab4507d5003c0061a27a1105b6f8d1bbdc16a77613a4377851",
+      "source_image_sha256": "f9147c07576707469bbc67c1ba30dd5aee95d3632f9ca3883a75e9bd3b39958c",
+      "preview_sha256": "5b89010d9ce5a601cc1b9d38f52dec6e1feb1f777a48bcaf3be0012f7f5041d8"
+    },
+    {
+      "alias": "curious_collaborator_22",
+      "file": "curious_collaborator_22.spectrogram-preview.wav",
+      "frames": 5680,
+      "sample_rate": 16000,
+      "represented_frames": 4800,
+      "source_wav_sha256": "97c02c0d712ddb15f707885cf69abba250962e0e3cac10f3b7020d75fd55ebe3",
+      "source_image_sha256": "37b6ef1af502c8d20fac6227a28459f1cc19cdde303087c2922da0b73a0d63bd",
+      "preview_sha256": "f943e333d8f787127f0e3c239a1b581a07ac66e832817d81136830b446ae7dc1"
+    },
+    {
+      "alias": "curious_collaborator_23",
+      "file": "curious_collaborator_23.spectrogram-preview.wav",
+      "frames": 252432,
+      "sample_rate": 16000,
+      "represented_frames": 251200,
+      "source_wav_sha256": "8414557bf45e622b0f0ba966e0da32c39b5f8b5f533f6c314291857991c6b674",
+      "source_image_sha256": "948ed9d2b7315e669199bdb683e68d9f0ecc77652d94c0aaa94ed7bc4ec93e63",
+      "preview_sha256": "845db3c2d27fcf650d2b01771ce53a0d6aefab98697aab38024f03f0c0b7b09d"
+    },
+    {
+      "alias": "curious_collaborator_24",
+      "file": "curious_collaborator_24.spectrogram-preview.wav",
+      "frames": 21600,
+      "sample_rate": 16000,
+      "represented_frames": 20800,
+      "source_wav_sha256": "afef667c16c21e08487692d50103a4d04abe62a286e08ed940e79a87dbefaa99",
+      "source_image_sha256": "de3818d9f313420afa4b01b261d099e60bbf7e973c210523abd6258be9c6b6b1",
+      "preview_sha256": "e3617321a9e2dc1ca7f78298de1afa5ab7adb13b7c6d4ac1c1ecaac9b008b151"
+    },
+    {
+      "alias": "curious_collaborator_25",
+      "file": "curious_collaborator_25.spectrogram-preview.wav",
+      "frames": 15664,
+      "sample_rate": 16000,
+      "represented_frames": 14400,
+      "source_wav_sha256": "4117f2de547dfb42503b0a959abce64398a07932ac5d2f0cfbce3c4c052bd1d3",
+      "source_image_sha256": "7ea09c6f11bed05e39ced41b1149daad120966ccb7b7c5c0a9f62501c57290b1",
+      "preview_sha256": "cdf99ed3e080bf0390452c46c282109087c9afea0c9a30bed88d552476c19bb9"
+    },
+    {
+      "alias": "curious_collaborator_26",
+      "file": "curious_collaborator_26.spectrogram-preview.wav",
+      "frames": 539184,
+      "sample_rate": 16000,
+      "represented_frames": 537600,
+      "source_wav_sha256": "9cdf2dd5a44dbd5101efed1a91beb7b72eb8378f84406a5a555bf4d4cf5bf889",
+      "source_image_sha256": "8b7d1143659224452a2b0ef7b0e25495d1a9b696950d729f772fe3b6c7ff31ef",
+      "preview_sha256": "4c333312571f97cd247becdb4cc43f05a30cf876eb12d8edabfbfc12e2c36382"
+    },
+    {
+      "alias": "curious_collaborator_27",
+      "file": "curious_collaborator_27.spectrogram-preview.wav",
+      "frames": 7024,
+      "sample_rate": 16000,
+      "represented_frames": 6400,
+      "source_wav_sha256": "bfffb7dda137c873dddc8042b603170b5fcef1e385ab2bdc65a44ae7aed64c62",
+      "source_image_sha256": "63b8c6e8af08b5b5370e95c0e2b645d3a738e49be0be8fd130a39bbc0928e9cb",
+      "preview_sha256": "5bad4601cba5f1101d3bafe693cef19a1ab6c109afa7d128dc8b5ab5ac0c73df"
+    },
+    {
+      "alias": "curious_collaborator_28",
+      "file": "curious_collaborator_28.spectrogram-preview.wav",
+      "frames": 638576,
+      "sample_rate": 16000,
+      "represented_frames": 638400,
+      "source_wav_sha256": "5622498668df1534a5e766082066297a822213a694841ae897a7a77a498d8bdf",
+      "source_image_sha256": "1a9c84fa6ccf0e8d6feb43c409a94a5075ee0f54db61b17a27dddec1393dc230",
+      "preview_sha256": "5e67a08cf2de97b1303aaf583b7c78bd72b84a832ff94a9e34c64970f79c1860"
+    },
+    {
+      "alias": "curious_collaborator_29",
+      "file": "curious_collaborator_29.spectrogram-preview.wav",
+      "frames": 137440,
+      "sample_rate": 16000,
+      "represented_frames": 136000,
+      "source_wav_sha256": "a0de8006ede4fc69952df0d0e536844d86db7f599fe1dbbeb283fdd59501004c",
+      "source_image_sha256": "2cf1916051855734ed6060a8661381ebf1b2658d5580b98482870406f957ddb3",
+      "preview_sha256": "77ffac9f880acefedee72d35359b64ca7c20d0499c3bb76e367f4bd97a128e18"
+    },
+    {
+      "alias": "curious_collaborator_30",
+      "file": "curious_collaborator_30.spectrogram-preview.wav",
+      "frames": 27280,
+      "sample_rate": 16000,
+      "represented_frames": 27200,
+      "source_wav_sha256": "ff900afc00492fd7d729f842b10d1f4d254a3b9f29ef4a04d93da1d4d0df28b6",
+      "source_image_sha256": "eb78e8179e0d6e906b5f66a44ac48af9e7a13a90e6eb6c395cc9d4b36fadb2af",
+      "preview_sha256": "a09f49f5402cc1bfade0883ad81b96bdce2689ffae9672b22ea6eff72866c81d"
+    },
+    {
+      "alias": "curious_collaborator_31",
+      "file": "curious_collaborator_31.spectrogram-preview.wav",
+      "frames": 6480,
+      "sample_rate": 16000,
+      "represented_frames": 6400,
+      "source_wav_sha256": "65216556969eda875c780c6e3e47d279126a4f66094f1774ba2c04625dd436c9",
+      "source_image_sha256": "3b89ce864799a1c0105c50b7e03d07bdd572f63fc06977991ed059cb8b4c1eed",
+      "preview_sha256": "3b9497a427b996b9454c78103f2a3b57faac467d37dc47d72925b6533354dd73"
+    }
+  ]
+}

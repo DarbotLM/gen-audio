@@ -30,7 +30,6 @@ not listed stops the run with the exact install command instead of accepting
 its agreement automatically.
 #>
 [CmdletBinding()]
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Entry-point parameters are consumed by the nested implementation functions.')]
 param(
     [ValidateSet('All', 'Node', 'Deps', 'Models', 'Build', 'Adaptive', 'Speech', 'Test', 'Start', 'Verify')]
     [string[]]$Step = @('All'),
@@ -65,6 +64,15 @@ if ($Help) {
     return
 }
 
+# The nested implementation functions read these parameters through script scope;
+# the snapshot is also logged so a run records the options it was invoked with.
+$script:ToolboxOptions = [ordered]@{
+    Step = $Step; RepoRoot = $RepoRoot; CheckoutPath = $CheckoutPath; RepoUrl = $RepoUrl; RepoRef = $RepoRef
+    NodeVersion = $NodeVersion; NodePort = $NodePort; McpPort = $McpPort; PreviewPort = $PreviewPort
+    LogRoot = $LogRoot; AcceptPackageAgreement = $AcceptPackageAgreement; UvMinimumVersion = $UvMinimumVersion
+    PythonVersion = $PythonVersion; SpeechSourceRoot = $SpeechSourceRoot; SpeechSourceOwner = $SpeechSourceOwner
+    SkipTests = [bool]$SkipTests; NoBrowser = [bool]$NoBrowser
+}
 $script:RunStartedAt = Get-Date
 $script:PathPrefix = @()
 $script:OriginalPath = $env:Path
@@ -1325,8 +1333,27 @@ function Test-Framework {
         Add-BestEffortWarning 'Framework validation was explicitly skipped by -SkipTests; toolbox result is degraded.'
         return
     }
-    Write-ToolboxLog 'STEP' 'Running the locked Gen-Audio validation gate.'
+    Write-ToolboxLog 'STEP' 'Running the locked Gen-Audio validation checks.'
     $powershell = Get-Tool @('pwsh.exe', 'powershell.exe')
+    $cargo = Get-Tool @('cargo.exe')
+    $npm = Get-Tool @('npm.cmd')
+    $git = Get-Tool @('git.exe')
+    $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'
+    $shellArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command')
+    $analyzer = 'Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0; $root = (Get-Location).Path; $settings = Join-Path $root ''PSScriptAnalyzerSettings.psd1''; ' +
+        '$found = @(git ls-files ''*.ps1'' ''*.psm1'' ''*.psd1'' | ForEach-Object { Invoke-ScriptAnalyzer -Path (Join-Path $root $_) -Settings $settings }); ' +
+        '$found | ForEach-Object { ''{0}:{1} {2} {3}'' -f $_.ScriptName, $_.Line, $_.RuleName, $_.Message }; ' +
+        'Write-Output (''PSSA findings='' + $found.Count); if ($found.Count -gt 0) { exit 1 }'
+    $pester = 'Import-Module Pester -MinimumVersion 5.7.1 -MaximumVersion 6.99.99; $configuration = New-PesterConfiguration; ' +
+        '$configuration.Run.Path = ''runtimes/powershell''; $configuration.Run.Exit = $true; $configuration.Output.Verbosity = ''Detailed''; ' +
+        'Invoke-Pester -Configuration $configuration'
+    $library = 'apps/desktop/public/library'
+    $generated = @(
+        "$library/assets.json", "$library/manifest.json", 'schemas/asset-object/fixtures/assets.dev.json',
+        'schemas/asset-object/media.lock.json', 'schemas/asset-object/vectors/fixtures_v1.json',
+        'schemas/asset-object/vectors/v1.json', 'schemas/examples/viewport.example.json',
+        'schemas/examples/viewport.release.json', "$library/*.synth.json"
+    )
     $names = @(
         'GEN_AUDIO_REPO', 'GEN_AUDIO_PYTHON', 'GEN_AUDIO_MODEL_DIR',
         'GEN_AUDIO_KOKORO_MODEL', 'GEN_AUDIO_KOKORO_VOICES',
@@ -1346,17 +1373,33 @@ function Test-Framework {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         Set-GenAudioProcessVariable -Name $name -Value $null
     }
-    # The gate runs while this toolbox holds the checkout lease; tell the lease
+    # The checks run while this toolbox holds the checkout lease; tell the lease
     # test so it checks against this holder instead of starting its own.
     $savedLease = [Environment]::GetEnvironmentVariable('GEN_AUDIO_TOOLBOX_LEASE', 'Process')
     Set-GenAudioProcessVariable -Name 'GEN_AUDIO_TOOLBOX_LEASE' -Value $script:LeaseDigest
+    $desktop = Join-Path $RepoRoot 'apps\desktop'
     try {
-        Invoke-External $powershell @(
-            '-NoProfile', '-ExecutionPolicy', 'Bypass',
-            '-File', (Join-Path $RepoRoot 'scripts\test.ps1'),
-            '-Tag', 'node-bootstrap', '-FromLock',
-            '-Python', (Join-Path $RepoRoot '.venv\Scripts\python.exe')
-        ) $RepoRoot
+        Invoke-External $powershell ($shellArguments + $analyzer) $RepoRoot
+        Invoke-External $powershell ($shellArguments + $pester) $RepoRoot
+        # build_assets names any missing or mismatched locked media and fails; there is no skip path.
+        Invoke-External $cargo @('run', '--locked', '-q', '-p', 'gen-audio-core', '--example', 'build_assets', '--', '--from-lock') $RepoRoot
+        Invoke-External $cargo @('run', '--locked', '-q', '-p', 'gen-audio-core', '--example', 'asset_vectors') $RepoRoot
+        Invoke-External $python @('scripts/cube_revision.py', 'manifest') $RepoRoot
+        Invoke-External $git (@('diff', '--exit-code', '--stat', '--') + $generated) $RepoRoot
+        # The desktop crate links CEF through cmake and Ninja, so the tests run inside the
+        # MSVC environment, and tauri-build needs every externalBin sidecar staged first.
+        $triple = ((& rustc -vV) | Select-String -Pattern '^host: ').ToString().Split(':', 2)[1].Trim()
+        $sidecars = @('gen-audio-mcp', 'gen-audio-acp', 'wingen.audio') | ForEach-Object {
+            Join-Path $RepoRoot "apps\desktop\src-tauri\binaries\$_-$triple.exe"
+        }
+        $cargoTest = 'cargo test --locked --workspace'
+        if (@($sidecars | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count -gt 0) {
+            $cargoTest += ' --exclude gen-audio-desktop'
+            Add-BestEffortWarning 'The desktop crate tests were skipped because the externalBin sidecars are not staged; run scripts\build-tauri-windows.ps1 first.'
+        }
+        Invoke-External $powershell ($shellArguments + ('. (Join-Path (Get-Location) ''scripts\lib\devenv.ps1''); Import-VsDevEnv; ' + $cargoTest + '; exit $LASTEXITCODE')) $RepoRoot
+        Invoke-External $npm @('test') $desktop
+        Invoke-External $powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $RepoRoot 'scripts\lib\release-gate.ps1'), '-Dist', (Join-Path $desktop 'dist')) $RepoRoot
     } finally {
         Set-GenAudioProcessVariable -Name 'GEN_AUDIO_TOOLBOX_LEASE' -Value $savedLease
         foreach ($name in $names) {
@@ -1380,6 +1423,7 @@ function Invoke-Toolbox {
         } else {
             $Step
         }
+        Write-ToolboxLog 'INFO' ('Options ' + (($script:ToolboxOptions.GetEnumerator() | ForEach-Object { "$($_.Key)=$(@($_.Value) -join ',')" }) -join ' '))
         Write-ToolboxLog 'INFO' "RepoRoot=$RepoRoot Steps=$($steps -join ',') Log=$script:LogPath"
         Write-ToolboxLog 'INFO' "git HEAD $((git -C $RepoRoot rev-parse --short HEAD)); branch $((git -C $RepoRoot branch --show-current))"
         foreach ($current in $steps) {

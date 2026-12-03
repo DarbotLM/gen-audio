@@ -82,7 +82,7 @@ The `Node` path:
    environment values and does not mutate the user's persisted environment.
    CPU is the default for both Torch and ONNX; CUDA remains explicit through the
    `GEN_AUDIO_KOKORO_DEVICE` / `ONNX_PROVIDER` overrides.
-6. Runs the locked no-WAV validation gate. `-SkipTests` is explicit: it reports a
+6. Runs the locked validation checks (PSScriptAnalyzer, Pester, `build_assets --from-lock`, `cargo test --locked --workspace`, `npm test`, the dist release gate). `-SkipTests` is explicit: it reports a
    degraded result and exits nonzero instead of claiming full completion.
 7. Launches and verifies:
    - Node service: the configured `genaid-audio` health route

@@ -4,7 +4,7 @@
 four-layer cube (``gen_audio.cube_layers``): revision, inv_hdr, geometry and a
 one-line note. :func:`sync_manifest` rewrites the mirror from the cube JSON so
 those values stay in step with the cube files; ``scripts/cube_revision.py manifest`` runs it and
-``scripts/test.ps1`` (Regen) fails when the committed manifest differs.
+the windows-scripts CI regen gate fails when the committed manifest differs.
 
 A ready clip with no cube block gets one when a four-layer cube JSON in the
 library names its WAV (``wavUrl``), so a new cube is wired by regenerating,

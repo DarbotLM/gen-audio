@@ -165,7 +165,16 @@ bytes. Generated audio under `artifacts/`, `audio/`, `outputs/`, and
 Before publication:
 
 ```powershell
-pwsh -NoProfile -File scripts\test.ps1 -Tag release -WithWav
+# Repository WAVs must be on disk (git lfs pull); build_assets fails on any missing or mismatched locked WAV.
+cargo run --locked -p gen-audio-core --example build_assets
+cargo run --locked -p gen-audio-core --example asset_vectors
+python scripts/cube_revision.py manifest
+git diff --exit-code -- apps/desktop/public/library schemas
+cargo test --locked --workspace
+npm --prefix apps/desktop ci
+npm --prefix apps/desktop test
+npm --prefix apps/desktop run build
+pwsh -NoProfile -File scripts\lib\release-gate.ps1 -Dist apps\desktop\dist
 pwsh -NoProfile -File scripts\build-tauri-windows.ps1 -Mode Full
 uv build
 cargo build --locked --release -p gen-audio-mcp -p gen-audio-acp -p gen-audio-harness

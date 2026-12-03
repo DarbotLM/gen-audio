@@ -76,7 +76,7 @@ def build_layers_parser() -> argparse.ArgumentParser:
         choices=tuple(LAYER_METHODS),
         default=DEFAULT_LAYER_METHOD,
         help="layer formulas: library_r5 (default, precision-calibrated eight-layer Library cube; "
-        "library_r3 and library_r4 retired to purgatory/), or "
+        "library_r3 and library_r4 were retired and removed), or "
         "pipeline_r2 (PR #4's formulas, comparison only, gen_audio.cube_pipeline_r2)",
     )
     return parser
@@ -126,7 +126,7 @@ def build_cube(method: str, audio, sample_rate: int, *, stem: str, engine: str, 
 
         return pipeline_r2_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256)
     if method != "library_r5":
-        raise ValueError(f"unknown or retired layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)} (library_r3/library_r4 moved to purgatory/)")
+        raise ValueError(f"unknown or retired layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)} (library_r3/library_r4 were retired and removed)")
     from gen_audio.cube_layers import library_cube
 
     return library_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256,

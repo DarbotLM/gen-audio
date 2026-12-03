@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Generate a Library revision-4 cube with the .NET 11 F# implementation.
+Generate a Library revision-5 cube with the .NET 11 F# implementation.
 
 .DESCRIPTION
 This is the native replacement for `python scripts/cube_revision.py layers`.

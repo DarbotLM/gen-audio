@@ -104,7 +104,7 @@ an isometric Z-projected PNG with labels/legend, a windowed-amplitude spectrogra
 sample-headroom recommendation. None is speaker recognition, calibrated LUFS/
 true peak, or proof of perceptual quality. No video is produced.
 
-The native analysis and Library generators both emit revision 4. The eight
+The native analysis and Library generators both emit revision 5 (`library_r5`). The eight
 planes are Signal, Timbre, Tonality, Confidence, Quality, Pitch, Pace and
 Volume. Timbre uses spectral centroid as a brightness measure. Pitch estimates
 voiced fundamental frequency. Pace reports detected acoustic onsets per

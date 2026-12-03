@@ -243,19 +243,19 @@ fn execute(
             .map_err(|_| "Native bitcube returned invalid JSON")?;
     if doc["source_sha256"] != window_hash
         || doc["sample_rate"] != 24000
-        || doc["cube_revision"] != 4
+        || !matches!(doc["cube_revision"].as_u64(), Some(4 | 5))
         || doc["analysis"]["channels"].as_array().map(Vec::len) != Some(info.channels as usize)
     {
         return Err("Native bitcube source/rate/channel provenance did not match its input".into());
     }
-    let layer_names = asset::cube_layer_names(Some(4));
+    let layer_names = asset::cube_layer_names(doc["cube_revision"].as_u64());
     let layers = doc["layers"]
         .as_object()
         .ok_or("Native bitcube did not return layer metadata")?;
     if layers.len() != layer_names.len()
         || layer_names.iter().any(|name| !layers.contains_key(*name))
     {
-        return Err("Native host did not produce the eight revision-4 layers".into());
+        return Err("Native host did not produce the eight acoustic layers".into());
     }
     let points = doc["points_preview"]
         .as_array()
@@ -280,7 +280,7 @@ fn execute(
                 })
         })
     {
-        return Err("Native host returned invalid revision-4 bitcube geometry".into());
+        return Err("Native host returned invalid eight-layer bitcube geometry".into());
     }
     let cube = mastering::read_bounded(&staged[1], 8 * 1024 * 1024)?;
     let spectrogram = mastering::read_bounded(&staged[2], 8 * 1024 * 1024)?;

@@ -56,7 +56,7 @@ cue path are called out instead of being mistaken for a music subsystem.
 | Area | What exists | Current evidence |
 |---|---|---|
 | Mixing / joining | Narrow operations exist: turn concatenation in speech adapters; AgentYankers' mono bed add and loop; and `widen_band`, which blends a high-passed copy of the same buffer. There is no source graph, pan, mute/solo, offset/trim API, sidechain duck envelope, master bus or reusable mix project. AgentYankers' fixed `gain_db` is not a substitute. | `src/gen_audio/adapters.py`, `src/gen_audio/speakers.py`, `src/gen_audio/agentyankers/episode.py`, `src/gen_audio/cube_revision.py` |
-| “Layers” in the asset model | The current `layer` kind means a measured acoustic plane (eight in revision 4, four in historical cubes) attached to a cube. It is not an audio track; the future mix layer/track naming collision still matters. | `docs/ASSET_OBJECT_MODEL.md`, `src/gen_audio/cube_layers.py` |
+| “Layers” in the asset model | The current `layer` kind means a measured acoustic plane (eight in revisions 4 and 5, four in historical cubes) attached to a cube. It is not an audio track; the future mix layer/track naming collision still matters. | `docs/ASSET_OBJECT_MODEL.md`, `src/gen_audio/cube_layers.py` |
 | Playback | One `HTMLAudioElement` per library clip is managed through a map, with play/pause/seek, a single clock source, cube synchronization and `ui_seek_report`. There is no Web Audio graph, gain node, pan node or live mix preview. | `apps/desktop/src/playback.ts`, `apps/desktop/src/play-control.ts`, `apps/desktop/src/livestrip.ts` |
 | Desktop CSP | `media-src 'self' blob:` is present. `connect-src` is limited to the app, IPC and explicit loopback ports 8765–8770; Web Audio is not yet used. | `apps/desktop/src-tauri/tauri.conf.json` |
 | Livetiles / cube / generated clips | The desktop reads the unified release `assets.json`; the user-library importer adds generated speech clips; voice-model cards have Cube tabs, and render code provides flipcards and transports. This UI has no music kinds. | `apps/desktop/src/library-assets.ts`, `apps/desktop/src/render.ts`, `crates/gen-audio-core/src/library_store.rs` |
@@ -696,7 +696,7 @@ decoded input caps apply.
 
 The existing native F# `CubeLayers` implementation produces the analysis:
 the PNG projection actually uses Z (layer plus strength), labels all axes and
-eight revision-4 acoustic layers, and the separate spectrogram plots Hann-windowed, one-sided FFT
+eight acoustic layers (revision 5), and the separate spectrogram plots Hann-windowed, one-sided FFT
 amplitude. JSON preserves source/decoded-window SHA256, channel metadata,
 generator identity, time/frequency/layer coordinates and measured channel
 RMS/peak/DC/full-scale fraction. STFT allocation is capped at 6000 frames;

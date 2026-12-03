@@ -63,7 +63,8 @@ pub const LEGACY_LAYER_NAMES: &[&str] = &["signal", "tonality", "confidence", "q
 pub const LAYER_NAMES: &[&str] = &["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"];
 
 pub fn cube_layer_names(revision: Option<u64>) -> &'static [&'static str] {
-    if revision == Some(4) { LAYER_NAMES } else { LEGACY_LAYER_NAMES }
+    // Revisions 4 and 5 (library_r4, library_r5) carry the eight acoustic layers; older cubes carry four.
+    if matches!(revision, Some(4 | 5)) { LAYER_NAMES } else { LEGACY_LAYER_NAMES }
 }
 
 /// Closed honesty vocabulary. Anything else is rejected.

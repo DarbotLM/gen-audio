@@ -1,4 +1,5 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
+import { personaById } from "./catalog";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -665,7 +666,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
   } else if (kind === "VoiceProfile") {
     wrap.append(pill(String(body.voiceModel ?? "voice"), false));
     wrap.append(paragraph(String(body.tone ?? "")));
-    wrap.append(paragraph(String(body.purpose ?? "")));
+    wrap.append(paragraph(displayPurpose(body)));
   } else if (kind === "ConnectorStatus") {
     wrap.append(pill(String(body.mode), ["mock", "configured", "token_present", "misconfigured"].includes(String(body.mode))));
     wrap.append(paragraph(String(body.detail ?? "")));
@@ -902,6 +903,15 @@ function fallbackBack(kind: string, body: Record<string, unknown>): string {
   return String(body.disclaimer ?? "Back face. Not a podcast render.");
 }
 
+function displayPurpose(body: ViewportCard["body"]): string {
+  const purpose = String(body.purpose ?? "");
+  // The stored wording participates in the original profile and card UIDs.
+  if (body.personaId === "anton" && purpose === "Host a Gen-Audio briefing") {
+    return personaById("anton")?.purpose ?? purpose;
+  }
+  return purpose;
+}
+
 function voiceProfileBack(card: ViewportCard): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "profile-back";
@@ -910,7 +920,7 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
     ["Agent", String(body.agentName ?? "")],
     ["Voice model", String(body.voiceModel ?? "")],
     ["Tone", String(body.tone ?? "")],
-    ["Purpose", String(body.purpose ?? "")],
+    ["Purpose", displayPurpose(body)],
     ["Domain", String(body.domain ?? "")],
     ["Accent", String(body.accent ?? "")],
     ["Traits", String(body.traits ?? "")],

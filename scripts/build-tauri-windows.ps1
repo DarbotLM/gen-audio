@@ -15,8 +15,7 @@ Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Every native step is exit-code checked. Before any build step, every library
 WAV named in schemas/asset-object/media.lock.json must be staged with the
-locked sha256 and byte count (they are gitignored, and the release embeds
-them). The script prints exactly one BUILD_OK line, and only after the
+locked SHA-256 and size. Git LFS stores the WAVs embedded in the release. The script prints exactly one BUILD_OK line, and only after the
 outputs are verified by content (sha256, never mtime). Every run, failed ones included,
 saves its full transcript to target/logs/build-<sha>-<timestamp>.log; the
 first output line (BUILD_LOG) and BUILD_OK (log=) name it.
@@ -114,11 +113,8 @@ try {
         throw "tauri.conf.json build.beforeBuildCommand must be 'npm run build' (it runs in apps/desktop); found '$($conf.build.beforeBuildCommand)'"
     }
 
-    # The release embeds apps/desktop/public/library through frontendDist, and
-    # *.wav is gitignored: a fresh worktree has none. SMAX printed BUILD_OK with
-    # zero WAVs and the installed app failed with 'NotSupportedError: no
-    # supported sources'. Every WAV in media.lock.json must be staged with the
-    # locked bytes, or the build stops here (no skip).
+    # The desktop embeds apps/desktop/public/library through frontendDist.
+    # A checkout without hydrated Git LFS objects contains pointer files instead of audio.
     if ($WavSource) {
         Write-Step "stage library WAVs from $WavSource (locked sha256 only)"
         Import-LibraryWav -Root $root -From $WavSource | ForEach-Object { Write-Output $_ }
@@ -127,9 +123,9 @@ try {
     if ($wavProblems.Count -gt 0) {
         $wavProblems | ForEach-Object { Write-Output $_ }
         if ($AllowMissingLibraryWavs) {
-            Write-Warning "$($wavProblems.Count) gitignored library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
+            Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
-            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. No release build without them; this gate has no bypass. " +
+            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. Run git lfs pull to hydrate the locked files. " +
                 "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
         }
     } else {
@@ -233,16 +229,18 @@ try {
     Write-Step 'acp handshake ok (protocol 1, gen-audio)'
 
     Write-Step 'build wingen.audio Windows-native execution host'
+    $desktopVersion = (Get-Content -LiteralPath (Join-Path $desktop 'package.json') -Raw | ConvertFrom-Json).version
     $wingenProject = Join-Path $root 'src\wingen.audio\wingen.audio.csproj'
     $wingenPublish = Join-Path $root ("target\wingen.audio\publish-" + [guid]::NewGuid().ToString('N'))
     Invoke-Checked dotnet publish $wingenProject '-c' 'Release' '-r' 'win-x64' '--self-contained' 'true' '-o' $wingenPublish `
-        '-p:EnforceCodeStyleInBuild=false' '-p:TreatWarningsAsErrors=false'
+        "-p:WingenHostVersion=$desktopVersion" '-p:EnforceCodeStyleInBuild=false' '-p:TreatWarningsAsErrors=false'
     $wingen = Get-Item -LiteralPath (Join-Path $wingenPublish 'wingen.audio.exe')
     $wingenHash = Get-Sha256 -LiteralPath $wingen.FullName
     $wingenVersion = & $wingen.FullName version 2>&1
     if ($LASTEXITCODE -ne 0) { throw "wingen.audio version failed with exit ${LASTEXITCODE}: $wingenVersion" }
     $wingenIdentity = $wingenVersion | Select-Object -Last 1 | ConvertFrom-Json
-    if ($wingenIdentity.ok -ne $true -or $wingenIdentity.product -ne 'wingen.audio') {
+    if ($wingenIdentity.ok -ne $true -or $wingenIdentity.product -ne 'wingen.audio' -or
+        $wingenIdentity.version -ne "${desktopVersion}.0") {
         throw "wingen.audio identity probe failed: $wingenVersion"
     }
     $wingenMxc = & $wingen.FullName mxc probe 2>&1
@@ -337,6 +335,23 @@ try {
         foreach ($old in @(Get-ChildItem -Path (Join-Path $releaseDir "bundle\$kind") -Filter $installerGlob[$kind] -ErrorAction SilentlyContinue)) {
             $before[$old.FullName] = Get-OutputFingerprint -LiteralPath $old.FullName
         }
+    }
+
+    # Legacy Windows Cargo units share deps/gen_audio_desktop.exe. A new unit
+    # can overwrite that file while the old bin fingerprints still point at it.
+    $legacyBins = @(Get-CargoUnit -ProfileDir $releaseDir -Package 'gen-audio-desktop' | Where-Object {
+        $_.Layout -eq 'legacy' -and @($_.FingerprintFiles -match '^bin-gen[-_]audio[-_]desktop$').Count -gt 0
+    })
+    if ($legacyBins.Count -gt 0) {
+        $targetDir = (Get-Item -LiteralPath (Join-Path $root 'target')).FullName
+        $expectedRelease = [IO.Path]::GetFullPath((Join-Path $targetDir 'release'))
+        if ($releaseDir -ne $expectedRelease -or
+            ((Get-Item -LiteralPath $targetDir).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            ((Get-Item -LiteralPath $releaseDir).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Unexpected Cargo release directory: $releaseDir"
+        }
+        Write-Step "refresh gen-audio-desktop release units ($($legacyBins.Count) legacy bin fingerprint(s))"
+        Invoke-Checked cargo clean --locked --release -p gen-audio-desktop --target-dir $targetDir
     }
 
     # tauri build runs beforeBuildCommand (npm run build) in apps/desktop, so

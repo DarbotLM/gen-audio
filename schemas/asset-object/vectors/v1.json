@@ -159,22 +159,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -190,24 +190,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -225,7 +225,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -246,7 +246,7 @@
           "std": 0.16050573087597172
         },
         "display": {
-          "glyph": "⢢⡼",
+          "glyph": "⣼⢋",
           "title": "signal layer"
         },
         "fields": {
@@ -267,14 +267,14 @@
           "generator": "cube JSON layers block (v0)"
         },
         "relations": {
-          "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+          "layer_of": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
         },
         "schema_version": "1.0.0",
         "src": [
-          "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+          "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
         ],
         "status": "ok",
-        "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+        "uid": "ga:layer:7sfrlfxhcjjj5rfeqpwleemvze",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -298,22 +298,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -329,24 +329,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -364,7 +364,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -388,22 +388,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Renamed cube (title is display only)"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -419,24 +419,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -454,7 +454,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -780,21 +780,21 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⠷⡅",
+          "glyph": "⢍⡭",
           "title": "cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139040,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -809,18 +809,18 @@
         "kind": "cube_ihdr",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {},
@@ -831,7 +831,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:g5c2bkp4cdbzrjcwfiwlg72mhy",
+        "uid": "ga:cube_ihdr:rvwvi6vdy4tv6ypxm4hgfc52tm",
         "uid_scheme": "ga1"
       },
       "error": "derived_needs_one_clip",
@@ -842,21 +842,21 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⢣⡚",
+          "glyph": "⢬⢪",
           "title": "cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139376,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -871,18 +871,18 @@
         "kind": "cube_ihdr",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {},
@@ -892,7 +892,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:unndejnmnlvqxlejpppfqzhcu4",
+        "uid": "ga:cube_ihdr:vsvg4gy3bc7mfiqebpt42rl62e",
         "uid_scheme": "ga1"
       },
       "error": "covers_exceeds_duration",
@@ -903,7 +903,7 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⢢⡼",
+          "glyph": "⣼⢋",
           "title": "layer"
         },
         "fields": {
@@ -921,10 +921,10 @@
         "relations": {},
         "schema_version": "1.0.0",
         "src": [
-          "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+          "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
         ],
         "status": "ok",
-        "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+        "uid": "ga:layer:7sfrlfxhcjjj5rfeqpwleemvze",
         "uid_scheme": "ga1"
       },
       "error": "layer_needs_cube",
@@ -935,7 +935,7 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⠡⣠",
+          "glyph": "⡈⡉",
           "title": "layer"
         },
         "fields": {
@@ -951,14 +951,14 @@
         "media": [],
         "provenance": {},
         "relations": {
-          "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+          "layer_of": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
         },
         "schema_version": "1.0.0",
         "src": [
-          "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+          "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
         ],
         "status": "ok",
-        "uid": "ga:layer:ehqpzjmrsnqro3wrivymr5pegm",
+        "uid": "ga:layer:jbe3oxqqsblbtghhc5qmqlj3bm",
         "uid_scheme": "ga1"
       },
       "error": "bad_layer_name",
@@ -1278,20 +1278,20 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
           "n_points": 3601,
           "sample_rate_hz": 24000,
@@ -1309,24 +1309,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1344,7 +1344,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "uid_mismatch",
@@ -1369,21 +1369,21 @@
         },
         "display": {
           "glyph": "⠀⠀",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1399,24 +1399,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1434,7 +1434,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "glyph_mismatch",
@@ -1458,22 +1458,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1489,24 +1489,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1524,7 +1524,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "kind_mismatch",
@@ -1615,8 +1615,8 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "extensions": {
@@ -1625,15 +1625,15 @@
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1649,24 +1649,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1684,7 +1684,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_extension_key",
@@ -1708,22 +1708,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1739,25 +1739,25 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "notes": "x",
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1775,7 +1775,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "unknown_root_key",
@@ -1799,21 +1799,21 @@
           "speakers": "unresolved"
         },
         "display": {
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1829,24 +1829,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1864,7 +1864,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "missing_glyph",
@@ -1888,22 +1888,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": ""
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -1919,24 +1919,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -1954,7 +1954,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_title",
@@ -1978,22 +1978,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2009,24 +2009,24 @@
         "legacy_id": "..",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2044,7 +2044,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_legacy_id",
@@ -2068,22 +2068,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2099,24 +2099,24 @@
         "legacy_id": "../../etc/passwd",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2134,7 +2134,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_legacy_id",
@@ -2159,22 +2159,22 @@
         },
         "display": {
           "display_rev": 1,
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Renamed cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2190,24 +2190,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2225,7 +2225,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -2250,22 +2250,22 @@
         },
         "display": {
           "display_rev": "1",
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2281,24 +2281,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2316,7 +2316,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_display_rev",
@@ -2340,22 +2340,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2371,31 +2371,31 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           },
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2413,7 +2413,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "duplicate_media_role",
@@ -2424,21 +2424,21 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⢢⢄",
+          "glyph": "⡝⢌",
           "title": "cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2453,11 +2453,11 @@
         "kind": "cube_ihdr",
         "media": [
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {},
@@ -2467,7 +2467,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:ukcjhcomemc2mpnavkzy33ub6y",
+        "uid": "ga:cube_ihdr:lwghdet3kt7eetbcemuhqq23fa",
         "uid_scheme": "ga1"
       },
       "error": "missing_media_role",
@@ -2491,22 +2491,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2522,24 +2522,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2557,7 +2557,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -2568,21 +2568,21 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⣻⠊",
+          "glyph": "⡂⡕",
           "title": "cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2597,11 +2597,11 @@
         "kind": "cube_ihdr",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           }
         ],
         "provenance": {},
@@ -2611,7 +2611,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:7mfbnyatqtsrblta5mwrivsn2e",
+        "uid": "ga:cube_ihdr:ijk7ardz42othc7usflxa5jhgq",
         "uid_scheme": "ga1"
       },
       "error": "missing_media_role",
@@ -2622,21 +2622,21 @@
       "envelope": {
         "body": {},
         "display": {
-          "glyph": "⣻⠊",
+          "glyph": "⡂⡕",
           "title": "cube"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2649,11 +2649,11 @@
         "kind": "cube_ihdr",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           }
         ],
         "provenance": {},
@@ -2663,7 +2663,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:7mfbnyatqtsrblta5mwrivsn2e",
+        "uid": "ga:cube_ihdr:ijk7ardz42othc7usflxa5jhgq",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -2687,22 +2687,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375.0,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2718,24 +2718,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2753,7 +2753,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "float_in_identity",
@@ -2778,22 +2778,22 @@
         },
         "display": {
           "display_rev": 3.0,
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2809,24 +2809,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2844,7 +2844,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_display_rev",
@@ -2868,22 +2868,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2900,24 +2900,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -2935,7 +2935,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": null,
@@ -2959,22 +2959,22 @@
           "speakers": "unresolved"
         },
         "display": {
-          "glyph": "⣄⡸",
-          "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+          "glyph": "⡿⢋",
+          "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
           "title": "Inverse-HDR cube — misaki→kokoro"
         },
         "fields": {
           "bin_frames": 8448,
           "covers_ms": 139375,
-          "cube_revision": 4,
+          "cube_revision": 5,
           "duration_ms": 139375,
           "freq_bins": 102,
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
           "hop_frames": 768,
           "inv_hdr_ppm": 70211,
-          "layer_method": "library_r4",
+          "layer_method": "library_r5",
           "n_fft": 1024,
-          "n_points": 5836,
+          "n_points": 6159,
           "sample_rate_hz": 24000,
           "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
           "time_bins": 396
@@ -2991,24 +2991,24 @@
         "legacy_id": "lib-misaki-kokoro.cube",
         "media": [
           {
-            "bytes": 493557,
+            "bytes": 523350,
             "mime": "application/json",
             "path": "library_genaid_full_misaki_kokoro_cube3d.json",
             "role": "cube_json",
-            "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+            "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
           },
           {
-            "bytes": 160994,
+            "bytes": 163090,
             "mime": "image/png",
             "path": "genaid_full_misaki_kokoro_cube3d.png",
             "role": "cube_png",
-            "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+            "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
           }
         ],
         "provenance": {
           "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-          "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-          "layer_method": "library_r4",
+          "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+          "layer_method": "library_r5",
           "params": {
             "bins_inferred_from_shape": false,
             "hop": 768,
@@ -3026,7 +3026,7 @@
           "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
         ],
         "status": "ok",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "uid_scheme": "ga1"
       },
       "error": "bad_honesty",
@@ -3501,8 +3501,8 @@
       "media": [],
       "name": "duplicate_src",
       "src": [
-        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
-        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+        "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
+        "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
       ]
     },
     {
@@ -4082,40 +4082,44 @@
   "mint": [
     {
       "expect": {
-        "canonical": "{\"fields\":{\"bin_frames\":8448,\"covers_ms\":139375,\"cube_revision\":4,\"duration_ms\":139375,\"freq_bins\":102,\"generator_sha256\":\"23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca\",\"hop_frames\":768,\"inv_hdr_ppm\":70211,\"layer_method\":\"library_r4\",\"n_fft\":1024,\"n_points\":5836,\"sample_rate_hz\":24000,\"source_sha256\":\"61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38\",\"time_bins\":396},\"kind\":\"cube_ihdr\",\"media\":[{\"role\":\"cube_json\",\"sha256\":\"d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b\"},{\"role\":\"cube_png\",\"sha256\":\"0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2\"}],\"schema_major\":1,\"src\":[\"ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy\"]}",
-        "digest_hex": "c47814724225c9b2b48e9ebbbb9389a718055dc004d3060b0a721b2cd005f46f",
-        "glyph": "⣄⡸",
+        "canonical": "{\"fields\":{\"bin_frames\":8448,\"covers_ms\":139375,\"cube_revision\":5,\"duration_ms\":139375,\"freq_bins\":102,\"generator_sha256\":\"00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6\",\"hop_frames\":768,\"inv_hdr_ppm\":70211,\"layer_method\":\"library_r5\",\"n_fft\":1024,\"n_points\":6159,\"sample_rate_hz\":24000,\"source_sha256\":\"61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38\",\"time_bins\":396},\"kind\":\"cube_ihdr\",\"media\":[{\"role\":\"cube_json\",\"sha256\":\"e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae\"},{\"role\":\"cube_png\",\"sha256\":\"80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87\"}],\"schema_major\":1,\"src\":[\"ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy\"]}",
+        "digest_hex": "7f8b433cb03fcfa6543b4c3e0f4aaea273d30482fb2c97360986cf1306c5477a",
+        "glyph": "⡿⢋",
         "glyph_codepoints": [
-          10436,
-          10360
+          10367,
+          10379
         ],
         "glyph_dots": [
           [
+            1,
+            2,
             3,
-            7,
-            8
-          ],
-          [
             4,
             5,
             6,
             7
+          ],
+          [
+            1,
+            2,
+            4,
+            8
           ]
         ],
         "hue_class": "ga-kind-cube_ihdr",
-        "preimage_hex": "67612d61737365742d7631007b226669656c6473223a7b2262696e5f6672616d6573223a383434382c22636f766572735f6d73223a3133393337352c22637562655f7265766973696f6e223a342c226475726174696f6e5f6d73223a3133393337352c22667265715f62696e73223a3130322c2267656e657261746f725f736861323536223a2232336165633035386539643861663535613333623132643430343638626164646431346431666366376334623166653061373132666334363964343236356361222c22686f705f6672616d6573223a3736382c22696e765f6864725f70706d223a37303231312c226c617965725f6d6574686f64223a226c6962726172795f7234222c226e5f666674223a313032342c226e5f706f696e7473223a353833362c2273616d706c655f726174655f687a223a32343030302c22736f757263655f736861323536223a2236316238636132366233663437353963653634333733386532616662633830663762663261356562353534633566656462666264633264396266616433643338222c2274696d655f62696e73223a3339367d2c226b696e64223a22637562655f69686472222c226d65646961223a5b7b22726f6c65223a22637562655f6a736f6e222c22736861323536223a2264313038333866643533343131303461396631653830336461333839343138623530313064303632383763396561633535363132383338363736663832393062227d2c7b22726f6c65223a22637562655f706e67222c22736861323536223a2230646136303563643137353766316439353834333664303365373765643433393866653561363865313066366232393864346464326239343062323530316332227d5d2c22736368656d615f6d616a6f72223a312c22737263223a5b2267613a617564696f5f636c69703a767477786b737273756369377a7967736c696d7a6679376b6479225d7d",
-        "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+        "preimage_hex": "67612d61737365742d7631007b226669656c6473223a7b2262696e5f6672616d6573223a383434382c22636f766572735f6d73223a3133393337352c22637562655f7265766973696f6e223a352c226475726174696f6e5f6d73223a3133393337352c22667265715f62696e73223a3130322c2267656e657261746f725f736861323536223a2230306339346364636564343833363332636634653130633562326633643330306331613738303136363465326532316136636566373135356635386237616136222c22686f705f6672616d6573223a3736382c22696e765f6864725f70706d223a37303231312c226c617965725f6d6574686f64223a226c6962726172795f7235222c226e5f666674223a313032342c226e5f706f696e7473223a363135392c2273616d706c655f726174655f687a223a32343030302c22736f757263655f736861323536223a2236316238636132366233663437353963653634333733386532616662633830663762663261356562353534633566656462666264633264396266616433643338222c2274696d655f62696e73223a3339367d2c226b696e64223a22637562655f69686472222c226d65646961223a5b7b22726f6c65223a22637562655f6a736f6e222c22736861323536223a2265303139383063393363353138663738366637623336346639623734326535656230353430616330653233383162343930666336353732656539313436396165227d2c7b22726f6c65223a22637562655f706e67222c22736861323536223a2238306533373462303138646131353361376263303562663465343636393861313732636230376261653638323362636665373830336663303261623636663837227d5d2c22736368656d615f6d616a6f72223a312c22737263223a5b2267613a617564696f5f636c69703a767477786b737273756369377a7967736c696d7a6679376b6479225d7d",
+        "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
       },
-      "fields_json": "{\"bin_frames\":8448,\"covers_ms\":139375,\"cube_revision\":4,\"duration_ms\":139375,\"freq_bins\":102,\"generator_sha256\":\"23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca\",\"hop_frames\":768,\"inv_hdr_ppm\":70211,\"layer_method\":\"library_r4\",\"n_fft\":1024,\"n_points\":5836,\"sample_rate_hz\":24000,\"source_sha256\":\"61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38\",\"time_bins\":396}",
+      "fields_json": "{\"bin_frames\":8448,\"covers_ms\":139375,\"cube_revision\":5,\"duration_ms\":139375,\"freq_bins\":102,\"generator_sha256\":\"00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6\",\"hop_frames\":768,\"inv_hdr_ppm\":70211,\"layer_method\":\"library_r5\",\"n_fft\":1024,\"n_points\":6159,\"sample_rate_hz\":24000,\"source_sha256\":\"61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38\",\"time_bins\":396}",
       "kind": "cube_ihdr",
       "media": [
         {
           "role": "cube_json",
-          "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+          "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
         },
         {
           "role": "cube_png",
-          "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+          "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
         }
       ],
       "name": "misaki_cube_real",
@@ -4405,30 +4409,32 @@
     },
     {
       "expect": {
-        "canonical": "{\"fields\":{\"index\":0,\"name\":\"signal\"},\"kind\":\"layer\",\"media\":[],\"schema_major\":1,\"src\":[\"ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4\"]}",
-        "digest_hex": "a27c7fe8dc873cb819ac5ae8f1d51acb19849c440097a038b0cd95d97d1e23d4",
-        "glyph": "⢢⡼",
+        "canonical": "{\"fields\":{\"index\":0,\"name\":\"signal\"},\"kind\":\"layer\",\"media\":[],\"schema_major\":1,\"src\":[\"ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui\"]}",
+        "digest_hex": "fc8b1596e712529ec4a483ecb21195c9cdb83a7e755d2f52f6a0371ad9d68f07",
+        "glyph": "⣼⢋",
         "glyph_codepoints": [
-          10402,
-          10364
+          10492,
+          10379
         ],
         "glyph_dots": [
-          [
-            2,
-            6,
-            8
-          ],
           [
             3,
             4,
             5,
             6,
-            7
+            7,
+            8
+          ],
+          [
+            1,
+            2,
+            4,
+            8
           ]
         ],
         "hue_class": "ga-kind-layer",
-        "preimage_hex": "67612d61737365742d7631007b226669656c6473223a7b22696e646578223a302c226e616d65223a227369676e616c227d2c226b696e64223a226c61796572222c226d65646961223a5b5d2c22736368656d615f6d616a6f72223a312c22737263223a5b2267613a637562655f696864723a797234626934736365786533666e656f743235337865346a7534225d7d",
-        "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm"
+        "preimage_hex": "67612d61737365742d7631007b226669656c6473223a7b22696e646578223a302c226e616d65223a227369676e616c227d2c226b696e64223a226c61796572222c226d65646961223a5b5d2c22736368656d615f6d616a6f72223a312c22737263223a5b2267613a637562655f696864723a7036667567706671683768326d7662336a7137613673766f7569225d7d",
+        "uid": "ga:layer:7sfrlfxhcjjj5rfeqpwleemvze"
       },
       "fields_json": "{\"name\":\"signal\",\"index\":0}",
       "kind": "layer",
@@ -4436,7 +4442,7 @@
       "name": "layer_with_parent",
       "normalize_nfc": false,
       "src": [
-        "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+        "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
       ]
     },
     {
@@ -4785,22 +4791,22 @@
             "speakers": "unresolved"
           },
           "display": {
-            "glyph": "⣄⡸",
-            "summary": "Inverse-HDR cube rev 4 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
+            "glyph": "⡿⢋",
+            "summary": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
             "title": "Inverse-HDR cube — misaki→kokoro"
           },
           "fields": {
             "bin_frames": 8448,
             "covers_ms": 139375,
-            "cube_revision": 4,
+            "cube_revision": 5,
             "duration_ms": 139375,
             "freq_bins": 102,
-            "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+            "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
             "hop_frames": 768,
             "inv_hdr_ppm": 70211,
-            "layer_method": "library_r4",
+            "layer_method": "library_r5",
             "n_fft": 1024,
-            "n_points": 5836,
+            "n_points": 6159,
             "sample_rate_hz": 24000,
             "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
             "time_bins": 396
@@ -4816,24 +4822,24 @@
           "legacy_id": "lib-misaki-kokoro.cube",
           "media": [
             {
-              "bytes": 493557,
+              "bytes": 523350,
               "mime": "application/json",
               "path": "library_genaid_full_misaki_kokoro_cube3d.json",
               "role": "cube_json",
-              "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+              "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
             },
             {
-              "bytes": 160994,
+              "bytes": 163090,
               "mime": "image/png",
               "path": "genaid_full_misaki_kokoro_cube3d.png",
               "role": "cube_png",
-              "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+              "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
             }
           ],
           "provenance": {
             "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-            "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
-            "layer_method": "library_r4",
+            "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+            "layer_method": "library_r5",
             "params": {
               "bins_inferred_from_shape": false,
               "hop": 768,
@@ -4851,7 +4857,7 @@
             "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
           ],
           "status": "ok",
-          "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4",
+          "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
           "uid_scheme": "ga1"
         },
         {
@@ -4867,7 +4873,7 @@
             "std": 0.16050573087597172
           },
           "display": {
-            "glyph": "⢢⡼",
+            "glyph": "⣼⢋",
             "title": "signal layer"
           },
           "fields": {
@@ -4888,14 +4894,14 @@
             "generator": "cube JSON layers block (v0)"
           },
           "relations": {
-            "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+            "layer_of": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
           },
           "schema_version": "1.0.0",
           "src": [
-            "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+            "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
           ],
           "status": "ok",
-          "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+          "uid": "ga:layer:7sfrlfxhcjjj5rfeqpwleemvze",
           "uid_scheme": "ga1"
         }
       ],
@@ -5043,21 +5049,21 @@
         {
           "body": {},
           "display": {
-            "glyph": "⡯⡨",
+            "glyph": "⢅⠶",
             "title": "cube"
           },
           "fields": {
             "bin_frames": 8448,
             "covers_ms": 139375,
-            "cube_revision": 4,
+            "cube_revision": 5,
             "duration_ms": 139375,
             "freq_bins": 102,
-            "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+            "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
             "hop_frames": 768,
             "inv_hdr_ppm": 70211,
-            "layer_method": "library_r4",
+            "layer_method": "library_r5",
             "n_fft": 1024,
-            "n_points": 5836,
+            "n_points": 6159,
             "sample_rate_hz": 24000,
             "source_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
             "time_bins": 396
@@ -5070,18 +5076,18 @@
           "kind": "cube_ihdr",
           "media": [
             {
-              "bytes": 493557,
+              "bytes": 523350,
               "mime": "application/json",
               "path": "library_genaid_full_misaki_kokoro_cube3d.json",
               "role": "cube_json",
-              "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+              "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
             },
             {
-              "bytes": 160994,
+              "bytes": 163090,
               "mime": "image/png",
               "path": "genaid_full_misaki_kokoro_cube3d.png",
               "role": "cube_png",
-              "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+              "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
             }
           ],
           "provenance": {},
@@ -5091,7 +5097,7 @@
             "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
           ],
           "status": "ok",
-          "uid": "ga:cube_ihdr:n5ufqndskoed7jq2jig7vji2ei",
+          "uid": "ga:cube_ihdr:qu3fk56pxsjhxodyua66h6urhe",
           "uid_scheme": "ga1"
         }
       ],
@@ -5239,21 +5245,21 @@
         {
           "body": {},
           "display": {
-            "glyph": "⣕⣘",
+            "glyph": "⠛⠙",
             "title": "cube"
           },
           "fields": {
             "bin_frames": 8448,
             "covers_ms": 139040,
-            "cube_revision": 4,
+            "cube_revision": 5,
             "duration_ms": 139775,
             "freq_bins": 102,
-            "generator_sha256": "23aec058e9d8af55a33b12d40468baddd14d1fcf7c4b1fe0a712fc469d4265ca",
+            "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
             "hop_frames": 768,
             "inv_hdr_ppm": 70211,
-            "layer_method": "library_r4",
+            "layer_method": "library_r5",
             "n_fft": 1024,
-            "n_points": 5836,
+            "n_points": 6159,
             "sample_rate_hz": 24000,
             "source_sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38",
             "time_bins": 396
@@ -5266,18 +5272,18 @@
           "kind": "cube_ihdr",
           "media": [
             {
-              "bytes": 493557,
+              "bytes": 523350,
               "mime": "application/json",
               "path": "library_genaid_full_misaki_kokoro_cube3d.json",
               "role": "cube_json",
-              "sha256": "d10838fd5341104a9f1e803da389418b5010d06287c9eac55612838676f8290b"
+              "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
             },
             {
-              "bytes": 160994,
+              "bytes": 163090,
               "mime": "image/png",
               "path": "genaid_full_misaki_kokoro_cube3d.png",
               "role": "cube_png",
-              "sha256": "0da605cd1757f1d958436d03e77ed4398fe5a68e10f6b298d4dd2b940b2501c2"
+              "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
             }
           ],
           "provenance": {},
@@ -5287,7 +5293,7 @@
             "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy"
           ],
           "status": "ok",
-          "uid": "ga:cube_ihdr:2xmmwqjsih2yu2bighuzeihlau",
+          "uid": "ga:cube_ihdr:dmmwhg5mc6hl2q55ax7ozmvhvu",
           "uid_scheme": "ga1"
         }
       ],
@@ -5383,7 +5389,7 @@
             "std": 0.16050573087597172
           },
           "display": {
-            "glyph": "⢢⡼",
+            "glyph": "⣼⢋",
             "title": "signal layer"
           },
           "fields": {
@@ -5404,14 +5410,14 @@
             "generator": "cube JSON layers block (v0)"
           },
           "relations": {
-            "layer_of": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+            "layer_of": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
           },
           "schema_version": "1.0.0",
           "src": [
-            "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+            "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
           ],
           "status": "ok",
-          "uid": "ga:layer:uj6h72g4q46lqgnmllupdvi2zm",
+          "uid": "ga:layer:7sfrlfxhcjjj5rfeqpwleemvze",
           "uid_scheme": "ga1"
         }
       ],
@@ -5461,39 +5467,39 @@
   "uid_parse": [
     {
       "error": null,
-      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
     },
     {
       "error": "bad_uid",
-      "uid": "GA:CUBE_IHDR:YR4BI4SCEXE3FNEOT253XE4JU4"
+      "uid": "GA:CUBE_IHDR:P6FUGPFQH7H2MVB3JQ7A6SVOUI"
     },
     {
       "error": "bad_uid_alphabet",
-      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju1"
+      "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svou1"
     },
     {
       "error": "bad_uid_length",
-      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju"
+      "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svou"
     },
     {
       "error": "bad_uid_length",
-      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4ju4a"
+      "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svouia"
     },
     {
       "error": "bad_uid_padding",
-      "uid": "ga:cube_ihdr:yr4bi4scexe3fneot253xe4jub"
+      "uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoub"
     },
     {
       "error": "unknown_kind",
-      "uid": "ga:widget:yr4bi4scexe3fneot253xe4ju4"
+      "uid": "ga:widget:p6fugpfqh7h2mvb3jq7a6svoui"
     },
     {
       "error": "bad_uid",
-      "uid": "ga:agent/VoiceProfile:yr4bi4scexe3fneot253xe4ju4"
+      "uid": "ga:agent/VoiceProfile:p6fugpfqh7h2mvb3jq7a6svoui"
     },
     {
       "error": "bad_uid",
-      "uid": "xx:cube_ihdr:yr4bi4scexe3fneot253xe4ju4"
+      "uid": "xx:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui"
     }
   ],
   "uid_scheme": "ga1"

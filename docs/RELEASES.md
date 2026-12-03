@@ -1,5 +1,9 @@
 # Releases
 
+## v0.9.5
+
+The Windows desktop uses the DarbotLM Tauri 3 CEF runtime. Its library includes the five original WAVs tracked with Git LFS. The production build checks each file’s length and SHA-256 before bundling. The five analysis cubes were regenerated from those WAVs using revision 5 of the native eight-layer analyzer. MSIX and NuGet now include the Chromium runtime, and the Windows audio host reports its release version. The Python SDK updates Transformers to 5.25.1 and huggingface-hub to 2.5.0. Download the Windows installers and Python packages from [GitHub Releases](https://github.com/DarbotLM/gen-audio/releases).
+
 ## v0.9.4
 
 - **Aligned `0.9.4` production release** across Gen-Audio desktop, Rust crates,

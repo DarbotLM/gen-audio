@@ -1,4 +1,6 @@
 # Isolated CPython 3.12 runtime. Keep this CUDA ABI boundary out of the Python 3.15.2 app env.
+# The pinned PersonaPlex commit requires torch >=2.2,<2.5 and sentencepiece ==0.2.
+# Those conflict with the independent pins below; validate an upstream migration on the target GPU.
 --extra-index-url https://download.pytorch.org/whl/cu121
 torch==2.13.0
 accelerate==1.15.0

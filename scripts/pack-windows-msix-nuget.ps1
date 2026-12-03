@@ -139,6 +139,22 @@ $binaries = @(
 )
 $appExe = $binaries[0]
 
+# These are the CEF distribution files shipped by the pinned Tauri NSIS/MSI bundler.
+$cefFiles = @(
+    'libcef.dll', 'chrome_elf.dll', 'icudtl.dat', 'v8_context_snapshot.bin',
+    'chrome_100_percent.pak', 'chrome_200_percent.pak', 'resources.pak',
+    'd3dcompiler_47.dll', 'dxcompiler.dll', 'vk_swiftshader.dll', 'vk_swiftshader_icd.json',
+    'vulkan-1.dll', 'bootstrap.exe', 'bootstrapc.exe', 'CREDITS.html',
+    'locales/en-US.pak', 'locales/en-US_FEMININE.pak', 'locales/en-US_MASCULINE.pak', 'locales/en-US_NEUTER.pak'
+)
+foreach ($name in $cefFiles) {
+    $file = Get-Item -LiteralPath (Join-Path $releaseDir $name) -ErrorAction Stop
+    if ($file.Length -le 0) { throw "Empty Chromium distribution file: $name" }
+    $binaries += [pscustomobject]@{
+        Name = $name; Path = $file.FullName; Length = $file.Length; Sha256 = Get-Sha256 -LiteralPath $file.FullName
+    }
+}
+
 $certificateStore = $null
 $certificate = $null
 if ($CertificateThumbprint) {
@@ -177,6 +193,7 @@ if (Test-Path -LiteralPath $msixDir) {
 New-Item -ItemType Directory -Force -Path (Join-Path $layout 'Assets') | Out-Null
 foreach ($binary in $binaries) {
     $copy = Join-Path $layout $binary.Name
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $copy)) | Out-Null
     Copy-Item -LiteralPath $binary.Path -Destination $copy
     if ((Get-Sha256 -LiteralPath $copy) -ne $binary.Sha256) {
         throw "MSIX layout copy $copy changed the verified $($binary.Name) payload"
@@ -331,7 +348,13 @@ try {
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />
   <Default Extension="nuspec" ContentType="application/octet" />
-  <Default Extension="exe" ContentType="application/octet" />
+  <Default Extension="exe" ContentType="application/octet-stream" />
+  <Default Extension="dll" ContentType="application/octet-stream" />
+  <Default Extension="dat" ContentType="application/octet-stream" />
+  <Default Extension="bin" ContentType="application/octet-stream" />
+  <Default Extension="pak" ContentType="application/octet-stream" />
+  <Default Extension="html" ContentType="text/html" />
+  <Default Extension="json" ContentType="application/octet-stream" />
   <Default Extension="psmdcp" ContentType="application/vnd.openxmlformats-package.core-properties+xml" />
 </Types>
 "@

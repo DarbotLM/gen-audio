@@ -11,16 +11,7 @@ This repo does not ship model weights, voice binaries, API keys, or podcast rend
 
 ## Releases
 
-`v0.9.4` is the current Gen-Audio release on **Python 3.15.2** (aligned with
-`kokoro 0.9.4`, `kokoro-onnx 0.9.4`, and `misaki 0.9.4+py315.2`), **Tauri
-2.13.0**, **Vite 8.4.1** (zero dev-fixture Rolldown chunks), **Node 26**, and
-**.NET 11 / F#** (`wingen.audio.exe` with MXC and PowerTorch DirectML). The
-GitHub release carries the Python wheel and source archive, Windows NSIS/MSI
-installers, an unsigned-by-default MSIX, a tools-only NuGet package, native
-MCP, ACP, and harness executables, checksums, and source provenance. Run
-`install.cmd` (elevated Windows first-run installer) to install from GitHub
-Releases or build locally from source. The release does not bundle model
-weights or generated audio.
+The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) lists the Windows installers, tools NuGet package, Python wheel and source archive. The desktop uses DarbotLM’s Tauri 3 CEF runtime, Vite and .NET 11. It includes the five reference WAVs from the Git LFS library. Model weights are installed separately. For local development, use Node 26 and Python 3.15.2.
 
 All optional speech forks are unified on **Python 3.15.2** — including native
 `cp315`/`cp315t` ONNX Runtime 1.33.0 from

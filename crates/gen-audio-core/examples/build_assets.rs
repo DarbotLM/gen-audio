@@ -8,18 +8,10 @@
 //! sidecars, hashes every referenced media file under
 //! apps/desktop/public/library, and writes the outputs below.
 //!
-//! The WAVs are gitignored. Their identity facts (sha256, bytes, frames, rate,
-//! channels) are pinned in schemas/asset-object/media.lock.json (PR #5
-//! verification E2):
-//!   default      every WAV must be on disk (SMAX, the box). A missing WAV is
-//!                an error, never a skip. media.lock.json is rewritten.
-//!   --from-lock  CI, which has no WAVs: a missing WAV takes its facts from
-//!                media.lock.json; a WAV that is present must match its lock
-//!                entry; every cube JSON's source_sha256 must be its clip's
-//!                locked sha256; every cube file (JSON + PNG) must match the
-//!                bytes media.lock.json "cubes" pins (a mode that can't
-//!                regenerate verifies what was generated). media.lock.json
-//!                is read, not written.
+//! Git LFS tracks the original WAVs. The default mode reads all of them and
+//! writes their identity and the generated cube hashes to media.lock.json.
+//! With --from-lock, present WAVs must match the lock, and missing WAVs use
+//! the recorded facts. The generator verifies the cube files in both cases.
 //! Any other missing media (cube JSON/PNG, strips, profile) is an error.
 //! Then `git diff --exit-code` over the outputs is the regen gate.
 //!
@@ -308,7 +300,7 @@ fn main() {
     if !from_lock {
         let wavs: Map<String, Value> = media.iter().filter(|(path, _)| path.ends_with(".wav")).map(|(k, v)| (k.clone(), v.clone())).collect();
         let lock_doc = json!({
-            "note": "Identity facts of the gitignored library WAVs, and the sha256 of every cube file made from them, written by build_assets when every WAV is on disk. CI has no WAVs and runs build_assets --from-lock, which takes these facts for a missing WAV, checks each cube JSON's source_sha256 against them, and fails when a cube file's bytes differ from \"cubes\".",
+            "note": "Original Git LFS WAV sizes, audio formats and SHA-256 hashes, plus the size and SHA-256 of each generated cube file. build_assets writes this lock from the local WAVs. Its --from-lock mode verifies present WAVs and cube files against these records.",
             "media": wavs,
             "cubes": cube_facts,
         });

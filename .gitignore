@@ -32,6 +32,8 @@ out/
 outputs/
 voice-library/
 *.wav
+# The five locked library WAVs (schemas/asset-object/media.lock.json) are tracked via Git LFS.
+!/apps/desktop/public/library/*.wav
 /apps/desktop/public/library/agentvoice/previews/
 *.flac
 *.mp3

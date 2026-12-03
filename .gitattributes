@@ -50,3 +50,5 @@
 *.png binary
 *.onnx binary
 *.bin binary
+# Locked library WAVs (media.lock.json) live in Git LFS; a later line overrides the generic '*.wav binary'.
+apps/desktop/public/library/*.wav filter=lfs diff=lfs merge=lfs -text

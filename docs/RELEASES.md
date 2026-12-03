@@ -1,5 +1,22 @@
 # Releases
 
+## v0.9.4
+
+- **Aligned `0.9.4` production release** across Gen-Audio desktop, Rust crates,
+  Python SDK, MSIX, and NuGet packages (matching `kokoro 0.9.4`,
+  `kokoro-onnx 0.9.4`, `misaki 0.9.4+py315.2`, and `fonnx 0.3.0` with graceful
+  DirectML → CUDA → CPU provider selection).
+- **`purgatory/` retirement & zero Vite 8 dev-fixture chunks**: moved legacy
+  `library_r3` / `library_r4` generators and `fixture-controls.ts` / `env.ts`
+  into `purgatory/`; removed all dev-fixture imports from `main.ts` and
+  `vite.config.ts`. Active BitCube generation runs strictly on `library_r5`.
+- **Strict 64-test cap**: purged the 27 desktop test files (`apps/desktop/tests/`)
+  and test-only `ajv`/`tsx` dependencies; `cargo test --workspace` stays at
+  **64/64** passing tests (0 warnings).
+- `Gen-Audio_0.9.4_x64-setup.exe`, `Gen-Audio_0.9.4_x64_en-US.msi`,
+  `Gen-Audio_0.9.4_x64.msix`, and `DarbotLabs.GenAudio.0.9.4.nupkg` share the
+  verified native `gen-audio.exe`, MCP, ACP, and `wingen.audio.exe` payload hashes.
+
 ## v0.8.0
 
 - **Eight-layer BitCube `library_r5`** (Python `src/gen_audio/cube_layers.py` and

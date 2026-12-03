@@ -198,7 +198,7 @@ function Get-ScriptFile {
     # .git, node_modules, target, Python caches, virtualenvs (any folder with
     # pyvenv.cfg), and generated app output (apps/desktop/dist, src-tauri/gen).
     param([Parameter(Mandatory = $true)][string]$Root, [string[]]$Exclude = @())
-    $pruneNames = @('.git', 'node_modules', 'target', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.venv', 'venv')
+    $pruneNames = @('.git', 'node_modules', 'target', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.venv', 'venv', 'purgatory')
     $prunePaths = @('apps/desktop/dist', 'apps/desktop/src-tauri/gen', 'models') + @($Exclude | ForEach-Object { ($_ -replace '\\', '/').Trim('/') })
     $extensions = @('.ps1', '.psm1', '.bat', '.cmd', '.py', '.sh', '.bash', '.zsh', '.ksh', '.fish', '.nsh', '.js', '.mjs', '.cjs', '.mts', '.cts', '.vbs')
     $stack = New-Object System.Collections.Generic.Stack[string]

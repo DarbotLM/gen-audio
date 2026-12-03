@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gen-audio"
-version = "0.8.0"
+version = "0.9.4"
 description = "GenAID Audio toolkit: multi-speaker podcast synthesis, a 24 kHz publish chain, spectrograms, and a cube-revision sketch."
 readme = "README.md"
-requires-python = ">=3.15,<3.16"
+requires-python = ">=3.15.2,<3.16"
 license = "MIT"
 authors = [{ name = "Darbot Labs" }]
 keywords = ["audio", "tts", "podcast", "kokoro", "genaid"]

@@ -43,7 +43,6 @@ import {
   surfaceUiError,
   userPlayControl,
 } from "./play-control";
-import { fixturesRequested } from "./viewport-source";
 import { projectSemanticCube } from "./semantic-cube";
 import { bindSemanticCubePanel } from "./semantic-cube-panel";
 import { loadLibraryCatalog, mediaUrl, sourceSha256, type LibraryCatalog } from "./library-assets";
@@ -76,7 +75,6 @@ import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type 
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
 import { waveformSpectrum } from "./video-spectrum";
 import { bindVideo, type VideoClip } from "./video";
-import { FIXTURES_BUILD, UNDER_VITE, fixturesFlag, installFixtureHooks } from "./env";
 
 function required(id: string): HTMLElement {
   const node = document.querySelector<HTMLElement>(id);
@@ -85,24 +83,11 @@ function required(id: string): HTMLElement {
 }
 
 /**
- * Release builds boot the real Library deck (viewport.release.json) and serve
- * an assets.json without the dev fixtures and stand-in cards (spec-fixture,
- * cube-fixture, bench-ref, cast-sample, serve-node, serve-gateway).
- * VITE_GEN_AUDIO_FIXTURES=1 (dev/test only) loads the example deck and the
- * dev assets instead; both stay out of the release bundle's main chunk
- * (dynamic import). The Vite build fails if a stand-in is still in the
- * release deck or catalog.
+ * Release builds boot the real Library deck (viewport.release.json) directly
+ * with zero dev-fixture imports or Vite Rolldown fixture chunks.
  */
-declare const __GEN_AUDIO_FIXTURES__: boolean | undefined;
-
-const loadShippedDocument = async (): Promise<ViewportDocument> =>
-  (typeof __GEN_AUDIO_FIXTURES__ !== "undefined" ? __GEN_AUDIO_FIXTURES__ : FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag())))
-    ? ((await import("../../../schemas/examples/viewport.example.json")).default as ViewportDocument)
-    : (releaseDoc as ViewportDocument);
-const loadDevAssets = async (): Promise<unknown[]> =>
-  (typeof __GEN_AUDIO_FIXTURES__ !== "undefined" ? __GEN_AUDIO_FIXTURES__ : FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag())))
-    ? (await import("../../../schemas/asset-object/fixtures/assets.dev.json")).default.assets
-    : [];
+const loadShippedDocument = async (): Promise<ViewportDocument> => releaseDoc as ViewportDocument;
+const loadDevAssets = async (): Promise<unknown[]> => [];
 
 const board = required("#board");
 const empty = required("#empty");
@@ -237,7 +222,7 @@ export async function discoverMcp(): Promise<string> {
     mcpToken = found.token;
     if (found.notice) status.textContent = found.notice;
   } catch (error) {
-    if (import.meta.env?.DEV === true || !UNDER_VITE) {
+    if (import.meta.env?.DEV === true) {
       const explicitDev = (window as unknown as {
         __GEN_AUDIO_MCP__?: { addr?: string; token?: string };
       }).__GEN_AUDIO_MCP__;
@@ -274,10 +259,7 @@ bindStudio(board, status, (next: StudioSelection) => {
 });
 
 function show(documentIn: unknown): void {
-  const error = validateViewport(
-    documentIn,
-    fixturesRequested(fixturesFlag()) ? "allowed" : "release",
-  );
+  const error = validateViewport(documentIn, "release");
   if (error) {
     status.textContent = `Viewport rejected: ${error}`;
     showRejected(board, empty, error);
@@ -1406,12 +1388,4 @@ export function connectControl(): void {
 // The bus ring holds 128 events; viewport_get is the Cube mode's resync.
 void boardReady.then(() => cubeMode.sync()).then(reportCubeMode);
 void boardReady.then(() => reportAsync(resyncViewport(), "viewport bootstrap"));
-void installFixtureHooks({
-  loadDocument: loadShippedDocument,
-  refreshConnectors: (document) => refreshConnectors(document as ViewportDocument),
-  show: (document) => show(document),
-  status,
-  setCubeScrub,
-  seekBoundClip: (fraction) => cubeClipId ? seekClipFraction(cubeClipId, fraction) : Promise.resolve("no cube clip"),
-});
 connectControl();

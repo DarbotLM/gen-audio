@@ -145,7 +145,7 @@ try {
     # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
     # clean of the two crates to get past it).
     Write-Step 'build gen-audio-mcp sidecar'
-    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release')
+    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release', '--locked')
     $sidecar = Get-Item -LiteralPath $artifact.Executable
     $sidecarHash = Get-Sha256 -LiteralPath $sidecar.FullName
     Write-Step "sidecar $($sidecar.FullName) $($sidecar.Length) bytes sha256 $sidecarHash; cargo: $(if ($artifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -193,7 +193,7 @@ try {
     }
 
     Write-Step 'build gen-audio-acp agent'
-    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs @('--release')
+    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs @('--release', '--locked')
     $acp = Get-Item -LiteralPath $acpArtifact.Executable
     $acpHash = Get-Sha256 -LiteralPath $acp.FullName
     Write-Step "acp $($acp.FullName) $($acp.Length) bytes sha256 $acpHash; cargo: $(if ($acpArtifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -343,6 +343,7 @@ try {
     # dist is rebuilt before cargo compiles the WebView.
     $tauriArgs = @('--no', '--', $TauriCli, 'build')
     if ($Mode -eq 'Full') { $tauriArgs += @('--bundles', 'nsis,msi') } else { $tauriArgs += '--no-bundle' }
+    $tauriArgs += @('--', '--locked')
     Write-Step "npx $($tauriArgs -join ' ')"
     Push-Location $srcTauri
     try {

@@ -42,8 +42,6 @@ LIBRARY_MANIFEST = Path(__file__).resolve().parents[3] / "apps" / "desktop" / "p
 # never moves the other's uids. Modules load lazily (numpy), see above.
 LAYER_METHODS = {
     "library_r5": "gen_audio.cube_layers",
-    "library_r4": "gen_audio.cube_layers",
-    "library_r3": "gen_audio.cube_layers",
     "pipeline_r2": "gen_audio.cube_pipeline_r2",
 }
 DEFAULT_LAYER_METHOD = "library_r5"
@@ -71,14 +69,14 @@ def build_layers_parser() -> argparse.ArgumentParser:
     parser.add_argument("out", type=Path, help="output cube JSON, e.g. apps/desktop/public/library/library_<stem>_cube3d.json")
     parser.add_argument("--stem", required=True, help="clip file stem; sets wavUrl, pngUrl and source_wav")
     parser.add_argument("--engine", required=True, help="engine id recorded in the cube JSON")
-    parser.add_argument("--label", help="clip name in the title, e.g. misaki\u2192kokoro (default: the stem; library_r4 only)")
+    parser.add_argument("--label", help="clip name in the title, e.g. misaki\u2192kokoro (default: the stem; library_r5)")
     parser.add_argument("--png", type=Path, help="also write the 3D scatter PNG here")
     parser.add_argument(
         "--method",
         choices=tuple(LAYER_METHODS),
         default=DEFAULT_LAYER_METHOD,
-        help="layer formulas: library_r5 (default, precision-calibrated eight-layer Library cube), "
-        "library_r4 (initial eight-layer cube), library_r3 (legacy four layers), or "
+        help="layer formulas: library_r5 (default, precision-calibrated eight-layer Library cube; "
+        "library_r3 and library_r4 retired to purgatory/), or "
         "pipeline_r2 (PR #4's formulas, comparison only, gen_audio.cube_pipeline_r2)",
     )
     return parser
@@ -127,13 +125,12 @@ def build_cube(method: str, audio, sample_rate: int, *, stem: str, engine: str, 
         from gen_audio.cube_pipeline_r2 import pipeline_r2_cube
 
         return pipeline_r2_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256)
-    if method not in ("library_r5", "library_r4", "library_r3"):
-        raise ValueError(f"unknown layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)}")
+    if method != "library_r5":
+        raise ValueError(f"unknown or retired layer_method {method!r}; expected one of {', '.join(LAYER_METHODS)} (library_r3/library_r4 moved to purgatory/)")
     from gen_audio.cube_layers import library_cube
 
-    rev = {"library_r5": 5, "library_r4": 4, "library_r3": 3}[method]
     return library_cube(audio, sample_rate, stem=stem, engine=engine, source_sha256=source_sha256,
-                        label=label, revision=rev)
+                        label=label, revision=5)
 
 
 def layers_main(argv: list[str]) -> int:

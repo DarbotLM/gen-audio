@@ -2,6 +2,14 @@
 
 All notable changes to **DarbotLM Gen-Audio** are documented in this file.
 
+## [0.9.4] - 2026-12-02
+
+### Changed
+- Upreved Gen-Audio desktop, Rust crates, Python SDK, MSIX, and NuGet packages to **`0.9.4`**, aligning version numbering across the Kokoro speech stack (`kokoro 0.9.4`, `kokoro-onnx 0.9.4`, `misaki 0.9.4+py315.2`, `fonnx 0.3.0`).
+- Created `purgatory/` and moved legacy `library_r3` and `library_r4` generators plus desktop dev-fixture modules (`fixture-controls.ts`, `env.ts`) out of the active production tree (`library_r5` is the sole active Library BitCube generator).
+- Removed all dev-fixture dynamic imports (`viewport.example.json`, `assets.dev.json`, `fixture-controls`) from `apps/desktop/src/main.ts` and `vite.config.ts` so Vite 8.4.1 / Rolldown emits zero dev-fixture chunks.
+- Purged the 27 desktop `apps/desktop/tests/` test files and test-only `ajv`/`tsx` dependencies, keeping the repository strictly at **64** Rust workspace tests (`cargo test --workspace`).
+
 ## [0.8.0] - 2026-12-02
 
 ### Added

@@ -107,7 +107,6 @@ if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 
 export default defineConfig({
   define: {
     __AGENTVOICE_AUDIO__: JSON.stringify(agentVoiceAudio(resolve("public/library"))),
-    __GEN_AUDIO_FIXTURES__: JSON.stringify(process.env.VITE_GEN_AUDIO_FIXTURES === "1"),
   },
   clearScreen: false,
   plugins: [failReleaseStubs(), voiceProfiles(process.env.GEN_AUDIO_VOICE_PROFILES)],

@@ -12,7 +12,7 @@ preview services. Overlapping runs of the same checkout are rejected by a named
 lease. Skipped validation or best-effort warnings produce a degraded exit code.
 
 The Speech step reuses or clones the DarbotLM misaki, kokoro and kokoro-onnx
-checkouts under adaptive_framework and preserves local WIP. It installs
+existing sibling checkouts, falling back to adaptive_framework, and preserves local WIP. It installs
 Misaki/Kokoro into a Python 3.15.2 venv and provisions kokoro-onnx in an
 isolated Python 3.15.2 venv using the DarbotLM/fonnx cp315 ONNX Runtime wheel,
 verifies imports, and renders a real ONNX WAV. The MSVC check accepts only a Visual Studio whose
@@ -479,7 +479,9 @@ function Resolve-MsvcToolchain {
         $toolset = Get-ChildItem -LiteralPath (Join-Path $install.installationPath 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue |
             Where-Object {
                 (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\x64\cl.exe') -PathType Leaf) -and
-                (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\x64\msvcrt.lib') -PathType Leaf)
+                (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\x64\msvcrt.lib') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\x64\libcmt.lib') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $_.FullName 'include\vcruntime.h') -PathType Leaf)
             } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
         if ($toolset) {
             if ($install.installationPath -ne $installs[0].installationPath) {
@@ -625,14 +627,6 @@ function Install-ModelSet {
 
 function Install-DarbotSpeechWheelSet {
     param([Parameter(Mandatory = $true)][string]$RequirementsPath)
-    $gh = Get-Tool @('gh.exe')
-    if (-not $gh) { throw 'GitHub CLI is required for the private DarbotLM wheel set.' }
-    # --active: a second, expired account in the gh keyring makes a plain `gh auth status`
-    # exit 1 even when the active account can download the wheels.
-    & $gh auth status --hostname github.com --active *> $null
-    if ($LASTEXITCODE -ne 0) {
-        throw 'GitHub CLI is not authenticated for github.com. Run gh auth login before bootstrapping Gen-Audio.'
-    }
     $wheelRoot = Join-Path $script:RuntimeDir 'speech-wheels'
     New-Item -ItemType Directory -Force -Path $wheelRoot | Out-Null
     $targets = @(
@@ -654,6 +648,16 @@ function Install-DarbotSpeechWheelSet {
         }
     )
     $requirements = [IO.File]::ReadAllText($RequirementsPath)
+    $targets = @($targets | Where-Object { $requirements.Contains($_.Url) })
+    if (-not $targets.Count) { return }
+    $gh = Get-Tool @('gh.exe')
+    if (-not $gh) { throw 'GitHub CLI is required for the private DarbotLM wheel set.' }
+    # --active: a second, expired account in the gh keyring makes a plain `gh auth status`
+    # exit 1 even when the active account can download the wheels.
+    & $gh auth status --hostname github.com --active *> $null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'GitHub CLI is not authenticated for github.com. Run gh auth login before bootstrapping Gen-Audio.'
+    }
     foreach ($target in $targets) {
         $destination = Join-Path $wheelRoot $target.Name
         $valid = (Test-Path -LiteralPath $destination -PathType Leaf) -and
@@ -677,9 +681,6 @@ function Install-DarbotSpeechWheelSet {
         $fileUri = ([Uri]::new((Get-Item -LiteralPath $destination).FullName)).AbsoluteUri
         if ($count -gt 0) {
             $requirements = $requirements.Replace($target.Url, $fileUri)
-        } else {
-            $requirements += [Environment]::NewLine +
-                ("{0} @ {1} --hash=sha256:{2}" -f $target.Requirement, $fileUri, $target.Hash)
         }
         Write-ToolboxLog 'OK' "$($target.Name) bytes=$((Get-Item -LiteralPath $destination).Length) sha256=$($target.Hash)"
     }
@@ -714,14 +715,15 @@ function Invoke-FrameworkBuild {
     $gpuRuntimeRequirements = Join-Path $script:RuntimeDir 'onnxruntime-gpu-requirements.lock.txt'
     $fullRequirements = Join-Path $script:RuntimeDir 'python-requirements-full.lock.txt'
     Invoke-External $uv @(
-        'export', '--frozen', '--all-extras',
+        'export', '--locked', '--all-extras',
         '--format', 'requirements-txt', '--no-emit-project',
         '--output-file', $fullRequirements
     ) $RepoRoot
     Install-DarbotSpeechWheelSet -RequirementsPath $fullRequirements
     $requirementLines = [IO.File]::ReadAllLines($fullRequirements)
-    $torchStart = [array]::IndexOf($requirementLines, @($requirementLines | Where-Object { $_ -match '^torch==' })[0])
-    if ($torchStart -lt 0) { throw 'Frozen requirements did not contain torch.' }
+    $torchLines = @($requirementLines | Where-Object { $_ -match '^torch==' })
+    if ($torchLines.Count -ne 1) { throw 'Locked requirements must contain exactly one torch entry.' }
+    $torchStart = [array]::IndexOf($requirementLines, $torchLines[0])
     $torchEnd = $torchStart + 1
     while ($torchEnd -lt $requirementLines.Count -and $requirementLines[$torchEnd] -notmatch '^[A-Za-z0-9_.-]+==') {
         $torchEnd++
@@ -730,9 +732,6 @@ function Invoke-FrameworkBuild {
     $mainLines = @()
     if ($torchStart -gt 0) { $mainLines += $requirementLines[0..($torchStart - 1)] }
     if ($torchEnd -lt $requirementLines.Count) { $mainLines += $requirementLines[$torchEnd..($requirementLines.Count - 1)] }
-    # uv.lock pins PyPI kokoro-onnx 0.6.1, which breaks on Python 3.15. Drop it here;
-    # the DarbotLM kokoro-onnx checkout is installed editable below instead.
-    $mainLines = @(Get-FilteredRequirementLine -Lines $mainLines -Name 'kokoro-onnx')
     [IO.File]::WriteAllLines($requirements, $mainLines, (New-Object Text.UTF8Encoding($false)))
     Invoke-External $python @(
         '-m', 'pip', 'install', '--disable-pip-version-check',
@@ -740,20 +739,18 @@ function Invoke-FrameworkBuild {
         '--index-url', $script:TorchIndexUrl,
         '-r', $torchRequirements
     ) $RepoRoot
-    # A few pure-Python Misaki dependencies publish only an sdist, while the
-    # pinned Kokoro wheels target uv's Python 3.15 resolution despite an older
-    # Requires-Python declaration. Prefer wheels where available and preserve
-    # the lock's resolved environment instead of re-checking those bounds.
+    # Allow hash-pinned source distributions when a package has no wheel.
     $pipArguments = @(
         '-m', 'pip', 'install', '--disable-pip-version-check',
-        '--prefer-binary', '--require-hashes', '--ignore-requires-python',
+        '--prefer-binary', '--require-hashes',
         '-r', $requirements
     )
     if ($env:PIP_INDEX_URL) {
         $pipArguments += @('--index-url', $env:PIP_INDEX_URL)
     }
     Invoke-External $python $pipArguments $RepoRoot
-    $gpuStart = [array]::IndexOf($requirementLines, @($requirementLines | Where-Object { $_ -match '^onnxruntime-gpu' })[0])
+    $gpuLines = @($requirementLines | Where-Object { $_ -match '^onnxruntime-gpu' })
+    $gpuStart = if ($gpuLines.Count) { [array]::IndexOf($requirementLines, $gpuLines[0]) } else { -1 }
     if ($gpuStart -ge 0) {
         $gpuEnd = $gpuStart + 1
         while ($gpuEnd -lt $requirementLines.Count -and $requirementLines[$gpuEnd] -notmatch '^[A-Za-z0-9_.-]+(?:\[.*\])?==') {
@@ -804,6 +801,11 @@ function Get-FilteredRequirementLine {
 
 function Get-SpeechSourceRoot {
     if ($SpeechSourceRoot) { return [IO.Path]::GetFullPath($SpeechSourceRoot) }
+    $parent = Split-Path -Parent $RepoRoot
+    $missing = @($script:SpeechSources | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $parent ($_.Name + '\pyproject.toml')) -PathType Leaf)
+    })
+    if (-not $missing.Count) { return $parent }
     return Join-Path $RepoRoot 'adaptive_framework'
 }
 
@@ -898,7 +900,7 @@ function Test-SpeechImport {
 }
 
 function Install-SpeechSourceSet {
-    Write-ToolboxLog 'STEP' 'Installing the dayour misaki, kokoro and kokoro-onnx sources.'
+    Write-ToolboxLog 'STEP' 'Installing the existing Misaki, Kokoro, and Kokoro-ONNX sources.'
     Initialize-PackageNetwork
     $speech = Initialize-SpeechSourceCheckout
     $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'
@@ -919,8 +921,7 @@ function Install-SpeechSourceSet {
     Invoke-External $onnxPython @('-m', 'pip', 'install', '--disable-pip-version-check', 'soundfile>=0.14', 'scipy>=1.18') $RepoRoot
     Test-SpeechImport -Python $onnxPython -Expected @{ 'kokoro-onnx' = $speech['kokoro-onnx'] }
 
-    # kokoro (PyTorch) and misaki[en] get their own Python 3.15.2 venv from kokoro's uv.lock:
-    # gen-audio pins transformers for VibeVoice, kokoro needs a newer one.
+    # Keep the speech environment tied to Kokoro's own lockfile.
     $kokoro = $speech['kokoro']
     $kokoroPython = Join-Path $kokoro '.venv\Scripts\python.exe'
     if (-not (Test-Path -LiteralPath $kokoroPython -PathType Leaf)) {
@@ -929,7 +930,7 @@ function Install-SpeechSourceSet {
     New-Item -ItemType Directory -Force -Path $script:RuntimeDir | Out-Null
     $kokoroRequirements = Join-Path $script:RuntimeDir 'kokoro-requirements.lock.txt'
     Invoke-External $uv @(
-        'export', '--frozen', '--format', 'requirements-txt', '--no-emit-project',
+        'export', '--locked', '--format', 'requirements-txt', '--no-emit-project',
         '--no-emit-package', 'misaki', '--no-dev', '--output-file', $kokoroRequirements
     ) $kokoro
     # kokoro's lock includes sdist-only packages (docopt), so source builds are allowed

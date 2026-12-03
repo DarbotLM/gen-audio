@@ -302,7 +302,7 @@ $mainPy = Join-Path $venvMain 'Scripts\python.exe'
 if ($Mode -eq 'Source') {
     & $mainPy -m pip install --find-links $WheelDir -e $RepoRoot
 } else {
-    & $mainPy -m pip install --find-links $WheelDir 'gen-audio>=0.8.0' 'numpy>=2.5.5' 'soundfile>=0.14.0'
+    & $mainPy -m pip install --find-links $WheelDir 'gen-audio>=0.9.4' 'numpy>=2.5.5' 'soundfile>=0.14.0'
 }
 
 Add-UserPathEntry -Entry $BinDir

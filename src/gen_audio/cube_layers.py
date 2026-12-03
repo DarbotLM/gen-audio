@@ -381,11 +381,17 @@ def library_cube(
     label: str | None = None,
     revision: int = LIBRARY_REVISION,
 ) -> tuple[dict, tuple]:
-    """Build the rev 4 Library cube document. Returns (doc, point_cloud) where
+    """Build the rev 5 Library cube document. Returns (doc, point_cloud) where
     point_cloud feeds :func:`write_cube_png`. ``source_sha256`` is the sha256
     of the WAV file and ``label`` names the clip in the title (default: the
-    stem). ``provenance.generator_sha256`` is :func:`generator_sha256`."""
+    stem). ``provenance.generator_sha256`` is :func:`generator_sha256`.
+    Retired ``library_r3`` and ``library_r4`` generators live under ``purgatory/``."""
     params = LIBRARY_PARAMS
+    if revision != LIBRARY_REVISION:
+        raise ValueError(
+            f"library_r{revision} was retired to purgatory/library_r{revision}; "
+            f"active generator produces library_r{LIBRARY_REVISION} only"
+        )
     if len(source_sha256) != 64 or any(c not in "0123456789abcdef" for c in source_sha256):
         raise ValueError("source_sha256 must be 64 lowercase hex digits")
     y = np.asarray(audio, dtype=np.float64)
@@ -395,13 +401,9 @@ def library_cube(
         raise ValueError("sample rate must be positive")
     mag = stft_mag(y, n_fft=params.n_fft, hop=params.hop)
     full = compute_layers(mag, sample_rate, params.n_fft)
-    names = LIBRARY_LAYER_NAMES if revision >= 4 else LEGACY_LAYERS
-    measurements = {}
-    if revision >= 4:
-        acoustic, measurements = acoustic_descriptors(mag, sample_rate, params.n_fft, params.hop)
-        full.update(acoustic)
-    elif revision != 3:
-        raise ValueError(f"unsupported Library cube revision {revision}")
+    names = LIBRARY_LAYER_NAMES
+    acoustic, measurements = acoustic_descriptors(mag, sample_rate, params.n_fft, params.hop)
+    full.update(acoustic)
     full = {name: full[name] for name in names}
     layers, sf, st = downsample_cube(full, max_f=params.max_f, max_t=params.max_t)
     cloud = layers_to_points(layers, thresh=params.thresh)

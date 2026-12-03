@@ -11,22 +11,24 @@ This repo does not ship model weights, voice binaries, API keys, or podcast rend
 
 ## Releases
 
-`v0.8.0` is the current Gen-Audio release on **Python 3.15.2**, **Tauri 2.13.0**,
-**Vite 8.4.1**, **Node 26**, and **.NET 11 / F#** (`wingen.audio.exe` with MXC and
-PowerTorch DirectML). The GitHub release carries the Python wheel and source
-archive, Windows NSIS/MSI installers, an unsigned-by-default MSIX, a tools-only
-NuGet package, native MCP, ACP, and harness executables, checksums, and source
-provenance. Run `install.cmd` (elevated Windows first-run installer) to install
-from GitHub Releases or build locally from source. The release does not bundle
-model weights or generated audio.
+`v0.9.4` is the current Gen-Audio release on **Python 3.15.2** (aligned with
+`kokoro 0.9.4`, `kokoro-onnx 0.9.4`, and `misaki 0.9.4+py315.2`), **Tauri
+2.13.0**, **Vite 8.4.1** (zero dev-fixture Rolldown chunks), **Node 26**, and
+**.NET 11 / F#** (`wingen.audio.exe` with MXC and PowerTorch DirectML). The
+GitHub release carries the Python wheel and source archive, Windows NSIS/MSI
+installers, an unsigned-by-default MSIX, a tools-only NuGet package, native
+MCP, ACP, and harness executables, checksums, and source provenance. Run
+`install.cmd` (elevated Windows first-run installer) to install from GitHub
+Releases or build locally from source. The release does not bundle model
+weights or generated audio.
 
-All optional speech forks are unified on **Python 3.15.2** under the
-`py315-2026.12.02` tag — including native `cp315` ONNX Runtime 1.33.0 from
+All optional speech forks are unified on **Python 3.15.2** — including native
+`cp315`/`cp315t` ONNX Runtime 1.33.0 from
 [`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/py315-2026.12.02),
 [`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.12.02),
 [`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.12.02),
 and
-[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/py315-2026.12.02).
+[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/v0.9.4).
 
 See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASES.md](docs/RELEASES.md) for
 the full release matrix, verification procedure, known limitations, and complete

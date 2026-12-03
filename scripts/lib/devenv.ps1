@@ -347,16 +347,31 @@ function Get-MsvcBuildToolsInstallCommand {
     return $script:MsvcBuildToolsInstallCommand
 }
 
+function Get-MsvcBuildToolchain {
+    $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { return $null }
+    $json = & $installer -all -products '*' -format json 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $json) { return $null }
+    $installs = @(($json -join "`n") | ConvertFrom-Json) | Sort-Object { [version]$_.installationVersion } -Descending
+    foreach ($install in $installs) {
+        $vcvars = Join-Path $install.installationPath 'VC\Auxiliary\Build\vcvars64.bat'
+        if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { continue }
+        $toolsets = Get-ChildItem -LiteralPath (Join-Path $install.installationPath 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue | Sort-Object { [version]$_.Name } -Descending
+        foreach ($toolset in $toolsets) {
+            $missing = @('bin\Hostx64\x64\cl.exe', 'bin\Hostx64\x64\link.exe', 'include\vcruntime.h', 'lib\x64\msvcrt.lib', 'lib\x64\libcmt.lib') | Where-Object {
+                -not (Test-Path -LiteralPath (Join-Path $toolset.FullName $_) -PathType Leaf)
+            }
+            if (-not $missing) { return [pscustomobject]@{ Vcvars = $vcvars; Version = $toolset.Name; Path = $toolset.FullName } }
+        }
+    }
+    return $null
+}
+
 function Test-MsvcBuildTool {
-    # True when cl.exe is on PATH or vswhere finds the x64 C++ tools.
     [CmdletBinding()]
     [OutputType([bool])]
     param()
-    if (Get-Command cl.exe -ErrorAction SilentlyContinue) { return $true }
-    $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { return $false }
-    $vsPath = & $installer -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    return ($LASTEXITCODE -eq 0 -and [bool]$vsPath)
+    return $null -ne (Get-MsvcBuildToolchain)
 }
 
 function Assert-NodeMajor {
@@ -375,45 +390,18 @@ function Assert-NodeMajor {
 }
 
 function Import-VsDevEnv {
-    # Import the x64 MSVC build environment (cl.exe, link.exe, INCLUDE, LIB)
-    # into this PowerShell session from vcvars64.bat.
-    # Skips when cl.exe is already on PATH. Throws when Visual Studio or the
-    # C++ build tools are missing; it never guesses a path.
     [CmdletBinding()]
     param()
-    if (-not (Test-IsWindowsHost)) {
-        Write-Verbose 'Import-VsDevEnv: not Windows, nothing to import.'
-        return
+    if (-not (Test-IsWindowsHost)) { return }
+    $toolchain = Get-MsvcBuildToolchain
+    if (-not $toolchain) {
+        throw "No complete x64 MSVC toolset was found. $(Get-MsvcBuildToolsInstallCommand)"
     }
-    if (Get-Command cl.exe -ErrorAction SilentlyContinue) {
-        Write-Step 'MSVC environment already present (cl.exe on PATH); skipping vcvars64'
-        return
-    }
-    $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    if (-not (Test-Path -LiteralPath $installer)) {
-        throw ("vswhere.exe not found at $installer, so Visual Studio 2022 Build Tools (C++ workload) are not installed. " +
-            "From an elevated prompt run: $(Get-MsvcBuildToolsInstallCommand)")
-    }
-    $vsPath = & $installer -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if ($LASTEXITCODE -ne 0 -or -not $vsPath) {
-        throw ("vswhere found no Visual Studio install with the x64 C++ tools (Microsoft.VisualStudio.Component.VC.Tools.x86.x64). " +
-            "From an elevated prompt run: $(Get-MsvcBuildToolsInstallCommand)")
-    }
-    $vcvars = Join-Path ([string]@($vsPath)[0]) 'VC\Auxiliary\Build\vcvars64.bat'
-    if (-not (Test-Path -LiteralPath $vcvars)) {
-        throw "vcvars64.bat not found at $vcvars"
-    }
-    Write-Step "import MSVC environment from $vcvars"
-    $lines = & cmd.exe /d /s /c "`"$vcvars`" >nul && set"
-    if ($LASTEXITCODE -ne 0) {
-        throw "vcvars64.bat failed with exit $LASTEXITCODE"
-    }
+    Write-Step "import MSVC $($toolchain.Version) from $($toolchain.Vcvars)"
+    $lines = & cmd.exe /d /s /c "`"$($toolchain.Vcvars)`" -vcvars_ver=$($toolchain.Version) >nul && set"
+    if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed with exit $LASTEXITCODE" }
     foreach ($line in $lines) {
-        if ($line -match '^([^=]+)=(.*)$') {
-            Set-Item -LiteralPath "Env:$($Matches[1])" -Value $Matches[2]
-        }
+        if ($line -match '^([^=]+)=(.*)$') { Set-Item -LiteralPath "Env:$($Matches[1])" -Value $Matches[2] }
     }
-    if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-        throw 'vcvars64.bat ran but cl.exe is still not on PATH.'
-    }
+    if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { throw 'MSVC environment import did not expose cl.exe.' }
 }

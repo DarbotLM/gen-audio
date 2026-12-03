@@ -1360,7 +1360,7 @@
           "domain": "Desktop app and SDK layout",
           "notPodcast": true,
           "personaId": "anton",
-          "purpose": "Host a Darbot WinGEN briefing",
+          "purpose": "Host a Gen-Audio briefing",
           "refs": [
             "persona:anton"
           ],
@@ -1398,7 +1398,7 @@
       },
       "relations": {
         "bound_to": [
-          "ga:voice_profile:7jsmhvikapmvmfj7rmlpyph36a"
+          "ga:voice_profile:crpz7gauggx6yj3zhop36bk32m"
         ]
       },
       "schema_version": "1.0.0",
@@ -4684,7 +4684,7 @@
         "domain": "Desktop app and SDK layout",
         "notPodcast": true,
         "personaId": "anton",
-        "purpose": "Host a Darbot WinGEN briefing",
+        "purpose": "Host a Gen-Audio briefing",
         "refs": [
           "persona:anton"
         ],
@@ -4695,14 +4695,14 @@
         "voiceModel": "kokoro_onnx"
       },
       "display": {
-        "glyph": "⣺⡤",
+        "glyph": "⠔⡟",
         "title": "Anton"
       },
       "fields": {
         "accent": "General American",
         "domain": "Desktop app and SDK layout",
         "persona_id": "anton",
-        "purpose": "Host a Darbot WinGEN briefing",
+        "purpose": "Host a Gen-Audio briefing",
         "refs": [
           "persona:anton"
         ],
@@ -4729,7 +4729,7 @@
       "schema_version": "1.0.0",
       "src": [],
       "status": "ok",
-      "uid": "ga:voice_profile:7jsmhvikapmvmfj7rmlpyph36a",
+      "uid": "ga:voice_profile:crpz7gauggx6yj3zhop36bk32m",
       "uid_scheme": "ga1"
     },
     {
@@ -5067,7 +5067,7 @@
     "voice_model:vibevoice": "ga:voice_model:wzxiin3qxxx7jeg3q66opnrnnu",
     "voice_model:vibevoice_realtime": "ga:voice_model:znamflsihiikqk52vczxukgtse",
     "voice_profile:alice": "ga:voice_profile:kzdi52n5cdmrz42mligtbouwlu",
-    "voice_profile:anton": "ga:voice_profile:7jsmhvikapmvmfj7rmlpyph36a",
+    "voice_profile:anton": "ga:voice_profile:crpz7gauggx6yj3zhop36bk32m",
     "voice_profile:khortana": "ga:voice_profile:olm6jnzapingrpr3vc2zcdqaqa",
     "voice_profile:optimus": "ga:voice_profile:nkt65vsnllmb3veaei3vhua25e",
     "voice_profile:rocky": "ga:voice_profile:vmt6ix4lzljitv3nwziaw6rtpa"

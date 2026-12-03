@@ -65,6 +65,23 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+      - name: Verify the hydrated library and AgentVoice previews
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          . ./scripts/lib/devenv.ps1
+          $problems = @(Get-LibraryWavProblem -Root (Get-Location).Path)
+          if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
+          $folder = 'apps/desktop/public/library/agentvoice/previews'
+          $clips = (Get-Content "$folder/manifest.json" -Raw | ConvertFrom-Json).clips
+          if (-not $clips) { throw 'AgentVoice preview manifest contains no clips.' }
+          foreach ($clip in $clips) {
+            if ((Get-Sha256 -LiteralPath (Join-Path $folder $clip.file)) -ne $clip.preview_sha256) {
+              throw "AgentVoice preview hash mismatch for $($clip.file)"
+            }
+          }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"

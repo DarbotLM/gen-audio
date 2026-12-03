@@ -224,13 +224,13 @@ function Invoke-SprawlGate {
       outside-allowlist  a script (see Get-ScriptFile: any executable script
                          extension, .sh included, or a shebang) outside the allowlist:
                          scripts/{build-tauri-windows,pack-windows-msix-nuget,test,
-                         mcp-call,ui-shot,run,toolbox,deploy-cluster-node,
+                         install,mcp-call,ui-shot,run,toolbox,deploy-cluster-node,
                          run-resident-worker,start-speech-7b,Invoke-GenAudio7B,
                          Invoke-GenAudioCluster,cluster,model_clients,service,
                          contracts,execution,preflight,vibevoice,plugins}.ps1,
                          scripts/lib/*.ps1, scripts/*.py, tests/**/*.py, src/**/*.py,
                          runtimes/powershell/*.Tests.ps1, the NSIS installer hook apps/desktop/src-tauri/windows/hooks.nsh
-                         (tauri.conf.json installerHooks), apps/desktop/validate.check.mts
+                         (tauri.conf.json installerHooks), install.cmd, apps/desktop/validate.check.mts
       thick-shim         a scripts/*.py that is not a thin CLI shim into gen_audio.cli
                          (over 20 lines or no `from gen_audio.cli` import)
       vcvars             a script other than scripts/lib/devenv.ps1 sources vcvars/VsDevCmd
@@ -241,7 +241,7 @@ function Invoke-SprawlGate {
     This file defines the patterns, so it is not content-scanned itself.
     #>
     param([Parameter(Mandatory = $true)][string]$Root, [string[]]$Exclude = @())
-    $entryPoints = @('scripts/build-tauri-windows.ps1', 'scripts/pack-windows-msix-nuget.ps1', 'scripts/test.ps1', 'scripts/mcp-call.ps1', 'scripts/ui-shot.ps1', 'scripts/run.ps1', 'scripts/toolbox.ps1',
+    $entryPoints = @('install.cmd', 'scripts/install.ps1', 'scripts/build-tauri-windows.ps1', 'scripts/pack-windows-msix-nuget.ps1', 'scripts/test.ps1', 'scripts/mcp-call.ps1', 'scripts/ui-shot.ps1', 'scripts/run.ps1', 'scripts/toolbox.ps1',
         'scripts/deploy-cluster-node.ps1', 'scripts/run-resident-worker.ps1', 'scripts/start-speech-7b.ps1', 'scripts/Invoke-GenAudio7B.ps1', 'scripts/Invoke-GenAudioCluster.ps1',
         'scripts/cluster.ps1', 'scripts/model_clients.ps1', 'scripts/service.ps1', 'scripts/cube_layers.ps1', 'scripts/contracts.ps1',
         'scripts/export-media-preset.ps1',

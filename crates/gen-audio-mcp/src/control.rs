@@ -2126,7 +2126,7 @@ mod tests {
         let pair = compare_pair("lib-bitdot-braille-vibevoice", &bitdot).unwrap();
         assert_eq!(
             (pair.left_method.as_str(), pair.right_method.as_str()),
-            ("library_r4", "pipeline_r2")
+            ("library_r5", "pipeline_r2")
         );
         assert_ne!(pair.left_cube_uid, pair.right_cube_uid);
     }

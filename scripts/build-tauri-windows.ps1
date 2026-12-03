@@ -337,21 +337,29 @@ try {
         }
     }
 
-    # Legacy Windows Cargo units share deps/gen_audio_desktop.exe. A new unit
-    # can overwrite that file while the old bin fingerprints still point at it.
+    # Legacy Windows Cargo bins share one deps executable. Only a fresh bin
+    # fingerprint can identify which unit produced the executable in this build.
     $legacyBins = @(Get-CargoUnit -ProfileDir $releaseDir -Package 'gen-audio-desktop' | Where-Object {
         $_.Layout -eq 'legacy' -and @($_.FingerprintFiles -match '^bin-gen[-_]audio[-_]desktop$').Count -gt 0
     })
     if ($legacyBins.Count -gt 0) {
-        $targetDir = (Get-Item -LiteralPath (Join-Path $root 'target')).FullName
-        $expectedRelease = [IO.Path]::GetFullPath((Join-Path $targetDir 'release'))
-        if ($releaseDir -ne $expectedRelease -or
-            ((Get-Item -LiteralPath $targetDir).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            ((Get-Item -LiteralPath $releaseDir).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Unexpected Cargo release directory: $releaseDir"
+        $targetDir = Get-Item -LiteralPath (Join-Path $root 'target')
+        $releaseProfile = Get-Item -LiteralPath (Join-Path $targetDir.FullName 'release')
+        $fingerprints = Get-Item -LiteralPath (Join-Path $releaseProfile.FullName '.fingerprint')
+        foreach ($dir in @($targetDir, $releaseProfile, $fingerprints)) {
+            if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected Cargo directory link: $($dir.FullName)" }
         }
-        Write-Step "refresh gen-audio-desktop release units ($($legacyBins.Count) legacy bin fingerprint(s))"
-        Invoke-Checked cargo clean --locked --release -p gen-audio-desktop --target-dir $targetDir
+        foreach ($unit in $legacyBins) {
+            $dir = Get-Item -LiteralPath $unit.Fingerprint
+            if ($dir.Parent.FullName -ne $fingerprints.FullName -or $dir.Name -ne "gen-audio-desktop-$($unit.Hash)" -or
+                ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected desktop fingerprint directory: $dir" }
+            foreach ($name in @($unit.FingerprintFiles -match '^bin-gen[-_]audio[-_]desktop$')) {
+                $marker = Get-Item -LiteralPath (Join-Path $dir.FullName $name)
+                if ($marker.PSIsContainer -or ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected Cargo fingerprint: $marker" }
+                Remove-Item -LiteralPath $marker.FullName -ErrorAction Stop
+            }
+        }
+        Write-Step "invalidated $($legacyBins.Count) legacy desktop bin unit(s) for relinking"
     }
 
     # tauri build runs beforeBuildCommand (npm run build) in apps/desktop, so

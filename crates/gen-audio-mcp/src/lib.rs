@@ -1059,7 +1059,7 @@ mod tests {
             read["cube_compare"],
             contract["enter"]["state"]["cube_compare"]
         );
-        assert_eq!(read["cube_compare"]["left_method"], "library_r4");
+        assert_eq!(read["cube_compare"]["left_method"], "library_r5");
         assert_eq!(read["cube_compare"]["right_method"], "pipeline_r2");
         assert_eq!(read["cube_seq"], seq);
 

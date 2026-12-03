@@ -325,10 +325,9 @@ fn speech_facts_reject_nine_speakers_overlap_and_overrun() {
 
     let cube = assets
         .iter()
-        .find(|asset| {
-            asset["kind"] == "cube_ihdr" && asset["fields"]["layer_method"] == "library_r4"
-        })
-        .unwrap();
+        .find(|asset| asset["legacy_id"] == "lib-kokoro.cube")
+        .expect("primary Kokoro cube in the release catalog");
+    assert_eq!(cube["kind"], "cube_ihdr");
     assert_eq!(cube["body"]["speakers"], "unresolved");
     let time_bins = cube["fields"]["time_bins"].as_u64().unwrap() as usize;
     let mut short = cube.clone();

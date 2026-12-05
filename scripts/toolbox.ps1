@@ -940,7 +940,7 @@ function Install-SpeechSourceSet {
     $configuration = Get-GenAudioRuntimeEnvironment $script:RuntimeConfig
     $scriptPath = Join-Path $script:RuntimeDir 'kokoro-onnx-smoke.txt'
     $wav = Join-Path $script:RuntimeDir 'kokoro-onnx-smoke.wav'
-    [IO.File]::WriteAllLines($scriptPath, @('Speaker 1: Gen-Audio is running Kokoro from the DarbotLM sources.', 'Speaker 2: This line was rendered by kokoro-onnx on Python 3.15.2.'), (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllLines($scriptPath, @('Speaker 1: Gen-Audio is running Kokoro from the DarbotLM sources.', 'Speaker 2: This line was rendered by the isolated Kokoro ONNX runtime.'), (New-Object Text.UTF8Encoding($false)))
     if (Test-Path -LiteralPath $wav) { Remove-Item -LiteralPath $wav -Force }
     $savedPythonPath = $env:PYTHONPATH
     $env:PYTHONPATH = Join-Path $RepoRoot 'src'

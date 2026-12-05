@@ -21,8 +21,7 @@ branch with `origin` before pulling, so an unchanged or locally modified checkou
 is preserved. These nested checkouts are ignored by the Gen-Audio repository.
 The toolbox never accepts or writes a token.
 
-Use the currently mounted drive when `G:` is unavailable. For this node, pass
-`-RepoRoot 'Q:\gen-audio'`.
+Pass `-RepoRoot` for the path you are using, for example `-RepoRoot 'G:\gen-audio'`.
 
 ## Local speech job queue
 
@@ -83,7 +82,7 @@ The `Node` path:
    environment values and does not mutate the user's persisted environment.
    CPU is the default for both Torch and ONNX; CUDA remains explicit through the
    `GEN_AUDIO_KOKORO_DEVICE` / `ONNX_PROVIDER` overrides.
-6. Runs the locked no-WAV validation gate. `-SkipTests` is explicit: it reports a
+6. Runs the locked validation checks (PSScriptAnalyzer, Pester, `build_assets --from-lock`, `cargo test --locked --workspace`, `npm test`, the dist release gate). `-SkipTests` is explicit: it reports a
    degraded result and exits nonzero instead of claiming full completion.
 7. Launches and verifies:
    - Node service: the configured `genaid-audio` health route
@@ -98,9 +97,10 @@ to adopt a healthy-looking service without a matching launcher record.
 ## Desktop package note
 
 The UI build is always installed and validated. The signed/native Tauri package
-has an intentional additional gate: the release embeds five library WAV files
-that are not committed to Git. When those exact locked files are staged in
-`apps\desktop\public\library`, run:
+has an additional gate: the release embeds the locked library WAV files,
+which are tracked with Git LFS along with the other repository WAVs. After a
+clone, run `git lfs install` and `git lfs pull` if any `*.wav` file is missing
+or is LFS pointer text. When the locked clips match `schemas\asset-object\media.lock.json`, run:
 
 ```powershell
 pwsh -NoProfile -File scripts\build-tauri-windows.ps1 -Mode Full

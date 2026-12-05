@@ -2,10 +2,9 @@
 
 ``apps/desktop/public/library/manifest.json`` carries a short mirror of each
 four-layer cube (``gen_audio.cube_layers``): revision, inv_hdr, geometry and a
-one-line note. Those values used to be copied by hand and drifted (misaki said
-cube_revision 2 after the cube JSON moved to 3). :func:`sync_manifest` rewrites
-the mirror from the cube JSON; ``scripts/cube_revision.py manifest`` runs it and
-``scripts/test.ps1`` (Regen) fails when the committed manifest differs.
+one-line note. :func:`sync_manifest` rewrites the mirror from the cube JSON so
+those values stay in step with the cube files; ``scripts/cube_revision.py manifest`` runs it and
+the windows-scripts CI regen gate fails when the committed manifest differs.
 
 A ready clip with no cube block gets one when a four-layer cube JSON in the
 library names its WAV (``wavUrl``), so a new cube is wired by regenerating,
@@ -456,19 +455,20 @@ MIRRORED = (
 
 
 def cube_note(doc: dict) -> str:
-    """One-line human summary of a four-layer cube, derived from its JSON."""
+    """One-line human summary of a Library cube, derived from its JSON."""
     sf, st = doc.get("downsample_sf_st", [1, 1])
     khz = doc["sample_rate"] / 1000
+    layers = "/".join(doc.get("layers") or ("signal", "tonality", "confidence", "quality"))
     return (
         f"Inverse-HDR cube rev {doc['cube_revision']} over the full {doc['duration_s']:.6g} s WAV "
         f"(stft {doc['n_fft']}/{doc['hop']} @ {khz:g} kHz, downsample {sf}x{st}; "
-        "signal/tonality/confidence/quality). "
+        f"{layers}). "
         f"Scrub maps by seconds: bin = floor(t / {doc['bin_seconds']:.6g} s)."
     )
 
 
 def cube_mirror(doc: dict) -> dict:
-    """The manifest fields a four-layer cube JSON determines."""
+    """The manifest fields a Library cube JSON determines."""
     mirror = {key: doc[key] for key in MIRRORED}
     mirror["note"] = cube_note(doc)
     return mirror
@@ -518,6 +518,8 @@ def sync_manifest(manifest_path: Path | str, library_dir: Path | str | None = No
         if "cube_revision" not in doc:
             continue
         before = dict(block)
+        if block.get("cube_revision") != doc["cube_revision"]:
+            block.pop("generator_commit", None)
         block.update(cube_mirror(doc))
         if block != before:
             changed.append(str(clip.get("id")))

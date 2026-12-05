@@ -1,3 +1,4 @@
+import mediaPresets from "./media-presets.json";
 import { MAX_AGENTS, PERSONAS, VOICE_MODELS, personaById, voiceById } from "./catalog";
 
 const files: File[] = [];
@@ -32,6 +33,16 @@ export function bindStudio(
     voice.append(option);
   }
   voice.value = "kokoro_onnx";
+  const duration = requiredSelect("#duration");
+  duration.replaceChildren(
+    ...mediaPresets.durationPresets.map((preset) => {
+      const option = document.createElement("option");
+      option.value = String(preset.seconds / 60);
+      option.textContent = preset.label;
+      return option;
+    }),
+  );
+  duration.value = "3";
   renderAgents(["alice"]);
 
   const ghost = document.createElement("div");
@@ -186,7 +197,7 @@ function renderAgents(ids: string[]): void {
     row.className = "agent-row";
     const select = document.createElement("select");
     select.className = "agent-slot";
-    select.setAttribute("aria-label", `Agent ${index + 1}`);
+    select.setAttribute("aria-label", `Agent Voice Profile ${index + 1}`);
     for (const persona of PERSONAS) {
       const option = document.createElement("option");
       option.value = persona.id;

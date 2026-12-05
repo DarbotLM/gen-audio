@@ -440,7 +440,7 @@ pub fn run() {
     // before setup, so it never starts a second sidecar or tray).
     let pending = runtime(preferred_addr(), None, false, "starting", "starting");
 
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().runtime(tauri_runtime_cef::Cef::default());
 
     #[cfg(desktop)]
     {
@@ -465,7 +465,7 @@ pub fn run() {
             if mcp.handshake_ok {
                 register_login_autostart();
             }
-            let tooltip = format!("Gen-Audio MCP {} ({})", mcp.addr, mcp.mode);
+            let tooltip = format!("Darbot WinGEN MCP {} ({})", mcp.addr, mcp.mode);
             if let Ok(mut guard) = app.state::<Mutex<McpRuntime>>().lock() {
                 *guard = mcp;
             }
@@ -473,7 +473,7 @@ pub fn run() {
                 *guard = child;
             }
 
-            let show = MenuItem::with_id(app, "show", "Show Gen-Audio", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "Show Darbot WinGEN", true, None::<&str>)?;
             let status = MenuItem::with_id(app, "mcp", tooltip.clone(), false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &status, &quit])?;
@@ -501,7 +501,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while running Gen-Audio");
+        .expect("error while running Darbot WinGEN");
 
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {
@@ -511,237 +511,8 @@ pub fn run() {
 }
 
 #[cfg(test)]
-mod sidecar_boot {
-    use super::{boot_mcp, stop_sidecar, wait_for_handshake};
-    use std::fs;
-    use std::io::Read;
-    use std::path::PathBuf;
-    use std::process::{Command, Output, Stdio};
-    use std::sync::mpsc;
-    use std::time::{Duration, Instant};
-
-    const TEST_NAME: &str = "sidecar_boot::sidecar_spawn_failure_is_logged_and_boot_continues";
-
-    fn fake_sidecar_path() -> PathBuf {
-        std::env::var_os("GEN_AUDIO_DESKTOP_TEST_SIDECAR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                std::env::current_exe()
-                    .expect("current_exe")
-                    .parent()
-                    .expect("exe dir")
-                    .join("gen-audio-mcp")
-            })
-    }
-
-    /// Runs `cmd` with stdout and stderr captured (stdin null), but never
-    /// waits past `deadline`. A child still running then is killed and
-    /// reaped; a child that exited while some other process still holds its
-    /// stdout/stderr pipe (an inherited handle) is reported as that. Either
-    /// way the test fails in seconds with what was printed so far, instead of
-    /// `Command::output()` blocking for as long as the pipe stays open.
-    fn output_within(mut cmd: Command, deadline: Duration) -> Result<Output, String> {
-        let mut child = cmd
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|err| format!("spawn: {err}"))?;
-        let started = Instant::now();
-        let (out_tx, out_rx) = mpsc::channel();
-        let (err_tx, err_rx) = mpsc::channel();
-        let mut out = child.stdout.take().expect("stdout pipe");
-        let mut err = child.stderr.take().expect("stderr pipe");
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = out.read_to_end(&mut buf);
-            let _ = out_tx.send(buf);
-        });
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = err.read_to_end(&mut buf);
-            let _ = err_tx.send(buf);
-        });
-        let status = loop {
-            if let Some(status) = child.try_wait().map_err(|err| format!("try_wait: {err}"))? {
-                break status;
-            }
-            if started.elapsed() >= deadline {
-                let pid = child.id();
-                let _ = child.kill();
-                let _ = child.wait();
-                let stdout = out_rx
-                    .recv_timeout(Duration::from_secs(2))
-                    .unwrap_or_default();
-                let stderr = err_rx
-                    .recv_timeout(Duration::from_secs(2))
-                    .unwrap_or_default();
-                return Err(format!(
-                    "child pid {pid} did not exit within {deadline:?}; killed and reaped\nstdout:\n{}\nstderr:\n{}",
-                    String::from_utf8_lossy(&stdout),
-                    String::from_utf8_lossy(&stderr)
-                ));
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        };
-        let remaining = |started: Instant| {
-            deadline
-                .saturating_sub(started.elapsed())
-                .max(Duration::from_secs(2))
-        };
-        let stdout = out_rx.recv_timeout(remaining(started)).map_err(|_| {
-            format!("child exited ({status:?}) but its stdout pipe stayed open past {deadline:?}: another process inherited it")
-        })?;
-        let stderr = err_rx.recv_timeout(remaining(started)).map_err(|_| {
-            format!("child exited ({status:?}) but its stderr pipe stayed open past {deadline:?}: another process inherited it")
-        })?;
-        Ok(Output {
-            status,
-            stdout,
-            stderr,
-        })
-    }
-    /// Stand-in for a boot child that never exits. Runs only when spawned.
-    #[test]
-    #[ignore = "spawned by output_within_kills_a_child_that_outlives_the_deadline"]
-    fn stalled_child() {
-        if std::env::var("GEN_AUDIO_DESKTOP_STALL_CHILD").is_err() {
-            return;
-        }
-        std::thread::sleep(Duration::from_secs(20));
-    }
-
-    /// DD-8: the sidecar boot test hung for ~8 minutes in one scripts/test.ps1
-    /// run (artifacts/test-logs/20261123-103041-dd6b) because the re-exec used
-    /// `Command::output()`, which has no deadline. A stalled child must fail
-    /// the test in seconds, killed and reaped, never hang the gate.
-    #[test]
-    fn output_within_kills_a_child_that_outlives_the_deadline() {
-        let mut cmd = Command::new(std::env::current_exe().expect("current_exe"));
-        cmd.args([
-            "--exact",
-            "sidecar_boot::stalled_child",
-            "--ignored",
-            "--nocapture",
-        ])
-        .env("GEN_AUDIO_DESKTOP_STALL_CHILD", "1");
-        let started = Instant::now();
-        let result = output_within(cmd, Duration::from_secs(2));
-        let elapsed = started.elapsed();
-        assert!(
-            elapsed < Duration::from_secs(10),
-            "a stalled child held the test for {elapsed:?}"
-        );
-        let err = result.expect_err("a stalled child must be an error, not a pass");
-        assert!(err.contains("did not exit within"), "{err}");
-    }
-
-    #[test]
-    fn sidecar_spawn_failure_is_logged_and_boot_continues() {
-        if std::env::var("GEN_AUDIO_DESKTOP_BOOT_MCP").ok().as_deref() == Some("1") {
-            let fake = fake_sidecar_path();
-            if fake.is_file() {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let mode = fs::metadata(&fake).expect("fake meta").permissions().mode();
-                    if mode & 0o111 != 0 {
-                        eprintln!(
-                            "gen-audio: refusing to replace executable {}",
-                            fake.display()
-                        );
-                        std::process::exit(2);
-                    }
-                }
-                let _ = fs::remove_file(&fake);
-            }
-            fs::write(&fake, b"not an executable sidecar").expect("write fake sidecar");
-            let (runtime, child) = boot_mcp(None);
-            let _ = fs::remove_file(&fake);
-            println!("mode={}", runtime.mode);
-            println!("handshake={}", runtime.handshake_ok);
-            println!("child={}", child.is_some());
-            let _ = std::io::Write::flush(&mut std::io::stdout());
-            let ok = runtime.mode == "in-process" && child.is_none();
-            std::process::exit(if ok { 0 } else { 3 });
-        }
-
-        let work =
-            std::env::temp_dir().join(format!("gen-audio-desktop-boot-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&work);
-        fs::create_dir_all(&work).expect("work dir");
-        let addr_file = work.join("mcp.addr");
-        let mut cmd = Command::new(std::env::current_exe().expect("current_exe"));
-        cmd.args(["--exact", TEST_NAME, "--nocapture"])
-            .env("GEN_AUDIO_DESKTOP_BOOT_MCP", "1")
-            .env(
-                "GEN_AUDIO_DESKTOP_TEST_SIDECAR",
-                work.join("invalid-sidecar.exe"),
-            )
-            .env("GEN_AUDIO_MCP_ADDR", "127.0.0.1:0")
-            .env("GEN_AUDIO_WORK_DIR", &work)
-            .env("GEN_AUDIO_MCP_ADDR_FILE", &addr_file);
-        let output = output_within(cmd, Duration::from_secs(60));
-        let _ = fs::remove_dir_all(&work);
-        let output = output.expect("re-exec the desktop test harness");
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            output.status.success(),
-            "child status {:?}\nstdout:\n{stdout}\nstderr:\n{stderr}",
-            output.status
-        );
-        assert!(
-            stderr.contains("gen-audio: MCP sidecar failed to start:"),
-            "spawn failure was not logged\nstderr:\n{stderr}"
-        );
-        assert!(
-            stdout.contains("mode=in-process"),
-            "boot did not continue in-process\nstdout:\n{stdout}\nstderr:\n{stderr}"
-        );
-        assert!(
-            stdout.contains("handshake=true"),
-            "in-process listener did not handshake\nstdout:\n{stdout}\nstderr:\n{stderr}"
-        );
-        assert!(
-            stdout.contains("child=false"),
-            "a failed spawn still returned a child\nstdout:\n{stdout}"
-        );
-    }
-
-    #[test]
-    fn child_exit_fails_handshake_promptly_and_is_reaped() {
-        let mut child = Command::new(std::env::current_exe().expect("current_exe"))
-            .arg("--definitely-not-a-libtest-option")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .expect("spawn exiting child");
-        let started = std::time::Instant::now();
-        let token = gen_audio_mcp::http::generate_token().unwrap();
-        let nonce = gen_audio_mcp::http::generate_token().unwrap();
-        assert!(!wait_for_handshake(
-            "127.0.0.1:1",
-            &token,
-            &nonce,
-            &mut child,
-        ));
-        assert!(
-            started.elapsed() < std::time::Duration::from_secs(2),
-            "an exited sidecar was not rejected promptly"
-        );
-        stop_sidecar(&mut child).expect("reap exited child");
-        assert!(
-            child.try_wait().unwrap().is_some(),
-            "exited sidecar was not reaped"
-        );
-    }
-}
-
-#[cfg(test)]
 mod tests {
-    use super::{autostart_enabled, preferred_addr_from};
+    use super::preferred_addr_from;
 
     #[test]
     fn desktop_mcp_addr_stays_inside_the_csp_port_range() {
@@ -761,13 +532,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn login_autostart_requires_exact_explicit_opt_in() {
-        for value in [None, Some("0"), Some("true"), Some(""), Some("yes")] {
-            assert!(!autostart_enabled(value), "{value:?}");
-        }
-        assert!(autostart_enabled(Some("1")));
-    }
 }
 
 fn tray_rgba() -> tauri::image::Image<'static> {

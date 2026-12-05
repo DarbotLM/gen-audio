@@ -13,19 +13,18 @@
       "cube": {
         "pngUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
         "jsonUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
-        "inv_hdr": 0.06963625142871165,
-        "note": "Inverse-HDR cube rev 3 over the full 157.134 s WAV (stft 1024/256 @ 24 kHz, downsample 5x37; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.394667 s).",
-        "cube_revision": 3,
+        "inv_hdr": 0.0696362514287276,
+        "note": "Inverse-HDR cube rev 5 over the full 157.134 s WAV (stft 1024/768 @ 24 kHz, downsample 5x13; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.416 s).",
+        "cube_revision": 5,
         "duration_s": 157.134,
         "cube_shape_f_t": [
           102,
-          398
+          377
         ],
-        "bin_seconds": 0.39466666666666667,
-        "cube_covers_s": 157.07733333333334,
-        "n_points": 3600,
-        "n_points_source": 125565,
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21"
+        "bin_seconds": 0.416,
+        "cube_covers_s": 156.832,
+        "n_points": 6148,
+        "n_points_source": 125470
       },
       "summary": "Real kokoro-onnx WAV explaining spectrogram cubes. synthesizedSpeech true."
     },
@@ -43,18 +42,17 @@
         "pngUrl": "/library/library_kokoro_onnx_cube3d.png",
         "jsonUrl": "/library/library_kokoro_onnx_cube3d.json",
         "inv_hdr": 0.09736873190278225,
-        "cube_revision": 3,
+        "cube_revision": 5,
         "duration_s": 374.76591666666667,
         "cube_shape_f_t": [
           102,
-          399
+          390
         ],
-        "bin_seconds": 0.9386666666666666,
-        "cube_covers_s": 374.528,
-        "n_points": 3600,
-        "n_points_source": 115974,
-        "note": "Inverse-HDR cube rev 3 over the full 374.766 s WAV (stft 1024/256 @ 24 kHz, downsample 5x88; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.938667 s).",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21"
+        "bin_seconds": 0.96,
+        "cube_covers_s": 374.4,
+        "n_points": 6180,
+        "n_points_source": 121405,
+        "note": "Inverse-HDR cube rev 5 over the full 374.766 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "wav": "artifacts/library/library_kokoro_onnx.wav",
       "n_turns": 18,
@@ -76,18 +74,17 @@
         "pngUrl": "/library/library_kokoro_cube3d.png",
         "jsonUrl": "/library/library_kokoro_cube3d.json",
         "inv_hdr": 0.06455033665251082,
-        "cube_revision": 3,
+        "cube_revision": 5,
         "duration_s": 375.625,
         "cube_shape_f_t": [
           102,
-          395
+          391
         ],
-        "bin_seconds": 0.9493333333333334,
-        "cube_covers_s": 374.9866666666667,
-        "n_points": 3600,
-        "n_points_source": 121627,
-        "note": "Inverse-HDR cube rev 3 over the full 375.625 s WAV (stft 1024/256 @ 24 kHz, downsample 5x89; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.949333 s).",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21"
+        "bin_seconds": 0.96,
+        "cube_covers_s": 375.36,
+        "n_points": 6180,
+        "n_points_source": 127582,
+        "note": "Inverse-HDR cube rev 5 over the full 375.625 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "provenance": {
         "engine": "dayour/kokoro",
@@ -114,18 +111,17 @@
         "pngUrl": "/library/genaid_full_misaki_kokoro_cube3d.png",
         "jsonUrl": "/library/library_genaid_full_misaki_kokoro_cube3d.json",
         "inv_hdr": 0.07021075781225594,
-        "cube_revision": 3,
+        "cube_revision": 5,
         "duration_s": 139.375,
         "cube_shape_f_t": [
           102,
-          395
+          396
         ],
         "bin_seconds": 0.352,
-        "cube_covers_s": 139.04,
-        "n_points": 3600,
-        "n_points_source": 115689,
-        "note": "Inverse-HDR cube rev 3 over the full 139.375 s WAV (stft 1024/256 @ 24 kHz, downsample 5x33; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.352 s).",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
+        "cube_covers_s": 139.375,
+        "n_points": 6159,
+        "n_points_source": 121046,
+        "note": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
         "compare": [
           {
             "layer_method": "pipeline_r2",
@@ -174,18 +170,17 @@
         "pngUrl": "/library/bitdot_braille_vibevoice_cube3d.png",
         "jsonUrl": "/library/library_bitdot_braille_vibevoice_cube3d.json",
         "inv_hdr": 0.0667773777452339,
-        "cube_revision": 3,
+        "cube_revision": 5,
         "duration_s": 247.06666666666666,
         "cube_shape_f_t": [
           102,
-          399
+          386
         ],
-        "bin_seconds": 0.6186666666666667,
-        "cube_covers_s": 246.848,
-        "n_points": 3600,
-        "n_points_source": 94667,
-        "note": "Inverse-HDR cube rev 3 over the full 247.067 s WAV (stft 1024/256 @ 24 kHz, downsample 5x58; signal/tonality/confidence/quality). Scrub maps by seconds: bin = floor(t / 0.618667 s).",
-        "generator_commit": "f6900cc6d77bbbee1f34259b87e7eaa17ce83b21",
+        "bin_seconds": 0.64,
+        "cube_covers_s": 247.04,
+        "n_points": 6167,
+        "n_points_source": 99103,
+        "note": "Inverse-HDR cube rev 5 over the full 247.067 s WAV (stft 1024/1024 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.64 s).",
         "compare": [
           {
             "layer_method": "pipeline_r2",

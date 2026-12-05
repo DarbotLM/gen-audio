@@ -1,6 +1,5 @@
-// Play origin on the control bus (Optimus ruling on PR #5, C1). DOM-free so
-// node:test can import it. No focus or rebind decision lives in TS: the Rust
-// viewport reducer (PR #4) owns that.
+// Play origin on the control bus (C1). DOM-free so node:test can import it.
+// No focus or rebind decision lives in TS: the Rust viewport reducer owns that.
 
 /**
  * Who started playback: "user" (a Play click, or a control-bus play that is
@@ -328,7 +327,7 @@ export function controlDisconnectedNotice(attempt: number): string {
   return `Control stream disconnected. Retrying in ${when}.`;
 }
 
-/** One sentence for a failure the window used to drop. The only UI error log. */
+/** One sentence for a failure the UI must surface. The only UI error log. */
 export function surfaceUiError(error: unknown, where: string): string {
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   const message = `${where}: ${detail}`;

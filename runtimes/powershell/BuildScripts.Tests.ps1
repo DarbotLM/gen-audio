@@ -5,7 +5,7 @@ BeforeAll {
     $script:Packer = Join-Path $script:RepoRoot 'scripts\pack-windows-msix-nuget.ps1'
     . $script:DevEnv
 
-    function New-LibraryFixture {
+    function Initialize-LibraryFixture {
         param(
             [string]$Root,
             [hashtable]$Files,
@@ -49,7 +49,7 @@ Describe 'library WAV build gate' {
     It 'names missing, changed, and wrong-sized WAVs' {
         $good = [Text.Encoding]::UTF8.GetBytes('RIFF good')
         $other = [Text.Encoding]::UTF8.GetBytes('RIFF other')
-        $root = New-LibraryFixture -Root (Join-Path $TestDrive 'root') -Files @{
+        $root = Initialize-LibraryFixture -Root (Join-Path $TestDrive 'root') -Files @{
             'a.wav' = $good
             'c.wav' = [Text.Encoding]::UTF8.GetBytes('RIFF goox')
             'd.wav' = $good + [byte]120
@@ -65,12 +65,12 @@ Describe 'library WAV build gate' {
         ($problems | Where-Object { $_ -like 'WAV_BYTES d.wav*' }) | Should -Not -BeNullOrEmpty
         ($problems | Where-Object { $_ -like '*a.wav*' }) | Should -BeNullOrEmpty
 
-        $clean = New-LibraryFixture -Root (Join-Path $TestDrive 'clean') -Files @{ 'a.wav' = $good } -Locked @{ 'a.wav' = $good }
+        $clean = Initialize-LibraryFixture -Root (Join-Path $TestDrive 'clean') -Files @{ 'a.wav' = $good } -Locked @{ 'a.wav' = $good }
         @(Get-LibraryWavProblem -Root $clean) | Should -BeNullOrEmpty
     }
 
     It 'fails closed for an empty or missing WAV lock' {
-        $empty = New-LibraryFixture -Root (Join-Path $TestDrive 'empty') -Files @{} -Locked @{}
+        $empty = Initialize-LibraryFixture -Root (Join-Path $TestDrive 'empty') -Files @{} -Locked @{}
         { Get-LibraryWavProblem -Root $empty } | Should -Throw
         $missing = Join-Path $TestDrive 'missing'
         New-Item -ItemType Directory -Path $missing | Out-Null
@@ -80,7 +80,7 @@ Describe 'library WAV build gate' {
     It 'stages only WAVs whose bytes match the lock' {
         $good = [Text.Encoding]::UTF8.GetBytes('RIFF good')
         $other = [Text.Encoding]::UTF8.GetBytes('RIFF other')
-        $root = New-LibraryFixture -Root (Join-Path $TestDrive 'import') -Files @{} -Locked @{
+        $root = Initialize-LibraryFixture -Root (Join-Path $TestDrive 'import') -Files @{} -Locked @{
             'a.wav' = $good
             'b.wav' = $other
             'c.wav' = $good
@@ -232,30 +232,28 @@ Describe 'build and packaging contracts' {
             $serializer.DeserializeObject($lockJson)
         }
         $package.engines.node | Should -Be '>=26.0.0 <27'
-        $package.dependencies.'@tauri-apps/api' | Should -Be '2.12.5'
-        $package.devDependencies.'@tauri-apps/cli' | Should -Be '2.12.6'
-        $package.devDependencies.vite | Should -Be '^6.4.5'
-        $packagesByName = if ($lock -is [Collections.IDictionary]) { $lock['packages'] } else { $lock.PSObject.Properties['packages'].Value }
-        $vite = if ($packagesByName -is [Collections.IDictionary]) {
-            $packagesByName['node_modules/vite']
-        } else {
-            $packagesByName.PSObject.Properties['node_modules/vite'].Value
+        $packagesByName = $lock['packages']
+        $rootPackage = $packagesByName['']
+        foreach ($tool in @('api', 'cli')) {
+            $name = "@tauri-apps/$tool"
+            $group = if ($tool -eq 'api') { 'dependencies' } else { 'devDependencies' }
+            $source = $package.$group.$name
+            $entry = $packagesByName["node_modules/$name"]
+            $expected = "https://github.com/DarbotLM/tauri/releases/download/v$($entry.version)/tauri-apps-$tool-$($entry.version).tgz"
+            $source | Should -BeExactly $expected
+            $rootPackage[$group][$name] | Should -BeExactly $expected
+            $entry.resolved | Should -BeExactly $expected
+            $entry.integrity | Should -Match '^sha512-'
         }
-        $vite.version | Should -Be '6.4.5'
-        $tauriApi = $packagesByName['node_modules/@tauri-apps/api']
-        $tauriCli = $packagesByName['node_modules/@tauri-apps/cli']
-        $tauriApi.version | Should -Be '2.12.5'
-        $tauriCli.version | Should -Be '2.12.6'
-        $packages = if ($packagesByName -is [Collections.IDictionary]) { $packagesByName.Values } else { $packagesByName.PSObject.Properties.Value }
-        $resolved = @($packages | ForEach-Object {
-            if ($_ -is [Collections.IDictionary]) {
-                if ($_.ContainsKey('resolved')) { $_['resolved'] }
-            } elseif ($_.PSObject.Properties['resolved']) {
-                $_.resolved
+        $packagesByName['node_modules/@tauri-apps/api'].version | Should -BeExactly $packagesByName['node_modules/@tauri-apps/cli'].version
+        $rootPackage['devDependencies']['vite'] | Should -BeExactly $package.devDependencies.vite
+        $packagesByName['node_modules/vite'].version | Should -Match '^8\.'
+        foreach ($key in $packagesByName.Keys) {
+            $entry = $packagesByName[$key]
+            if ($key -notin @('node_modules/@tauri-apps/api', 'node_modules/@tauri-apps/cli') -and $entry.ContainsKey('resolved')) {
+                $entry.resolved | Should -Match '^https://registry\.npmjs\.org/'
             }
-        })
-        $resolved | Should -Not -BeNullOrEmpty
-        $resolved | ForEach-Object { $_ | Should -Match '^https://registry\.npmjs\.org/' }
+        }
         (Get-Content -LiteralPath (Join-Path $script:RepoRoot 'apps\desktop\.npmrc') -Raw) |
             Should -Match 'registry=https://registry\.npmjs\.org/'
     }
@@ -352,5 +350,60 @@ Describe 'build and packaging contracts' {
         $transcript | Should -Match 'run it on Windows'
         $transcript | Should -Match 'PowerShell transcript end'
         $result.Output | Should -Match ([regex]::Escape("BUILD_LOG $($logs[0].FullName)"))
+    }
+}
+
+Describe 'script sprawl contract' {
+    BeforeAll {
+        $script:PowerShellFileLimit = 64
+        $manifest = Import-PowerShellDataFile -LiteralPath (
+            Join-Path $script:RepoRoot 'runtimes\powershell\PowerShellFiles.psd1'
+        )
+        $script:PowerShellFiles = @($manifest.Files)
+    }
+
+    It 'keeps the explicit PowerShell inventory within 64 files' {
+        $script:PowerShellFiles.Count | Should -BeLessOrEqual $script:PowerShellFileLimit
+        @($script:PowerShellFiles | Sort-Object -Unique).Count | Should -Be $script:PowerShellFiles.Count
+        foreach ($relative in $script:PowerShellFiles) {
+            Test-Path -LiteralPath (Join-Path $script:RepoRoot $relative) -PathType Leaf |
+                Should -BeTrue -Because "$relative must resolve to a PowerShell file"
+        }
+    }
+
+    It 'keeps MSVC, Tauri and cargo-clean ownership on canonical entry points' {
+        $owners = @{
+            Vcvars = 'scripts/lib/devenv.ps1'
+            TauriBuild = 'scripts/build-tauri-windows.ps1'
+            CargoClean = 'scripts/build-tauri-windows.ps1'
+        }
+        $patterns = @{
+            Vcvars = 'vcvars(64|32|all)?\.bat|VsDevCmd\.bat'
+            TauriBuild = '@tauri-apps/cli|cargo[ -]tauri\s+build|\btauri(\.cmd)?[''"]?\s+build\b'
+            BareDesktopCargo = 'cargo\s+(build|run|rustc|install)\b[^\r\n]*(-p|--package)\s+gen-audio-desktop'
+            CargoClean = 'cargo\s+clean\b'
+            CargoCleanAll = 'cargo\s+clean\b(?![^\r\n]*\s(-p|--package)\s)'
+        }
+        $findings = New-Object System.Collections.Generic.List[string]
+        foreach ($relative in $script:PowerShellFiles) {
+            if ($relative -like 'runtimes/powershell/*.Tests.ps1') { continue }
+            $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot $relative) -Raw
+            if ($text -match $patterns.Vcvars -and $relative -ne $owners.Vcvars) {
+                $findings.Add("vcvars $relative")
+            }
+            if ($text -match $patterns.TauriBuild -and $relative -ne $owners.TauriBuild) {
+                $findings.Add("tauri-build $relative")
+            }
+            if ($text -match $patterns.BareDesktopCargo) {
+                $findings.Add("bare-desktop-cargo $relative")
+            }
+            if ($text -match $patterns.CargoClean -and $relative -ne $owners.CargoClean) {
+                $findings.Add("cargo-clean $relative")
+            }
+            if ($text -match $patterns.CargoCleanAll) {
+                $findings.Add("cargo-clean-unscoped $relative")
+            }
+        }
+        $findings | Should -BeNullOrEmpty -Because ($findings -join '; ')
     }
 }

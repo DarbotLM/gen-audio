@@ -963,7 +963,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method, named by the module that produced the cube: library_r3 is gen_audio.cube_layers revision 3; pipeline_r2 is gen_audio.cube_pipeline_r2 (PR #4's formulas, comparison cubes only)."
+          "description": "Cube layer method: library_r5 is precision-calibrated eight-layer acoustic analysis (log-Nyquist timbre, log-F0 pitch, temporal-mean downsampling, active-domain stats); library_r4 is initial eight-layer analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         },
         "params": {
           "type": "object",
@@ -1293,7 +1293,7 @@
         "layer_method": {
           "type": "string",
           "pattern": "^(library|pipeline)_r[0-9]+$",
-          "description": "Cube layer method, named by the module that produced the cube: library_r3 is gen_audio.cube_layers revision 3; pipeline_r2 is gen_audio.cube_pipeline_r2 (PR #4's formulas, comparison cubes only)."
+          "description": "Cube layer method: library_r5 is precision-calibrated eight-layer acoustic analysis (log-Nyquist timbre, log-F0 pitch, temporal-mean downsampling, active-domain stats); library_r4 is initial eight-layer analysis; library_r3 is legacy four-layer analysis; pipeline_r2 is the four-layer comparison method."
         }
       }
     },
@@ -1311,15 +1311,19 @@
         "name": {
           "enum": [
             "signal",
+            "timbre",
             "tonality",
             "confidence",
-            "quality"
+            "quality",
+            "pitch",
+            "pace",
+            "volume"
           ]
         },
         "index": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 7
         }
       }
     },
@@ -1657,6 +1661,43 @@
           "items": {
             "type": "integer"
           }
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Acoustic measurement used by a revision-4 or revision-5 layer."
+        },
+        "unit": {
+          "enum": [
+            "Hz",
+            "onsets/s",
+            "dBFS"
+          ]
+        },
+        "frequency_encoding": {
+          "enum": [
+            "measured_bin",
+            "log_f0_65_450_hz",
+            "time_only_at_f_zero"
+          ]
+        },
+        "measurement_median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Median measured value in the layer's unit, or null when no values were measured."
+        },
+        "detected_onsets": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of detected onsets in the pace layer."
+        },
+        "voiced_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of frames with a pitch measurement."
         }
       }
     },

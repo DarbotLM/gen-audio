@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Darbot Gen-Audio</title>
+    <title>Darbot WinGEN</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -11,14 +11,14 @@
     <header class="top">
       <div class="brand-row">
         <div class="brand">
-          <span class="mark">DARBOT</span>
-          <span class="product">GEN-AUDIO</span>
+          <span class="mark">Darbot</span>
+          <span class="product">WinGEN</span>
         </div>
         <p class="lede">
           Snap slides + side pane. Profile maps are browser drawings — not product speech.
         </p>
       </div>
-      <div class="ga-header-toolbar" aria-label="Gen-Audio header toolbar">
+      <div class="ga-header-toolbar" aria-label="Darbot WinGEN header toolbar">
         <div class="toolbar">
           <button type="button" id="show-empty">Clear viewport</button>
         </div>
@@ -26,7 +26,7 @@
       </div>
     </header>
     <div class="studio">
-      <aside class="sidepane" aria-label="Podcast setup">
+      <aside id="podcast-sidepane" class="sidepane" aria-label="Podcast setup">
         <section id="model-drop" class="model-drop" aria-label="Loaded voice model">
           <p class="pane-kicker">Loaded voice model</p>
           <p id="loaded-model" class="loaded-model">Drop an engine card here</p>
@@ -35,15 +35,15 @@
         <section class="side-controls" aria-label="Podcast selectors">
           <div class="field">
             <div class="agent-head">
-              <span><b>A</b> Agent</span>
-              <button type="button" id="add-agent" class="add-perspective" aria-label="Add agent to this track">+</button>
+              <span><b>A</b> Agent Voice Profile</span>
+              <button type="button" id="add-agent" class="add-perspective" aria-label="Add agent voice profile to this track">+</button>
             </div>
             <div id="agents" class="agent-list"></div>
-            <p class="field-hint">Persona, up to 8 per track. Not a connector.</p>
+            <p class="field-hint">Choose up to 8 personas per track.</p>
           </div>
           <label class="field">
-            <span><b>V</b> Voice</span>
-            <select id="voice" aria-label="Voice model"></select>
+            <span><b>V</b> Agent Voice Model</span>
+            <select id="voice" aria-label="Agent Voice Model"></select>
             <p class="field-hint">TTS or G2P model. af_heart is a pack ref on persona Alice, not this list.</p>
           </label>
           <label class="field">
@@ -69,11 +69,12 @@
       </aside>
       <section class="viewport" aria-label="Card viewport frame">
         <div class="viewport-chrome">
-          <span>Viewport</span>
+          <button type="button" id="toggle-sidepane" aria-controls="podcast-sidepane" aria-expanded="true">Hide Sidepane</button>
           <div id="layer-switch" class="layer-switch" role="tablist" aria-label="Viewport layers">
-            <button type="button" data-layer="models" role="tab">Voice models</button>
+            <button type="button" data-layer="models" role="tab">Agent Voice Models</button>
             <button type="button" data-layer="agentvoice" role="tab" aria-label="AgentVoice: Yumlog Studio speaker voices">AgentVoice</button>
             <button type="button" data-layer="audio" role="tab" aria-label="Audio: library clips and AgentVoice tiles">Audio</button>
+            <button type="button" data-layer="connectors" role="tab">Plugins</button>
             <button type="button" data-layer="video" role="tab">Video</button>
             <button type="button" data-layer="cube" role="tab">Cube</button>
           </div>
@@ -97,7 +98,7 @@
       </div>
     </div>
     <footer class="foot">
-      PageUp/Down or Arrow Up/Down advance whole slides. Arrow Left/Right move cards. Agent is a persona; Voice is the TTS model. Drag a green engine into the side pane. Profile maps and cubes are labeled — not synthesized speech.
+      PageUp/Down or Arrow Up/Down advance whole slides. Arrow Left/Right move cards. Agent Voice Profile selects a persona. Agent Voice Model selects a speech model. Drag a green engine into the side pane. Profile maps and cubes are labeled — not synthesized speech.
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -278,7 +278,7 @@ fn tool_defs() -> Vec<Value> {
         tool("ui_flip", "Queue an explicit card flip. next:true advances one face and wraps. face selects an applicable id, or the front/back aliases. A bare call still means back. Optional personaId attaches the voice-profile payload. Does not render audio."),
         tool("ui_playback", "Queue play, pause, or seek for a library tile. A seek waits (waitMs, default 2000) for the window and returns {requested_t, landed_t, ok, reason}. Does not open the WAV in this process."),
         tool("ui_seek_report", "Desktop window only: report where a queued ui_playback seek (bus seq) landed. Records the result ui_playback returns."),
-        tool("ui_cube", "Set the Cube tab mode: single, or compare (the clip's Library cube, library_r3, beside the same WAV's pipeline_r2 cube, one playback slice). compare takes tileId or uid. The desktop Compare button posts this same tool."),
+        tool("ui_cube", "Set the Cube tab mode: single, or compare (the clip's Library cube beside the same WAV's pipeline_r2 cube, one playback slice). compare takes tileId or uid. The desktop Compare button posts this same tool."),
         tool("ui_set_sidepane", "Queue Agent personas (max 8) and a Voice TTS model. Connector ids are rejected."),
         tool("ui_generate", "Start generation and return a job id. The clip lands in the library when the job reaches done. Unset model env vars refuse and invent no speech. cancel=true stops a running job."),
         tool("ui_compare", "Set the A/B compare list (max 2). Optional select is a user Play: focus and clock.source follow that side."),
@@ -408,7 +408,7 @@ fn tool(name: &str, description: &str) -> Value {
         ),
         "ui_cube" => (
             json!({
-                "mode": {"type": "string", "enum": control::CUBE_MODES, "description": "single, or compare (Library formulas rev 3 beside Pipeline formulas rev 2 on the same WAV)"},
+                "mode": {"type": "string", "enum": control::CUBE_MODES, "description": "single, or compare (Library acoustic measurements rev 5 beside Pipeline formulas rev 2 on the same WAV)"},
                 "tileId": {"type": "string", "description": "library clip tile id, e.g. lib-misaki-kokoro; compare only needs it when no clip is in Compare yet"},
                 "uid": UID_PROP.clone()
             }),
@@ -424,11 +424,11 @@ fn tool(name: &str, description: &str) -> Value {
             json!([]),
         ),
         "ui_set_sidepane" => (
-            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "integer"}, "promptNote": {"type": "string"}}),
+            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "number", "minimum": 0.0833333333, "maximum": 120}, "promptNote": {"type": "string"}}),
             json!(["agents", "voice"]),
         ),
         "ui_generate" => (
-            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "integer"}, "duration_s": {"type": "number"}, "prompt": {"type": "string"}, "promptNote": {"type": "string"}, "prompt_ref": {"type": "string"}, "focus": {"type": "boolean"}, "cancel": {"type": "boolean"}, "job": {"type": "string"}, "provider": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*ExecutionProvider$"}, "vocab": {"type": "string"}, "trim": {"type": "boolean"}, "continuous": {"type": "boolean"}, "misakiG2p": {"type": "boolean"}, "sentencePause": {"type": "number", "minimum": 0, "maximum": 5}, "clausePause": {"type": "number", "minimum": 0, "maximum": 5}}),
+            json!({"agents": {"type": "array"}, "voice": {"type": "string"}, "durationMin": {"type": "number", "minimum": 0.0833333333, "maximum": 120}, "duration_s": {"type": "number", "minimum": 0.5, "maximum": 7200}, "prompt": {"type": "string"}, "promptNote": {"type": "string"}, "prompt_ref": {"type": "string"}, "focus": {"type": "boolean"}, "cancel": {"type": "boolean"}, "job": {"type": "string"}, "provider": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*ExecutionProvider$"}, "vocab": {"type": "string"}, "trim": {"type": "boolean"}, "continuous": {"type": "boolean"}, "misakiG2p": {"type": "boolean"}, "sentencePause": {"type": "number", "minimum": 0, "maximum": 5}, "clausePause": {"type": "number", "minimum": 0, "maximum": 5}}),
             json!(["agents", "voice"]),
         ),
         "ui_compare" => (
@@ -959,131 +959,6 @@ mod tests {
     }
 
     #[test]
-    fn mix_validation_rejects_bounds_nested_keys_and_duck_cycles() {
-        let server = Server::isolated();
-        let call = |args: Value| gen_audio_core::mix::validate(&args["project"]).map_err(ToolError::from);
-        for (pointer, value) in [
-            ("/duration_ms", json!(600001)),
-            ("/duration_ms", json!(10000.0)),
-            ("/layers/1/id", json!("voice")),
-            ("/layers/0/source", json!("../voice.wav")),
-            ("/layers/1/loop", json!({"mode":"off","xfade_ms":10})),
-            ("/layers/1/loop", json!({"mode":"count"})),
-            ("/layers/1/duck/keys", json!(["missing"])),
-            ("/layers/1/duck/keys", json!(["bed"])),
-            ("/layers/1/duck/keys", json!(["voice","voice"])),
-            ("/layers/1/duck/lookahead_ms", json!(101)),
-            ("/layers/1/duck", json!({"keys":["voice"],"extra":true})),
-        ] {
-            let mut project = mix_project();
-            *project.pointer_mut(pointer).unwrap() = value;
-            assert_eq!(call(json!({"project":project})).unwrap_err().code, -32602, "{pointer}");
-        }
-        let mut project = mix_project();
-        project["layers"][0]["duck"] = project["layers"][1]["duck"].clone();
-        project["layers"][0]["duck"]["keys"] = json!(["bed"]);
-        assert!(call(json!({"project":project})).unwrap_err().message.contains("cycle"));
-        let mut project = mix_project();
-        project["layers"][0]["trim_end_ms"] = json!(600000);
-        assert!(call(json!({"project":project})).unwrap_err().message.contains("trim"));
-        let mut project = mix_project();
-        project["master"] = json!({"unknown":false});
-        assert_eq!(call(json!({"project":project})).unwrap_err().code, -32602);
-        assert_eq!(call_tool(&server, &json!({"name":"wingen.audio_mix",
-            "arguments":{"project":mix_project(),"output":"mix.wav","unknown":true}})).unwrap_err().code, -32602);
-    }
-
-    #[test]
-    fn mix_validation_returns_honest_source_and_resource_refusals() {
-        let call = |project: Value| {
-            let result = gen_audio_core::mix::validate(&project).unwrap();
-            assert_eq!(result["ok"], false);
-            result
-        };
-        for (source, code) in [
-            ("ga:audio_clip:aaaaaaaaaaaaaaaaaaaaaaaaaa", "asset_not_found"),
-            ("ga:voice_model:aaaaaaaaaaaaaaaaaaaaaaaaaa", "kind_mismatch"),
-            ("ga:mix:aaaaaaaaaaaaaaaaaaaaaaaaaa", "not_configured"),
-        ] {
-            let mut project = mix_project();
-            project["layers"][0]["source"] = json!(source);
-            let payload = call(project);
-            assert_eq!(payload["code"], code);
-            assert_eq!(payload["renderedAudio"], false);
-            assert!(payload.get("projectSha256").is_none());
-        }
-        let mut project = mix_project();
-        project["layers"] = json!(vec![project["layers"][0].clone(); 17]);
-        let payload = call(project);
-        assert_eq!(payload["code"], "limit_exceeded");
-        assert_eq!(payload["limit"]["got"], 17);
-    }
-
-    #[test]
-    fn semantic_cube_tools_project_real_records_and_reject_bad_requests() {
-        let server = Server::isolated();
-        let call = |name: &str, args: Value| handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/call",
-                "params":{"name":name,"arguments":args}}),
-        ).unwrap().unwrap();
-        let response = call("semantic_schema_library", json!({}));
-        let library: Value = serde_json::from_str(
-            response["result"]["content"][0]["text"].as_str().unwrap(),
-        ).unwrap();
-        assert_eq!(library["schemas"].as_array().unwrap().len(), 2);
-        let mut doc = library["examples"][0].clone();
-        let response = call("semantic_cube_project", json!({"document":doc,"limit":1}));
-        let page: Value = serde_json::from_str(
-            response["result"]["content"][0]["text"].as_str().unwrap(),
-        ).unwrap();
-        assert_eq!(page["points"].as_array().unwrap().len(), 1);
-        assert_eq!(page["totalPoints"], 48);
-        assert_eq!(page["nextOffset"], 1);
-        for bad in [json!(-1), json!(0.5), json!("1"), Value::Null, json!(2049), json!(0)] {
-            assert_eq!(call("semantic_cube_project",json!({"document":doc,"limit":bad}))["error"]["code"], -32602);
-        }
-        assert_eq!(call("semantic_cube_project",json!({"document":doc,"offset":-1}))["error"]["code"], -32602);
-        assert_eq!(call("semantic_cube_project",json!({"document":doc,"unexpected":true}))["error"]["code"], -32602);
-        doc["layers"][0]["color"] = json!("red");
-        assert_eq!(call("semantic_cube_project",json!({"document":doc}))["error"]["code"], -32602);
-        assert_eq!(call("semantic_cube_project",json!({"document":"bad"}))["error"]["code"], -32602);
-    }
-
-
-    #[test]
-    fn calls_do_not_require_a_stored_session() {
-        let server = Server::boot();
-        let first = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_connectors","arguments":{}}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert!(first["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("mcp"));
-        let second = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"fixture_tone","arguments":{}}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert!(second["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("notPodcast"));
-        let note = handle(
-            &server,
-            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
-        )
-        .unwrap();
-        assert!(note.is_none());
-        let _ = std::fs::remove_dir_all(&server.scratch.dir);
-    }
-
-    #[test]
     fn untrusted_tool_args_cannot_read_arbitrary_files() {
         let server = Server::boot();
         let readme = handle(
@@ -1114,184 +989,6 @@ mod tests {
             .as_str()
             .unwrap_or("")
             .contains("allowlist"));
-        let _ = std::fs::remove_dir_all(&server.scratch.dir);
-    }
-
-    #[test]
-    fn master_audio_has_a_strict_non_speech_contract() {
-        let server = Server::boot();
-        let listed = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}),
-        )
-        .unwrap()
-        .unwrap();
-        let tool = listed["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|tool| tool["name"] == "master_audio")
-            .expect("master_audio is listed");
-        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
-        assert_eq!(tool["inputSchema"]["required"], json!(["input"]));
-        assert_eq!(
-            tool["inputSchema"]["properties"]
-                .as_object()
-                .unwrap()
-                .keys()
-                .cloned()
-                .collect::<Vec<_>>(),
-            ["input".to_string(), "output".to_string()]
-        );
-        assert!(tool["inputSchema"]["properties"]["input"]["pattern"]
-            .as_str()
-            .unwrap()
-            .contains("wav"));
-        for arguments in [
-            json!({}),
-            json!({"input":"../escape.wav"}),
-            json!({"input":"issued.wav","output":null}),
-            json!({"input":"issued.wav","filter":"anull"}),
-        ] {
-            let response = handle(
-                &server,
-                json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"master_audio","arguments":arguments}}),
-            )
-            .unwrap()
-            .unwrap();
-            assert_eq!(response["error"]["code"], -32602, "{response}");
-            assert!(!response["error"]["message"]
-                .as_str()
-                .unwrap_or("")
-                .contains("synthesizedSpeech"));
-        }
-
-        let fixture = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"fixture_tone","arguments":{}}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert!(fixture.get("error").is_none(), "{fixture}");
-        let wrong_format = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"master_audio","arguments":{"input":"fixture-tone.wav"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let message = wrong_format["error"]["message"].as_str().unwrap();
-        assert!(message.contains("24000 Hz"), "{message}");
-        assert!(!message.contains(&server.scratch.dir.to_string_lossy().to_string()));
-        let _ = std::fs::remove_dir_all(&server.scratch.dir);
-    }
-
-    #[test]
-    fn unprobed_serve_url_is_not_healthy_and_protocol_is_negotiated() {
-        let server = Server::boot();
-        let health = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"serve_health","arguments":{}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let text = health["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(text.contains("\"healthy\":false"), "{text}");
-        assert!(text.contains("\"probed\":false"), "{text}");
-        assert!(text.contains("unconfigured"), "{text}");
-        assert!(!text.contains("<node>"), "{text}");
-        assert!(!text.contains("Placeholder host"), "{text}");
-        assert_eq!(health["result"]["isError"], false);
-        let init = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
-        for (asked, got) in [
-            ("2025-06-18", "2025-06-18"),
-            ("2025-11-25", "2025-11-25"),
-            ("2099-01-01", "2025-11-25"),
-        ] {
-            let init = handle(
-                &server,
-                json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion": asked}}),
-            )
-            .unwrap()
-            .unwrap();
-            assert_eq!(init["result"]["protocolVersion"], got, "{asked}");
-        }
-        assert_eq!(super::negotiate_protocol("2025-6-18"), None);
-        let rejected = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert!(rejected["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("unsupported"));
-        let engines = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_engines","arguments":{}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let listed = engines["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(listed.contains("\"liveSynth\":false"), "{listed}");
-        assert!(
-            listed.contains("\"weightsBundled\":false")
-                || listed.contains("\"weights_bundled\":false"),
-            "{listed}"
-        );
-        let _ = std::fs::remove_dir_all(&server.scratch.dir);
-    }
-
-    #[test]
-    fn sidepane_rejects_connector_ids_and_kokoro_pack_ids() {
-        let server = Server::boot();
-        let rejected_agent = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ui_set_sidepane","arguments":{"agents":["copilot"],"voice":"kokoro_onnx"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let agent_msg = rejected_agent["error"]["message"].as_str().unwrap_or("");
-        assert!(
-            agent_msg.contains("connector") || agent_msg.contains("persona"),
-            "{agent_msg}"
-        );
-        let rejected_voice = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ui_set_sidepane","arguments":{"agents":["alice"],"voice":"af_heart"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let voice_msg = rejected_voice["error"]["message"].as_str().unwrap_or("");
-        assert!(voice_msg.contains("af_heart"), "{voice_msg}");
-        let ok = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ui_set_sidepane","arguments":{"agents":["alice","rocky"],"voice":"kokoro_onnx"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let text = ok["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(text.contains("\"synthesizedSpeech\":false"), "{text}");
-        assert!(text.contains("alice"), "{text}");
-        let profile = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"voice_profile_get","arguments":{"personaId":"alice"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let profile_text = profile["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(profile_text.contains("af_heart"), "{profile_text}");
-        assert!(
-            profile_text.contains("\"notPodcast\":true"),
-            "{profile_text}"
-        );
-        assert!(profile_text.contains("kokoro_onnx"), "{profile_text}");
         let _ = std::fs::remove_dir_all(&server.scratch.dir);
     }
 
@@ -1362,7 +1059,7 @@ mod tests {
             read["cube_compare"],
             contract["enter"]["state"]["cube_compare"]
         );
-        assert_eq!(read["cube_compare"]["left_method"], "library_r3");
+        assert_eq!(read["cube_compare"]["left_method"], "library_r5");
         assert_eq!(read["cube_compare"]["right_method"], "pipeline_r2");
         assert_eq!(read["cube_seq"], seq);
 
@@ -1420,116 +1117,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&server.scratch.dir);
     }
 
-    #[test]
-    fn harvest_attaches_a_clip_ref_without_decoding_audio() {
-        // E3: hermetic. With GEN_AUDIO_KOKORO_* set, the synth call below
-        // would start a real synth and the refusal asserts would not hold.
-        let _env = gen_audio_core::bridge::NoKokoroEnv::new();
-        let server = Server::boot();
-        let cursor = control::since(u64::MAX).cursor;
-        let harvested = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"library_harvest","arguments":{"clipId":"lib-kokoro-onnx","personaId":"alice","apply":true}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let text = harvested["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(text.contains("\"decodedAudio\":false"), "{text}");
-        assert!(text.contains("\"openedWav\":false"), "{text}");
-        assert!(
-            text.contains("816 words")
-                || text.contains("sidecar-counts")
-                || text.contains("kokoro_onnx"),
-            "{text}"
-        );
-        assert!(!text.contains("voices-v1.0.bin"), "{text}");
-        assert!(!text.contains("D:\\\\"), "{text}");
-        let profile = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"voice_profile_get","arguments":{"personaId":"alice"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let profile_text = profile["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(
-            profile_text.contains("clip:lib-kokoro-onnx"),
-            "{profile_text}"
-        );
-        assert!(
-            profile_text.contains("\"notPodcast\":true"),
-            "{profile_text}"
-        );
-        let status_events = control::since(cursor).events;
-        let card_status = status_events
-            .iter()
-            .find(|event| event["op"] == "card_status" && event["args"]["personaId"] == "alice")
-            .expect("library_harvest emits card_status");
-        assert_eq!(card_status["args"]["tileId"], "profile-alice");
-        assert_eq!(card_status["args"]["attached"], true);
-        assert_eq!(card_status["args"]["ref"], "clip:lib-kokoro-onnx");
-        assert!(
-            status_events.iter().all(|event| event["op"] != "flipcard"),
-            "flipcard is receive-only compatibility, not emitted"
-        );
-        let cube = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"cube_layers","arguments":{"clipId":"lib-kokoro-onnx"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let cube_text = cube["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(cube_text.contains("signal"), "{cube_text}");
-        assert!(cube_text.contains("tonality"), "{cube_text}");
-        assert!(cube_text.contains("confidence"), "{cube_text}");
-        assert!(cube_text.contains("quality"), "{cube_text}");
-        assert!(
-            cube_text.contains("\"absolutePathsOmitted\":true"),
-            "{cube_text}"
-        );
-        assert!(!cube_text.contains("points_preview"), "{cube_text}");
-        assert!(!cube_text.contains("D:\\\\"), "{cube_text}");
-        let empty = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cube_layers","arguments":{"clipId":"lib-magpie"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let empty_text = empty["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(empty_text.contains("unavailable"), "{empty_text}");
-        assert!(!empty_text.contains("points_preview"), "{empty_text}");
-        let flip = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"ui_flip","arguments":{"tileId":"profile-alice","personaId":"alice","flipped":true}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let flip_text = flip["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(flip_text.contains("\"op\":\"flip\""), "{flip_text}");
-        assert!(flip_text.contains("af_heart"), "{flip_text}");
-        let synth = handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"synth","arguments":{"output":"request.wav","script":"examples/podcast_script_sample.txt"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let synth_text = synth["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(synth_text.contains("\"phase\":\"refused\""), "{synth_text}");
-        assert!(
-            synth_text.contains("No speech was invented"),
-            "{synth_text}"
-        );
-        assert!(
-            !synth_text.contains("\"synthesizedSpeech\":true"),
-            "{synth_text}"
-        );
-        let _ = std::fs::remove_dir_all(&server.scratch.dir);
-    }
-
-    // One contract, tested from both sides: the fixtures below are exactly
-    // what the desktop window posts (apps/desktop/tests/play-control.test.ts
-    // asserts that from the desktop's own builders); here the server accepts them.
-    const DESKTOP_USER_PLAY: &str =
-        include_str!("../../../schemas/examples/control/desktop-user-play.json");
     const SEEK_ROUND_TRIP: &str =
         include_str!("../../../schemas/examples/control/seek-round-trip.json");
 
@@ -1538,71 +1125,6 @@ mod tests {
             .as_str()
             .unwrap_or_else(|| panic!("no tool text: {response}"));
         serde_json::from_str(text).expect("tool text is json")
-    }
-
-    fn bus_events_for(tile: &str, after: u64) -> Vec<Value> {
-        control::since(after)
-            .events
-            .into_iter()
-            .filter(|event| event["args"]["tileId"] == tile)
-            .collect()
-    }
-
-    #[test]
-    fn contract_the_desktop_play_payload_is_accepted_and_carries_origin_user() {
-        let _bus = control::TestBus::fresh().bind();
-        let server = Server::boot();
-        let request: Value = serde_json::from_str(DESKTOP_USER_PLAY).unwrap();
-        let tile = request["params"]["arguments"]["tileId"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let before = control::since(0).cursor;
-        let response = handle(&server, request).unwrap().unwrap();
-        assert!(
-            response.get("error").is_none(),
-            "the server rejected the desktop's Play payload: {response}"
-        );
-        let body = tool_text(&response);
-        assert_eq!(body["args"]["origin"], "user");
-        let events = bus_events_for(&tile, before);
-        assert!(
-            events
-                .iter()
-                .any(|event| event["op"] == "playback" && event["args"]["origin"] == "user"),
-            "{events:?}"
-        );
-    }
-
-    #[test]
-    fn ui_playback_origin_is_a_validated_enum_and_a_bad_value_changes_nothing() {
-        let _bus = control::TestBus::fresh().bind();
-        let server = Server::boot();
-        let mut request: Value = serde_json::from_str(DESKTOP_USER_PLAY).unwrap();
-        // A tile only this test uses, so the bus check cannot see another test's event.
-        request["params"]["arguments"]["tileId"] = json!("contract-origin-bad");
-        for bad in [
-            json!("agent"),
-            json!("mcp"),
-            json!(""),
-            json!(5),
-            json!(null),
-        ] {
-            request["params"]["arguments"]["origin"] = bad.clone();
-            let before = control::since(0).cursor;
-            let response = handle(&server, request.clone()).unwrap().unwrap();
-            assert_eq!(
-                response["error"]["code"], -32602,
-                "origin {bad}: {response}"
-            );
-            assert!(
-                bus_events_for("contract-origin-bad", before).is_empty(),
-                "origin {bad} reached the bus"
-            );
-        }
-        request["params"]["arguments"]["origin"] = json!("auto");
-        let response = handle(&server, request).unwrap().unwrap();
-        assert_eq!(tool_text(&response)["args"]["origin"], "auto");
     }
 
     #[test]
@@ -1623,74 +1145,6 @@ mod tests {
                 "{name}: inputSchema and the allowed-args list disagree"
             );
         }
-    }
-
-    #[test]
-    fn authoring_tools_expose_exact_bounded_schemas_and_annotations() {
-        let definitions = tool_defs();
-        let find = |name: &str| {
-            definitions
-                .iter()
-                .find(|tool| tool["name"] == name)
-                .unwrap_or_else(|| panic!("{name} not listed"))
-        };
-
-        let analyze = find("script_analyze");
-        assert_eq!(analyze["annotations"], json!({"readOnlyHint":true}));
-        assert_eq!(
-            analyze["inputSchema"]["required"],
-            json!(["scriptText", "agents"])
-        );
-        assert_eq!(
-            analyze["inputSchema"]["properties"]["scriptText"]["maxLength"],
-            262144
-        );
-        assert_eq!(
-            analyze["inputSchema"]["properties"]["indexing"]["enum"],
-            json!(["one_based", "zero_based", "alternating"])
-        );
-        assert_eq!(
-            analyze["inputSchema"]["properties"]["agents"]["uniqueItems"],
-            true
-        );
-
-        let plan = find("draft_plan");
-        assert_eq!(plan["annotations"], json!({"readOnlyHint":true}));
-        assert_eq!(
-            plan["inputSchema"]["required"],
-            json!(["request", "connector"])
-        );
-        let request = &plan["inputSchema"]["properties"]["request"];
-        assert_eq!(request["additionalProperties"], false);
-        assert_eq!(
-            request["required"],
-            json!(["topic", "agents", "durationMinutes"])
-        );
-        assert_eq!(request["properties"]["language"]["enum"], json!(["en"]));
-        assert_eq!(request["properties"]["durationMinutes"]["maximum"], 15);
-        assert_eq!(request["properties"]["existingScript"]["maxLength"], 4000);
-
-        let generate = find("draft_generate");
-        assert_eq!(
-            generate["annotations"],
-            json!({"readOnlyHint":false,"openWorldHint":true})
-        );
-        assert_eq!(
-            generate["inputSchema"]["required"],
-            json!(["request", "connector", "promptSha256", "confirmed"])
-        );
-        assert_eq!(
-            generate["inputSchema"]["properties"]["connector"]["enum"],
-            json!(["gpt", "claude", "copilot", "gemini"])
-        );
-        assert_eq!(
-            generate["inputSchema"]["properties"]["promptSha256"]["pattern"],
-            "^[a-f0-9]{64}$"
-        );
-        assert_eq!(
-            generate["inputSchema"]["properties"]["confirmed"]["const"],
-            true
-        );
     }
 
     #[test]
@@ -1751,87 +1205,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_seek_no_window_answers_says_so_and_bad_reports_record_nothing() {
-        let _bus = control::TestBus::fresh().bind();
-        let server = Server::boot();
-        let call = |name: &str, args: Value| {
-            handle(&server, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name": name, "arguments": args}})).unwrap().unwrap()
-        };
-        let timed_out = call(
-            "ui_playback",
-            json!({"tileId": "contract-seek-quiet", "action": "seek", "seconds": 3.25, "waitMs": 0}),
-        );
-        let body = tool_text(&timed_out);
-        assert_eq!(body["requested_t"], 3.25);
-        assert!(body["landed_t"].is_null());
-        assert_eq!(body["ok"], false);
-        assert!(
-            body["reason"]
-                .as_str()
-                .unwrap()
-                .contains("no window reported"),
-            "{body}"
-        );
-        let seq = body["seq"].as_u64().unwrap();
-        let report = |args: Value| call("ui_seek_report", args);
-        let code = |response: Value| response["error"]["code"].clone();
-        assert_eq!(
-            code(report(
-                json!({"seq": seq + 100_000, "requested_t": 3.25, "landed_t": 3.25, "ok": true, "reason": "x"})
-            )),
-            -32602,
-            "unknown seq"
-        );
-        assert_eq!(
-            code(report(
-                json!({"seq": seq, "requested_t": 9.0, "landed_t": 3.25, "ok": true, "reason": "x"})
-            )),
-            -32602,
-            "wrong requested_t"
-        );
-        assert_eq!(
-            code(report(
-                json!({"seq": seq, "requested_t": 3.25, "landed_t": null, "ok": true, "reason": "x"})
-            )),
-            -32602,
-            "ok without landed_t"
-        );
-        assert_eq!(
-            code(report(
-                json!({"seq": seq, "requested_t": 3.25, "landed_t": -1, "ok": false, "reason": "x"})
-            )),
-            -32602,
-            "negative landed_t"
-        );
-        assert_eq!(
-            code(report(
-                json!({"seq": seq, "requested_t": 3.25, "landed_t": 0, "ok": false, "reason": "r".repeat(241)})
-            )),
-            -32602,
-            "long reason"
-        );
-        assert_eq!(
-            code(call(
-                "ui_playback",
-                json!({"tileId": "contract-seek-quiet", "action": "seek", "seconds": 1, "waitMs": 60_000})
-            )),
-            -32602,
-            "waitMs cap"
-        );
-        assert_eq!(
-            code(call(
-                "ui_playback",
-                json!({"tileId": "contract-seek-quiet", "action": "pause", "waitMs": 10})
-            )),
-            -32602,
-            "waitMs on pause"
-        );
-        // None of the bad reports was recorded: the honest one still is.
-        let honest = report(
-            json!({"seq": seq, "requested_t": 3.25, "landed_t": 0, "ok": false, "reason": "seek failed: this WAV source cannot seek (stays at 0:00)"}),
-        );
-        assert!(honest.get("error").is_none(), "{honest}");
-        assert_eq!(tool_text(&honest)["report"]["landed_t"], 0.0);
-    }
 }

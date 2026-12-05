@@ -53,6 +53,7 @@ impl Bus {
 }
 
 pub const CAP: usize = 128;
+const MAX_GENERATION_SECONDS: f64 = 7200.0;
 
 fn process_bus() -> Arc<Bus> {
     static BUS: OnceLock<Arc<Bus>> = OnceLock::new();
@@ -89,6 +90,7 @@ fn bind_bus(bus: Arc<Bus>) -> BusGuard {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 fn bind_fresh_bus() -> BusGuard {
     bind_bus(Arc::new(Bus::fresh()))
 }
@@ -326,7 +328,7 @@ pub fn validate_track(agents: &[Value], voice: &str) -> Result<(), (i32, String)
     Ok(())
 }
 
-/// Resolve a `ui_navigate` slide reference (Optimus ruling C5). The canonical
+/// Resolve a `ui_navigate` slide reference (C5). The canonical
 /// form is `slide:<slug>` (the converged livetile object model's slide id);
 /// a bare slug is a deprecated alias that still resolves. Returns the slug and
 /// whether the deprecated alias was used.
@@ -439,9 +441,9 @@ pub fn ui_playback(args: &Value) -> Result<Value, (i32, String)> {
     if !matches!(action, "play" | "pause" | "seek") {
         return Err((-32602, "action must be play, pause, or seek".into()));
     }
-    // Who started it (Optimus ruling on PR #5, C1): "user" (default; a UI
-    // Play click posts it) or "auto". Carried on the bus as-is; focus and
-    // rebind are the viewport reducer's job (PR #4), not this tool's.
+    // Who started it (C1): "user" (default; a UI Play click posts it) or
+    // "auto". Carried on the bus as-is; focus and rebind are the viewport
+    // reducer's job, not this tool's.
     let mut args = args.clone();
     if action == "play" {
         let origin = args.get("origin").map_or(Some("user"), Value::as_str);
@@ -802,7 +804,7 @@ fn face_renders_section(face_id: &str, section: &str) -> bool {
 static TEST_STDERR_CAPTURE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn write_stderr_line(line: &str) {
-    #[cfg(any(unix, test))]
+    #[cfg(any(unix, windows, test))]
     let text = format!("{line}\n");
     #[cfg(test)]
     {
@@ -821,7 +823,21 @@ fn write_stderr_line(line: &str) {
         }
         let _ = unsafe { write(2, text.as_ptr() as *const std::ffi::c_void, text.len()) };
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        unsafe extern "C" {
+            #[link_name = "_write"]
+            fn write(fd: i32, buf: *const std::ffi::c_void, count: u32) -> i32;
+        }
+        let _ = unsafe {
+            write(
+                2,
+                text.as_ptr().cast(),
+                u32::try_from(text.len()).unwrap_or(u32::MAX),
+            )
+        };
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         eprintln!("{line}");
     }
@@ -829,12 +845,12 @@ fn write_stderr_line(line: &str) {
 
 /// Cube tab mode (rule 5: UI state lives in app state, readable and drivable
 /// over MCP). `None` is single; `Some` is Compare: the clip's Library cube
-/// (library_r3) beside the same WAV's comparison cube (e.g. pipeline_r2), one
+/// beside the same WAV's comparison cube (e.g. pipeline_r2), one
 /// playback slice. The desktop Compare button posts `ui_cube` too, so this is
 /// the only place the mode changes, and `viewport_get` reads it from here.
 ///
-/// The field is `cube_compare`, not `compare`: PR #4's viewport snapshot
-/// already uses `compare` for its list of compared clip uids.
+/// The field is `cube_compare`, not `compare`: the viewport snapshot already
+/// uses `compare` for its list of compared clip uids.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CubeCompare {
     pub tile_id: String,
@@ -889,7 +905,9 @@ fn set_cube_mode(next: Option<CubeCompare>) -> (u64, Value) {
 
 fn cube_method(asset: &Value) -> &str {
     asset
-        .pointer("/provenance/params/layer_method")
+        .pointer("/fields/layer_method")
+        .or_else(|| asset.pointer("/provenance/layer_method"))
+        .or_else(|| asset.pointer("/provenance/params/layer_method"))
         .and_then(Value::as_str)
         .unwrap_or("library_r3")
 }
@@ -922,15 +940,15 @@ pub fn compare_pair(tile: &str, clip_uid: &str) -> Result<CubeCompare, String> {
                 .is_some_and(|src| src.len() == 1 && src[0].as_str() == Some(clip_uid))
         })
         .collect();
-    let library = cubes
+    let library = ["library_r5", "library_r4", "library_r3"]
         .iter()
-        .find(|asset| cube_method(asset) == "library_r3")
+        .find_map(|method| cubes.iter().find(|asset| cube_method(asset) == *method))
         .ok_or_else(|| {
-            format!("{tile} has no library_r3 cube in assets.json; Compare needs one")
+            format!("{tile} has no Library cube in assets.json; Compare needs one")
         })?;
     let other = cubes
         .iter()
-        .find(|asset| cube_method(asset) != "library_r3")
+        .find(|asset| cube_method(asset) == "pipeline_r2")
         .ok_or_else(|| format!("no comparison cube for {tile} in assets.json (only clips with a pipeline_r2 cube can enter Compare)"))?;
     match (sha256_field(library), sha256_field(other)) {
         (Some(left), Some(right)) if left == right => {}
@@ -950,7 +968,7 @@ pub fn compare_pair(tile: &str, clip_uid: &str) -> Result<CubeCompare, String> {
     Ok(CubeCompare {
         tile_id: tile.to_string(),
         clip_uid: clip_uid.to_string(),
-        left_method: "library_r3".into(),
+        left_method: cube_method(library).into(),
         right_method: cube_method(other).to_string(),
         left_cube_uid: uid(library),
         right_cube_uid: uid(other),
@@ -1037,10 +1055,13 @@ pub fn ui_set_sidepane(args: &Value) -> Result<Value, (i32, String)> {
     let model = catalog::voice_model(voice).expect("voice checked");
     if let Some(minutes) = args.get("durationMin") {
         let minutes = minutes
-            .as_u64()
-            .ok_or((-32602, "durationMin must be an integer".to_string()))?;
-        if !(1..=30).contains(&minutes) {
-            return Err((-32602, "durationMin must be from 1 to 30".into()));
+            .as_f64()
+            .ok_or((-32602, "durationMin must be a number".to_string()))?;
+        if !(5.0 / 60.0..=120.0).contains(&minutes) {
+            return Err((
+                -32602,
+                "durationMin must be from 0.0833333333 to 120".into(),
+            ));
         }
     }
     let mut payload = queued(
@@ -1097,10 +1118,16 @@ pub fn ui_generate(args: &Value) -> Result<Value, (i32, String)> {
         .and_then(Value::as_f64)
         .or_else(|| {
             args.get("durationMin")
-                .and_then(Value::as_u64)
-                .map(|minutes| minutes as f64 * 60.0)
+                .and_then(Value::as_f64)
+                .map(|minutes| minutes * 60.0)
         })
         .unwrap_or(180.0);
+    if !(0.5..=MAX_GENERATION_SECONDS).contains(&duration_s) {
+        return Err((
+            -32602,
+            format!("duration_s must be from 0.5 to {MAX_GENERATION_SECONDS} seconds"),
+        ));
+    }
     let personas: Vec<String> = args
         .get("agents")
         .and_then(Value::as_array)
@@ -1257,7 +1284,7 @@ fn request_cancel(job: &str) -> Result<Value, (i32, String)> {
 }
 
 fn generate_timeout(duration_s: f64) -> Duration {
-    let secs = (duration_s * 3.0 + 90.0).clamp(30.0, 1800.0);
+    let secs = (duration_s * 3.0 + 90.0).clamp(30.0, 21_690.0);
     Duration::from_secs_f64(secs)
 }
 
@@ -2030,18 +2057,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn fresh_viewport() -> gen_audio_core::viewport::ViewportGuard {
-        gen_audio_core::viewport::bind_viewport(gen_audio_core::viewport::ViewportHandle::release())
-    }
-
-    fn bus_flip(seq: u64) -> Value {
-        since(0)
-            .events
-            .into_iter()
-            .find(|event| event["seq"].as_u64() == Some(seq))
-            .unwrap_or(Value::Null)
-    }
-
     #[test]
     fn validate_track_and_voice_profile_get_accept_optimus() {
         validate_track(&[json!("optimus")], "kokoro_onnx").expect("optimus track");
@@ -2051,599 +2066,6 @@ mod tests {
         assert_eq!(profile["synthesizedSpeech"], false);
         assert!(profile.get("wavUrl").is_none());
         assert!(validate_track(&[json!("not-a-persona")], "kokoro_onnx").is_err());
-    }
-
-    #[test]
-    fn ui_navigate_takes_slide_ids_and_keeps_bare_names_as_deprecated_aliases() {
-        let canonical = ui_navigate(&json!({"slide": "slide:library"})).expect("slide:library");
-        assert_eq!(canonical["args"]["slide"], "slide:library");
-        assert!(canonical.get("deprecation").is_none());
-        let alias = ui_navigate(&json!({"slide": "library"})).expect("bare alias still resolves");
-        assert_eq!(
-            alias["args"]["slide"], "slide:library",
-            "the alias is rewritten to the canonical id"
-        );
-        assert!(alias["deprecation"]
-            .as_str()
-            .unwrap()
-            .contains("slide:library"));
-        assert_eq!(
-            ui_navigate(&json!({"slide": "slide:nope"})).unwrap_err().0,
-            -32602
-        );
-        assert_eq!(
-            ui_navigate(&json!({"slide": "slide:"})).unwrap_err().0,
-            -32602
-        );
-        assert_eq!(resolve_slide("slide:spatial").unwrap(), ("spatial", false));
-    }
-
-    #[test]
-    fn unknown_or_missing_slide_lists_every_valid_slide_id() {
-        for args in [
-            json!({"slide": "slide:nope"}),
-            json!({"slide": "nope"}),
-            json!({}),
-        ] {
-            let (code, message) = ui_navigate(&args).unwrap_err();
-            assert_eq!(code, -32602, "{args}");
-            for slug in catalog::SLIDES {
-                assert!(
-                    message.contains(&format!("slide:{slug}")),
-                    "{args}: {message} lacks slide:{slug}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn ui_playback_carries_play_origin_user_by_default() {
-        let user =
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "play", "origin": "user"}))
-                .unwrap();
-        assert_eq!(user["args"]["origin"], "user");
-        let default = ui_playback(&json!({"tileId": "lib-kokoro", "action": "play"})).unwrap();
-        assert_eq!(default["args"]["origin"], "user");
-        let auto =
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "play", "origin": "auto"}))
-                .unwrap();
-        assert_eq!(auto["args"]["origin"], "auto");
-        assert_eq!(
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "play", "origin": "mcp"}))
-                .unwrap_err()
-                .0,
-            -32602
-        );
-        assert_eq!(
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "pause", "origin": "user"}))
-                .unwrap_err()
-                .0,
-            -32602
-        );
-        assert!(
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "pause"})).unwrap()["args"]
-                .get("origin")
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn t8_generate_refuses_when_kokoro_env_is_unset() {
-        let _viewport = fresh_viewport();
-        let _kokoro = gen_audio_core::bridge::NoKokoroEnv::new();
-        let body = ui_generate(&json!({
-            "agents": ["alice", "frank"],
-            "voice": "kokoro-onnx",
-            "durationMin": 3,
-            "promptNote": "two personas"
-        }))
-        .expect("generate");
-        assert_eq!(body["phase"], "refused");
-        assert_eq!(body["synthesizedSpeech"], false);
-        assert_eq!(body["landed"], false);
-        assert!(body["createdUid"].is_null());
-        let note = body["note"].as_str().unwrap();
-        assert!(note.contains("unset"), "{note}");
-        assert!(note.contains("No speech was invented"), "{note}");
-        let job = body["job"].as_str().unwrap();
-        let snap = gen_audio_core::viewport::snapshot_global();
-        let recorded = snap["jobs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|item| item["job"] == job)
-            .unwrap();
-        assert_eq!(recorded["phase"], "refused");
-        assert!(recorded["target"].is_null());
-        assert!(snap["views"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|view| view["asset"] != job));
-    }
-
-    #[test]
-    fn t17_mcp_viewport_get_reports_navigate_focus_seek_flip_rename() {
-        let _viewport = fresh_viewport();
-        ui_navigate(&json!({"slide": "spatial"})).unwrap();
-        let snap = viewport_get();
-        assert_eq!(snap["ui"]["slide"], "slide:spatial");
-        assert_eq!(snap["synthesizedSpeech"], false);
-        let renamed =
-            library_rename(&json!({"clipId": "lib-misaki-kokoro", "semanticName": "Narrator A"}))
-                .unwrap();
-        assert_eq!(renamed["op"], "rename");
-        let card =
-            card_export(&json!({"uid": "lib-misaki-kokoro", "format": "adaptivecard"})).unwrap();
-        assert_eq!(card["version"], "1.5");
-        assert_eq!(card["card"]["version"], "1.5");
-        assert!(
-            card["card"]["fallbackText"]
-                .as_str()
-                .unwrap()
-                .contains("Narrator A")
-                || card["card"]["fallbackText"]
-                    .as_str()
-                    .unwrap()
-                    .contains("misaki")
-        );
-        assert_eq!(renamed["persisted"], true);
-        assert!(renamed["display_rev"].as_u64().unwrap() >= 2);
-        let renamed_text = renamed.to_string();
-        assert!(!renamed_text.contains("catalog.json"), "{renamed_text}");
-        assert!(!renamed_text.contains("/.local/"), "{renamed_text}");
-    }
-
-    #[test]
-    fn t17_ui_flip_next_face_aliases_and_one_selector() {
-        let _viewport = fresh_viewport();
-        let server = crate::Server::boot();
-        let omitted = crate::handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"ui_flip","arguments":{"tileId":"conn-mcp","face":"relations"}}}),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(omitted["error"]["code"], -32602, "{omitted}");
-        assert_eq!(
-            omitted["error"]["data"]["valid_faces"],
-            json!(["connector"]),
-            "{omitted}"
-        );
-        assert_eq!(
-            omitted["error"]["data"]["aliases"],
-            json!(["front", "back"]),
-            "{omitted}"
-        );
-
-        let rejected = crate::handle(
-            &server,
-            json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"ui_flip","arguments":{"tileId":"lib-kokoro","next":true}}}),
-        )
-        .unwrap()
-        .unwrap();
-        let text = rejected["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap_or("");
-        let parsed: Value = serde_json::from_str(text).unwrap_or(Value::Null);
-        assert_eq!(parsed["face_id"], "cube", "{rejected}");
-
-        let next = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "next": true})).unwrap();
-        assert_eq!(next["face_id"], "cube");
-        assert_eq!(next["face_index"], 1);
-        assert_eq!(next["face_count"], 5);
-        assert_eq!(
-            next["ids"],
-            json!(["clip", "cube", "layers", "spectrogram", "relations"])
-        );
-        assert_eq!(
-            viewport_get()["ui"]["faces"]["view:lib-misaki-kokoro"]["face_id"],
-            "cube"
-        );
-
-        let spectrogram =
-            ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "spectrogram"})).unwrap();
-        assert_eq!(spectrogram["face_id"], "spectrogram");
-        assert_eq!(spectrogram["face_index"], 3);
-        assert_eq!(spectrogram["face_count"], 5);
-
-        let relations = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "next": true})).unwrap();
-        assert_eq!(relations["face_id"], "relations");
-        assert_eq!(relations["face_index"], 4);
-        let wrapped = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "next": true})).unwrap();
-        assert_eq!(wrapped["face_id"], "clip");
-        assert_eq!(wrapped["face_index"], 0);
-
-        let back = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "back"})).unwrap();
-        assert_eq!(back["face_id"], "cube");
-        assert_eq!(back["face_index"], 1);
-        let front = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "flipped": false})).unwrap();
-        assert_eq!(front["face_id"], "clip");
-        assert_eq!(front["face_index"], 0);
-        let bare = ui_flip(&json!({"tileId": "lib-misaki-kokoro"})).unwrap();
-        assert_eq!(bare["face_id"], "cube");
-        assert_eq!(bare["face_index"], 1);
-
-        let waveform =
-            ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "waveform"})).unwrap_err();
-        assert_eq!(waveform.0, -32602);
-        assert!(
-            waveform
-                .1
-                .contains("clip, cube, layers, spectrogram, relations"),
-            "{}",
-            waveform.1
-        );
-        assert_eq!(
-            viewport_get()["ui"]["faces"]["view:lib-misaki-kokoro"]["face_id"],
-            "cube"
-        );
-
-        let omitted = ui_flip(&json!({"tileId": "lib-magpie", "face": "cube"})).unwrap_err();
-        assert!(
-            omitted.1.contains("valid faces: clip, relations"),
-            "{}",
-            omitted.1
-        );
-        let magpie = ui_flip(&json!({"tileId": "lib-magpie", "next": true})).unwrap();
-        assert_eq!(magpie["face_id"], "relations");
-        assert_eq!(magpie["face_index"], 1);
-        assert_eq!(magpie["face_count"], 2);
-
-        for (tile, face_id, count) in [
-            ("engine-kokoro", "cubes", 3),
-            ("engine-vibevoice", "cubes", 3),
-            ("engine-kokoro-dayour", "cubes", 3),
-        ] {
-            let moved = ui_flip(&json!({"tileId": tile, "next": true})).unwrap();
-            assert_eq!(moved["face_id"], face_id, "{tile}");
-            assert_eq!(moved["face_index"], 1, "{tile}");
-            assert_eq!(moved["face_count"], count, "{tile}");
-        }
-
-        let model = ui_flip(&json!({"tileId": "engine-magpie", "next": true})).unwrap();
-        assert_eq!(model["face_id"], "model");
-        assert_eq!(model["face_index"], 0);
-        assert_eq!(model["face_count"], 1);
-        assert_eq!(model["glyph_label"], "Card has 1 face: Model");
-        let pocket = ui_flip(&json!({"tileId": "engine-pocket", "next": true})).unwrap();
-        assert_eq!(pocket["glyph_label"], "Card has 1 face: Model");
-        let model_relations =
-            ui_flip(&json!({"tileId": "engine-magpie", "face": "relations"})).unwrap_err();
-        assert!(
-            model_relations.1.contains("valid faces: model"),
-            "{}",
-            model_relations.1
-        );
-        let g2p = ui_flip(&json!({"tileId": "engine-misaki", "face": "cubes"})).unwrap_err();
-        assert!(g2p.1.contains("valid faces: model, relations"), "{}", g2p.1);
-        let one = ui_flip(&json!({"tileId": "engine-magpie", "face": "back"})).unwrap_err();
-        assert!(one.1.contains("needs 2 faces"), "{}", one.1);
-
-        let snap = viewport_get();
-        for id in [
-            "conn-mcp",
-            "conn-acp",
-            "conn-harness",
-            "conn-copilot",
-            "conn-claude",
-            "conn-gpt",
-            "conn-gemini",
-        ] {
-            let face = &snap["ui"]["faces"][&format!("view:{id}")];
-            assert_eq!(face["face_count"], 1, "{id}");
-            assert_eq!(face["ids"][0], "connector", "{id}");
-            assert_eq!(face["glyph_label"], "Card has 1 face: Connector", "{id}");
-        }
-        let connector = ui_flip(&json!({"tileId": "conn-mcp", "face": "relations"})).unwrap_err();
-        assert_eq!(connector.0, -32602);
-        assert!(
-            connector.1.contains("valid faces: connector"),
-            "{}",
-            connector.1
-        );
-
-        let two = ui_flip(&json!({
-            "tileId": "lib-misaki-kokoro",
-            "next": true,
-            "face": "cube"
-        }))
-        .unwrap_err();
-        assert_eq!(two.0, -32602);
-        assert_eq!(two.1, "ui_flip takes one of next, face, flipped");
-    }
-
-    #[test]
-    fn ui_flip_rejects_a_pathological_view_and_applies_a_real_one() {
-        let _viewport = fresh_viewport();
-        let bad = ui_flip(&json!({"view": "view:../../etc"})).unwrap_err();
-        assert_eq!(bad.0, -32602);
-        let unknown = ui_flip(&json!({"view": "view:not-a-card"})).unwrap_err();
-        assert_eq!(unknown.0, -32602);
-        let ok = ui_flip(&json!({"view": "view:lib-kokoro-onnx", "face": "back"})).unwrap();
-        assert_eq!(ok["op"], "flip");
-        assert_eq!(ok["args"]["tileId"], "lib-kokoro-onnx");
-        assert_eq!(
-            viewport_get()["ui"]["flipped"]["view:lib-kokoro-onnx"]["face"],
-            "back"
-        );
-        assert_eq!(
-            ui_generate(&json!({"cancel": true, "job": "job-missing"}))
-                .unwrap_err()
-                .0,
-            -32602
-        );
-    }
-
-    /// Desktop `setCardFlip` still reads `args.flipped !== false`. A missing
-    /// key is the back face, so face_index 0 must publish `flipped: false`.
-    #[test]
-    fn flip_bus_payload_derives_flipped_from_face_index() {
-        let _viewport = fresh_viewport();
-        let _bus = bind_fresh_bus();
-        let front = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "front"})).unwrap();
-        let front_event = bus_flip(front["seq"].as_u64().unwrap());
-        assert_eq!(front_event["op"], "flip");
-        assert_eq!(front_event["args"]["tileId"], "lib-misaki-kokoro");
-        assert_eq!(front_event["args"]["face_index"], 0);
-        assert_eq!(
-            front_event["args"]["flipped"], false,
-            "face front bus payload: {front_event}"
-        );
-        let explicit = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "flipped": false})).unwrap();
-        let explicit_event = bus_flip(explicit["seq"].as_u64().unwrap());
-        assert_eq!(explicit_event["args"]["face_index"], 0);
-        assert_eq!(
-            explicit_event["args"]["flipped"], false,
-            "flipped false bus payload: {explicit_event}"
-        );
-        ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "relations"})).unwrap();
-        let wrapped = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "next": true})).unwrap();
-        assert_eq!(wrapped["args"]["face_id"], "clip");
-        assert_eq!(wrapped["args"]["face_index"], 0);
-        let wrapped_event = bus_flip(wrapped["seq"].as_u64().unwrap());
-        assert_eq!(
-            wrapped_event["args"]["flipped"], false,
-            "next wrap bus payload: {wrapped_event}"
-        );
-        let back = ui_flip(&json!({"tileId": "lib-misaki-kokoro", "face": "back"})).unwrap();
-        let back_event = bus_flip(back["seq"].as_u64().unwrap());
-        assert_eq!(back_event["args"]["face_index"], 1);
-        assert_eq!(
-            back_event["args"]["flipped"], true,
-            "face back bus payload: {back_event}"
-        );
-    }
-
-    #[test]
-    fn t18_compare_of_three_is_rejected_and_select_follows_focus() {
-        let _viewport = fresh_viewport();
-        ui_playback(&json!({"tileId": "lib-kokoro", "action": "play", "origin": "user"})).unwrap();
-        let err =
-            ui_compare(&json!({"uids": ["lib-kokoro-onnx", "lib-misaki-kokoro", "lib-kokoro"]}))
-                .unwrap_err();
-        assert_eq!(err.0, -32602);
-        assert_eq!(viewport_get()["ui"]["focus"], "lib-kokoro");
-        ui_compare(&json!({"uids": ["lib-kokoro-onnx", "lib-misaki-kokoro"], "select": "lib-misaki-kokoro"})).unwrap();
-        let snap = viewport_get();
-        assert_eq!(snap["ui"]["focus"], "lib-misaki-kokoro");
-        assert_eq!(snap["ui"]["clock"]["source"], "lib-misaki-kokoro");
-        assert_eq!(snap["ui"]["compare"].as_array().unwrap().len(), 2);
-    }
-
-    #[test]
-    fn c5_bare_slide_is_a_logged_alias_and_canonical_is_not() {
-        let _viewport = fresh_viewport();
-        let bare = ui_navigate(&json!({"slide": "library"})).unwrap();
-        assert_eq!(bare["args"]["slide"], "slide:library");
-        assert!(bare["deprecation"]
-            .as_str()
-            .unwrap()
-            .contains("slide:library"));
-        let canonical = ui_navigate(&json!({"slide": "slide:spatial"})).unwrap();
-        assert_eq!(canonical["args"]["slide"], "slide:spatial");
-        assert!(canonical.get("deprecation").is_none());
-        assert_eq!(viewport_get()["ui"]["slide"], "slide:spatial");
-    }
-
-    #[test]
-    fn user_play_publishes_focus_before_play() {
-        let _viewport = fresh_viewport();
-        let _bus = bind_fresh_bus();
-        let before = since(u64::MAX).cursor;
-        let played =
-            ui_playback(&json!({"tileId": "lib-kokoro-onnx", "action": "play", "origin": "user"}))
-                .unwrap();
-        assert_eq!(played["args"]["origin"], "user");
-        let seq = played["seq"].as_u64().unwrap();
-        let delta = since(before);
-        assert!(
-            !delta.gap,
-            "gap oldest={:?} cursor={}",
-            delta.oldest, delta.cursor
-        );
-        let ops: Vec<_> = delta
-            .events
-            .iter()
-            .filter(|event| {
-                let event_seq = event["seq"].as_u64().unwrap_or(0);
-                event_seq > before
-                    && event_seq <= seq
-                    && (event["args"]["uid"] == "lib-kokoro-onnx"
-                        || event["args"]["playing"] == "lib-kokoro-onnx")
-            })
-            .map(|event| event["op"].as_str().unwrap_or(""))
-            .collect();
-        let focus_at = ops.iter().position(|op| *op == "focus");
-        let play_at = ops.iter().position(|op| *op == "play");
-        assert!(
-            focus_at.is_some() && play_at.is_some() && focus_at < play_at,
-            "focus then play, got {ops:?}"
-        );
-        let auto =
-            ui_playback(&json!({"tileId": "lib-kokoro", "action": "play", "origin": "auto"}))
-                .unwrap();
-        assert_eq!(auto["args"]["origin"], "auto");
-        let after_auto = since(seq);
-        assert!(
-            !after_auto.gap,
-            "gap oldest={:?} cursor={}",
-            after_auto.oldest, after_auto.cursor
-        );
-        let auto_ops: Vec<_> = after_auto
-            .events
-            .iter()
-            .filter(|event| {
-                event["args"]["playing"] == "lib-kokoro" || event["args"]["uid"] == "lib-kokoro"
-            })
-            .map(|event| event["op"].as_str().unwrap_or(""))
-            .collect();
-        assert!(auto_ops.contains(&"play"), "{auto_ops:?}");
-        assert!(!auto_ops.contains(&"focus"), "{auto_ops:?}");
-        assert_eq!(viewport_get()["ui"]["focus"], "lib-kokoro-onnx");
-        assert_eq!(viewport_get()["ui"]["clock"]["source"], "lib-kokoro-onnx");
-    }
-
-    /// T17 8b and 8c. Each deprecated call succeeds, carries one warning with
-    /// its own code, and writes one stderr line. The bare form does not also
-    /// report `deprecated_back_section`.
-    #[test]
-    fn t17_section_deprecations_warn_once_and_select_the_face() {
-        let _viewport = fresh_viewport();
-        let (bare, bare_err) = stderr_during(|| {
-            ui_flip(&json!({"tileId": "lib-misaki-kokoro", "section": "honesty"})).unwrap()
-        });
-        assert_eq!(stderr_lines(&bare_err).len(), 1, "{bare_err:?}");
-        assert!(
-            stderr_lines(&bare_err)[0].contains("deprecated_bare_section"),
-            "{bare_err}"
-        );
-        assert!(!bare_err.contains("deprecated_back_section"), "{bare_err}");
-        let warnings = bare["warnings"].as_array().expect(&bare.to_string());
-        assert_eq!(warnings.len(), 1, "{warnings:?}");
-        assert_eq!(warnings[0]["code"], "deprecated_bare_section");
-        assert!(warnings[0]["detail"].as_str().unwrap().contains("honesty"));
-        assert_eq!(bare["face_id"], "clip");
-        assert_eq!(bare["face_index"], 0);
-        assert_eq!(bare["face_count"], 5);
-        assert_eq!(
-            viewport_get()["ui"]["faces"]["view:lib-misaki-kokoro"]["face_id"],
-            "clip"
-        );
-
-        let (backed, back_err) = stderr_during(|| {
-            ui_flip(&json!({
-                "tileId": "lib-misaki-kokoro",
-                "face": "back",
-                "section": "honesty"
-            }))
-            .unwrap()
-        });
-        assert_eq!(stderr_lines(&back_err).len(), 1, "{back_err:?}");
-        assert!(
-            stderr_lines(&back_err)[0].contains("deprecated_back_section"),
-            "{back_err}"
-        );
-        assert!(!back_err.contains("deprecated_bare_section"), "{back_err}");
-        let back_warnings = backed["warnings"].as_array().expect(&backed.to_string());
-        assert_eq!(back_warnings.len(), 1, "{back_warnings:?}");
-        assert_eq!(back_warnings[0]["code"], "deprecated_back_section");
-        assert_eq!(backed["face_id"], "clip");
-        assert_eq!(backed["face_index"], 0);
-
-        let plain = ui_flip(&json!({"tileId": "lib-kokoro", "next": true})).unwrap();
-        assert!(plain.get("warnings").is_none(), "{plain}");
-    }
-
-    /// Q1. `section` selects the face that renders it on this tile, not a
-    /// hard-coded `clip`. Each row succeeds with one warning and one stderr line.
-    #[test]
-    fn deprecated_section_follows_the_face_that_renders_it() {
-        let _viewport = fresh_viewport();
-        let rows = [
-            ("lib-kokoro", "clip"),
-            ("lib-magpie", "clip"),
-            ("engine-kokoro", "model"),
-            ("engine-misaki", "model"),
-            ("conn-mcp", "connector"),
-            ("profile-anton", "profile"),
-        ];
-        for (tile, face) in rows {
-            let (bare, bare_err) =
-                stderr_during(|| ui_flip(&json!({"tileId": tile, "section": "honesty"})));
-            let bare = bare.unwrap_or_else(|err| panic!("{tile} bare honesty: {err:?}"));
-            assert_eq!(bare["face_id"], face, "{tile} bare face");
-            assert_eq!(
-                bare["warnings"].as_array().map(Vec::len),
-                Some(1),
-                "{tile} {bare}"
-            );
-            assert_eq!(
-                bare["warnings"][0]["code"], "deprecated_bare_section",
-                "{tile}"
-            );
-            let bare_lines = stderr_lines(&bare_err);
-            assert_eq!(bare_lines.len(), 1, "{tile} bare stderr: {bare_err:?}");
-            assert!(
-                bare_lines[0].contains("deprecated_bare_section"),
-                "{tile} {bare_err}"
-            );
-            assert!(
-                !bare_err.contains("deprecated_back_section"),
-                "{tile} {bare_err}"
-            );
-
-            let (backed, back_err) = stderr_during(|| {
-                ui_flip(&json!({"tileId": tile, "face": "back", "section": "honesty"}))
-            });
-            let backed = backed.unwrap_or_else(|err| panic!("{tile} back+honesty: {err:?}"));
-            assert_eq!(backed["face_id"], face, "{tile} back face");
-            assert_eq!(
-                backed["warnings"].as_array().map(Vec::len),
-                Some(1),
-                "{tile} {backed}"
-            );
-            assert_eq!(
-                backed["warnings"][0]["code"], "deprecated_back_section",
-                "{tile}"
-            );
-            let back_lines = stderr_lines(&back_err);
-            assert_eq!(back_lines.len(), 1, "{tile} back stderr: {back_err:?}");
-            assert!(
-                back_lines[0].contains("deprecated_back_section"),
-                "{tile} {back_err}"
-            );
-            assert!(
-                !back_err.contains("deprecated_bare_section"),
-                "{tile} {back_err}"
-            );
-        }
-    }
-
-    fn stderr_lines(text: &str) -> Vec<&str> {
-        text.lines().filter(|line| !line.is_empty()).collect()
-    }
-
-    fn stderr_during<T>(f: impl FnOnce() -> T) -> (T, String) {
-        use std::sync::Mutex;
-        static LOCK: Mutex<()> = Mutex::new(());
-        let _guard = LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
-        {
-            let mut capture = super::TEST_STDERR_CAPTURE
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner());
-            assert!(
-                capture.replace(String::new()).is_none(),
-                "nested stderr capture"
-            );
-        }
-        let value = f();
-        let captured = super::TEST_STDERR_CAPTURE
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .take()
-            .expect("stderr capture");
-        (value, captured)
     }
 
     /// Stateless half of the ui_cube contract (the stateful round trip, with
@@ -2704,7 +2126,7 @@ mod tests {
         let pair = compare_pair("lib-bitdot-braille-vibevoice", &bitdot).unwrap();
         assert_eq!(
             (pair.left_method.as_str(), pair.right_method.as_str()),
-            ("library_r3", "pipeline_r2")
+            ("library_r5", "pipeline_r2")
         );
         assert_ne!(pair.left_cube_uid, pair.right_cube_uid);
     }

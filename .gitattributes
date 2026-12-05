@@ -46,7 +46,17 @@
 *.css text eol=lf
 *.html text eol=lf
 *.yml text eol=lf
+# Cube JSONs record the sha256 of their generator source (CRLF normalized to LF by
+# build_assets), so every generator source is pinned to LF explicitly, not only
+# through the catch-all rule at the top.
+*.fs text eol=lf
+*.fsproj text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.nsh text eol=lf
 *.wav binary
 *.png binary
 *.onnx binary
 *.bin binary
+# WAV files are stored in Git LFS; this line overrides the generic '*.wav binary' rules above.
+*.wav filter=lfs diff=lfs merge=lfs -text

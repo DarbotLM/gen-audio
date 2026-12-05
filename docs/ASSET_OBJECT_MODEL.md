@@ -372,7 +372,7 @@ does through `relations.bound_to`.
 library_spectrogram, fixture_tone, persona_config, reference_only,
 not_a_podcast_render, engine_unavailable, g2p_only, status_only, sample_content`.
 
-**Release vs dev (PR #5 review).** An asset is dev/test-only when
+**Release vs dev.** An asset is dev/test-only when
 `honesty.fixture` is true, it claims `fixture_tone`, `reference_only` or
 `sample_content`, or it is a stand-in card (unprobed `ServeHealth`, a
 placeholder host, or `sampleScript`). Rust `is_dev_fixture` and TS
@@ -381,7 +381,7 @@ placeholder host, or `sampleScript`). Rust `is_dev_fixture` and TS
 `schemas/asset-object/fixtures/assets.dev.json` instead of the public
 `assets.json`, and writes `viewport.release.json` (the example deck minus
 those cards). Release builds boot `viewport.release.json`; only
-`VITE_GEN_AUDIO_FIXTURES=1` (PR #4's flag) loads the example deck and the dev
+`VITE_GEN_AUDIO_FIXTURES=1` loads the example deck and the dev
 envelopes, through dynamic imports that a release build does not emit. The
 desktop Vite plugin fails the build if a dev-only or stand-in card is still
 in the release deck or catalog. `fixtures_v1.json` still pins every uid
@@ -407,9 +407,10 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
   schema, Rust and TS (`bad_wav_url`).
 - **On load:** `verify_media` checks the size cap (256 MiB), the byte length
   and the sha256.
-- **Missing files:** a file absent on this machine (the WAVs are gitignored)
-  is reported as `missing` rather than failing. CI verifies every committed
-  file.
+- **Missing files:** a file absent on this machine is reported as `missing`
+  rather than failing. Repository WAVs are tracked with Git LFS (`git lfs pull`
+  on a fresh clone). CI checks out with `lfs: true` and verifies every
+  committed file.
 
 ## 7. MCP / ACP
 
@@ -434,19 +435,18 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
   is a deprecated alias: it still resolves, the MCP server logs a deprecation
   line on stderr, and the result carries `deprecation`. The queued event
   always carries the canonical `slide:<slug>`; the UI accepts both forms.
-- **Play origin (C1, Optimus ruling on PR #5).** TS does not decide focus
+- **Play origin (C1).** TS does not decide focus
   and never rebinds the Cube tab or the shared clock on Play. A UI Play click
   (tile or Cube tab) plays locally and posts MCP `ui_playback
   {action:"play", origin:"user"}` on the control bus
   (`apps/desktop/src/play-control.ts`); `origin` is `user` (default) or
   `auto` and applies to `play` only. Autoplay and other programmatic starts
   call `playClip(..., "auto")` and change nothing but the audio. Focus and
-  rebind belong to the Rust viewport reducer (PR #4), which is not part of
-  this change. The playhead stays transport-local.
+  rebind belong to the Rust viewport reducer. The playhead stays transport-local.
 - **ACP `session/new`** accepts `assets:[uid]` (at most 8, resolved through
   the same catalog) and stores uids in the track, never paths.
 
-## 8. Reconciled choices (Optimus × Darbot)
+## 8. Design choices
 
 | topic | v1 choice |
 |---|---|
@@ -456,15 +456,13 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
 | uid | first 128 bits, base32 lowercase, 26 chars, pad bits 0 (Optimus); `uid_scheme:"ga1"`; `supersedes` |
 | glyph | 2 cells from digest bytes 0–1, identity bit→dot mapping, SVG with faint empty dots, kind-class hue |
 | schema | hand-written 2020-12 is the source of truth; checked by the jsonschema crate (cargo test) and Ajv2020 (`npm test`); no schemars |
-| vectors | `schemas/asset-object/vectors/v1.json` shared by `cargo test` and `npm test` (CI step added) |
+| vectors | `schemas/asset-object/vectors/v1.json` shared by `cargo test` and `npm test` |
 
-## 9. Open items for the hardening review
+## 9. Current gaps
 
-Darbot's RED review of `c97a69e` (B1, B2, D1–D4, D6, C2, C3) is folded in
-above. D6: the `v0_manifest_clip_to_v1` migration vector now uses a real
-synthetic file, a 1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 =
-48044 bytes) whose sha256 matches its byte count; it is labelled
-`synthetic_media` in the vector.
+The `v0_manifest_clip_to_v1` migration vector uses a real synthetic file: a
+1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 = 48044 bytes) whose
+sha256 matches its byte count; it is labelled `synthetic_media` in the vector.
 
 - The TS side mirrors canonicalization, uid, glyph, uid parsing and media-path
   checks, and runs Ajv over every envelope vector. The v0→v1 migration and the
@@ -472,9 +470,8 @@ synthetic file, a 1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 =
   pre-migrated `assets.json` and never mints, so a TS migrate would serve only
   parity.
 - `mcp_tool` envelopes are defined and covered by vectors, but the MCP server
-  does not publish its own tools as assets yet.
-- `podcast_script` and `transcript` have schemas but no library instances yet;
-  the P4 pipeline will be the first writer.
+  does not publish its own tools as assets.
+- `podcast_script` and `transcript` have schemas but no library instances.
 
 ## AgentVoice catalog (Yumlog Studio voices)
 

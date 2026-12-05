@@ -82,7 +82,8 @@ Describe 'toolbox.ps1 ownership contracts' {
         $text | Should -Match "'3.15.2'"
         ([regex]::Matches($text, "'3\.15\.2'")).Count | Should -Be 1
         $pip = $text.Substring($text.IndexOf('$pipArguments = @('), $text.IndexOf('Invoke-External $python $pipArguments') - $text.IndexOf('$pipArguments = @('))
-        $pip | Should -Match "'--require-hashes', '--ignore-requires-python'"
+        $pip | Should -Match "'--require-hashes'"
+        $pip | Should -Not -Match "'--ignore-requires-python'"
         $text | Should -Not -Match '--trusted-host'
     }
 
@@ -190,12 +191,14 @@ Describe 'PowerShell runtime contracts' {
 
 Describe 'PowerShell entry points' {
     It 'parses each production PowerShell file' {
-        $scripts = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot 'scripts') -Recurse -File -Filter '*.ps1')
-        foreach ($script in $scripts) {
+        $scripts = (Import-PowerShellDataFile -LiteralPath (Join-Path $script:RepoRoot 'runtimes\powershell\PowerShellFiles.psd1')).Files
+        foreach ($relative in $scripts) {
+            $scriptPath = Join-Path $script:RepoRoot $relative
+            Test-Path -LiteralPath $scriptPath -PathType Leaf | Should -BeTrue -Because "$relative must exist"
             $tokens = $null
             $errors = $null
-            [void][Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$errors)
-            $errors | Should -BeNullOrEmpty -Because "$($script.FullName) must parse"
+            [void][Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because "$relative must parse"
         }
     }
 

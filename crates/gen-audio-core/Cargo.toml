@@ -11,8 +11,8 @@ description = "Shared Gen-Audio types: engines, serve URLs, card viewport checks
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
-unicode-normalization = "0.1"
-jsonschema = { version = "0.61", default-features = false }
+unicode-normalization = "0.1.26"
+jsonschema = { version = "0.64", default-features = false }
 
 [features]
 # NoKokoroEnv, ViewportHandle::bind_viewport, and the library-root override.

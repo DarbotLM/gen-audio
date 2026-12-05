@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. WAVs are gitignored.",
+  "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. Spectrogram-preview WAVs under agentvoice/previews/ are tracked via Git LFS.",
   "sources": [
     {
       "set": "studio-ignite",

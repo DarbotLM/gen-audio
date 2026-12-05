@@ -1,0 +1,10 @@
+title: Darbot WinGEN
+description: Multi-speaker speech synthesis and acoustic analysis for Windows and Python.
+baseurl: "/gen-audio"
+repository: DarbotLM/gen-audio
+release: "0.9.5"
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default

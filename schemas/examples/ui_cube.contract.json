@@ -1,5 +1,5 @@
 {
-  "about": "Cube tab mode over MCP (rule 5). The desktop Compare button posts exactly these tools/call arguments; ui_cube queues `state` as the `cube` control op's args; viewport_get returns the same cube_mode and cube_compare. Checked by crates/gen-audio-mcp control tests and apps/desktop/tests/cube-mode.test.ts.",
+  "about": "Cube tab mode over MCP (rule 5). The desktop Compare button posts exactly these tools/call arguments; ui_cube queues `state` as the `cube` control op's args; viewport_get returns the same cube_mode and cube_compare. Checked by crates/gen-audio-mcp control tests.",
   "enter": {
     "call": {"name": "ui_cube", "arguments": {"mode": "compare", "tileId": "lib-misaki-kokoro"}},
     "state": {
@@ -7,9 +7,9 @@
       "cube_compare": {
         "tileId": "lib-misaki-kokoro",
         "clip_uid": "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy",
-        "left_method": "library_r3",
+        "left_method": "library_r5",
         "right_method": "pipeline_r2",
-        "left_cube_uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4",
+        "left_cube_uid": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
         "right_cube_uid": "ga:cube_ihdr:dauacqg67wyxenhkmgfeqtwwtq"
       }
     }

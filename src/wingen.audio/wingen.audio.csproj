@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>wingen.audio</AssemblyName>
+    <Version Condition="'$(WingenHostVersion)' != ''">$(WingenHostVersion)</Version>
     <RootNamespace>WingenAudio</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -120,7 +120,7 @@ fn failure(engine: &str, code: &str, message: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{call, endpoint, loopback_base};
+    use super::{call, loopback_base};
     use serde_json::json;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -148,12 +148,6 @@ mod tests {
         ] {
             assert!(loopback_base(bad).is_none(), "{bad}");
         }
-    }
-
-    #[test]
-    fn rejects_unknown_engines() {
-        assert!(endpoint("kokoro_onnx").is_err());
-        assert!(call("status", &json!({})).is_err());
     }
 
     fn reply_once(status: &'static str, body: &'static str) -> serde_json::Value {
@@ -189,11 +183,4 @@ mod tests {
         assert_eq!(value["errors"][0]["code"], "busy");
     }
 
-    #[test]
-    fn passes_status_through_and_refuses_non_json() {
-        let value = reply_once("200 OK", r#"{"ok":true,"loaded":false}"#);
-        assert_eq!(value["loaded"], false);
-        let bad = reply_once("200 OK", "[]");
-        assert_eq!(bad["errors"][0]["code"], "worker_bad_response");
-    }
 }

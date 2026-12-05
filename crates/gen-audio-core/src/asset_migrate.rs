@@ -346,7 +346,8 @@ pub fn migrate_v0_to_v1(bundle: &Value) -> Result<Value, AssetError> {
             body: cube_body,
         })?;
         let cube_uid = remember(&mut assets, cube_envelope);
-        for (layer_index, name) in crate::asset::LAYER_NAMES.iter().enumerate() {
+        let layer_names = crate::asset::cube_layer_names(cube_doc["cube_revision"].as_u64());
+        for (layer_index, name) in layer_names.iter().enumerate() {
             let Some(stats) = cube_doc.pointer(&format!("/layers/{name}")) else { continue };
             let mut relations = Map::new();
             relations.insert("layer_of".into(), json!(cube_uid));
@@ -368,8 +369,8 @@ pub fn migrate_v0_to_v1(bundle: &Value) -> Result<Value, AssetError> {
         }
 
         // Comparison cubes of the same WAV under another layer_method
-        // (e.g. pipeline_r2 = PR #4's formulas, gen_audio.cube_pipeline_r2). Cube
-        // tab Compare mode only; never the clip's primary cube.
+        // (e.g. pipeline_r2, gen_audio.cube_pipeline_r2). Cube tab Compare mode
+        // only; never the clip's primary cube.
         for entry in cube.get("compare").and_then(Value::as_array).cloned().unwrap_or_default() {
             let method = entry["layer_method"].as_str().unwrap_or_default().to_string();
             if !COMPARE_LAYER_METHODS.contains(&method.as_str()) {
@@ -512,8 +513,8 @@ pub fn migrate_v0_to_v1(bundle: &Value) -> Result<Value, AssetError> {
         let fixture = body_in["source"] == "fixture-tone";
         let claims: &[&str] = match view.as_str() {
             _ if fixture => &["fixture_tone"],
-            // PR #5 verification E1: sample scripts and never-probed placeholder
-            // endpoints are not product content; they ship in dev only.
+            // Sample scripts and never-probed placeholder endpoints are not
+            // product content; they ship in dev only.
             "PodcastCast" if body_in["sampleScript"] == true => &["sample_content"],
             "ServeHealth" if body_in["probed"] != true => &["status_only", "sample_content"],
             "EngineStatus" | "ServeHealth" | "ConnectorStatus" => &["status_only"],

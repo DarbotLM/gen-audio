@@ -293,7 +293,7 @@
         "sample_rate": 24000,
         "sidecarUrl": "/library/library_kokoro_onnx.synth.json",
         "status": "ok",
-        "summary": "Real 6.2 min Gen-Audio briefing @ 24 kHz. 18 turns, 816 words. Not a fixture.",
+        "summary": "Real 6.2 min Darbot WinGEN briefing @ 24 kHz. 18 turns, 816 words. Not a fixture.",
         "synthesizedSpeech": true,
         "wavUrl": "/library/library_kokoro_onnx.wav"
       },
@@ -326,11 +326,11 @@
               },
               {
                 "title": "Cube points",
-                "value": "3600"
+                "value": "6023"
               },
               {
                 "title": "Cube",
-                "value": "rev 3 · 395 time bins · 0:00–6:15"
+                "value": "rev 4 · 391 time bins · 0:00–6:15"
               }
             ],
             "type": "FactSet"
@@ -347,7 +347,7 @@
         "inv_hdr": 0.06455033665251082,
         "sample_rate": 24000,
         "status": "ok",
-        "summary": "Real dayour/kokoro torch synth — 375.6s Gen-Audio briefing. Inverse-HDR cube attached. Not a fixture.",
+        "summary": "Real dayour/kokoro torch synth — 375.6s Darbot WinGEN briefing. Inverse-HDR cube attached. Not a fixture.",
         "synthesizedSpeech": true,
         "wavUrl": "/library/library_kokoro.wav"
       },
@@ -380,11 +380,11 @@
               },
               {
                 "title": "Cube points",
-                "value": "3600"
+                "value": "5836"
               },
               {
                 "title": "Cube",
-                "value": "rev 3 · 395 time bins · 0:00–2:19"
+                "value": "rev 4 · 396 time bins · 0:00–2:19"
               }
             ],
             "type": "FactSet"
@@ -438,11 +438,11 @@
               },
               {
                 "title": "Cube points",
-                "value": "3600"
+                "value": "5928"
               },
               {
                 "title": "Cube",
-                "value": "rev 3 · 399 time bins · 0.619 s/bin · 0:00–4:06"
+                "value": "rev 4 · 386 time bins · 0.640 s/bin · 0:00–4:07"
               }
             ],
             "type": "FactSet"
@@ -571,7 +571,7 @@
         "semanticName": "Spectrogram cube explainer · Optimus AgentVoice",
         "sidecarUrl": "/library/library_cube_explainer_kokoro_onnx.synth.json",
         "status": "ok",
-        "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Gen-Audio. Not a fixture.",
+        "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Darbot WinGEN. Not a fixture.",
         "synthesizedSpeech": true,
         "title": "Cube explainer (kokoro-onnx)",
         "wavUrl": "/library/library_cube_explainer_kokoro_onnx.wav"
@@ -583,6 +583,6 @@
     }
   ],
   "columns": 3,
-  "title": "Darbot Gen-Audio",
+  "title": "Darbot WinGEN",
   "version": "1.0"
 }

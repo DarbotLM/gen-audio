@@ -1,6 +1,8 @@
 import releaseDoc from "../../../schemas/examples/viewport.release.json";
 import {
   bindCompareCube,
+  fitCube,
+  setCubeSpectrum,
   bindCube,
   boundCubeUrl,
   clearCube,
@@ -15,10 +17,12 @@ import {
   loadCube,
   onCubeClock,
   rebuildLayerMatrixUi,
+  setCubeCameraPreset,
   setCubeScrub,
   unbindCube,
+  zoomCube,
 } from "./cubeview";
-import { isClipPlaying, seekActiveFraction, seekClipFraction, setCubeClockClip } from "./playback";
+import { getClipAudio, isClipPlaying, seekActiveFraction, seekClipFraction, setCubeClockClip } from "./playback";
 import { applyClipNames, harvestNames } from "./library-meta";
 import { bindFloatingPlayback, pauseClip, playClip, releaseAllSeekBlobs, releaseDetachedTransports, renderTransport, seekClipOutcome, setUserPlayReporter } from "./playback";
 import {
@@ -39,7 +43,6 @@ import {
   surfaceUiError,
   userPlayControl,
 } from "./play-control";
-import { fixturesRequested } from "./viewport-source";
 import { projectSemanticCube } from "./semantic-cube";
 import { bindSemanticCubePanel } from "./semantic-cube-panel";
 import { loadLibraryCatalog, mediaUrl, sourceSha256, type LibraryCatalog } from "./library-assets";
@@ -70,7 +73,8 @@ import { applySidepane, bindStudio, promptNote, promptText, readSelection, type 
 import { drawCube, drawSpectrogram, makeFixture, play } from "./signal";
 import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type ToolReply } from "./cube-mode";
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
-import { FIXTURES_BUILD, UNDER_VITE, fixturesFlag, installFixtureHooks } from "./env";
+import { waveformSpectrum } from "./video-spectrum";
+import { bindVideo, type VideoClip } from "./video";
 
 function required(id: string): HTMLElement {
   const node = document.querySelector<HTMLElement>(id);
@@ -79,22 +83,11 @@ function required(id: string): HTMLElement {
 }
 
 /**
- * Release builds boot the real Library deck (viewport.release.json) and serve
- * an assets.json without the dev fixtures and stand-in cards (spec-fixture,
- * cube-fixture, bench-ref, cast-sample, serve-node, serve-gateway).
- * VITE_GEN_AUDIO_FIXTURES=1 (dev/test only) loads the example deck and the
- * dev assets instead; both stay out of the release bundle's main chunk
- * (dynamic import). The Vite build fails if a stand-in is still in the
- * release deck or catalog.
+ * Release builds boot the real Library deck (viewport.release.json) directly
+ * with zero dev-fixture imports or Vite Rolldown fixture chunks.
  */
-const loadShippedDocument = async (): Promise<ViewportDocument> =>
-  FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag()))
-    ? ((await import("../../../schemas/examples/viewport.example.json")).default as ViewportDocument)
-    : (releaseDoc as ViewportDocument);
-const loadDevAssets = async (): Promise<unknown[]> =>
-  FIXTURES_BUILD || (!UNDER_VITE && fixturesRequested(fixturesFlag()))
-    ? (await import("../../../schemas/asset-object/fixtures/assets.dev.json")).default.assets
-    : [];
+const loadShippedDocument = async (): Promise<ViewportDocument> => releaseDoc as ViewportDocument;
+const loadDevAssets = async (): Promise<unknown[]> => [];
 
 const board = required("#board");
 const empty = required("#empty");
@@ -154,6 +147,12 @@ export function presentLibraryCatalog(work: Promise<LibraryCatalog | null>): voi
         openCube: (url, source) => reportAsync(openCube(url, source), "cube"),
         selectTile,
       });
+      refreshVideoTiles();
+      refreshCubeSources();
+      const preferred = cubeClipId && cubeSources().find(item => item.clipId === cubeClipId);
+      if (!isSemanticCube() && preferred && boundCubeUrl() && preferred.url !== boundCubeUrl()) {
+        reportAsync(bindCubeSource(preferred.clipId, preferred.url, "default"), "cube catalog update");
+      }
       syncCubeChrome();
     })
     .catch((error: unknown) => failUi(error, "library catalog"));
@@ -185,6 +184,7 @@ async function openAgentVoiceCube(tileId: string, url: string, uid: string, labe
   setCubeClockClip(tileId, uid || null);
   const message = await loadCube(url);
   if (seq !== cubeBindSeq) return;
+  refreshCubeFloor(tileId, seq);
   const caption = document.querySelector<HTMLElement>("#cube-caption");
   if (caption) caption.textContent = `AgentVoice ${label}: ${message}`;
   syncCubeChrome();
@@ -222,7 +222,7 @@ export async function discoverMcp(): Promise<string> {
     mcpToken = found.token;
     if (found.notice) status.textContent = found.notice;
   } catch (error) {
-    if (import.meta.env?.DEV === true || !UNDER_VITE) {
+    if (import.meta.env?.DEV === true) {
       const explicitDev = (window as unknown as {
         __GEN_AUDIO_MCP__?: { addr?: string; token?: string };
       }).__GEN_AUDIO_MCP__;
@@ -259,16 +259,14 @@ bindStudio(board, status, (next: StudioSelection) => {
 });
 
 function show(documentIn: unknown): void {
-  const error = validateViewport(
-    documentIn,
-    fixturesRequested(fixturesFlag()) ? "allowed" : "release",
-  );
+  const error = validateViewport(documentIn, "release");
   if (error) {
     status.textContent = `Viewport rejected: ${error}`;
     showRejected(board, empty, error);
     return;
   }
   const doc = documentIn as ViewportDocument;
+  videoPanel?.dispose();
   renderBoard(board, empty, doc, {
     onFlip: (tileId) => {
       void reportAsync(applyFlipTool(tileId), `flip ${tileId}`);
@@ -278,6 +276,7 @@ function show(documentIn: unknown): void {
   releaseDetachedTransports();
   paintProfile();
   bindCubeCanvas();
+  bindVideoPanel();
   bindRename();
   reportAsync(harvestLibrary(), "library harvest");
   bindFloatingPlayback();
@@ -330,7 +329,7 @@ let noCubeClipId = "";
 let cubeBindSeq = 0;
 
 function clipUid(clipId: string): string | null {
-  return libraryCatalog?.clipForTile(clipId)?.uid ?? null;
+  return libraryCatalog?.clipForTile(clipId)?.uid ?? savedVideoClips.get(clipId)?.uid ?? null;
 }
 
 function tileTitle(clipId: string): string {
@@ -338,13 +337,29 @@ function tileTitle(clipId: string): string {
 }
 
 function cubeSources(): Array<{ clipId: string; url: string; label: string }> {
-  return Array.from(board.querySelectorAll<HTMLElement>(".library-tile[data-cube-json]"))
-    .filter((tile) => Boolean(tile.dataset.cubeJson && tile.dataset.id))
-    .map((tile) => ({
-      clipId: tile.dataset.id as string,
-      url: tile.dataset.cubeJson as string,
-      label: `${tile.querySelector("h2")?.textContent?.trim() || tile.dataset.id} \u00b7 ${cubeNameFromUrl(tile.dataset.cubeJson as string)}`,
-    }));
+  const sources = new Map<string, { clipId: string; url: string; label: string }>();
+  for (const tile of board.querySelectorAll<HTMLElement>(".library-tile[data-cube-json]")) {
+    const { id, cubeJson } = tile.dataset;
+    if (id && cubeJson) sources.set(id, {
+      clipId: id, url: cubeJson, label: `${tileTitle(id)} · ${cubeNameFromUrl(cubeJson)}`,
+    });
+  }
+  for (const clip of savedVideoClips.values()) {
+    if (clip.cube) sources.set(clip.id, { clipId: clip.id, url: clip.cube, label: clip.title });
+  }
+  return [...sources.values()];
+}
+
+function refreshCubeSources(): void {
+  const select = document.querySelector<HTMLSelectElement>("#cube-source");
+  if (!select) return;
+  select.replaceChildren(...cubeSources().map(item => {
+    const option = new Option(item.label, item.clipId);
+    option.dataset.cubeJson = item.url;
+    return option;
+  }));
+  if (isSemanticCube()) select.selectedIndex = -1;
+  else if (cubeClipId) select.value = cubeClipId;
 }
 
 function syncCubeChrome(): void {
@@ -373,13 +388,13 @@ function syncCubeChrome(): void {
     const available = Boolean(compareCubeFor(cubeClipId));
     compareToggle.disabled = isSemanticCube() || (!isCompareOn() && !available);
     compareToggle.title = available || isCompareOn()
-      ? "Library formulas (rev 3) beside pipeline formulas (rev 2, PR #4) on the same WAV, one playback slice"
+      ? "Library and pipeline formulas on the same WAV, one playback slice"
       : "No comparison cube for this clip in assets.json";
   }
   const play = document.querySelector<HTMLButtonElement>("#cube-play");
   if (play) {
     const tile = cubeClipId ? board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(cubeClipId)}"]`) : null;
-    play.disabled = isSemanticCube() || !tile?.dataset.wavUrl;
+    play.disabled = isSemanticCube() || !(tile?.dataset.wavUrl || savedVideoClips.get(cubeClipId)?.wav);
     play.textContent = cubeClipId && isClipPlaying(cubeClipId) ? "Pause" : "Play";
   }
 }
@@ -396,6 +411,24 @@ function ensureDefaultCube(): void {
   reportAsync(bindCubeSource(preferred.clipId, preferred.url, "default"), "cube");
 }
 
+let cubeFloorRequest: AbortController | undefined;
+function refreshCubeFloor(clipId: string, seq: number): void {
+  cubeFloorRequest?.abort();
+  const request = new AbortController();
+  cubeFloorRequest = request;
+  const tile = board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
+  const path = savedVideoClips.get(clipId)?.wav ?? tile?.dataset.wavUrl;
+  if (!path || !boundCubeUrl() || isSemanticCube()) return;
+  const load = async () => {
+    const blob = path.startsWith("/library/generated/") ? await nativeLibraryBlob(path)
+      : await fetch(path, { signal: request.signal }).then(response => response.ok ? response.blob() : null);
+    if (!blob || request.signal.aborted || seq !== cubeBindSeq) return;
+    const texture = await waveformSpectrum(await blob.arrayBuffer(), request.signal);
+    if (seq === cubeBindSeq && !request.signal.aborted && !isSemanticCube()) setCubeSpectrum(texture);
+  };
+  void load().catch(error => { if (!request.signal.aborted) failUi(error, "Cube spectrogram"); });
+}
+
 /** Bind a clip's Library cube to the Cube tab. False when a newer binding won. Never touches the Cube mode. */
 async function loadBoundCube(clipId: string, url: string, source: string): Promise<boolean> {
   const seq = ++cubeBindSeq;
@@ -403,8 +436,15 @@ async function loadBoundCube(clipId: string, url: string, source: string): Promi
   noCubeClipId = "";
   setCubeClockClip(clipId, clipUid(clipId));
   const caption = document.querySelector<HTMLElement>("#cube-caption");
-  const message = await loadCube(url);
+  const nativeRead = url.startsWith("/library/generated/") ? async () => {
+    const blob = await nativeLibraryBlob(url);
+    if (!blob) throw new Error("Saved cube is unavailable.");
+    return JSON.parse(await blob.text()) as unknown;
+  } : undefined;
+  const message = await loadCube(url, nativeRead);
   if (seq !== cubeBindSeq) return false; // a newer binding won
+  refreshCubeFloor(clipId, seq);
+  setCubeClockClip(clipId, clipUid(clipId));
   if (caption) caption.textContent = source === "default" ? message : `${source}: ${message}`;
   syncCubeChrome();
   return true;
@@ -524,10 +564,10 @@ function reportCubeMode(result: { ok: boolean; reason?: string; state: { cube_mo
 }
 
 /**
- * Play origin (Optimus ruling on PR #5, C1): TS never rebinds the Cube tab or
- * the shared clock on Play. A UI Play click plays locally and posts
+ * Play origin (C1): TS never rebinds the Cube tab or the shared clock on
+ * Play. A UI Play click plays locally and posts
  * `ui_playback {action:"play", origin:"user"}` on the control bus; focus and
- * rebind belong to the Rust viewport reducer (PR #4), not to this file.
+ * rebind belong to the Rust viewport reducer, not to this file.
  * Autoplay and other non-user starts use `playClip(..., "auto")` and change
  * nothing but the audio.
  */
@@ -550,9 +590,11 @@ function bindCubeToPlayingClip(clipId: string): void {
   if (isSemanticCube()) return;
   const tile = libraryTile(clipId);
   if (!tile) return;
+  clipId = tile.dataset.id || clipId;
   const url = tile.dataset.cubeJson || "";
   if (url) {
     if (cubeClipId !== clipId || boundCubeUrl() !== url) reportAsync(bindCubeSource(clipId, url, "focus"), "cube");
+    else setCubeClockClip(clipId, clipUid(clipId));
     return;
   }
   cubeBindSeq += 1;
@@ -579,6 +621,12 @@ function bindCubeCanvas(): void {
   }
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
+  document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
+  document.querySelector("#cube-view-above")?.addEventListener("click", () => setCubeCameraPreset("above"));
+  document.querySelector("#cube-view-through")?.addEventListener("click", () => setCubeCameraPreset("through"));
+  document.querySelector("#cube-view-below")?.addEventListener("click", () => setCubeCameraPreset("below"));
+  document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));
+  document.querySelector("#cube-zoom-out")?.addEventListener("click", () => zoomCube(0.74));
   bindCube(canvas, document.querySelector<HTMLCanvasElement>("#cube-labels"));
   const compareCanvas = document.querySelector<HTMLCanvasElement>("#cube-compare-viewport");
   if (compareCanvas) bindCompareCube(compareCanvas, document.querySelector<HTMLCanvasElement>("#cube-compare-labels"));
@@ -615,14 +663,7 @@ function bindCubeCanvas(): void {
   });
   const select = document.querySelector<HTMLSelectElement>("#cube-source");
   if (select) {
-    select.replaceChildren();
-    for (const item of cubeSources()) {
-      const option = document.createElement("option");
-      option.value = item.clipId;
-      option.textContent = item.label;
-      option.dataset.cubeJson = item.url;
-      select.append(option);
-    }
+    refreshCubeSources();
     select.addEventListener("change", () => {
       const option = select.selectedOptions[0];
       if (option?.dataset.cubeJson) reportAsync(bindCubeSource(option.value, option.dataset.cubeJson, option.value), "cube");
@@ -641,9 +682,11 @@ function bindCubeCanvas(): void {
       syncCubeChrome();
       return;
     }
-    const request = userPlayControl(cubeClipId);
+    const clipId = cubeClipId;
+    setCubeClockClip(clipId, clipUid(clipId));
+    const request = userPlayControl(clipId);
     reportAsync(mcpCall(request.name, request.args), "play");
-    void playClip(cubeClipId, "user")
+    void loadSavedClipAudio(clipId).then(() => cubeClipId === clipId ? playClip(clipId, "user") : "superseded")
       .then((result) => {
         status.textContent = result === "playing" ? `Cube live clock follows ${cubeClipId}` : result;
         syncCubeChrome();
@@ -815,7 +858,7 @@ async function refreshConnectors(doc: ViewportDocument): Promise<ViewportDocumen
 }
 
 document.querySelector("#show-empty")?.addEventListener("click", () => {
-  show({ version: "1.0", title: "Darbot Gen-Audio", columns: 3, cards: [] });
+  show({ version: "1.0", title: "Darbot WinGEN", columns: 3, cards: [] });
 });
 document.querySelector("#generate-podcast")?.addEventListener("click", () => {
   reportAsync(submitGenerate(), "generate");
@@ -1060,22 +1103,78 @@ export async function mediaBlob(urlPath: string): Promise<string | null> {
   return blob ? URL.createObjectURL(blob) : null;
 }
 
-async function mountGeneratedVideo(urlPath: string): Promise<void> {
+interface SavedVideoClip extends VideoClip {
+  uid: string;
+  wav: string;
+}
+
+let videoPanel: ReturnType<typeof bindVideo> | undefined;
+const savedVideoClips = new Map<string, SavedVideoClip>();
+
+function refreshVideoTiles(): void {
+  const clips = new Map<string, VideoClip>();
+  for (const tile of board.querySelectorAll<HTMLElement>('.library-tile[data-has-wav="1"]')) {
+    const id = tile.dataset.id;
+    if (!id || !tile.dataset.wavUrl || savedVideoClips.has(id)) continue;
+    clips.set(id, {
+      id,
+      title: tileTitle(id),
+      wav: tile.dataset.wavUrl ?? "",
+      cube: tile.dataset.cubeJson ?? "",
+      poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,
+    });
+  }
+  for (const [id, clip] of savedVideoClips) clips.set(id, clip);
+  videoPanel?.update([...clips.values()]);
+}
+
+async function nativeLibraryBlob(path: string): Promise<Blob | null> {
+  const origin = await mcpReady;
+  return mcpToken ? fetchLibraryBlob(fetch, origin, path, mcpFailures, mcpToken) : null;
+}
+
+async function loadSavedClipAudio(clipId: string): Promise<void> {
+  if (getClipAudio(clipId)?.isConnected) return;
+  const saved = savedVideoClips.get(clipId);
+  if (saved) await insertGeneratedTile(saved.uid, { legacyId: saved.id, wavUrl: saved.wav, cubeUrl: saved.cube });
+}
+
+function bindVideoPanel(): void {
   const section = board.querySelector<HTMLElement>('[data-slide="video"]');
   if (!section) return;
-  const blob = await mediaBlob(urlPath);
-  if (!blob) return;
-  const status = section.querySelector<HTMLElement>("[data-video-status]");
-  if (status) status.textContent = "Generated clip.";
-  const slot = section.querySelector<HTMLElement>("[data-video-slot]") ?? section;
-  let video = slot.querySelector("video");
-  if (!video) {
-    video = document.createElement("video");
-    video.controls = true;
-    video.dataset.generated = "1";
-    slot.append(video);
+  videoPanel = bindVideo(section, {
+    loadSaved: nativeLibraryBlob,
+    reportPlay: (clip) => {
+      if (status.dataset.control !== "disconnected") status.textContent = `Playing ${clip.title}`;
+      bindCubeToPlayingClip(clip.id);
+      const request = userPlayControl(clip.id);
+      reportAsync(mcpCall(request.name, request.args), "video play");
+    },
+    loadAudio: (clip) => loadSavedClipAudio(clip.id),
+  });
+  refreshVideoTiles();
+  reportAsync(loadSavedVideoClips(), "saved videos");
+}
+
+async function loadSavedVideoClips(): Promise<void> {
+  const catalog = toolBody(await mcpCall("library_list", {}));
+  if (!Array.isArray(catalog?.clips)) return;
+  for (const row of catalog.clips) {
+    if (row.generated !== true || typeof row.id !== "string" || typeof row.uid !== "string" ||
+        typeof row.wavUrl !== "string" || !row.wavUrl.startsWith("/library/generated/")) continue;
+    savedVideoClips.set(row.id, {
+      id: row.id,
+      uid: row.uid,
+      wav: row.wavUrl,
+      saved: true,
+      title: typeof row.title === "string" ? row.title : row.id,
+      cube: typeof row.cubeJsonUrl === "string" ? row.cubeJsonUrl : "",
+      mp4: typeof row.videoUrl === "string" ? row.videoUrl : undefined,
+    });
   }
-  video.src = blob;
+  refreshVideoTiles();
+  refreshCubeSources();
+  syncCubeChrome();
 }
 
 export async function insertGeneratedTile(uid: string, args: Record<string, unknown>): Promise<void> {
@@ -1135,13 +1234,26 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
       tile.append(renderTransport(legacy, blob));
     }
   }
-  if (typeof args.cubeUrl === "string" && args.cubeUrl.startsWith("/library/")) {
-    const blob = await mediaBlob(args.cubeUrl);
-    if (blob) tile.dataset.cubeJson = blob;
+  if (typeof args.cubeUrl === "string" && args.cubeUrl.startsWith("/library/generated/")) {
+    tile.dataset.cubeJson = args.cubeUrl;
   }
   setDerived(uid, "spectrogram", honestyOf(args.spectrogram) || "pending");
   setDerived(uid, "cube", honestyOf(args.cube) || "pending");
-  if (typeof args.videoUrl === "string") await mountGeneratedVideo(args.videoUrl);
+  if (wavPath && tile.dataset.hasWav === "1") {
+    const prior = savedVideoClips.get(legacy);
+    savedVideoClips.set(legacy, {
+      id: legacy,
+      uid,
+      wav: wavPath,
+      title: prior?.title ?? title,
+      saved: true,
+      cube: typeof args.cubeUrl === "string" ? args.cubeUrl : prior?.cube ?? "",
+      mp4: typeof args.videoUrl === "string" ? args.videoUrl : prior?.mp4,
+    });
+    refreshVideoTiles();
+    refreshCubeSources();
+    syncCubeChrome();
+  }
 }
 
 async function applyJob(args: Record<string, unknown>): Promise<void> {
@@ -1159,7 +1271,9 @@ async function applyJob(args: Record<string, unknown>): Promise<void> {
   if (phase === "done" && target.endsWith(":cube")) {
     setDerived(target.slice(0, -":cube".length), "cube", String(args.honesty ?? "real"));
   }
-  if (typeof args.videoUrl === "string") await mountGeneratedVideo(args.videoUrl);
+  if (phase === "done" && (args.cubeUrl || args.videoUrl) && !target.startsWith("ga:audio_clip:")) {
+    await loadSavedVideoClips();
+  }
 }
 
 async function resyncViewport(): Promise<void> {
@@ -1180,9 +1294,8 @@ async function resyncViewport(): Promise<void> {
     if (typeof record.focus === "string") {
       focusClipTile(record.focus);
       bindCubeToPlayingClip(record.focus);
-      if (!isSemanticCube()) setCubeClockClip(record.focus, clipUid(record.focus));
     } else if (record.focus === null) {
-      setCubeClockClip(null);
+      board.querySelectorAll(".card.is-selected").forEach(node => node.classList.remove("is-selected"));
     }
     if (record.faces && typeof record.faces === "object") {
       for (const [view, state] of Object.entries(record.faces as Record<string, Record<string, unknown>>)) {
@@ -1275,12 +1388,4 @@ export function connectControl(): void {
 // The bus ring holds 128 events; viewport_get is the Cube mode's resync.
 void boardReady.then(() => cubeMode.sync()).then(reportCubeMode);
 void boardReady.then(() => reportAsync(resyncViewport(), "viewport bootstrap"));
-void installFixtureHooks({
-  loadDocument: loadShippedDocument,
-  refreshConnectors: (document) => refreshConnectors(document as ViewportDocument),
-  show: (document) => show(document),
-  status,
-  setCubeScrub,
-  seekBoundClip: (fraction) => cubeClipId ? seekClipFraction(cubeClipId, fraction) : Promise.resolve("no cube clip"),
-});
 connectControl();

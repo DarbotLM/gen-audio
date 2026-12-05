@@ -62,7 +62,7 @@ ENGINES: dict[str, EngineSpec] = {
         kind="g2p",
         status="library",
         summary=(
-            "DarbotLM Misaki 0.9.4+py315.1 grapheme-to-phoneme for English, "
+            "DarbotLM Misaki 0.9.4+py315.2 grapheme-to-phoneme for English, "
             "Japanese, Chinese, Korean, and Vietnamese plus eSpeak languages. "
             "Transformer G2P stays disabled on Python 3.15.2; no waveform is emitted."
         ),

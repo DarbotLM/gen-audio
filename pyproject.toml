@@ -1,24 +1,24 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=84.2.1", "wheel>=0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gen-audio"
-version = "0.7.0"
+version = "0.9.5"
 description = "GenAID Audio toolkit: multi-speaker podcast synthesis, a 24 kHz publish chain, spectrograms, and a cube-revision sketch."
 readme = "README.md"
-requires-python = ">=3.15,<3.16"
-license = { text = "MIT" }
+requires-python = ">=3.15.2,<3.16"
+license = "MIT"
 authors = [{ name = "Darbot Labs" }]
 keywords = ["audio", "tts", "podcast", "kokoro", "genaid"]
 classifiers = [
     "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
-    "numpy>=1.26",
-    "soundfile>=0.12",
-    "scipy>=1.11",
-    "matplotlib>=3.8",
+    "numpy>=2.5.5",
+    "soundfile>=0.14.0",
+    "scipy>=1.18.1",
+    "matplotlib>=3.11.2",
 ]
 
 [project.optional-dependencies]
@@ -36,17 +36,18 @@ asr = []
 # the PyTorch CPU index (see [tool.uv.sources]); native inference packages must
 # resolve to CPython 3.15 wheels.
 vibevoice = [
-    "torch==2.14.1",
-    "transformers>=5.17.0,<6",
-    "accelerate==1.15.0",
-    "diffusers==0.39.0",
-    "librosa>=1.0.0",
+    "torch>=2.15.0,<3",
+    "transformers>=5.25.1,<6",
+    "accelerate>=1.16.0",
+    "diffusers>=0.43.0",
+    "librosa>=1.0.1",
 ]
 
 [project.urls]
 Homepage = "https://github.com/DarbotLM/gen-audio"
 Documentation = "https://github.com/DarbotLM/gen-audio/blob/main/docs/ARCHITECTURE.md"
 Issues = "https://github.com/DarbotLM/gen-audio/issues"
+Yumlog = "https://github.com/DarbotLM/yumlog"
 
 [project.scripts]
 gen-audio-synth = "gen_audio.cli.synth:main"
@@ -62,6 +63,7 @@ gen-audio-agent-yankers = "gen_audio.cli.agent_yankers:main"
 gen-audio-7b = "gen_audio.cli.model7b:main"
 gen-audio-7b-worker = "gen_audio.model_workers.service:main"
 gen-audio-cluster = "gen_audio.cli.cluster:main"
+gen-audio-media-presets = "gen_audio.media_presets:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

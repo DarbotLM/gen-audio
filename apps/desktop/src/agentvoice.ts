@@ -11,6 +11,7 @@
 // spectrogram or cube is borrowed.
 
 import { checkMediaPath, isUid } from "./asset";
+import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { LAYER_COLORS, parseCubeDoc, type CubePoint } from "./cubeview";
 import { copyUidButton, flipGlyph, glyphMark } from "./glyph";
 import { mediaUrl, type AssetEnvelope } from "./library-assets";
@@ -21,6 +22,10 @@ import { setTileFaceState } from "./render";
 export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
 const APPEARANCE_PAGE = 6;
+declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean; bitdot?: boolean }>;
+declare const __AGENTVOICE_PROFILES__: Record<string, {
+  url: string; direction: string; text: string; engine: string; voice: string; duration: number;
+}>;
 
 export interface Appearance {
   start_s: number;
@@ -216,8 +221,8 @@ function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: st
   canvas.setAttribute("role", "img");
   const label = el("p", "av-cube-label", "Inverse-HDR cube \u00b7 loading");
   const legend = el("ul", "av-cube-legend");
-  for (const name of ["signal", "tonality", "confidence", "quality"]) {
-    const item = el("li", "", name);
+  for (const [name, title] of ACOUSTIC_LAYERS) {
+    const item = el("li", "", title);
     item.dataset.layer = name;
     legend.append(item);
   }
@@ -264,7 +269,7 @@ function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: st
       ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
       ctx.fillRect(x - dot / 2, y - dot / 2, lit ? dot * 1.8 : dot, lit ? dot * 1.8 : dot);
     }
-    // The time-slice plane through all four layers at the playhead.
+    // The time-slice plane through all eight layers at the playhead.
     const [x0, y0] = project(slice, 0, 0);
     const [x1, y1] = project(slice, 1, 0);
     const [x2, y2] = project(slice, 1, 1);
@@ -387,9 +392,29 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   front.dataset.faceId = "voice";
   const row = el("div", "live-row");
   row.append(el("div", "kind", "AgentVoice"));
-  const badge = el("span", model.status === "ok" ? "live-mark" : "live-mark is-unavailable", model.status === "ok" ? "Real WAV" : "Unavailable");
+  const original = model.clip && mediaUrl(model.clip, "wav");
+  const media = model.clip && (typeof __AGENTVOICE_AUDIO__ === "undefined"
+    ? (original ? { url: original, preview: false, bitdot: false } : null)
+    : __AGENTVOICE_AUDIO__[model.clip.uid]);
+  const previewLabel = media?.bitdot ? "Bitdot preview" : "Spectrogram preview";
+  const badge = el("span", media ? "live-mark" : "live-mark is-unavailable",
+    media?.preview ? previewLabel : media ? "Real WAV" : "Unavailable");
+  article.dataset.audioSource = media?.preview ? "spectrogram" : media ? "original" : "missing";
+  if (model.clip && !media) article.dataset.status = "wav-missing";
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
+  const profile = typeof __AGENTVOICE_PROFILES__ === "undefined" ? undefined : __AGENTVOICE_PROFILES__[model.alias];
+  let archive: HTMLElement = front;
+  if (profile) {
+    row.replaceChild(el("span", "live-mark", "Voice profile"), badge);
+    article.dataset.voiceProfile = profile.voice;
+    front.append(el("p", "av-summary", profile.direction),
+      renderTransport("profile-" + id, profile.url, profile.duration),
+      el("p", "av-profile-script", profile.text), el("p", "av-hint", profile.engine + " · " + profile.voice));
+    archive = el("details", "av-archive");
+    archive.append(el("summary", "", "Source recording"), badge);
+    front.append(archive);
+  }
   if (model.clip) {
     const identity = el("div", "clip-identity");
     const mark = glyphMark(model.clip.uid, { role: "clip" });
@@ -398,13 +423,12 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
     if (mark) identity.append(mark);
     identity.append(code);
     if (copy) identity.append(copy);
-    front.append(identity);
+    archive.append(identity);
   }
-  front.append(el("p", "av-summary", summaryLine(model)), timeline(model));
+  archive.append(el("p", "av-summary", summaryLine(model)), timeline(model));
   let audio: HTMLAudioElement | null = null;
   if (model.clip) {
-    const wavUrl = mediaUrl(model.clip, "wav") ?? undefined;
-    const transport = renderTransport(id, wavUrl, num(model.clip.body?.duration_s));
+    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s));
     audio = transport.querySelector("audio");
     if (audio) audio.preload = "none";
     audio?.addEventListener("error", () => {
@@ -412,11 +436,14 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
       badge.classList.add("is-unavailable");
       article.dataset.status = "wav-missing";
     });
-    front.append(el("p", "av-hint", "Combined source excerpts"), transport);
-    front.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio).root : emptyStrip("no spectrogram was computed for this voice."));
+    const hint = media?.bitdot ? "Spectrogram reconstruction with inverse-HDR cleanup."
+      : media?.preview ? "Approximate audio reconstructed from frequency bands."
+      : media ? "Combined source excerpts" : "Audio unavailable in this library.";
+    archive.append(el("p", "av-hint", hint), transport);
+    archive.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio, media?.preview ? previewLabel : undefined).root : emptyStrip("no spectrogram was computed for this voice."));
   } else {
-    front.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
-    front.append(emptyStrip("this voice has no WAV, so there is nothing to analyze."));
+    archive.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
+    archive.append(emptyStrip("this voice has no WAV, so there is nothing to analyze."));
   }
 
   const back = el("div", "face back");
@@ -435,7 +462,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
         setTileFaceState(article, { face_index: next, ...faces });
       })
     : null;
-  const button = el("button", "av-flip", "Flip to cube + appearances");
+  const button = el("button", "av-flip", profile ? "Source cube + appearances" : "Flip to cube + appearances");
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -484,7 +511,9 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     const tiles = models.map((model) => renderAgentVoiceTile(model, placement, options));
     const pages = pageCount(tiles.length, AGENTVOICE_PAGE_SIZE);
     let page = 0;
-    const withAudio = models.filter((model) => model.status === "ok").length;
+    const originals = tiles.filter(tile => tile.dataset.audioSource === "original").length;
+    const previews = tiles.filter(tile => tile.dataset.audioSource === "spectrogram").length;
+    const profileCount = tiles.filter(tile => tile.dataset.voiceProfile).length;
     const pager = el("span", "av-slide-pager");
     const prev = el("button", "", "\u2039 Prev");
     const next = el("button", "", "Next \u203a");
@@ -509,7 +538,8 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     });
     pager.append(prev, where, next);
     const sets = [...new Set(models.map((model) => model.set))].join(", ");
-    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) \u00b7 ${withAudio} with real WAV, spectrogram and cube`;
+    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) · ${originals} original WAVs · ${previews} spectrogram previews` +
+      (profileCount ? ` · ${profileCount} generated profiles` : "");
     section?.querySelector(".slide-banner")?.append(pager);
     slot.append(...tiles);
     slot.dataset.count = String(tiles.length);

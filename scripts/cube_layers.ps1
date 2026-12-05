@@ -1,11 +1,11 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-Generate a Library revision-3 cube with the .NET 11 F# implementation.
+Generate a Library revision-5 cube with the .NET 11 F# implementation.
 
 .DESCRIPTION
 This is the native replacement for `python scripts/cube_revision.py layers`.
-WAV parsing, STFT, four-layer math, preview selection, JSON, and PNG rendering
+WAV parsing, STFT, eight-layer analysis, preview selection, JSON, and PNG rendering
 run inside wingen.audio.exe; PowerShell owns path resolution and exit-code
 propagation only.
 #>
@@ -14,7 +14,7 @@ param(
     [Parameter(Mandatory, Position = 0)]
     [Alias('Input')]
     [string]$InputPath,
-    [Parameter(Mandatory, Position = 1)]
+    [Parameter(Position = 1)]
     [string]$Output,
     [Parameter(Mandatory)]
     [string]$Stem,
@@ -49,6 +49,11 @@ if (-not $native) {
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $resolvedInput = if ([IO.Path]::IsPathFullyQualified($InputPath)) { $InputPath } else { Join-Path $repo $InputPath }
+if (-not $Output) {
+    $outputRoot = & $native output-dir
+    if ($LASTEXITCODE -ne 0) { throw 'Set -Output explicitly with older Wingen Audio hosts.' }
+    $Output = Join-Path $outputRoot ([IO.Path]::GetFileNameWithoutExtension($InputPath) + '.cube.json')
+}
 $outputPath = if ([IO.Path]::IsPathFullyQualified($Output)) { $Output } else { Join-Path $repo $Output }
 if (-not (Test-Path -LiteralPath $resolvedInput -PathType Leaf)) {
     throw "Input WAV not found: $resolvedInput"

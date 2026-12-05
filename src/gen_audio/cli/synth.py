@@ -12,6 +12,7 @@ from pathlib import Path
 from gen_audio.artifacts import publish_copy
 from gen_audio.audio_io import write_wav
 from gen_audio.cast import load_cast_map, read_script
+from gen_audio.media_presets import resolve as resolve_media_preset
 from gen_audio.library_manifest import OUTSIDE, WRITE_HINT, file_facts, label_work_dir_paths, outside_repo_label
 from gen_audio.synth_kokoro_onnx import (
     KokoroOnnxSynthesizer,
@@ -29,6 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-o", "--output", type=Path, required=True, help="output WAV path")
     parser.add_argument("--model", help="path to the kokoro ONNX model (or GEN_AUDIO_KOKORO_MODEL)")
     parser.add_argument("--voices", help="path to the kokoro voices bin (or GEN_AUDIO_KOKORO_VOICES)")
+    parser.add_argument(
+        "--duration-preset",
+        help="Shared target, e.g. 5s, 15s, 3m, 120m; reports drift without changing speech",
+    )
     parser.add_argument("--vocab", help="path to an exported Kokoro vocabulary config")
     parser.add_argument("--provider", help="ONNX Runtime execution provider")
     parser.add_argument("--espeak-lib", help="explicit eSpeak shared library path")
@@ -95,6 +100,7 @@ def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        preset = resolve_media_preset(args.duration_preset) if args.duration_preset else None
         turns = read_script(args.script)
         cast = load_cast_map(args.cast_map)
         model_path, voices_path = resolve_model_paths(args.model, args.voices)
@@ -142,6 +148,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.vocab:
             inputs["vocab"] = Path(args.vocab)
         payload = sidecar_payload(result.manifest(), subtype, inputs, REPO_ROOT)
+        if preset:
+            actual_seconds = result.audio.size / result.sample_rate
+            target_seconds = preset["duration"]["seconds"]
+            payload["duration_preset"] = preset["duration"]
+            payload["duration_evaluation"] = {
+                "actualSeconds": actual_seconds,
+                "targetSeconds": target_seconds,
+                "errorSeconds": actual_seconds - target_seconds,
+                "speechAltered": False,
+            }
         manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         durable_wav = publish_copy(args.output, args.artifact_dir)
         durable_manifest = publish_copy(manifest_path, args.artifact_dir)

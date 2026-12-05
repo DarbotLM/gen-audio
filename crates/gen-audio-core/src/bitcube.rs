@@ -243,10 +243,44 @@ fn execute(
             .map_err(|_| "Native bitcube returned invalid JSON")?;
     if doc["source_sha256"] != window_hash
         || doc["sample_rate"] != 24000
-        || doc["cube_revision"] != 4
+        || !matches!(doc["cube_revision"].as_u64(), Some(4 | 5))
         || doc["analysis"]["channels"].as_array().map(Vec::len) != Some(info.channels as usize)
     {
         return Err("Native bitcube source/rate/channel provenance did not match its input".into());
+    }
+    let layer_names = asset::cube_layer_names(doc["cube_revision"].as_u64());
+    let layers = doc["layers"]
+        .as_object()
+        .ok_or("Native bitcube did not return layer metadata")?;
+    if layers.len() != layer_names.len()
+        || layer_names.iter().any(|name| !layers.contains_key(*name))
+    {
+        return Err("Native host did not produce the eight acoustic layers".into());
+    }
+    let points = doc["points_preview"]
+        .as_array()
+        .ok_or("Native bitcube did not return point data")?;
+    if points.len() > 900 * layer_names.len()
+        || doc["n_points"].as_u64() != Some(points.len() as u64)
+        || points.iter().any(|point| {
+            let Some(index) = point["layer"]
+                .as_str()
+                .and_then(|name| layer_names.iter().position(|candidate| *candidate == name))
+            else {
+                return true;
+            };
+            let plane = index as f64 / (layer_names.len() - 1) as f64;
+            !point["z"]
+                .as_f64()
+                .is_some_and(|z| (z - plane).abs() < 1e-9)
+                || ["t", "f", "v"].iter().any(|key| {
+                    !point[*key]
+                        .as_f64()
+                        .is_some_and(|value| (0.0..=1.0).contains(&value))
+                })
+        })
+    {
+        return Err("Native host returned invalid eight-layer bitcube geometry".into());
     }
     let cube = mastering::read_bounded(&staged[1], 8 * 1024 * 1024)?;
     let spectrogram = mastering::read_bounded(&staged[2], 8 * 1024 * 1024)?;

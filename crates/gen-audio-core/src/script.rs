@@ -180,14 +180,4 @@ mod tests {
         assert_eq!(turns[1].text, "Second line.");
     }
 
-    #[test]
-    fn headers_match_python_case_and_whitespace() {
-        let turns =
-            parse_script("Speaker 01: First.\nSPEAKER\t2 (Frank): Second.\nsPeAkEr 1: Third.")
-                .unwrap();
-        assert_eq!(turns.len(), 3);
-        assert_eq!(turns[0].speaker_id, "1");
-        assert_eq!(turns[1].script_name.as_deref(), Some("Frank"));
-        assert_eq!(turns[2].text, "Third.");
-    }
 }

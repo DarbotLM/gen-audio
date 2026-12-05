@@ -1,4 +1,6 @@
 # Isolated CPython 3.12 runtime. Keep this CUDA ABI boundary out of the Python 3.15.2 app env.
+# The pinned VibeVoice commit declares transformers 4.51.3 and accelerate 1.6.0.
+# Those conflict with the independent pins below; validate a new upstream revision before combining them.
 --extra-index-url https://download.pytorch.org/whl/cu124
 torch==2.13.0
 numpy==2.1.3

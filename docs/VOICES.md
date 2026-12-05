@@ -25,6 +25,20 @@ Asset paths on a voice are relative to a directory you choose:
 
 The example catalog leaves `library.path` empty. `gen-audio-voices validate` checks the documents without that directory. `--require-assets` fails until the files are actually there.
 
+For Yumlog integration, the shared distributed-language-model library should
+keep models and runtimes separate: DLM service checkouts belong under
+`<dlm-lib>\services\`, while recognition checkpoints belong under
+`<dlm-lib>\models\`. For VibeVoice ASR, the expected location is
+`<dlm-lib>\models\vibevoice-asr-hf`. Yumlog may suggest this path, but it only
+populates the active checkpoint setting after the directory exists.
+
+Kokoro ONNX is a separate synthesis contract. Yumlog's detected defaults are
+the `kokoro_onnx` engine and descriptor `kokoro_onnx.af_heart`; descriptor
+identity is not itself proof that the ONNX graph and style-pack assets exist.
+Keep `GENAID_VOICES_DIR` or the voice catalog pointed at the actual asset root
+and use `gen-audio-voices validate --require-assets` before publishing a
+profile.
+
 `voices/catalog.example.json` is a manifest scan of [DarbotLM/genaid-voices](https://github.com/DarbotLM/genaid-voices) at `2f749142420cfeb4b4ee881ffa68f305ad79a96a` (`catalog_source` `manifest:DarbotLM/genaid-voices@2f749142420cfeb4b4ee881ffa68f305ad79a96a`). The cloud agent could not read that private repo. The catalog was built from a verified local listing: `git ls-tree -r -l HEAD` plus `git lfs ls-files -l -s` (sha256 oid and the human size `git lfs` prints). Exact byte counts were not in that listing, so `size` is the LFS display size (`297 KB`, `7.0 MB`) and text files use the `ls-tree` byte count in `bytes`.
 
 That commit has 82 LFS files:
@@ -131,7 +145,7 @@ Schema for a voice's params is empty: Misaki is not a voice. The document you au
 `kokoro` pronunciation). `lexicon` is an optional UTF-8 JSON object or
 line-oriented `<word><tab><phonemes>` / `<word>=<phonemes>` file relative to
 `GENAID_VOICES_DIR`; its entries merge with `custom_entries` into
-`g2p.lexicon.golds`. `transformer` is `false`: the fork refuses `trf=True` on
+`g2p.lexicon.golds`. `transformer` defaults to `false` (`en_core_web_sm`), and `trf=True` (`en_core_web_trf`) is supported on Python 3.15.2 when `misaki[trf]` (spaCy 3.8.20 + Thinc 10.0.0 + curated-transformers) is installed.
 Python 3.15.2. `framework_lang_code` covers `a,b,e,f,h,i,j,p,z`; native Korean and
 Vietnamese configs leave it unset because that fork has no Kokoro voice prefix
 for those languages. `gen-audio-voices phonemize` and
@@ -239,3 +253,9 @@ without `--require-assets`, because the runner has no voice library.
 5. Add an example under `voices/<id>/`, point `voices/catalog.example.json` at it, and validate it through the PowerShell-native voice preflight. That path validates the schema and model/voice confinement before `.NET` execution.
 
 Set `speaker_limit` when the model cannot take as many speakers as the cast map (8). VibeVoice is 4, livevoice and PersonaPlex are 1.
+
+## Generated persona auditions
+
+The Audio and AgentVoice cards play each generated profile with its own WAV and clock. Expand **Source recording** to inspect the original excerpts or their spectrogram preview. The source cube and appearances use the source recording timeline.
+
+The Windows release build looks under `persona-voice-casting/profiles` in the configured Wingen Audio output directory. To package another cast, pass `-VoiceProfileSource <directory>` to `scripts/build-tauri-windows.ps1`. For a Vite development session, set `GEN_AUDIO_VOICE_PROFILES` to the same directory. Each record in `casting.json` supplies an alias, direction, audition text, engine, stock voice, duration in `measurements.duration_s`, and SHA-256 for the corresponding `<alias>.wav`. The build verifies each WAV before packaging it.

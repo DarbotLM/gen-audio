@@ -1,60 +1,60 @@
 {
   "cubes": {
     "bitdot_braille_vibevoice_cube3d.png": {
-      "bytes": 1124509,
-      "sha256": "1ea85c43b0d04aa43bab466be3c5adb7e5fc8579da78cd7fd52f1dc2e01ec57c"
+      "bytes": 134403,
+      "sha256": "2f15c00ca8aa59dd8f2550034c103e8b5659e5888adf6b7f627b1c1bf781f458"
     },
     "bitdot_braille_vibevoice_pipeline_r2_cube3d.png": {
       "bytes": 913243,
       "sha256": "b8c93991b2f3a24fe667fa46d9a6ad57e50fabbd9dc5d7003f0261168a1bd348"
     },
     "genaid_full_misaki_kokoro_cube3d.png": {
-      "bytes": 1206082,
-      "sha256": "d21e741825dff7f955b49617246d6331ba0c4161af1e8b1b52fd94c459805533"
+      "bytes": 163090,
+      "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
     },
     "genaid_full_misaki_kokoro_pipeline_r2_cube3d.png": {
       "bytes": 1088725,
       "sha256": "9904b469d579800dd0a18923f70b2cbd4e34949ed984edc7fa857844ed88c07c"
     },
     "library_bitdot_braille_vibevoice_cube3d.json": {
-      "bytes": 294618,
-      "sha256": "db383ad7a31dd2c34f7c72f546508c5d5fd3f899e1267806f1aced8ef676924e"
+      "bytes": 574334,
+      "sha256": "034817ae50df133271247d9435b9b06fc8bb122dabec867808406b90299656df"
     },
     "library_bitdot_braille_vibevoice_pipeline_r2_cube3d.json": {
       "bytes": 294003,
       "sha256": "5d5f14fe3842c1242e1dff257080826945879d90e17328ad83048cca1ff00aba"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.json": {
-      "bytes": 295214,
-      "sha256": "2536728879d069d96fc14e7c3eac515631dfedcc5cba7ce2f789d3a2d35798d6"
+      "bytes": 530882,
+      "sha256": "04530c605dcea314d9acc51b2e210b547bbde988a9e6593a419c8459e25ec490"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.png": {
-      "bytes": 1232624,
-      "sha256": "b410800589bc706ef7c03af9ed14fac5d1f61403b53ba8e28261fcaa29e01d74"
+      "bytes": 168109,
+      "sha256": "00d026f1d66af7d9fc52f393699443a254e86bca63f7884869f2fcb1dbe315cf"
     },
     "library_genaid_full_misaki_kokoro_cube3d.json": {
-      "bytes": 295385,
-      "sha256": "995ff66a4e251c912dc69c1068fbbbea613131c8bdfcaf46381f4a7f8b62ebec"
+      "bytes": 523350,
+      "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
     },
     "library_genaid_full_misaki_kokoro_pipeline_r2_cube3d.json": {
       "bytes": 294905,
       "sha256": "d801e5418bd46e8ad5261cf1c38de3d3ea69e85f2e280bc67bc3e5e21207e0dd"
     },
     "library_kokoro_cube3d.json": {
-      "bytes": 294733,
-      "sha256": "8fb7a7041c23b67f7a6cfa51e94886e59d44956b134e160fc104096774a6dcd1"
+      "bytes": 632552,
+      "sha256": "a949acd7291277987a58639c1247f2b045781aefd577f6a9c8001278ba900a6b"
     },
     "library_kokoro_cube3d.png": {
-      "bytes": 1183578,
-      "sha256": "817f85e3075199a34c2c0b8f6f17bea95d8131d41607ef935641fc9a06d5f495"
+      "bytes": 163636,
+      "sha256": "a227cbc4014defacfbf954647084075754b6283fc9794c150b94bf549f0e4c5d"
     },
     "library_kokoro_onnx_cube3d.json": {
-      "bytes": 292987,
-      "sha256": "0ddf8f6cb7a3616202eb126a94106a23d03f170d558d8fe1ec4bc9d118216789"
+      "bytes": 630415,
+      "sha256": "5b8d5fcb348e4e457c2a21ed23eec59bf03f8fc7b0572da3d92be8778dbf97f8"
     },
     "library_kokoro_onnx_cube3d.png": {
-      "bytes": 1143876,
-      "sha256": "d423f12eadb42646b49e89e6b7430ca5ec667ae2b68dd50a2a6d592b34e0e926"
+      "bytes": 156487,
+      "sha256": "32e3b599cdc1a0856f1ecb0843cfc8a189dfcde41c0699bf12769b6ad0649e53"
     }
   },
   "media": {
@@ -94,5 +94,5 @@
       "sha256": "0c8390299ad40f7d9eea753614f0293630f2c48769e4672ac2472101eb03b25a"
     }
   },
-  "note": "Identity facts of the gitignored library WAVs, and the sha256 of every cube file made from them, written by build_assets when every WAV is on disk. CI has no WAVs and runs build_assets --from-lock, which takes these facts for a missing WAV, checks each cube JSON's source_sha256 against them, and fails when a cube file's bytes differ from \"cubes\"."
+  "note": "Original Git LFS WAV sizes, audio formats and SHA-256 hashes, plus the size and SHA-256 of each generated cube file. build_assets writes this lock from the local WAVs. Its --from-lock mode verifies present WAVs and cube files against these records."
 }

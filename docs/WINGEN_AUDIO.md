@@ -5,6 +5,48 @@ It is built for .NET 11 and packages the managed runtime, F# contracts,
 PowerTorch native dependencies, and the Microsoft eXecution Container (MXC)
 bindings into one Windows x64 executable.
 
+## Output directory
+
+Run `wingen.audio output-dir` to print the effective directory. On Windows the
+per-user configuration file is `%LOCALAPPDATA%\Wingen Audio\.env`. Set
+`WINGEN_AUDIO_ENV_FILE` to select another file. Add one literal absolute path,
+using ordinary backslashes for UNC paths. This is the DARBOTLM setting.
+
+```dotenv
+WINGEN_AUDIO_OUTPUT_DIR=\\fschia\genai-media\audio\wingen_audio
+```
+
+An explicit command output path wins. For omitted destinations, Wingen reads
+the output key from the file, then the process variable of the same name,
+then the Windows Documents known folder plus `Wingen Audio`. With an
+unavailable configured destination, the write reports an error. The
+`output-dir` command only resolves the path. Other scripts can use
+`$outputRoot = & wingen.audio.exe output-dir` before creating a session folder.
+
+```powershell
+wingen.audio bitcube --input narration.wav --stem narration
+.\scripts\cube_layers.ps1 -InputPath narration.wav -Stem narration -Engine vibevoice
+wingen.audio bitdot pack --input narration.wav --cube "$(wingen.audio output-dir)\narration.cube.json"
+```
+
+The analysis commands derive filenames from the input basename. Codec and
+bitdot decoding use `.decoded.wav`. New voice generations get a unique WAV
+name. A generation request that already specifies a worker-owned output keeps that destination unless the client gives an explicit output. For a remote worker, the worker receipt retains its remote output path
+when the file is inaccessible to the client. The cluster scripts handle remote
+file transfer. Explicit paths used by the Library and packaging scripts continue
+to select the destinations they specify.
+
+## Bitdot cube layers
+
+The Cube tab binds each acoustic cube to its clip. Layer 0 is the measured WAV
+spectrogram. Above it, Signal shows spectral energy, Timbre tracks brightness,
+Tonality shows tonal structure, Confidence measures prominence above the noise
+floor, and Quality estimates speech clarity. Pitch tracks voiced fundamental
+frequency, Pace marks acoustic onsets, and Volume measures windowed RMS level.
+Legacy cubes expose the layers recorded in their JSON. Custom metric cubes use
+their authored axes. [Mathematics, units and limits](EIGHT_LAYER_AUDIO.md) ·
+[Bitdot archive format](wingen-codec.md#bitdot-archive)
+
 ## Responsibility split
 
 | Surface | Responsibility |
@@ -61,6 +103,14 @@ an isometric Z-projected PNG with labels/legend, a windowed-amplitude spectrogra
 100 ms activity measurements, downmix cancellation and an attenuation-only
 sample-headroom recommendation. None is speaker recognition, calibrated LUFS/
 true peak, or proof of perceptual quality. No video is produced.
+
+The native analysis and Library generators both emit revision 5 (`library_r5`). The eight
+planes are Signal, Timbre, Tonality, Confidence, Quality, Pitch, Pace and
+Volume. Timbre uses spectral centroid as a brightness measure. Pitch estimates
+voiced fundamental frequency. Pace reports detected acoustic onsets per
+second. Volume reports windowed RMS in dBFS. Pace and Volume have a time-only
+anchor at the zero-frequency edge. Legacy four-layer cubes retain their own
+plane indexing.
 
 Set `WINGEN_AUDIO_EXE` to the built native host when it is not beside the MCP
 binary or in the checkout's production sidecar staging directory.

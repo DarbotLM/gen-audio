@@ -139,6 +139,22 @@ $binaries = @(
 )
 $appExe = $binaries[0]
 
+# These are the CEF distribution files shipped by the pinned Tauri NSIS/MSI bundler.
+$cefFiles = @(
+    'libcef.dll', 'chrome_elf.dll', 'icudtl.dat', 'v8_context_snapshot.bin',
+    'chrome_100_percent.pak', 'chrome_200_percent.pak', 'resources.pak',
+    'd3dcompiler_47.dll', 'dxcompiler.dll', 'vk_swiftshader.dll', 'vk_swiftshader_icd.json',
+    'vulkan-1.dll', 'bootstrap.exe', 'bootstrapc.exe', 'CREDITS.html',
+    'locales/en-US.pak', 'locales/en-US_FEMININE.pak', 'locales/en-US_MASCULINE.pak', 'locales/en-US_NEUTER.pak'
+)
+foreach ($name in $cefFiles) {
+    $file = Get-Item -LiteralPath (Join-Path $releaseDir $name) -ErrorAction Stop
+    if ($file.Length -le 0) { throw "Empty Chromium distribution file: $name" }
+    $binaries += [pscustomobject]@{
+        Name = $name; Path = $file.FullName; Length = $file.Length; Sha256 = Get-Sha256 -LiteralPath $file.FullName
+    }
+}
+
 $certificateStore = $null
 $certificate = $null
 if ($CertificateThumbprint) {
@@ -177,6 +193,7 @@ if (Test-Path -LiteralPath $msixDir) {
 New-Item -ItemType Directory -Force -Path (Join-Path $layout 'Assets') | Out-Null
 foreach ($binary in $binaries) {
     $copy = Join-Path $layout $binary.Name
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $copy)) | Out-Null
     Copy-Item -LiteralPath $binary.Path -Destination $copy
     if ((Get-Sha256 -LiteralPath $copy) -ne $binary.Sha256) {
         throw "MSIX layout copy $copy changed the verified $($binary.Name) payload"
@@ -218,7 +235,7 @@ $manifest = @"
          IgnorableNamespaces="uap rescap">
   <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Gen-Audio</DisplayName>
+    <DisplayName>Darbot WinGEN</DisplayName>
     <PublisherDisplayName>Darbot Labs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -230,7 +247,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Gen-Audio" Description="Darbot Gen-Audio desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="Darbot WinGEN" Description="Darbot WinGEN desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -274,9 +291,9 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Gen-Audio</title>
+    <title>Darbot WinGEN</title>
     <authors>Darbot Labs</authors>
-    <description>$(& $escapeXml 'Darbot Gen-Audio desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
+    <description>$(& $escapeXml 'Darbot WinGEN desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
     <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -319,7 +336,7 @@ try {
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
   <dc:creator>Darbot Labs</dc:creator>
-  <dc:description>Darbot Gen-Audio desktop</dc:description>
+  <dc:description>Darbot WinGEN desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>
@@ -331,7 +348,13 @@ try {
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />
   <Default Extension="nuspec" ContentType="application/octet" />
-  <Default Extension="exe" ContentType="application/octet" />
+  <Default Extension="exe" ContentType="application/octet-stream" />
+  <Default Extension="dll" ContentType="application/octet-stream" />
+  <Default Extension="dat" ContentType="application/octet-stream" />
+  <Default Extension="bin" ContentType="application/octet-stream" />
+  <Default Extension="pak" ContentType="application/octet-stream" />
+  <Default Extension="html" ContentType="text/html" />
+  <Default Extension="json" ContentType="application/octet-stream" />
   <Default Extension="psmdcp" ContentType="application/vnd.openxmlformats-package.core-properties+xml" />
 </Types>
 "@

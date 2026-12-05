@@ -14,7 +14,7 @@ The same floor applies to the spectrogram, the genaid-audio URL helpers, podcast
 | --- | --- | --- |
 | `kokoro_onnx` | waveform synth | `KokoroOnnxSynthesizer` uses pinned DarbotLM `kokoro-onnx 0.6.1`: timed, streaming, continuous-window, provider-selected, Misaki-capable ONNX synthesis. |
 | `kokoro_dayour` | waveform synth | DarbotLM `Kokoro 0.9.4`: one shared `KModel`, one `KPipeline` per language, explicit Misaki G2P, CPU/CUDA/MPS selection, and local `.pt`/weighted-blend support. |
-| `misaki` | grapheme-to-phoneme | DarbotLM `Misaki 0.9.4+py315.1` for English, Japanese, Chinese, Korean, Vietnamese, and Kokoro eSpeak languages. It is never a waveform synth. |
+| `misaki` | grapheme-to-phoneme | DarbotLM `Misaki 0.9.4+py315.2` for English, Japanese, Chinese, Korean, Vietnamese, and Kokoro eSpeak languages. It is never a waveform synth. |
 | `vibevoice` | waveform synth | Adapter calls the local VibeVoice processor when `GEN_AUDIO_VIBEVOICE_MODEL` is set. Weights stay on disk. |
 | `magpie` | waveform synth | NVIDIA NeMo Speech CLI with Magpie and NanoCodec. The configured NeMo Python adapter can also run on CUDA. |
 | `pocket_tts` | waveform synth | Kyutai Pocket TTS model with local CPU inference. |

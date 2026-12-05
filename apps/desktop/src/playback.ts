@@ -3,7 +3,7 @@ import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from
 import { surfaceUiError, type PlayOrigin } from "./play-control";
 import { Seeker, type MediaLike, type SeekResult } from "./seek";
 export type { PlayOrigin };
-/** What a play listener learns: who started it. Focus is not decided here (C1: Rust reducer, PR #4). */
+/** What a play listener learns: who started it. Focus is not decided here (C1: Rust reducer). */
 export interface PlayInfo {
   origin: PlayOrigin;
 }
@@ -60,6 +60,8 @@ async function seekTo(clipId: string, audio: HTMLAudioElement, seconds: number):
 
 /** Test seam: register a transport element without building the tile DOM. */
 export function registerPlayer(clipId: string, audio: HTMLAudioElement): void {
+  const previous = players.get(clipId);
+  if (previous && previous !== audio && !previous.paused) previous.pause();
   const source = audio.src;
   const prior = playerSources.get(clipId);
   // Same clip, new source: its cached blob copies the old file, so revoke it.
@@ -76,6 +78,7 @@ export function releaseDetachedTransports(): string[] {
   const released: string[] = [];
   for (const [clipId, audio] of players) {
     if (audio.isConnected !== false) continue;
+    if (!audio.paused) audio.pause();
     players.delete(clipId);
     playerSources.delete(clipId);
     seeker.release(clipId);
@@ -92,6 +95,13 @@ export function releaseAllSeekBlobs(): void {
 export function setCubeClockClip(clipId: string | null, uid: string | null = null): void {
   cubeClockClip = clipId;
   cubeClockUid = clipId ? uid : null;
+  if (!clipId) {
+    stopLiveCubeClock();
+    return;
+  }
+  syncCubeToClip(clipId);
+  const audio = player(clipId);
+  if (audio && !audio.paused && !audio.ended) startLiveCubeClock(cubeFraction);
 }
 
 /** Shared clock source: the clip (legacy tile id and asset uid) whose seconds drive the cube. */
@@ -121,13 +131,14 @@ function syncCubeToClip(clipId: string): void {
 }
 
 function drivesCube(clipId: string | null): boolean {
-  return clipDrivesCube(clipId, cubeClockClip);
+  if (clipDrivesCube(clipId, cubeClockClip)) return true;
+  const audio = clipId ? player(clipId) : undefined;
+  return Boolean(audio && cubeClockClip && audio === player(cubeClockClip));
 }
 
 function cubeFraction(): number | null {
-  const current = activeId ? player(activeId) : undefined;
-  if (!drivesCube(activeId)) return null;
-  if (!current || current.paused) return null;
+  const current = cubeClockClip ? player(cubeClockClip) : undefined;
+  if (!current || current.paused || current.ended) return null;
   return cubeFractionAt(current.currentTime, current.duration);
 }
 
@@ -144,6 +155,8 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   wrap.className = "transport";
   wrap.dataset.clipId = clipId;
   const audio = document.createElement("audio");
+  // Reserve 1.5 dB for reconstructed inter-sample peaks on the output device.
+  audio.volume = 10 ** (-1.5 / 20);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
   if (wavUrl) audio.src = wavUrl;
@@ -226,6 +239,10 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   return wrap;
 }
 
+export function getClipAudio(clipId: string): HTMLAudioElement | undefined {
+  return player(clipId);
+}
+
 function player(clipId: string): HTMLAudioElement | undefined {
   const direct = players.get(clipId);
   if (direct) return direct;
@@ -237,8 +254,8 @@ function player(clipId: string): HTMLAudioElement | undefined {
 export async function playClip(clipId: string, origin: PlayOrigin = "auto"): Promise<string> {
   const audio = player(clipId);
   if (!audio || !audio.src) return "no wav";
-  for (const [id, other] of players) {
-    if (id !== clipId && !other.paused) other.pause();
+  for (const other of players.values()) {
+    if (other !== audio && !other.paused) other.pause();
   }
   try {
     activeId = clipId;

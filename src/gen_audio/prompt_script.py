@@ -129,8 +129,8 @@ def prepare_prompt(
         raise PromptError("duplicate persona")
     for persona_id in personas:
         voice_for(engine, persona_id)
-    if duration_s < 0.5 or duration_s > 1800:
-        raise PromptError("duration must be from 0.5 to 1800 seconds")
+    if duration_s < 0.5 or duration_s > 7200:
+        raise PromptError("duration must be from 0.5 to 7200 seconds")
 
     if _has_speaker_headers(text):
         turns = parse_script(text)

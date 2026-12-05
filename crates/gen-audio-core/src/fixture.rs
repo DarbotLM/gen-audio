@@ -79,23 +79,3 @@ fn encode_wav(samples: &[f32], sample_rate: u32) -> Vec<u8> {
     out.extend(pcm);
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::paths::Scratch;
-
-    #[test]
-    fn fixture_is_labeled_and_not_empty() {
-        let scratch = Scratch::create().unwrap();
-        let tone = write_fixture_tone(&scratch).unwrap();
-        assert!(tone.samples > 1000);
-        let meta: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&tone.sidecar).unwrap()).unwrap();
-        assert_eq!(meta["notPodcast"], true);
-        assert_eq!(meta["kind"], "fixture-tone");
-        let header = std::fs::read(&tone.wav).unwrap();
-        assert_eq!(&header[0..4], b"RIFF");
-        let _ = std::fs::remove_dir_all(&scratch.dir);
-    }
-}

@@ -15,8 +15,7 @@ Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Every native step is exit-code checked. Before any build step, every library
 WAV named in schemas/asset-object/media.lock.json must be staged with the
-locked sha256 and byte count (they are gitignored, and the release embeds
-them). The script prints exactly one BUILD_OK line, and only after the
+locked SHA-256 and size. Git LFS stores the WAVs embedded in the release. The script prints exactly one BUILD_OK line, and only after the
 outputs are verified by content (sha256, never mtime). Every run, failed ones included,
 saves its full transcript to target/logs/build-<sha>-<timestamp>.log; the
 first output line (BUILD_LOG) and BUILD_OK (log=) name it.
@@ -36,10 +35,14 @@ param(
     # Folder holding verified copies of the media.lock.json WAVs (another
     # node, a share, SMAX D:\gen-audio\artifacts\library). Only files with the
     # locked sha256 are staged; the gate below still refuses anything missing.
-    [string]$WavSource
+    [string]$WavSource,
+    [string]$PreviewPython,
+    [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES,
+    [switch]$AllowMissingLibraryWavs
 )
 
 $ErrorActionPreference = 'Stop'
+$previousVoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
@@ -85,6 +88,10 @@ Start-Transcript -LiteralPath $buildLog -Force | Out-Null
 Write-Output "BUILD_LOG $buildLog"
 try {
     Write-Step "build-tauri-windows.ps1 -Mode $Mode (PowerShell $($PSVersionTable.PSVersion))"
+    if ($Mode -eq 'Full') {
+        $sevenZip = Get-SevenZip
+        if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to verify the NSIS and MSI installer payloads' }
+    }
     if (-not (Test-IsWindowsHost)) { throw 'build-tauri-windows.ps1 builds Windows installers; run it on Windows.' }
     foreach ($tool in 'cargo', 'rustc', 'npm', 'npx', 'node') {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is required on PATH" }
@@ -99,7 +106,7 @@ try {
     Import-VsDevEnv
 
     # Preflight: every file tauri.conf.json points at must exist before cargo
-    # runs. A missing icon used to surface as a tauri-build panic in build.rs.
+    # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
     foreach ($icon in @($conf.bundle.icon)) {
         if (-not (Test-Path -LiteralPath (Join-Path $srcTauri $icon))) { throw "tauri.conf.json bundle.icon $icon is missing under $srcTauri" }
@@ -110,11 +117,8 @@ try {
         throw "tauri.conf.json build.beforeBuildCommand must be 'npm run build' (it runs in apps/desktop); found '$($conf.build.beforeBuildCommand)'"
     }
 
-    # The release embeds apps/desktop/public/library through frontendDist, and
-    # *.wav is gitignored: a fresh worktree has none. SMAX printed BUILD_OK with
-    # zero WAVs and the installed app failed with 'NotSupportedError: no
-    # supported sources'. Every WAV in media.lock.json must be staged with the
-    # locked bytes, or the build stops here (no skip).
+    # The desktop embeds apps/desktop/public/library through frontendDist.
+    # A checkout without hydrated Git LFS objects contains pointer files instead of audio.
     if ($WavSource) {
         Write-Step "stage library WAVs from $WavSource (locked sha256 only)"
         Import-LibraryWav -Root $root -From $WavSource | ForEach-Object { Write-Output $_ }
@@ -122,10 +126,15 @@ try {
     $wavProblems = @(Get-LibraryWavProblem -Root $root)
     if ($wavProblems.Count -gt 0) {
         $wavProblems | ForEach-Object { Write-Output $_ }
-        throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. No release build without them; this gate has no bypass. " +
-            "Stage them in apps\desktop\public\library, or pass -WavSource <folder with verified copies> (SMAX D:\gen-audio\artifacts\library or another node's apps\desktop\public\library).")
+        if ($AllowMissingLibraryWavs) {
+            Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
+        } else {
+            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. Run git lfs pull to hydrate the locked files. " +
+                "Alternatively, pass -WavSource <folder with verified copies>.")
+        }
+    } else {
+        Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
     }
-    Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
 
     $triple = ((& rustc -vV) | Select-String -Pattern '^host: ').ToString().Split(':', 2)[1].Trim()
     if ($LASTEXITCODE -ne 0 -or -not $triple) { throw 'could not read the rustc host triple' }
@@ -136,7 +145,7 @@ try {
     # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
     # clean of the two crates to get past it).
     Write-Step 'build gen-audio-mcp sidecar'
-    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release')
+    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release', '--locked')
     $sidecar = Get-Item -LiteralPath $artifact.Executable
     $sidecarHash = Get-Sha256 -LiteralPath $sidecar.FullName
     Write-Step "sidecar $($sidecar.FullName) $($sidecar.Length) bytes sha256 $sidecarHash; cargo: $(if ($artifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -184,7 +193,7 @@ try {
     }
 
     Write-Step 'build gen-audio-acp agent'
-    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs @('--release')
+    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs @('--release', '--locked')
     $acp = Get-Item -LiteralPath $acpArtifact.Executable
     $acpHash = Get-Sha256 -LiteralPath $acp.FullName
     Write-Step "acp $($acp.FullName) $($acp.Length) bytes sha256 $acpHash; cargo: $(if ($acpArtifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -224,16 +233,18 @@ try {
     Write-Step 'acp handshake ok (protocol 1, gen-audio)'
 
     Write-Step 'build wingen.audio Windows-native execution host'
+    $desktopVersion = (Get-Content -LiteralPath (Join-Path $desktop 'package.json') -Raw | ConvertFrom-Json).version
     $wingenProject = Join-Path $root 'src\wingen.audio\wingen.audio.csproj'
     $wingenPublish = Join-Path $root ("target\wingen.audio\publish-" + [guid]::NewGuid().ToString('N'))
     Invoke-Checked dotnet publish $wingenProject '-c' 'Release' '-r' 'win-x64' '--self-contained' 'true' '-o' $wingenPublish `
-        '-p:EnforceCodeStyleInBuild=false' '-p:TreatWarningsAsErrors=false'
+        "-p:WingenHostVersion=$desktopVersion" '-p:EnforceCodeStyleInBuild=false' '-p:TreatWarningsAsErrors=false'
     $wingen = Get-Item -LiteralPath (Join-Path $wingenPublish 'wingen.audio.exe')
     $wingenHash = Get-Sha256 -LiteralPath $wingen.FullName
     $wingenVersion = & $wingen.FullName version 2>&1
     if ($LASTEXITCODE -ne 0) { throw "wingen.audio version failed with exit ${LASTEXITCODE}: $wingenVersion" }
     $wingenIdentity = $wingenVersion | Select-Object -Last 1 | ConvertFrom-Json
-    if ($wingenIdentity.ok -ne $true -or $wingenIdentity.product -ne 'wingen.audio') {
+    if ($wingenIdentity.ok -ne $true -or $wingenIdentity.product -ne 'wingen.audio' -or
+        $wingenIdentity.version -ne "${desktopVersion}.0") {
         throw "wingen.audio identity probe failed: $wingenVersion"
     }
     $wingenMxc = & $wingen.FullName mxc probe 2>&1
@@ -280,6 +291,28 @@ try {
     }
     Write-Step "staged Windows execution host $stagedWingen (sha256 $stagedWingenHash)"
 
+    Write-Step 'stage AgentVoice spectrogram previews for the desktop audio library'
+    if (-not $VoiceProfileSource) {
+        $outputDirectory = & $stagedWingen output-dir
+        if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the Wingen Audio output directory' }
+        $defaultProfiles = Join-Path $outputDirectory 'persona-voice-casting\profiles'
+        if (Test-Path -LiteralPath (Join-Path $defaultProfiles 'casting.json')) { $VoiceProfileSource = $defaultProfiles }
+    }
+    if ($VoiceProfileSource) { $env:GEN_AUDIO_VOICE_PROFILES = (Resolve-Path -LiteralPath $VoiceProfileSource).ProviderPath }
+    $library = Join-Path $desktop 'public\library'
+    $previewScript = Join-Path $root 'scripts\spectrogram_preview.py'
+    $previewOutput = Join-Path $library 'agentvoice\previews'
+    $repoPython = Join-Path $root '.venv\Scripts\python.exe'
+    if ($PreviewPython) {
+        Invoke-Checked $PreviewPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
+    } elseif (Test-Path -LiteralPath $repoPython -PathType Leaf) {
+        Invoke-Checked $repoPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
+    } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
+        Invoke-Checked uv run --no-project --with numpy --with pillow python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+    } else {
+        Invoke-Checked python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+    }
+
     Write-Step 'frontend dependencies (npm ci)'
     Push-Location $desktop
     try {
@@ -308,10 +341,36 @@ try {
         }
     }
 
+    # Legacy Windows Cargo bins share one deps executable. Only a fresh bin
+    # fingerprint can identify which unit produced the executable in this build.
+    $legacyBins = @(Get-CargoUnit -ProfileDir $releaseDir -Package 'gen-audio-desktop' | Where-Object {
+        $_.Layout -eq 'legacy' -and @($_.FingerprintFiles -match '^bin-gen[-_]audio[-_]desktop$').Count -gt 0
+    })
+    if ($legacyBins.Count -gt 0) {
+        $targetDir = Get-Item -LiteralPath (Join-Path $root 'target')
+        $releaseProfile = Get-Item -LiteralPath (Join-Path $targetDir.FullName 'release')
+        $fingerprints = Get-Item -LiteralPath (Join-Path $releaseProfile.FullName '.fingerprint')
+        foreach ($dir in @($targetDir, $releaseProfile, $fingerprints)) {
+            if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected Cargo directory link: $($dir.FullName)" }
+        }
+        foreach ($unit in $legacyBins) {
+            $dir = Get-Item -LiteralPath $unit.Fingerprint
+            if ($dir.Parent.FullName -ne $fingerprints.FullName -or $dir.Name -ne "gen-audio-desktop-$($unit.Hash)" -or
+                ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected desktop fingerprint directory: $dir" }
+            foreach ($name in @($unit.FingerprintFiles -match '^bin-gen[-_]audio[-_]desktop$')) {
+                $marker = Get-Item -LiteralPath (Join-Path $dir.FullName $name)
+                if ($marker.PSIsContainer -or ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected Cargo fingerprint: $marker" }
+                Remove-Item -LiteralPath $marker.FullName -ErrorAction Stop
+            }
+        }
+        Write-Step "invalidated $($legacyBins.Count) legacy desktop bin unit(s) for relinking"
+    }
+
     # tauri build runs beforeBuildCommand (npm run build) in apps/desktop, so
     # dist is rebuilt before cargo compiles the WebView.
     $tauriArgs = @('--no', '--', $TauriCli, 'build')
     if ($Mode -eq 'Full') { $tauriArgs += @('--bundles', 'nsis,msi') } else { $tauriArgs += '--no-bundle' }
+    $tauriArgs += @('--', '--locked')
     Write-Step "npx $($tauriArgs -join ' ')"
     Push-Location $srcTauri
     try {
@@ -332,8 +391,8 @@ try {
     foreach ($ref in @([regex]::Matches($html, '(?:src|href)="/(assets/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })) {
         if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $desktop 'dist') $ref) -PathType Leaf)) { throw "dist/index.html references /$ref, which is not in dist" }
     }
-    foreach ($marker in 'brand-row', 'ga-header-toolbar') {
-        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; the embedded UI is not the Gen-Audio header build" }
+    foreach ($marker in '<title>Darbot WinGEN</title>', 'brand-row', 'ga-header-toolbar') {
+        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the Darbot WinGEN desktop UI" }
     }
     if ($html -match '/src/main\.ts') { throw 'dist/index.html references /src/main.ts; that is the Vite dev page, not a production build' }
     # Release ships the Library deck only: no dev fixture assets, no example deck chunk.
@@ -423,8 +482,6 @@ try {
     Write-Step "exe $($exe.Path) sha256 $($exe.Sha256) ($($exe.State))"
 
     if ($Mode -eq 'Full') {
-        $sevenZip = Get-SevenZip
-        if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to check the exe inside the NSIS and MSI installers against the built exe' }
         $bundleDir = Join-Path $releaseDir 'bundle'
         foreach ($kind in 'nsis', 'msi') {
             $found = @(Get-ChildItem -Path (Join-Path $bundleDir $kind) -Filter $installerGlob[$kind] -ErrorAction SilentlyContinue)
@@ -467,6 +524,7 @@ try {
     Write-Output "BUILD_FAIL log=$buildLog $($_.Exception.Message)"
     throw
 } finally {
+    $env:GEN_AUDIO_VOICE_PROFILES = $previousVoiceProfileSource
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }

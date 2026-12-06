@@ -459,7 +459,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   flip.append(front, back);
   article.append(flip);
 
-  const faces = { ids: ["voice", "cube"], names: ["Voice", "Cube + appearances"] };
+  const faces = { ids: ["voice", "cube"], names: ["Voice", "Source cube + appearances"] };
   const glyph = model.clip
     ? flipGlyph(model.clip.uid, () => {
         const next = article.dataset.faceIndex === "1" ? 0 : 1;

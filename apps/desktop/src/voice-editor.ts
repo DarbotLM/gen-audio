@@ -329,6 +329,7 @@ function openEditor(session: Session): void {
   const description = node("p", "ve-help", "Measured recorded audio, not a persona drawing. Eight EQ bands in dB; speed changes duration without changing pitch; pitch is in semitones. Energy changes intensity and dynamics. Saves stay on this device; export WAV to keep an audio copy.");
   const saved = node("select"); saved.setAttribute("aria-label", "Saved voice variation");
   const name = node("input"); name.type = "text"; name.maxLength = 80; name.placeholder = "Variation name"; name.setAttribute("aria-label", "Variation name");
+  name.value = session.saved.find(row => row.id === session.selectedId)?.name ?? "";
   const saving = node("div", "ve-save");
   const save = async (asNew: boolean) => {
     try {
@@ -396,7 +397,7 @@ function openEditor(session: Session): void {
   let recorder: MediaRecorder | undefined, stream: MediaStream | undefined, recordingTimer: ReturnType<typeof setTimeout> | undefined;
   let recording = false;
   const record = action("Record microphone", async () => {
-    if (recording) { recorder?.stop(); return; }
+    if (recording) { if (recorder?.state === "recording") recorder.stop(); return; }
     record.disabled = true;
     try {
       const sourceVersion = ++session.sourceVersion;
@@ -409,7 +410,11 @@ function openEditor(session: Session): void {
         stream?.getTracks().forEach(track => track.stop()); recording = false; clearTimeout(recordingTimer);
         record.textContent = "Record microphone";
         if (!dialog.open || sourceVersion !== session.sourceVersion) return;
-        void decodeVoice(blob).then(audio => replaceSource(session, audio, { label: "Microphone recording", kind: "recorded" })).catch(error => fail(session, error));
+        void decodeVoice(blob).then(audio => {
+          if (dialog.open && sourceVersion === session.sourceVersion) {
+            return replaceSource(session, audio, { label: "Microphone recording", kind: "recorded" });
+          }
+        }).catch(error => { if (sourceVersion === session.sourceVersion) fail(session, error); });
       };
       recorder.onerror = () => {
         stream?.getTracks().forEach(track => track.stop()); recording = false; clearTimeout(recordingTimer);
@@ -433,7 +438,7 @@ function openEditor(session: Session): void {
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No shipped sample for this voice");
       const audio = await loadVoiceExcerpt(reference.url);
-      if (version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: 0 });
+      if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: 0 });
     } catch (error) { fail(session, error); }
   });
   source.append(input, record, shipped, detail, node("p", "ve-help", `Imports use the first ${SAMPLE_SECONDS}s. Microphone audio is saved only when you save a variation.`));
@@ -443,7 +448,9 @@ function openEditor(session: Session): void {
     source.append(start, action("Load 15s excerpt", async () => {
       try {
         const seconds = Number(start.value); if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Choose a valid excerpt start");
-        await replaceSource(session, await loadVoiceExcerpt(reference.url, seconds), { ...reference, startSeconds: seconds });
+        const version = ++session.sourceVersion;
+        const audio = await loadVoiceExcerpt(reference.url, seconds);
+        if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: seconds });
       } catch (error) { fail(session, error); }
     }));
   }
@@ -466,15 +473,13 @@ function openEditor(session: Session): void {
     if (!text.value.trim() || session.busy) return;
     session.busy = true; session.message = "Synthesizing actual speech with the local engine..."; notify(session); render.disabled = true;
     const sourceVersion = ++session.sourceVersion;
-    const settings = structuredClone(session.settings);
     const requestedDelivery = delivery.value as VoiceSettings["delivery"], energy = session.settings.energy;
     try {
       const result = await synthesize({ personaId: persona.value, text: text.value.trim(), delivery: requestedDelivery, energy });
       if (sourceVersion !== session.sourceVersion || !dialog.open) return;
       const audio = await decodeVoice(result.blob);
       if (sourceVersion !== session.sourceVersion || !dialog.open) return;
-      settings.delivery = requestedDelivery;
-      await replaceSource(session, audio, result.info, settings);
+      await replaceSource(session, audio, result.info, session.settings);
     } catch (error) { if (sourceVersion === session.sourceVersion) fail(session, error, true); }
     finally {
       render.disabled = false;

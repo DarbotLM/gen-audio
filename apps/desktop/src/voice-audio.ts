@@ -20,7 +20,7 @@ export async function decodeVoice(blob: Blob): Promise<VoiceAudio> {
 }
 
 export async function equalizeVoice(audio: VoiceAudio, settings: VoiceSettings): Promise<VoiceAudio> {
-  if (settings.bands.every(v => v === 0) && settings.energy === 0) return audio;
+  if (settings.bands.every(v => v === 0) && settings.energy === 0 && settings.speed === 1 && settings.pitch === 0) return audio;
   const context = new OfflineAudioContext(audio.channels.length, audio.channels[0].length, audio.sampleRate);
   const buffer = context.createBuffer(audio.channels.length, audio.channels[0].length, audio.sampleRate);
   audio.channels.forEach((samples, ch) => buffer.copyToChannel(samples, ch));

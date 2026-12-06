@@ -204,6 +204,35 @@ The board sits inside a viewport border beside a blue setup pane. Drag a green e
 
 Viewport tabs are Voice models, AgentVoice, Audio, Video and Cube. AgentVoice shows one flipcard per Yumlog Studio speaker voice (imported with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`): the front has the name, appearance count, total time, an appearance timeline, play/scrub and the voice's spectrogram; the back has the voice's inverse-HDR cube and the appearance list. A voice without a WAV says unavailable. The Audio tab (formerly Audio clips; slug `slide:library`, alias `slide:audio`) holds the library clip tiles and the same AgentVoice flipcards. Library tiles with a real `wavUrl` expose play, pause, and a scrubber. If the WAV is not in this build the transport says the file is missing and does not invent audio. Magpie, VibeVoice, and Pocket stay unavailable. Flip a voice-profile tile for tone, purpose, domain, accent, traits, refs, a 2D browser map, and a 3D hook when a library cube JSON exists. Rename on a clip changes the semantic name and the face name in the window only.
 
+Persona and AgentVoice tiles also expose a **flat bitcube voice EQ** measured
+from actual sample audio: eight bands at 80, 160, 315, 630, 1250, 2000, 3200,
+and 5000 Hz, with gains from -12 to +12 dB. The dashed spectrum is the source,
+the solid spectrum is the edited audio, and the dots are time-sliced band RMS.
+Speed (0.5-2x) and pitch (-12 to +12 semitones) are independent; energy changes
+gain and dynamics, with a -1 dBFS output ceiling when processing is applied.
+**Edit voice** opens original/edited audition, microphone recording, audio
+import, named editable variations saved in IndexedDB, WAV export, and settings
+export. Recording and imported excerpts are bounded to 30 seconds; imported
+files must be smaller than 100 MB. Saves belong to the current app/browser
+origin, so export audio before moving to another installation.
+
+The five pictured personas have genuine Kokoro samples using their existing
+packs or blends. The twelve AgentVoice casting samples use the stock voices,
+locales, and speeds declared in `voices/agents/persona-voice-casting/`; they
+explicitly **do not claim to match the original Yumlog speakers**. Original
+recordings, reconstructions, spectrograms, and cubes remain under **Source
+recording + analysis**. Render a fresh sample with the local engine or import a
+recorded performance. Happy, tired, and energetic delivery presets adjust
+Kokoro synthesis speed and pauses; Kokoro is not an emotion-conditioned acting
+model. The energy knob also affects the recorded audio's intensity and dynamics.
+Neither a preset nor the EQ is a voice-cloning claim.
+
+`scripts/synth_kokoro_onnx.py --persona alice --text "Your sample text" --delivery
+happy --energy 0.5 --improve -o sample.wav` uses the same synthesis path as the
+editor. Casting aliases such as `thoughtful_guide` are also accepted. The native
+`synth` tool accepts `text`, `personaId`, `delivery`, `energy`, and `speed`; its
+response exposes `wavUrl` only after validating and persisting actual speech.
+
 Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. "Clear viewport" shows the empty state inside the same border. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture"; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
 
 When the original AgentVoice WAV is missing, the catalog still records its SHA-256. Use that hash to identify an exact copy. To hear the frequency and timing information retained by the library images, run this command from an installed Gen-Audio Python environment:

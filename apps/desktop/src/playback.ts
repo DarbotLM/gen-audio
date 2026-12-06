@@ -150,7 +150,12 @@ function formatTime(seconds: number): string {
   return `${minutes}:${rest.toString().padStart(2, "0")}`;
 }
 
-export function renderTransport(clipId: string, wavUrl: string | undefined, durationHint?: number): HTMLElement {
+export function renderTransport(
+  clipId: string,
+  wavUrl: string | undefined,
+  durationHint?: number,
+  options: { reportUserPlay?: boolean; label?: string } = {},
+): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "transport";
   wrap.dataset.clipId = clipId;
@@ -159,6 +164,7 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   audio.volume = 10 ** (-1.5 / 20);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
+  if (options.label) audio.dataset.clipTitle = options.label;
   if (wavUrl) audio.src = wavUrl;
   registerPlayer(clipId, audio);
 
@@ -179,7 +185,7 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   scrub.max = "1000";
   scrub.value = "0";
   scrub.dataset.action = "scrub";
-  scrub.setAttribute("aria-label", `Scrub ${clipId}`);
+  scrub.setAttribute("aria-label", `Scrub ${options.label ?? clipId}`);
 
   const setMissing = (reason: string) => {
     toggle.disabled = true;
@@ -221,7 +227,7 @@ export function renderTransport(clipId: string, wavUrl: string | undefined, dura
   toggle.addEventListener("click", (event) => {
     event.stopPropagation();
     if (audio.paused) {
-      reportUserPlay(clipId);
+      if (options.reportUserPlay !== false) reportUserPlay(clipId);
       void playClip(clipId, "user").catch((error: unknown) => surfaceUiError(error, "play"));
     } else pauseClip(clipId);
   });
@@ -374,7 +380,7 @@ function syncFloater(clipId: string): void {
   const ui = floater();
   if (!audio || !ui) return;
   const tile = document.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
-  ui.title.textContent = tile?.querySelector("h2")?.textContent?.trim() || clipId;
+  ui.title.textContent = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
   const duration = audio.duration || 0;
   const cur = audio.currentTime || 0;
   ui.time.textContent = `${formatTime(cur)} / ${formatTime(duration)}`;

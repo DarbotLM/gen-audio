@@ -75,6 +75,8 @@ import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type 
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
 import { waveformSpectrum } from "./video-spectrum";
 import { bindVideo, type VideoClip } from "./video";
+import { releaseDetachedVoiceEditors, setVoiceSynthesizer } from "./voice-editor";
+import { setVoiceFetch } from "./voice-audio";
 
 function required(id: string): HTMLElement {
   const node = document.querySelector<HTMLElement>(id);
@@ -90,6 +92,7 @@ const loadShippedDocument = async (): Promise<ViewportDocument> => releaseDoc as
 const loadDevAssets = async (): Promise<unknown[]> => [];
 
 const board = required("#board");
+new MutationObserver(() => releaseDetachedVoiceEditors()).observe(board, { childList: true, subtree: true });
 const empty = required("#empty");
 const status = required("#status");
 setReportSink((message) => {
@@ -1131,6 +1134,32 @@ function refreshVideoTiles(): void {
 async function nativeLibraryBlob(path: string): Promise<Blob | null> {
   const origin = await mcpReady;
   return mcpToken ? fetchLibraryBlob(fetch, origin, path, mcpFailures, mcpToken) : null;
+}
+
+if ("__TAURI_INTERNALS__" in window) {
+  setVoiceFetch(async (path, range) => {
+    if (!path.startsWith("/library/voice-samples/")) return fetch(path, { headers: range ? { Range: range } : {} });
+    const origin = await mcpReady;
+    if (!mcpToken || !path.startsWith("/library/")) throw new Error("Owned audio listener unavailable");
+    // The native library serves complete bounded files; loadVoiceExcerpt cancels after its excerpt.
+    return fetch(`${origin}${path}`, { headers: { authorization: `Bearer ${mcpToken}` }, credentials: "omit", redirect: "error" });
+  });
+  setVoiceSynthesizer(async request => {
+    const payload = await mcpCall("synth", {
+      text: request.text, personaId: request.personaId, delivery: request.delivery, energy: request.energy,
+      output: `voice-${crypto.randomUUID()}.wav`, improve: true,
+    });
+    const body = toolBody(payload);
+    if (body?.synthesizedSpeech !== true || typeof body.wavUrl !== "string") {
+      throw new Error(String(body?.stderr || body?.reason || body?.speechRefusal || "Speech synthesis unavailable"));
+    }
+    const blob = await nativeLibraryBlob(body.wavUrl);
+    if (!blob) throw new Error("The engine produced a sample but its recorded audio could not be loaded");
+    const sample = body.voiceSample as { voice?: string; identityNote?: string } | undefined;
+    return { blob, info: { label: request.personaId, kind: "synthesized", text: request.text,
+      engine: "kokoro_onnx", voice: sample?.voice, delivery: request.delivery, sha256: String(body.sha256),
+      identityNote: sample?.identityNote } };
+  });
 }
 
 async function loadSavedClipAudio(clipId: string): Promise<void> {

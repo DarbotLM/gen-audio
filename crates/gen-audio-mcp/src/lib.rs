@@ -316,6 +316,11 @@ fn tool(name: &str, description: &str) -> Value {
             json!({
                 "script": {"type": "string"},
                 "castMap": {"type": "string"},
+                "text": {"type": "string", "minLength": 1, "maxLength": 500},
+                "personaId": {"type": "string"},
+                "speed": {"type": "number", "minimum": 0.5, "maximum": 2},
+                "energy": {"type": "number", "minimum": -1, "maximum": 1},
+                "delivery": {"type": "string", "enum": ["neutral", "happy", "tired", "energetic"]},
                 "output": {"type": "string"},
                 "provider": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*ExecutionProvider$"},
                 "vocab": {"type": "string"},
@@ -573,6 +578,11 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
         "synth" => &[
             "script",
             "castMap",
+            "text",
+            "personaId",
+            "speed",
+            "energy",
+            "delivery",
             "output",
             "provider",
             "vocab",
@@ -714,6 +724,37 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                     "synth finished without a speech claim"
                 };
                 ran["phase"] = json!(phase);
+                if speech && args.get("text").is_some() {
+                    let output = plan.speech.as_ref().ok_or((-32603, "sample output missing".into()))?;
+                    let bytes = std::fs::read(&output.wav).map_err(|err| (-32603, err.to_string()))?;
+                    let digest = gen_audio_core::asset::sha256_hex(&bytes);
+                    let root = gen_audio_core::library_store::user_library_dir()
+                        .map_err(|err| (-32603, err))?;
+                    let folder = root.join("voice-samples");
+                    std::fs::create_dir_all(&folder).map_err(|err| (-32603, err.to_string()))?;
+                    let folder = folder.canonicalize().map_err(|err| (-32603, err.to_string()))?;
+                    if !folder.starts_with(&root) {
+                        return Err((-32603, "voice sample folder escaped the library".into()));
+                    }
+                    let destination = folder.join(format!("{digest}.wav"));
+                    match std::fs::OpenOptions::new().write(true).create_new(true).open(&destination) {
+                        Ok(mut file) => std::io::Write::write_all(&mut file, &bytes)
+                            .map_err(|err| (-32603, err.to_string()))?,
+                        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                            if destination.symlink_metadata().map_err(|err| (-32603, err.to_string()))?.file_type().is_symlink()
+                                || gen_audio_core::asset::sha256_hex(&std::fs::read(&destination).map_err(|err| (-32603, err.to_string()))?) != digest
+                            {
+                                return Err((-32603, "existing voice sample is not the expected recording".into()));
+                            }
+                        }
+                        Err(err) => return Err((-32603, err.to_string())),
+                    }
+                    let manifest: Value = serde_json::from_slice(&std::fs::read(&output.manifest)
+                        .map_err(|err| (-32603, err.to_string()))?).map_err(|err| (-32603, err.to_string()))?;
+                    ran["wavUrl"] = json!(format!("/library/voice-samples/{digest}.wav"));
+                    ran["voiceSample"] = manifest["voiceSample"].clone();
+                    ran["sha256"] = json!(digest);
+                }
                 ran["progress"] = control::note_progress("kokoro_onnx", phase, detail, speech);
                 Ok(ran)
             }

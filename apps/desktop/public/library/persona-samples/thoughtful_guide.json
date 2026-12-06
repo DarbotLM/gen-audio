@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 240637,
+  "seconds": 10.026541666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Thoughtful Guide",
+      "voice": "bf_emma",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 10.026541666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.090666666666667,
+      "rms_dbfs": -20.592809000597235,
+      "peak_dbfs": -3.2744967106252645,
+      "crest_db": 17.31831228997197,
+      "spectral_entropy": 0.7126859495046988,
+      "spectral_flatness": 0.15883236816010313,
+      "spectral_centroid_hz": 889.3446482994277,
+      "speech_contrast_db": 38.762283155089385,
+      "band_energy": {
+        "80-300Hz": 0.26339989049775464,
+        "300-1200Hz": 0.5432966003721382,
+        "1200-3500Hz": 0.1303915195801894,
+        "3500-8000Hz": 0.05954951527551539
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 10.026541666666667,
+      "rms_dbfs": -22.00000000126724,
+      "peak_dbfs": -3.6358685595341855,
+      "crest_db": 18.36413144173305,
+      "spectral_entropy": 0.6942137449883518,
+      "spectral_flatness": 0.18363936172777318,
+      "spectral_centroid_hz": 993.5506044601058,
+      "speech_contrast_db": 48.611115381980916,
+      "band_energy": {
+        "80-300Hz": 0.46263937907964525,
+        "300-1200Hz": 0.2585285632832385,
+        "1200-3500Hz": 0.20205347346836824,
+        "3500-8000Hz": 0.07346080022882155
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Thoughtful Guide",
+      "voice": "bf_emma",
+      "lang": "en-gb",
+      "speed": 0.91,
+      "text": "This is the Thoughtful Guide casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 242176,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/thoughtful_guide.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/thoughtful_guide.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "thoughtful_guide",
+    "voice": "bf_emma",
+    "text": "This is the Thoughtful Guide casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.91,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/thoughtful_guide.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

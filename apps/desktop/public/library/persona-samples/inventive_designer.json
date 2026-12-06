@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 255171,
+  "seconds": 10.632125,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Inventive Designer",
+      "voice": "af_aoede",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 10.632125
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.688,
+      "rms_dbfs": -17.730003870164165,
+      "peak_dbfs": -0.3143492719135765,
+      "crest_db": 17.415654598250587,
+      "spectral_entropy": 0.62114538607753,
+      "spectral_flatness": 0.027227045721509545,
+      "spectral_centroid_hz": 428.78448223976056,
+      "speech_contrast_db": 26.548469025099052,
+      "band_energy": {
+        "80-300Hz": 0.47630619972199945,
+        "300-1200Hz": 0.484382861164461,
+        "1200-3500Hz": 0.02049698033216671,
+        "3500-8000Hz": 0.0047783090540269345
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 10.632125,
+      "rms_dbfs": -21.999999999579902,
+      "peak_dbfs": -6.746330090995651,
+      "crest_db": 15.25366990858425,
+      "spectral_entropy": 0.5411671608982369,
+      "spectral_flatness": 0.028645484660672207,
+      "spectral_centroid_hz": 348.8667479965879,
+      "speech_contrast_db": 26.923026344130054,
+      "band_energy": {
+        "80-300Hz": 0.7144270423834437,
+        "300-1200Hz": 0.23835286281072085,
+        "1200-3500Hz": 0.02831837913438349,
+        "3500-8000Hz": 0.004533059992822557
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Inventive Designer",
+      "voice": "af_aoede",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is the Inventive Designer casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 256512,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/inventive_designer.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/inventive_designer.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "inventive_designer",
+    "voice": "af_aoede",
+    "text": "This is the Inventive Designer casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/inventive_designer.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

@@ -530,7 +530,9 @@ class KokoroOnnxSynthesizer:
 
                 described_voice = resolve_voice_descriptor(assignment.voice_id)
                 voice_params = (
-                    dict(described_voice.params)
+                    dict(agent["params"])
+                    if agent is not None
+                    else dict(described_voice.params)
                     if described_voice is not None
                     else {"voice_id": assignment.voice}
                 )
@@ -549,7 +551,7 @@ class KokoroOnnxSynthesizer:
                         )
                     phonemes = phonemize_with_misaki(
                         turn.text,
-                        resolve_g2p_descriptor(config_id),
+                        agent_g2p(agent) if agent is not None else resolve_g2p_descriptor(config_id),
                         library=library,
                     )
                 raw_audio, raw_rate, timing_rows = self.synthesize_described_timed(

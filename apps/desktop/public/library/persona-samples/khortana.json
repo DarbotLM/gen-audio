@@ -1,0 +1,96 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 189391,
+  "seconds": 7.891291666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Khortana",
+      "voice": "persona-khortana",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 7.891291666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 8.085333333333333,
+      "rms_dbfs": -23.351671040978953,
+      "peak_dbfs": -0.8512288873814066,
+      "crest_db": 22.500442153597547,
+      "spectral_entropy": 0.5902954772977838,
+      "spectral_flatness": 0.058896212114188884,
+      "spectral_centroid_hz": 480.1875288467339,
+      "speech_contrast_db": 49.60288560988276,
+      "band_energy": {
+        "80-300Hz": 0.5677139937756226,
+        "300-1200Hz": 0.3804328260486133,
+        "1200-3500Hz": 0.029119698043959127,
+        "3500-8000Hz": 0.019424270321925376
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 7.891291666666667,
+      "rms_dbfs": -25.434382982003186,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 22.43438273270214,
+      "spectral_entropy": 0.49061612902080215,
+      "spectral_flatness": 0.05457849412875053,
+      "spectral_centroid_hz": 399.6770898532913,
+      "speech_contrast_db": 43.05784983499591,
+      "band_energy": {
+        "80-300Hz": 0.7917400917093156,
+        "300-1200Hz": 0.15585501725179354,
+        "1200-3500Hz": 0.030747554347284746,
+        "3500-8000Hz": 0.01938406507758404
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Khortana",
+      "voice": "persona-khortana",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Khortana. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+      "samples": 194048,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/khortana.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "khortana",
+    "voice": "persona-khortana",
+    "text": "This is Khortana. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

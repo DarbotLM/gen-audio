@@ -164,16 +164,43 @@ pub fn plan(
             planned.push(output.to_string_lossy().to_string());
         }
         PythonTool::Synth => {
-            let script_rel = args
-                .get("script")
-                .and_then(Value::as_str)
-                .unwrap_or("examples/podcast_script_sample.txt");
-            let cast_rel = args
-                .get("castMap")
-                .and_then(Value::as_str)
-                .unwrap_or("voices/cast_map.example.json");
-            let script_path = read_user_repo_file(repo, script_rel)?;
-            let cast_path = read_user_repo_file(repo, cast_rel)?;
+            if args.get("text").is_some() || args.get("personaId").is_some() {
+                let text = req_string(args, "text")?;
+                let persona = req_string(args, "personaId")?;
+                if text.trim().is_empty() || text.chars().count() > 500
+                    || args.get("script").is_some() || args.get("castMap").is_some()
+                {
+                    return Err("persona samples require 1 to 500 text characters, without script or castMap".into());
+                }
+                if persona.is_empty() || persona.len() > 32
+                    || !persona.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+                {
+                    return Err("personaId must be a short lowercase persona id".into());
+                }
+                planned.push(format!("--text={text}"));
+                planned.push(format!("--persona={persona}"));
+                push_bounded_number(&mut planned, args, "speed", "--speed", 0.5, 2.0)?;
+                push_bounded_number(&mut planned, args, "energy", "--energy", -1.0, 1.0)?;
+                if let Some(delivery) = args.get("delivery") {
+                    let delivery = delivery.as_str().ok_or("delivery must be a string")?;
+                    if !["neutral", "happy", "tired", "energetic"].contains(&delivery) {
+                        return Err("unsupported delivery preset".into());
+                    }
+                    planned.push("--delivery".into());
+                    planned.push(delivery.into());
+                }
+            } else {
+                if ["speed", "energy", "delivery"].iter().any(|key| args.get(key).is_some()) {
+                    return Err("sample delivery controls require text and personaId".into());
+                }
+                let script_rel = args.get("script").and_then(Value::as_str)
+                    .unwrap_or("examples/podcast_script_sample.txt");
+                let cast_rel = args.get("castMap").and_then(Value::as_str)
+                    .unwrap_or("voices/cast_map.example.json");
+                planned.push(read_user_repo_file(repo, script_rel)?.to_string_lossy().to_string());
+                planned.push("--cast-map".into());
+                planned.push(read_user_repo_file(repo, cast_rel)?.to_string_lossy().to_string());
+            }
             let output = scratch.prepare_output(req_name(args, "output")?)?;
             let model_dir = model_dir(repo);
             let model = kokoro_file("GEN_AUDIO_KOKORO_MODEL", &model_dir, "kokoro-v1.0.onnx");
@@ -190,9 +217,6 @@ pub fn plan(
                 manifest: output.with_extension("json"),
                 wav: output.clone(),
             });
-            planned.push(script_path.to_string_lossy().to_string());
-            planned.push("--cast-map".into());
-            planned.push(cast_path.to_string_lossy().to_string());
             planned.push("-o".into());
             planned.push(output.to_string_lossy().to_string());
             planned.push("--model".into());
@@ -895,6 +919,27 @@ mod tests {
         .unwrap_err();
         assert!(script_err.contains("examples/"));
         let _ = std::fs::remove_dir_all(&scratch.dir);
+    }
+
+    #[test]
+    fn persona_samples_reject_ambiguous_and_invalid_controls() {
+        let scratch = Scratch::create().unwrap();
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        for args in [
+            json!({"output":"sample.wav","personaId":"anton","text":""}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","script":"examples/podcast_script_sample.txt"}),
+            json!({"output":"sample.wav","personaId":"../anton","text":"Hello"}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","delivery":"unknown"}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","energy":2}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","speed":0}),
+            json!({"output":"sample.wav","delivery":"happy"}),
+        ] {
+            assert!(plan(PythonTool::Synth, &repo, &scratch, &args).is_err());
+        }
+        assert!(!scratch.dir.join("sample.wav").exists());
     }
 
     #[test]

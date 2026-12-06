@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 299016,
+  "seconds": 12.459,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Patient Mentor",
+      "voice": "bm_george",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 12.459
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 12.522666666666666,
+      "rms_dbfs": -21.19938051410128,
+      "peak_dbfs": -5.623189977868722,
+      "crest_db": 15.576190536232557,
+      "spectral_entropy": 0.5300646251748424,
+      "spectral_flatness": 0.09500999310543438,
+      "spectral_centroid_hz": 459.82835596232235,
+      "speech_contrast_db": 54.39415143431979,
+      "band_energy": {
+        "80-300Hz": 0.7441240995998643,
+        "300-1200Hz": 0.17053532602225102,
+        "1200-3500Hz": 0.039161300575186846,
+        "3500-8000Hz": 0.03147700387427059
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 12.459,
+      "rms_dbfs": -22.000000000177376,
+      "peak_dbfs": -6.066555483957698,
+      "crest_db": 15.933444516219675,
+      "spectral_entropy": 0.5012129588548724,
+      "spectral_flatness": 0.09406345519100019,
+      "spectral_centroid_hz": 464.4430084947742,
+      "speech_contrast_db": 53.57540357729947,
+      "band_energy": {
+        "80-300Hz": 0.8089685730202854,
+        "300-1200Hz": 0.09261232281589284,
+        "1200-3500Hz": 0.057638678706841674,
+        "3500-8000Hz": 0.029418328180555786
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Patient Mentor",
+      "voice": "bm_george",
+      "lang": "en-gb",
+      "speed": 0.88,
+      "text": "This is the Patient Mentor casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 300544,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/patient_mentor.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/patient_mentor.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "patient_mentor",
+    "voice": "bm_george",
+    "text": "This is the Patient Mentor casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.88,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/patient_mentor.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

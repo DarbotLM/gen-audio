@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 240841,
+  "seconds": 10.035041666666666,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Enthusiastic Tech Lead",
+      "voice": "am_puck",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 10.035041666666666
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.666666666666666,
+      "rms_dbfs": -19.218218575510363,
+      "peak_dbfs": -0.15498708503966901,
+      "crest_db": 19.06323149047069,
+      "spectral_entropy": 0.6774410263100994,
+      "spectral_flatness": 0.10266585473198447,
+      "spectral_centroid_hz": 574.2344060604375,
+      "speech_contrast_db": 28.82418618208325,
+      "band_energy": {
+        "80-300Hz": 0.49044233634080786,
+        "300-1200Hz": 0.414553139463109,
+        "1200-3500Hz": 0.05260252315261587,
+        "3500-8000Hz": 0.02547952801091607
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 10.035041666666666,
+      "rms_dbfs": -21.99999999940758,
+      "peak_dbfs": -3.2005647356980123,
+      "crest_db": 18.79943526370957,
+      "spectral_entropy": 0.6329988410049631,
+      "spectral_flatness": 0.11607923392340823,
+      "spectral_centroid_hz": 578.6189245632374,
+      "speech_contrast_db": 21.52336582657833,
+      "band_energy": {
+        "80-300Hz": 0.6608679456097885,
+        "300-1200Hz": 0.21387628634186326,
+        "1200-3500Hz": 0.08531546799566941,
+        "3500-8000Hz": 0.026875414450915507
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Enthusiastic Tech Lead",
+      "voice": "am_puck",
+      "lang": "en-us",
+      "speed": 1.12,
+      "text": "This is the Enthusiastic Tech Lead casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 256000,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/enthusiastic_tech_lead.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/enthusiastic_tech_lead.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "enthusiastic_tech_lead",
+    "voice": "am_puck",
+    "text": "This is the Enthusiastic Tech Lead casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.12,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/enthusiastic_tech_lead.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

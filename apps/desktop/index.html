@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Darbot WinGEN</title>
+    <script>
+      (() => {
+        const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
+        const theme = param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -15,7 +22,7 @@
           <span class="product">WinGEN</span>
         </div>
         <p class="lede">
-          Snap slides + side pane. Profile maps are browser drawings — not product speech.
+          Voice samples, measured bitcube EQ, and editable voice variations.
         </p>
       </div>
       <div class="ga-header-toolbar" aria-label="Darbot WinGEN header toolbar">
@@ -98,7 +105,7 @@
       </div>
     </div>
     <footer class="foot">
-      PageUp/Down or Arrow Up/Down advance whole slides. Arrow Left/Right move cards. Agent Voice Profile selects a persona. Agent Voice Model selects a speech model. Drag a green engine into the side pane. Profile maps and cubes are labeled — not synthesized speech.
+      PageUp/Down advance slides. Arrow Left/Right move cards. Voice EQ measures recorded samples; save variations on this device or export WAV. Agent Voice Model selects a speech model.
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

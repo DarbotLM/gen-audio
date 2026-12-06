@@ -18,6 +18,7 @@ import { mediaUrl, type AssetEnvelope } from "./library-assets";
 import { emptyStrip, spectrogramStrip } from "./livestrip";
 import { playClip, renderTransport, seekClip } from "./playback";
 import { setTileFaceState } from "./render";
+import { renderVoiceEditor } from "./voice-editor";
 
 export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
@@ -404,16 +405,20 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
   const profile = typeof __AGENTVOICE_PROFILES__ === "undefined" ? undefined : __AGENTVOICE_PROFILES__[model.alias];
-  let archive: HTMLElement = front;
+  front.append(renderVoiceEditor({
+    key: `agentvoice:${model.set}:${model.alias}`, label: model.alias, personaId: model.alias,
+    sample: profile ? { url: profile.url, label: model.alias, kind: "synthesized", text: profile.text, engine: profile.engine, voice: profile.voice }
+      : media ? { url: media.url, label: model.alias, kind: media.preview ? "reconstructed" : "recorded" } : undefined,
+  }));
+  const archive = el("details", "av-archive");
+  archive.append(el("summary", "", "Source recording + analysis"), badge);
+  row.append(el("span", "live-mark", profile ? "Voice profile" : "Casting sample"));
+  front.append(archive);
   if (profile) {
-    row.replaceChild(el("span", "live-mark", "Voice profile"), badge);
     article.dataset.voiceProfile = profile.voice;
-    front.append(el("p", "av-summary", profile.direction),
+    archive.append(el("p", "av-summary", profile.direction),
       renderTransport("profile-" + id, profile.url, profile.duration),
       el("p", "av-profile-script", profile.text), el("p", "av-hint", profile.engine + " · " + profile.voice));
-    archive = el("details", "av-archive");
-    archive.append(el("summary", "", "Source recording"), badge);
-    front.append(archive);
   }
   if (model.clip) {
     const identity = el("div", "clip-identity");
@@ -448,7 +453,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
 
   const back = el("div", "face back");
   back.dataset.faceId = "cube";
-  back.append(el("div", "kind", `AgentVoice \u00b7 ${model.alias}`));
+  back.append(el("div", "kind", `Source recording \u00b7 ${model.alias}`));
   const cube = miniCube(model, audio, id, options);
   back.append(cube.root, appearanceList(model, id));
   flip.append(front, back);
@@ -462,7 +467,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
         setTileFaceState(article, { face_index: next, ...faces });
       })
     : null;
-  const button = el("button", "av-flip", profile ? "Source cube + appearances" : "Flip to cube + appearances");
+  const button = el("button", "av-flip", "Source cube + appearances");
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();

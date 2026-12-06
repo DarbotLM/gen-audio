@@ -1,0 +1,495 @@
+import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
+import { defaultVoiceSettings, measureVoice, SAMPLE_SECONDS, VOICE_BANDS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
+import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
+import { deleteVoice, listVoices, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
+
+interface SampleReference extends VoiceSourceInfo { url: string; }
+export interface VoiceEditorOptions {
+  key: string;
+  label: string;
+  personaId?: string;
+  sample?: SampleReference;
+}
+export interface VoiceSynthesisRequest {
+  personaId: string;
+  text: string;
+  delivery: VoiceSettings["delivery"];
+  energy: number;
+}
+type Synthesizer = (request: VoiceSynthesisRequest) => Promise<{ blob: Blob; info: VoiceSourceInfo }>;
+let synthesize: Synthesizer = async request => {
+  const response = await fetch("/api/voice-sample", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error((await response.text()).slice(0, 300) || "Speech engine unavailable");
+  const sample = JSON.parse(decodeURIComponent(response.headers.get("X-Voice-Sample") ?? "%7B%7D")) as { voice?: string; identityNote?: string };
+  return { blob: await response.blob(), info: {
+    label: request.personaId, kind: "synthesized", text: request.text, engine: "kokoro_onnx",
+    delivery: request.delivery, voice: sample.voice, identityNote: sample.identityNote,
+  } };
+};
+export function setVoiceSynthesizer(next: Synthesizer): void { synthesize = next; }
+
+interface Session {
+  options: VoiceEditorOptions;
+  settings: VoiceSettings;
+  source?: VoiceAudio;
+  sourceBlob?: Blob;
+  sourceInfo?: VoiceSourceInfo;
+  output?: VoiceAudio;
+  originalMeasurement?: BandMeasurement;
+  measurement?: BandMeasurement;
+  saved: SavedVoice[];
+  selectedId: string;
+  message: string;
+  busy: boolean;
+  version: number;
+  sourceVersion: number;
+  loaded?: Promise<void>;
+  worker?: Worker;
+  cancelRender?: () => void;
+  timer?: ReturnType<typeof setTimeout>;
+  listeners: Set<() => void>;
+}
+const sessions = new Map<string, Session>();
+const views = new Set<{ root: HTMLElement; dispose: () => void }>();
+let samples: Promise<Record<string, SampleReference>> | undefined;
+async function personaSample(id: string): Promise<SampleReference | undefined> {
+  const catalog = await (samples ??= fetch("/library/persona-samples/manifest.json").then(async response => {
+    if (!response.ok) throw new Error("Persona sample catalog unavailable; import or record a sample");
+    return await response.json() as Record<string, SampleReference>;
+  }).catch(error => { samples = undefined; throw error; }));
+  return catalog[id];
+}
+
+function sessionFor(options: VoiceEditorOptions): Session {
+  let session = sessions.get(options.key);
+  if (!session) {
+    session = {
+      options, settings: defaultVoiceSettings(), saved: [], selectedId: "", message: "Load a real audio sample to measure this voice.",
+      busy: false, version: 0, sourceVersion: 0, listeners: new Set(),
+    };
+    sessions.set(options.key, session);
+  }
+  return session;
+}
+function notify(session: Session): void { for (const listener of session.listeners) listener(); }
+function message(error: unknown): string { return error instanceof Error ? error.message : String(error); }
+function fail(session: Session, error: unknown, complete = false): void {
+  session.message = message(error); if (complete) session.busy = false; notify(session);
+}
+
+async function replaceSource(session: Session, source: VoiceAudio, info: VoiceSourceInfo, settings = defaultVoiceSettings(), selectedId = ""): Promise<void> {
+  session.sourceVersion++;
+  session.source = source; session.sourceInfo = info; session.sourceBlob = new Blob([wavBytes(source)], { type: "audio/wav" });
+  session.originalMeasurement = measureVoice(source); session.settings = structuredClone(settings); session.selectedId = selectedId;
+  await process(session);
+}
+
+async function ensureLoaded(session: Session): Promise<void> {
+  if (session.source) return;
+  await (session.loaded ??= (async () => {
+    const sourceVersion = session.sourceVersion;
+    session.busy = true; session.message = "Loading recorded audio..."; notify(session);
+    try {
+      const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
+        : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
+      if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
+      const source = await loadVoiceExcerpt(reference.url);
+      if (sourceVersion !== session.sourceVersion) return;
+      await replaceSource(session, source, { ...reference, startSeconds: 0 });
+    } catch (error) { session.loaded = undefined; if (sourceVersion === session.sourceVersion) fail(session, error, true); }
+  })());
+}
+
+async function process(session: Session): Promise<void> {
+  if (!session.source) return;
+  const version = ++session.version;
+  session.cancelRender?.();
+  session.busy = true; session.message = "Rendering your voice variation..."; notify(session);
+  const source = session.source;
+  const settings = structuredClone(session.settings);
+  const worker = new Worker(new URL("./voice-worker.ts", import.meta.url), { type: "module" });
+  session.worker = worker;
+  const result = new Promise<VoiceAudio>((resolve, reject) => {
+    session.cancelRender = () => { worker.terminate(); reject(new DOMException("Superseded voice render", "AbortError")); };
+    worker.onmessage = event => {
+      worker.terminate();
+      if (event.data.error) reject(new Error(event.data.error));
+      else resolve(event.data.audio as VoiceAudio);
+    };
+    worker.onerror = event => { worker.terminate(); reject(new Error(event.message || "Voice processing failed")); };
+  });
+  worker.postMessage({ audio: source, settings });
+  try {
+    const prosody = await result;
+    if (version !== session.version) return;
+    session.cancelRender = undefined;
+    const output = await equalizeVoice(prosody, settings);
+    if (version !== session.version) return;
+    session.output = output; session.measurement = measureVoice(output); session.busy = false;
+    const duration = output.channels[0].length / output.sampleRate;
+    session.message = `${duration.toFixed(1)}s measured audio. ${session.sourceInfo?.identityNote ?? "Energy shapes intensity/dynamics; delivery presets shape synthesized pacing."}`;
+    notify(session);
+  } catch (error) { if (version === session.version) { session.cancelRender = undefined; fail(session, error, true); } }
+}
+
+function schedule(session: Session): void {
+  clearTimeout(session.timer);
+  // Invalidate a render immediately; it must never publish controls that are already stale.
+  session.version++; session.cancelRender?.();
+  session.busy = true; session.message = "Rendering your voice variation..."; notify(session);
+  session.timer = setTimeout(() => { void process(session); }, 140);
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+  const result = document.createElement(tag); result.className = className; result.textContent = text; return result;
+}
+function action(text: string, run: () => void | Promise<void>): HTMLButtonElement {
+  const button = node("button", "", text); button.type = "button";
+  button.addEventListener("click", event => { event.stopPropagation(); void run(); });
+  return button;
+}
+
+function draw(canvas: HTMLCanvasElement, session: Session): void {
+  const ctx = canvas.getContext("2d"); if (!ctx) return;
+  const style = getComputedStyle(canvas);
+  const color = (name: string) => style.getPropertyValue(name).trim();
+  canvas.width = 480; canvas.height = 132;
+  ctx.fillStyle = color("--cp-surface-soft"); ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const measurement = session.measurement;
+  if (!measurement) {
+    ctx.fillStyle = color("--cp-text-muted"); ctx.font = '14px "Segoe UI"';
+    ctx.fillText("No audio measured", 16, 62); return;
+  }
+  for (let col = 0; col < measurement.columns; col++) for (let band = 0; band < 8; band++) {
+    const db = measurement.levels[col * 8 + band];
+    ctx.globalAlpha = Math.max(0.05, Math.min(0.6, (db + 80) / 65));
+    ctx.fillStyle = color("--cp-accent");
+    const x = 20 + band * 58 + col * 40 / measurement.columns;
+    const y = 100 - Math.max(0, Math.min(1, (db + 80) / 80)) * 86;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = color("--cp-text-muted"); ctx.font = '10px "Segoe UI"';
+  ctx.fillText("0 dBFS", 2, 12); ctx.fillText("-80", 2, 105);
+  ctx.fillText("80Hz", 24, 125); ctx.fillText("frequency", 202, 125); ctx.fillText("5kHz", 428, 125);
+  const trace = (average: number[], ink: string, dashed: boolean) => {
+    ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.setLineDash(dashed ? [4, 4] : []);
+    ctx.beginPath();
+    average.forEach((db, i) => {
+      const x = 40 + i * 58, y = 100 - Math.max(0, Math.min(1, (db + 80) / 80)) * 86;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (session.originalMeasurement) trace(session.originalMeasurement.average, color("--cp-text-muted"), true);
+  trace(measurement.average, color("--cp-text"), false);
+  canvas.setAttribute("aria-label", `${session.options.label} measured eight-band frequency spectrum; edited RMS ${measurement.average.map(db => db.toFixed(1)).join(", ")} dBFS. Dashed line: source; solid: edited; dots: time-sliced band RMS.`);
+}
+
+let nextViewId = 0;
+function buildEditor(session: Session, expanded: boolean): HTMLElement {
+  const root = node("section", `voice-editor${expanded ? " voice-editor-expanded" : ""}`);
+  root.setAttribute("aria-label", `${session.options.label} voice equalizer`);
+  const heading = node("div", "ve-heading");
+  heading.append(node("strong", "", "Flat bitcube EQ"), node("span", "ve-source-kind", "No sample"));
+  const canvas = node("canvas", "ve-spectrum");
+  canvas.setAttribute("role", "img");
+  const bands = node("div", "ve-bands");
+  const controls: { input: HTMLInputElement; output: HTMLOutputElement; value: () => number; label: (n: number) => string }[] = [];
+  for (const [index, frequency] of VOICE_BANDS.entries()) {
+    const label = node("label", "ve-band");
+    label.append(node("span", "", frequency >= 1000 ? `${frequency / 1000}k` : String(frequency)));
+    const input = node("input"); input.type = "range"; input.min = "-12"; input.max = "12"; input.step = "0.5";
+    input.setAttribute("aria-label", `${session.options.label} ${frequency} Hz gain`);
+    const output = node("output", "", "0");
+    input.addEventListener("input", () => { session.settings.bands[index] = Number(input.value); schedule(session); });
+    label.append(input, output); bands.append(label);
+    controls.push({ input, output, value: () => session.settings.bands[index], label: n => `${n > 0 ? "+" : ""}${n.toFixed(1)}` });
+  }
+  bands.setAttribute("aria-label", "Eight equalizer gains, minus 12 to plus 12 dB");
+  const knobs = node("div", "ve-knobs");
+  for (const [key, title, min, max, step, format] of [
+    ["speed", "Speed", 0.5, 2, 0.05, (n: number) => `${n.toFixed(2)}x`],
+    ["energy", "Energy", -1, 1, 0.05, (n: number) => n === 0 ? "Neutral" : `${n > 0 ? "+" : ""}${Math.round(n * 100)}%`],
+    ["pitch", "Pitch", -12, 12, 0.5, (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)} st`],
+  ] as const) {
+    const label = node("label", "ve-knob");
+    const dial = node("span", "ve-dial");
+    const indicator = node("span", "ve-dial-indicator"); dial.append(indicator);
+    const input = node("input"); input.type = "range"; input.min = String(min); input.max = String(max); input.step = String(step);
+    input.setAttribute("aria-label", `${session.options.label} ${title}`);
+    input.addEventListener("input", () => { session.settings[key] = Number(input.value); schedule(session); });
+    let drag: { y: number; value: number; pointerId: number } | undefined;
+    input.addEventListener("pointerdown", event => {
+      if (input.disabled || event.button !== 0) return;
+      event.preventDefault(); input.focus(); input.setPointerCapture(event.pointerId);
+      drag = { y: event.clientY, value: session.settings[key], pointerId: event.pointerId };
+    });
+    input.addEventListener("pointermove", event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const value = Math.max(min, Math.min(max, Math.round((drag.value + (drag.y - event.clientY) * (max - min) / 160) / step) * step));
+      session.settings[key] = value; schedule(session);
+    });
+    const endDrag = () => { drag = undefined; };
+    input.addEventListener("pointerup", endDrag); input.addEventListener("pointercancel", endDrag);
+    dial.append(input);
+    const output = node("output");
+    label.append(node("span", "", title), dial, output); knobs.append(label);
+    controls.push({ input, output, value: () => session.settings[key], label: format });
+    const update = () => { indicator.style.transform = `rotate(${-135 + (session.settings[key] - min) / (max - min) * 270}deg)`; };
+    session.listeners.add(update);
+    root.addEventListener("ve-dispose", () => session.listeners.delete(update), { once: true });
+  }
+  const clipId = `voice-edit-${++nextViewId}`;
+  const transport = renderTransport(clipId, undefined, undefined, {
+    reportUserPlay: false, label: `${session.options.label} voice variation`,
+  });
+  const audio = transport.querySelector("audio")!;
+  const sourceKind = heading.querySelector<HTMLElement>(".ve-source-kind")!;
+  const status = node("p", "ve-status"); status.setAttribute("role", "status");
+  const buttons = node("div", "ve-actions");
+  let original = false, audioUrl = "", installed: VoiceAudio | undefined, loaded: (() => void) | undefined;
+  const audition = action("Original", () => { original = !original; installed = undefined; update(); });
+  audition.setAttribute("aria-pressed", "false");
+  const reset = action("Reset", () => { session.settings = defaultVoiceSettings(); schedule(session); });
+  buttons.append(audition, reset);
+  if (!expanded) buttons.append(action("Edit voice", () => openEditor(session)));
+  root.append(heading, canvas, bands, knobs, transport, buttons, status);
+
+  function update(): void {
+    const hasAudio = Boolean(session.source);
+    for (const [i, control] of controls.entries()) {
+      control.input.value = String(control.value()); control.output.value = control.label(control.value());
+      control.input.disabled = !hasAudio || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
+      if (hasAudio && i < 8 && control.input.disabled) {
+        control.output.value = "N/A"; control.input.title = "Above this recording's Nyquist frequency";
+      }
+    }
+    audition.disabled = !hasAudio; reset.disabled = !hasAudio;
+    transport.querySelector<HTMLButtonElement>("button")!.disabled = !hasAudio || (session.busy && !original);
+    audition.textContent = original ? "Edited" : "Original"; audition.setAttribute("aria-pressed", String(original));
+    sourceKind.textContent = session.sourceInfo?.kind ?? "No sample";
+    status.textContent = session.message;
+    root.dataset.busy = String(session.busy);
+    draw(canvas, session);
+    const selected = original ? session.source : session.output;
+    audio.dataset.clipTitle = `${session.options.label} ${original ? "source sample" : "voice variation"}`;
+    if (selected && selected !== installed) {
+      const playing = !audio.paused;
+      const oldDuration = audio.duration;
+      const fraction = oldDuration > 0 ? audio.currentTime / oldDuration : 0;
+      audio.pause();
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = URL.createObjectURL(new Blob([wavBytes(selected)], { type: "audio/wav" }));
+      installed = selected; audio.src = audioUrl; registerPlayer(clipId, audio);
+      transport.dataset.missing = "0";
+      const seconds = selected.channels[0].length / selected.sampleRate;
+      transport.querySelector<HTMLElement>(".transport-time")!.textContent = `0:00 / ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+      transport.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input,button").forEach(n => { n.disabled = false; });
+      if (loaded) audio.removeEventListener("loadedmetadata", loaded);
+      loaded = () => {
+        audio.currentTime = Math.max(0, Math.min(audio.duration, fraction * audio.duration));
+        if (playing) void playClip(clipId, "user");
+      };
+      audio.addEventListener("loadedmetadata", loaded, { once: true });
+      audio.load();
+    }
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); void ensureLoaded(session); }
+  });
+  observer.observe(root); session.listeners.add(update); update();
+  const view = { root, dispose: () => {
+    observer.disconnect(); session.listeners.delete(update); root.dispatchEvent(new Event("ve-dispose"));
+    pauseClip(clipId); if (audioUrl) URL.revokeObjectURL(audioUrl); views.delete(view);
+    if (!session.listeners.size) { clearTimeout(session.timer); session.version++; session.cancelRender?.(); }
+  } };
+  views.add(view);
+  return root;
+}
+
+export function renderVoiceEditor(options: VoiceEditorOptions): HTMLElement { return buildEditor(sessionFor(options), false); }
+
+export function releaseDetachedVoiceEditors(): void {
+  for (const view of [...views]) if (!view.root.isConnected) view.dispose();
+}
+
+function download(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob), link = node("a"); link.href = url; link.download = filename;
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function openEditor(session: Session): void {
+  const dialog = node("dialog", "ve-dialog");
+  const title = node("h2", "", `${session.options.label} voice variations`);
+  const close = action("Close", () => dialog.close());
+  const header = node("div", "ve-dialog-heading"); header.append(title, close);
+  const editor = buildEditor(session, true);
+  const description = node("p", "ve-help", "Measured recorded audio, not a persona drawing. Eight EQ bands in dB; speed changes duration without changing pitch; pitch is in semitones. Energy changes intensity and dynamics. Saves stay on this device; export WAV to keep an audio copy.");
+  const saved = node("select"); saved.setAttribute("aria-label", "Saved voice variation");
+  const name = node("input"); name.type = "text"; name.maxLength = 80; name.placeholder = "Variation name"; name.setAttribute("aria-label", "Variation name");
+  const saving = node("div", "ve-save");
+  const save = async (asNew: boolean) => {
+    try {
+      if (!session.sourceBlob || session.busy || !session.output) throw new Error("Wait for a recorded sample and completed render before saving");
+      if (!name.value.trim()) throw new Error("Name your voice variation");
+      const id = !asNew && session.selectedId ? session.selectedId : crypto.randomUUID();
+      await saveVoice({ id, voiceKey: session.options.key, name: name.value.trim(), settings: structuredClone(session.settings),
+        source: session.sourceBlob, sourceInfo: session.sourceInfo!, updatedAt: new Date().toISOString() });
+      session.saved = await listVoices(session.options.key); session.selectedId = id;
+      session.message = `Saved "${name.value.trim()}" on this device.`; notify(session);
+    } catch (error) { fail(session, error); }
+  };
+  const saveChanges = action("Save changes", () => save(false));
+  const saveNew = action("Save as new", () => save(true));
+  const remove = action("Delete variation", async () => {
+    if (!session.selectedId) return;
+    if (!window.confirm(`Delete "${saved.selectedOptions[0]?.textContent}"? The original sample is kept.`)) return;
+    try {
+      await deleteVoice(session.selectedId); session.selectedId = "";
+      session.saved = await listVoices(session.options.key); session.message = "Saved variation deleted."; notify(session);
+    } catch (error) { fail(session, error); }
+  });
+  const exportAudio = action("Export WAV", () => {
+    if (!session.output || session.busy) return;
+    const safeName = (name.value.trim() || session.options.label).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80);
+    download(new Blob([wavBytes(session.output)], { type: "audio/wav" }), `${safeName}.wav`);
+  });
+  const exportSettings = action("Export settings", () => {
+    const safeName = (name.value.trim() || session.options.label).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80);
+    download(new Blob([JSON.stringify({ schemaVersion: 1, name: name.value.trim(), source: session.sourceInfo,
+      settings: session.settings, bandFrequenciesHz: VOICE_BANDS,
+      processing: "eight-band EQ, phase-vocoder speed/pitch, energy dynamics" }, null, 2)], { type: "application/json" }), `${safeName}.voice.json`);
+  });
+  saving.append(saved, name, saveChanges, saveNew, remove, exportAudio, exportSettings);
+  const refreshSaved = () => {
+    saved.replaceChildren(new Option("Choose a saved variation", ""), ...session.saved.map(row => new Option(row.name, row.id)));
+    saved.value = session.selectedId;
+    saveChanges.disabled = !session.selectedId || session.busy || !session.source;
+    saveNew.disabled = session.busy || !session.source; remove.disabled = !session.selectedId;
+    exportAudio.disabled = session.busy || !session.output;
+  };
+  session.listeners.add(refreshSaved); refreshSaved();
+  void listVoices(session.options.key).then(rows => { session.saved = rows; refreshSaved(); }).catch(error => fail(session, error));
+  saved.addEventListener("change", async () => {
+    const row = session.saved.find(item => item.id === saved.value); if (!row) return;
+    try {
+      const version = ++session.sourceVersion;
+      const audio = await decodeVoice(row.source); if (version !== session.sourceVersion) return;
+      name.value = row.name; delivery.value = row.settings.delivery; text.value = row.sourceInfo.text ?? text.value;
+      await replaceSource(session, audio, row.sourceInfo, row.settings, row.id);
+    } catch (error) { fail(session, error); }
+  });
+  const source = node("fieldset", "ve-source");
+  source.append(node("legend", "", "Recorded sample"));
+  const input = node("input"); input.type = "file"; input.accept = "audio/*"; input.setAttribute("aria-label", "Import voice audio");
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0]; if (!file) return;
+    try {
+      const version = ++session.sourceVersion; const audio = await decodeVoice(file);
+      if (version === session.sourceVersion) await replaceSource(session, audio, { label: file.name, kind: "imported" });
+    }
+    catch (error) { fail(session, error); }
+    input.value = "";
+  });
+  let recorder: MediaRecorder | undefined, stream: MediaStream | undefined, recordingTimer: ReturnType<typeof setTimeout> | undefined;
+  let recording = false;
+  const record = action("Record microphone", async () => {
+    if (recording) { recorder?.stop(); return; }
+    record.disabled = true;
+    try {
+      const sourceVersion = ++session.sourceVersion;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!dialog.open) { stream.getTracks().forEach(track => track.stop()); return; }
+      recorder = new MediaRecorder(stream); const chunks: Blob[] = []; recording = true;
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
+        stream?.getTracks().forEach(track => track.stop()); recording = false; clearTimeout(recordingTimer);
+        record.textContent = "Record microphone";
+        if (!dialog.open || sourceVersion !== session.sourceVersion) return;
+        void decodeVoice(blob).then(audio => replaceSource(session, audio, { label: "Microphone recording", kind: "recorded" })).catch(error => fail(session, error));
+      };
+      recorder.onerror = () => {
+        stream?.getTracks().forEach(track => track.stop()); recording = false; clearTimeout(recordingTimer);
+        record.textContent = "Record microphone"; fail(session, new Error("Microphone recording failed"));
+      };
+      recorder.start(); record.textContent = "Stop recording"; session.message = `Recording microphone (up to ${SAMPLE_SECONDS}s)...`; notify(session);
+      recordingTimer = setTimeout(() => { if (recorder?.state === "recording") recorder.stop(); }, SAMPLE_SECONDS * 1000);
+    } catch (error) { stream?.getTracks().forEach(track => track.stop()); fail(session, error); }
+    finally { record.disabled = false; }
+  });
+  const detail = node("p", "ve-help");
+  const sourceDetail = () => {
+    const info = session.sourceInfo;
+    detail.textContent = info ? `${info.kind}: ${info.label}${info.engine ? ` · ${info.engine}` : ""}${info.voice ? ` · ${info.voice}` : ""}. ${session.source ? (session.source.channels[0].length / session.source.sampleRate).toFixed(1) : "0"}s excerpt. ${info.identityNote ?? (info.kind === "reconstructed" ? "This source is an approximate reconstruction, not the original voice waveform." : "")}` : "No sample loaded.";
+  };
+  session.listeners.add(sourceDetail); sourceDetail();
+  const shipped = action("Load shipped sample", async () => {
+    try {
+      const version = ++session.sourceVersion;
+      const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
+        : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
+      if (!reference) throw new Error("No shipped sample for this voice");
+      const audio = await loadVoiceExcerpt(reference.url);
+      if (version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: 0 });
+    } catch (error) { fail(session, error); }
+  });
+  source.append(input, record, shipped, detail, node("p", "ve-help", `Imports use the first ${SAMPLE_SECONDS}s. Microphone audio is saved only when you save a variation.`));
+  const reference = session.options.sample;
+  if (reference) {
+    const start = node("input"); start.type = "number"; start.min = "0"; start.step = "0.1"; start.value = "0"; start.setAttribute("aria-label", "Recording excerpt start in seconds");
+    source.append(start, action("Load 15s excerpt", async () => {
+      try {
+        const seconds = Number(start.value); if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Choose a valid excerpt start");
+        await replaceSource(session, await loadVoiceExcerpt(reference.url, seconds), { ...reference, startSeconds: seconds });
+      } catch (error) { fail(session, error); }
+    }));
+  }
+  const synthesis = node("fieldset", "ve-synthesis"); synthesis.append(node("legend", "", "Synthesize delivery"));
+  const persona = node("select"); persona.setAttribute("aria-label", "Synthesis persona");
+  for (const [id, label] of [["anton", "Anton"], ["alice", "Alice"], ["khortana", "Khortana"], ["rocky", "Rocky"], ["optimus", "Optimus Timelarp"]]) persona.append(new Option(label, id));
+  if (session.options.personaId && ![...persona.options].some(option => option.value === session.options.personaId)) {
+    persona.append(new Option(`${session.options.label} (casting voice)`, session.options.personaId));
+  }
+  persona.value = session.options.personaId ?? "alice";
+  const delivery = node("select"); delivery.setAttribute("aria-label", "Synthesis delivery");
+  for (const id of ["neutral", "happy", "tired", "energetic"]) delivery.append(new Option(id[0].toUpperCase() + id.slice(1), id));
+  delivery.value = session.settings.delivery;
+  delivery.addEventListener("change", () => { session.settings.delivery = delivery.value as VoiceSettings["delivery"]; });
+  const syncDelivery = () => { delivery.value = session.settings.delivery; };
+  session.listeners.add(syncDelivery);
+  const text = node("textarea"); text.rows = 3; text.maxLength = 500; text.setAttribute("aria-label", "Voice sample script");
+  text.value = session.sourceInfo?.text ?? "This is my voice sample. I can shape its tone, pacing, and energy, then save a variation.";
+  const render = action("Render speech sample", async () => {
+    if (!text.value.trim() || session.busy) return;
+    session.busy = true; session.message = "Synthesizing actual speech with the local engine..."; notify(session); render.disabled = true;
+    const sourceVersion = ++session.sourceVersion;
+    const settings = structuredClone(session.settings);
+    const requestedDelivery = delivery.value as VoiceSettings["delivery"], energy = session.settings.energy;
+    try {
+      const result = await synthesize({ personaId: persona.value, text: text.value.trim(), delivery: requestedDelivery, energy });
+      if (sourceVersion !== session.sourceVersion || !dialog.open) return;
+      const audio = await decodeVoice(result.blob);
+      if (sourceVersion !== session.sourceVersion || !dialog.open) return;
+      settings.delivery = requestedDelivery;
+      await replaceSource(session, audio, result.info, settings);
+    } catch (error) { if (sourceVersion === session.sourceVersion) fail(session, error, true); }
+    finally {
+      render.disabled = false;
+      if (sourceVersion === session.sourceVersion && !dialog.open) { session.busy = false; notify(session); }
+    }
+  });
+  synthesis.append(persona, delivery, text, render, node("p", "ve-help", "Kokoro delivery presets adjust synthesis pacing and pauses, not emotion-conditioned acting. This renders the selected persona; it does not clone a source recording. For a specific emotional performance, record/import that delivery."));
+  dialog.append(header, description, editor, saving, source, synthesis);
+  document.body.append(dialog); dialog.showModal(); void ensureLoaded(session);
+  dialog.addEventListener("close", () => {
+    clearTimeout(recordingTimer); if (recorder?.state === "recording") recorder.stop();
+    stream?.getTracks().forEach(track => track.stop());
+    session.listeners.delete(refreshSaved); session.listeners.delete(sourceDetail); session.listeners.delete(syncDelivery);
+    dialog.remove(); releaseDetachedVoiceEditors(); releaseDetachedTransports();
+  }, { once: true });
+}
+
+window.addEventListener("pagehide", () => { for (const view of [...views]) view.dispose(); });

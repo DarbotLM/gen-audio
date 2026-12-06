@@ -4,6 +4,7 @@ import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
 import { renderTransport } from "./playback";
+import { renderVoiceEditor } from "./voice-editor";
 import { SnapAnimator, WheelGesture, stepIndex, type SlideKey } from "./snap";
 import type { ViewportCard, ViewportDocument } from "./validate";
 
@@ -667,6 +668,8 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     wrap.append(pill(String(body.voiceModel ?? "voice"), false));
     wrap.append(paragraph(String(body.tone ?? "")));
     wrap.append(paragraph(displayPurpose(body)));
+    const personaId = String(body.personaId ?? "");
+    wrap.append(renderVoiceEditor({ key: `persona:${personaId}`, label: card.title, personaId }));
   } else if (kind === "ConnectorStatus") {
     wrap.append(pill(String(body.mode), ["mock", "configured", "token_present", "misconfigured"].includes(String(body.mode))));
     wrap.append(paragraph(String(body.detail ?? "")));

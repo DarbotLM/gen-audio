@@ -2,6 +2,20 @@
 
 ## v0.9.5
 
+### Source build dependency recovery
+
+The desktop now pins published Vite 8.4.0, PostCSS 8.5.33 and source-map-js 1.2.4
+instead of the newer versions unavailable to the build feed. Tauri 3 remains
+pinned to the same DarbotLM release. Run the existing
+`scripts\build-tauri-windows.ps1 -Mode Full`; `npm ci` must succeed with the
+checked-in integrity hashes and no temporary lockfile changes. Locally repacked
+dependencies are not equivalent to the published registry artifacts.
+
+If a mirror is required, set `npm_config_registry` and
+`npm_config_replace_registry_host=npmjs` for the build process. That redirects
+registry downloads only; direct GitHub release tarballs and integrity checks
+remain intact. Missing or changed artifacts are build failures.
+
 ### Install the Windows MSIX
 
 Download the [WinGEN 0.9.5 x64 MSIX](https://github.com/DarbotLM/gen-audio/releases/download/v0.9.5/Gen-Audio_0.9.5_x64.msix). The official release package is unsigned. Its Windows package version is **0.9.5.0**. After installation, open **Start → Darbot WinGEN**. If the setup edition is already running, quit it from its tray menu first. Both editions share one active desktop window.

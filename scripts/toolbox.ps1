@@ -1335,7 +1335,6 @@ function Test-Framework {
     }
     Write-ToolboxLog 'STEP' 'Running the locked Gen-Audio validation checks.'
     $powershell = Get-Tool @('pwsh.exe', 'powershell.exe')
-    $cargo = Get-Tool @('cargo.exe')
     $npm = Get-Tool @('npm.cmd')
     $git = Get-Tool @('git.exe')
     $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'

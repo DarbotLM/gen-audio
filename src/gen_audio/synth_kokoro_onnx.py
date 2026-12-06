@@ -31,7 +31,7 @@ from gen_audio.guards import (
     resolve_model_directory,
     verify_model_checksums,
 )
-from gen_audio.improve import improve, resample_audio
+from gen_audio.improve import improve, measure_audio_quality, resample_audio
 from gen_audio.speakers import SpeechSegment, concatenate_turns, published_segments, remap_through_improve, roster
 
 # One generate at a time. Unload and disk IO stay off this lock's caller thread
@@ -138,6 +138,8 @@ class SynthResult:
     segments: list[SpeechSegment] = field(default_factory=list)
     phoneme_timings: list[dict[str, int | float | str]] = field(default_factory=list)
     providers: list[str] = field(default_factory=list)
+    cleanup_profile: str = ""
+    quality: dict = field(default_factory=dict)
 
     def manifest(self) -> dict:
         return {
@@ -151,6 +153,8 @@ class SynthResult:
             "segments": published_segments(self.segments, self.sample_rate),
             "phoneme_timings": list(self.phoneme_timings),
             "providers": list(self.providers),
+            "cleanup_profile": self.cleanup_profile,
+            "quality": dict(self.quality),
             "turns": [
                 {
                     "speaker_id": turn.speaker_id,
@@ -463,6 +467,7 @@ class KokoroOnnxSynthesizer:
         *,
         gap_s: float = DEFAULT_TURN_GAP_S,
         improve_publish: bool = False,
+        cleanup_profile: str = "publish",
         options: OnnxSynthesisOptions | None = None,
         library: str | Path | None = None,
     ) -> SynthResult:
@@ -486,6 +491,7 @@ class KokoroOnnxSynthesizer:
                 cast,
                 gap_s=gap_s,
                 improve_publish=improve_publish,
+                cleanup_profile=cleanup_profile,
                 options=options or OnnxSynthesisOptions.from_env(),
                 library=library,
             )
@@ -497,6 +503,7 @@ class KokoroOnnxSynthesizer:
         *,
         gap_s: float,
         improve_publish: bool,
+        cleanup_profile: str,
         options: OnnxSynthesisOptions,
         library: str | Path | None,
     ) -> SynthResult:
@@ -593,9 +600,11 @@ class KokoroOnnxSynthesizer:
         mixed, segments = concatenate_turns(pieces, sample_rate, gap)
         phoneme_timings = _absolute_timings(rendered, segments)
         improved_flag = False
+        quality = {}
         if improve_publish:
             raw_segments = segments
-            published = improve(mixed, sample_rate)
+            quality_before = measure_audio_quality(mixed, sample_rate)
+            published = improve(mixed, sample_rate, profile=cleanup_profile)
             segments = remap_through_improve(
                 segments,
                 trim_start=published.trim_start,
@@ -612,6 +621,10 @@ class KokoroOnnxSynthesizer:
                 source_len=published.trimmed_samples,
                 destination_len=int(published.audio.size),
             )
+            quality = {
+                "before": quality_before.as_dict(),
+                "after": measure_audio_quality(mixed, sample_rate).as_dict(),
+            }
         return SynthResult(
             audio=mixed,
             sample_rate=sample_rate,
@@ -622,6 +635,8 @@ class KokoroOnnxSynthesizer:
             segments=segments,
             phoneme_timings=phoneme_timings,
             providers=self.providers,
+            cleanup_profile=cleanup_profile if improved_flag else "",
+            quality=quality,
         )
 
 

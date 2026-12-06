@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="also run the 24 kHz publish chain on the concatenated render",
     )
     parser.add_argument(
+        "--cleanup-profile",
+        choices=("publish", "agentvoice_24k"),
+        default="publish",
+        help="cleanup contract used with --improve",
+    )
+    parser.add_argument(
         "--artifact-dir",
         help="copy the WAV and manifest here (or set GEN_AUDIO_ARTIFACT_DIR)",
     )
@@ -129,6 +135,7 @@ def main(argv: list[str] | None = None) -> int:
             cast,
             gap_s=args.gap,
             improve_publish=args.improve,
+            cleanup_profile=args.cleanup_profile,
             options=controls,
             library=os.environ.get("GENAID_VOICES_DIR"),
         )

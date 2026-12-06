@@ -2,5 +2,10 @@
   "c5c33ce7f208a99cccd7be7b8c203678aa1e14e626500531884667a8b3158361": {
     "method": "inverse-hdr-voice-v1",
     "sample_rate": 12000
+  },
+  "8a9e0619fe7ff0580f68ec2e85a0b1b6e47ba6ab904b5cb44869af3e7f31dfee": {
+    "method": "source-clean-v1",
+    "sample_rate": 24000,
+    "reference_wav_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f"
   }
 }

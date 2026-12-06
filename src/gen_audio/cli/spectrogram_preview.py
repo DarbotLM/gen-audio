@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from gen_audio.audio_io import read_wav, write_wav
+from gen_audio.improve import improve, measure_audio_quality
 from gen_audio.spectrogram_strip import ANCHORS
 from gen_audio.inverse_hdr_preview import shape_voice, voiced_excitation
 
@@ -139,10 +141,34 @@ def render_bitdot_preview(image, fields, params, samples, target, cube, target_r
                     bits=8, law="mulaw", input_rate=fields["sample_rate_hz"])
 
 
+def render_source_clean_preview(source: Path, expected: str, sample_rate: int, target: Path) -> dict:
+    """Preserve source phase and timing while applying a bounded, documented voice cleanup."""
+    if sha256(source) != expected:
+        raise ValueError(f"Source-clean input hash differs from the catalog: {source}")
+    audio, source_rate = read_wav(source)
+    before = measure_audio_quality(audio, source_rate)
+    cleaned = improve(audio, source_rate, profile="agentvoice_24k", trim=False)
+    write_wav(target, cleaned.audio, cleaned.sample_rate, subtype="PCM_16")
+    with wave.open(str(target), "rb") as wav:
+        if wav.getframerate() != sample_rate or wav.getnchannels() != 1:
+            raise ValueError(f"Source-clean output format differs from the recipe: {target}")
+    return {
+        "method": "source-clean-v1",
+        "profile": "bitdot-reference-natural-v1",
+        "cleanup_profile": "agentvoice_24k",
+        "quality_before": before.as_dict(),
+        "quality_after": measure_audio_quality(cleaned.audio, cleaned.sample_rate).as_dict(),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("library", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--alias", action="append", dest="aliases",
+                        help="Render only this AgentVoice alias; repeat for multiple aliases")
+    parser.add_argument("--source-audio", type=Path,
+                        help="Exact source WAV for a single source-clean alias")
     parser.add_argument("--bitdot-host", type=Path, help="Wingen executable for catalog entries with an inverse-HDR recipe")
     parser.add_argument("--bitdot-artifacts", type=Path, help="Keep cleaned inputs, v4 cubes and bitdot archives outside the preview folder")
     args = parser.parse_args()
@@ -153,7 +179,26 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     multiple_sets = len({voice["set"] for voice in catalog["voices"]}) > 1
     records = []
+    aliases = set(args.aliases or [])
+    if args.aliases:
+        unknown = aliases - {voice["alias"] for voice in catalog["voices"]}
+        if unknown:
+            parser.error(f"Unknown AgentVoice alias(es): {', '.join(sorted(unknown))}")
+    if args.source_audio and len(aliases) != 1:
+        parser.error("--source-audio requires exactly one --alias")
+    manifest_path = args.output / "manifest.json"
+    previous_manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    previous_by_alias = {record["alias"]: record for record in previous_manifest.get("clips", [])}
+    catalog_output_manifest = args.library / "agentvoice/previews/manifest.json"
+    catalog_previous = json.loads(catalog_output_manifest.read_text(encoding="utf-8")) \
+        if catalog_output_manifest.exists() else previous_manifest
+    catalog_previous_by_alias = {
+        record["alias"]: record for record in catalog_previous.get("clips", [])
+    }
+    records_by_alias = dict(previous_by_alias)
     for voice in catalog["voices"]:
+        if aliases and voice["alias"] not in aliases:
+            continue
         if not voice.get("spectrogram_uid"):
             continue
         clip = assets[voice["clip_uid"]]
@@ -177,27 +222,60 @@ def main() -> None:
         represented = min(samples, fields["width_px"] * fields["hop_frames"])
         recipe = recipes.get(source["sha256"])
         processing = {}
-        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(dir=folder, suffix=".wav", delete=False) as tmp:
             staging = Path(tmp.name)
         try:
             if recipe:
-                if recipe["method"] != "inverse-hdr-voice-v1":
+                if recipe["method"] == "source-clean-v1":
+                    target_rate = recipe["sample_rate"]
+                    if args.source_audio:
+                        processing = render_source_clean_preview(
+                            args.source_audio, source["sha256"], target_rate, staging
+                        )
+                    else:
+                        preserved = previous_by_alias.get(voice["alias"])
+                        if not preserved or preserved.get("method") != recipe["method"]:
+                            preserved = catalog_previous_by_alias.get(voice["alias"])
+                        curated = args.output / voice["set"] / preserved.get("file", "").split("/")[-1] \
+                            if multiple_sets and preserved else dest
+                        if not curated.is_file() and preserved:
+                            curated = args.library / "agentvoice/previews" / preserved["file"]
+                        if (not preserved or not curated.is_file()
+                                or preserved.get("method") != recipe["method"]
+                                or sha256(curated) != preserved.get("preview_sha256")):
+                            raise ValueError(
+                                f"{voice['alias']} has a curated source-clean recipe; "
+                                "supply --source-audio and --alias to regenerate it"
+                            )
+                        shutil.copyfile(curated, staging)
+                        processing = {
+                            key: preserved[key] for key in (
+                                "method", "profile", "cleanup_profile", "quality_before",
+                                "quality_after", "reference_wav_sha256"
+                            ) if key in preserved
+                        }
+                    processing["reference_wav_sha256"] = recipe["reference_wav_sha256"]
+                    rate = target_rate
+                    samples = round(samples * target_rate / fields["sample_rate_hz"])
+                    represented = round(represented * target_rate / fields["sample_rate_hz"])
+                elif recipe["method"] != "inverse-hdr-voice-v1":
                     raise ValueError(f"Unknown preview recipe for {stem}")
-                cube_medium = next(m for m in assets[voice["cube_uid"]]["media"] if m["role"] == "cube_json")
-                cube_path = (args.library / cube_medium["path"]).resolve()
-                if not cube_path.is_relative_to(args.library.resolve()) or sha256(cube_path) != cube_medium["sha256"]:
-                    raise ValueError(f"Cube path or catalog hash mismatch for {stem}")
-                cube = json.loads(cube_path.read_text(encoding="utf-8"))
-                if cube["source_sha256"] != source["sha256"] or cube["sample_rate"] != rate:
-                    raise ValueError(f"Cube does not describe the original {stem}")
-                target_rate = recipe["sample_rate"]
-                evidence = args.bitdot_artifacts / source["sha256"] if args.bitdot_artifacts else None
-                processing = render_bitdot_preview(image, fields, spec["provenance"]["params"], samples, staging,
-                                                   cube, target_rate, args.bitdot_host, evidence)
-                processing.update(method=recipe["method"], source_cube_sha256=cube_medium["sha256"])
-                samples = round(samples * target_rate / rate)
-                represented = round(represented * target_rate / rate)
-                rate = target_rate
+                else:
+                    cube_medium = next(m for m in assets[voice["cube_uid"]]["media"] if m["role"] == "cube_json")
+                    cube_path = (args.library / cube_medium["path"]).resolve()
+                    if not cube_path.is_relative_to(args.library.resolve()) or sha256(cube_path) != cube_medium["sha256"]:
+                        raise ValueError(f"Cube path or catalog hash mismatch for {stem}")
+                    cube = json.loads(cube_path.read_text(encoding="utf-8"))
+                    if cube["source_sha256"] != source["sha256"] or cube["sample_rate"] != rate:
+                        raise ValueError(f"Cube does not describe the original {stem}")
+                    target_rate = recipe["sample_rate"]
+                    evidence = args.bitdot_artifacts / source["sha256"] if args.bitdot_artifacts else None
+                    processing = render_bitdot_preview(image, fields, spec["provenance"]["params"], samples, staging,
+                                                       cube, target_rate, args.bitdot_host, evidence)
+                    processing.update(method=recipe["method"], source_cube_sha256=cube_medium["sha256"])
+                    samples = round(samples * target_rate / rate)
+                    represented = round(represented * target_rate / rate)
+                    rate = target_rate
             else:
                 render(image, fields, spec["provenance"]["params"], samples, staging)
             with wave.open(str(staging), "rb") as wav:
@@ -206,14 +284,18 @@ def main() -> None:
             staging.replace(dest)
         finally:
             staging.unlink(missing_ok=True)
-        records.append(dict(alias=voice["alias"], file=dest.relative_to(args.output).as_posix(), frames=samples, sample_rate=rate,
-                            represented_frames=represented, **processing,
-                            source_wav_sha256=source["sha256"], source_image_sha256=media["sha256"],
-                            preview_sha256=sha256(dest)))
+        records_by_alias[voice["alias"]] = dict(
+            alias=voice["alias"], file=dest.relative_to(args.output).as_posix(), frames=samples,
+            sample_rate=rate, represented_frames=represented, **processing,
+            source_wav_sha256=source["sha256"], source_image_sha256=media["sha256"],
+            preview_sha256=sha256(dest)
+        )
         print(f"{voice['alias']} ({samples / rate:.3f} s)", flush=True)
-    (args.output / "manifest.json").write_text(json.dumps({
+    records = [records_by_alias[voice["alias"]] for voice in catalog["voices"]
+               if voice["alias"] in records_by_alias]
+    manifest_path.write_text(json.dumps({
         "method": "Default unless overridden by the clip method: ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
-        "identity": "Approximate sonifications. Phase, fine temporal structure, level, and original voice identity are unknown.",
+        "identity": "Approximate sonifications unless a record names a curated source-clean method. Source-clean records retain the original waveform's phase, timing and voice identity.",
         "clips": records}, indent=2) + "\n", encoding="utf-8")
 
 

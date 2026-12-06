@@ -316,6 +316,7 @@ fn tool(name: &str, description: &str) -> Value {
             json!({
                 "script": {"type": "string"},
                 "castMap": {"type": "string"},
+                "engine": {"type": "string", "enum": ["adaptive", "kokoro_dayour", "kokoro_onnx", "livevoice", "magpie", "pocket_tts", "vibevoice", "vibevoice_realtime"], "default": "kokoro_onnx"},
                 "text": {"type": "string", "minLength": 1, "maxLength": 500},
                 "personaId": {"type": "string"},
                 "speed": {"type": "number", "minimum": 0.5, "maximum": 2},
@@ -330,7 +331,8 @@ fn tool(name: &str, description: &str) -> Value {
                 "sentencePause": {"type": "number", "minimum": 0, "maximum": 5},
                 "clausePause": {"type": "number", "minimum": 0, "maximum": 5},
                 "gap": {"type": "number", "minimum": 0, "maximum": 30},
-                "improve": {"type": "boolean"}
+                "improve": {"type": "boolean"},
+                "cleanupProfile": {"type": "string", "enum": ["publish", "agentvoice_24k"]}
             }),
             json!(["output"]),
         ),
@@ -578,6 +580,7 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
         "synth" => &[
             "script",
             "castMap",
+            "engine",
             "text",
             "personaId",
             "speed",
@@ -593,6 +596,7 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
             "clausePause",
             "gap",
             "improve",
+            "cleanupProfile",
         ],
         "improve" => &["input", "output"],
         "master_audio" => &["input", "output"],
@@ -693,10 +697,14 @@ fn known_arguments(name: &str, args: &Value) -> Result<(), (i32, String)> {
 }
 
 fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
+    let engine = args
+        .get("engine")
+        .and_then(Value::as_str)
+        .unwrap_or("kokoro_onnx");
     match server.repo.as_deref() {
         Some(repo) => match bridge::plan(PythonTool::Synth, repo, &server.scratch, args) {
             Err(message) if message.contains("No speech was invented") => {
-                let progress = control::note_progress("kokoro_onnx", "refused", &message, false);
+                let progress = control::note_progress(engine, "refused", &message, false);
                 Ok(json!({
                     "ok": false,
                     "synthesized": false,
@@ -710,9 +718,9 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
             Err(message) => Err((-32602, message)),
             Ok(plan) => {
                 let _ = control::note_progress(
-                    "kokoro_onnx",
+                    engine,
                     "running",
-                    "kokoro-onnx synth started",
+                    &format!("{engine} synth started"),
                     false,
                 );
                 let mut ran = bridge::run_plan(&plan).map_err(|message| (-32603, message))?;
@@ -755,7 +763,7 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                     ran["voiceSample"] = manifest["voiceSample"].clone();
                     ran["sha256"] = json!(digest);
                 }
-                ran["progress"] = control::note_progress("kokoro_onnx", phase, detail, speech);
+                ran["progress"] = control::note_progress(engine, phase, detail, speech);
                 Ok(ran)
             }
         },

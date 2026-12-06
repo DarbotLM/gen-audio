@@ -20,9 +20,10 @@ def synthesize_and_clean(
     output: Path,
     *,
     profile: str = "agentvoice_24k",
+    gap_seconds: float | None = None,
 ) -> dict:
     """Render through any registered engine, then publish with one measured profile."""
-    receipt = synthesize(engine, turns, cast, output)
+    receipt = synthesize(engine, turns, cast, output, gap_seconds=gap_seconds)
     raw, rate = read_wav(output)
     before = measure_audio_quality(raw, rate)
     cleaned = improve(raw, rate, profile=profile)

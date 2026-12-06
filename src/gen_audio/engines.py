@@ -16,6 +16,10 @@ class EngineSpec:
     kind: str
     status: str
     summary: str
+    emits_waveform: bool = False
+    g2p_preprocessor: bool = False
+    accepts_voice_reference: bool = False
+    realtime_stream: bool = False
 
 
 ENGINES: dict[str, EngineSpec] = {
@@ -28,6 +32,7 @@ ENGINES: dict[str, EngineSpec] = {
             "provider-selected ONNX synthesis. Requires local model and voice "
             "files; ONNX_PROVIDER selects CPU/CUDA/other installed providers."
         ),
+        emits_waveform=True,
     ),
     "kokoro_dayour": EngineSpec(
         id="kokoro_dayour",
@@ -38,24 +43,32 @@ ENGINES: dict[str, EngineSpec] = {
             "CPU/CUDA/MPS selection. Misaki is assigned explicitly; local config, "
             "weights, and .pt packs are preferred, with HF downloads opt-in."
         ),
+        emits_waveform=True,
     ),
     "vibevoice_realtime": EngineSpec(
         id="vibevoice_realtime",
         kind="synth",
         status="implemented",
         summary="VibeVoice Realtime 0.5B through dlm_speech. Preset per turn, with 24 kHz WAV and sample offsets.",
+        emits_waveform=True,
+        accepts_voice_reference=False,
+        realtime_stream=True,
     ),
     "livevoice": EngineSpec(
         id="livevoice",
         kind="synth",
         status="implemented",
         summary="VibeVoice Realtime using the existing livevoice cast framework.",
+        emits_waveform=True,
+        accepts_voice_reference=False,
+        realtime_stream=True,
     ),
     "adaptive": EngineSpec(
         id="adaptive",
         kind="synth",
         status="implemented",
         summary="Uses the synthesis framework specified on each cast speaker and normalizes the output.",
+        emits_waveform=True,
     ),
     "misaki": EngineSpec(
         id="misaki",
@@ -66,6 +79,7 @@ ENGINES: dict[str, EngineSpec] = {
             "Japanese, Chinese, Korean, and Vietnamese plus eSpeak languages. "
             "Transformer G2P stays disabled on Python 3.15.2; no waveform is emitted."
         ),
+        g2p_preprocessor=True,
     ),
     "vibevoice": EngineSpec(
         id="vibevoice",
@@ -76,6 +90,8 @@ ENGINES: dict[str, EngineSpec] = {
             "generate with cfg_scale, DDPM steps, and the tokenizer. 7B uses an "
             "isolated CUDA + host-RAM worker. Weights are not bundled."
         ),
+        emits_waveform=True,
+        accepts_voice_reference=True,
     ),
     "personaplex": EngineSpec(
         id="personaplex",
@@ -85,6 +101,9 @@ ENGINES: dict[str, EngineSpec] = {
             "PersonaPlex 7B through a resident hybrid Moshi/Mimi worker and DLM "
             "Speech. Requires mono 24 kHz PCM16 input and a raw WAV voice reference."
         ),
+        emits_waveform=True,
+        accepts_voice_reference=True,
+        realtime_stream=True,
     ),
     "magpie": EngineSpec(
         id="magpie",
@@ -93,6 +112,7 @@ ENGINES: dict[str, EngineSpec] = {
         summary=(
             "Magpie TTS through the configured local CUDA runtime and model."
         ),
+        emits_waveform=True,
     ),
     "pocket_tts": EngineSpec(
         id="pocket_tts",
@@ -101,6 +121,7 @@ ENGINES: dict[str, EngineSpec] = {
         summary=(
             "Local Kyutai Pocket TTS. Requires the pocket-tts runtime and voice assets."
         ),
+        emits_waveform=True,
     ),
     "agentyankers": EngineSpec(
         id="agentyankers",
@@ -130,3 +151,18 @@ def get_engine(engine_id: str) -> EngineSpec:
     except KeyError:
         known = ", ".join(sorted(ENGINES))
         raise KeyError(f"unknown engine {engine_id!r}; known ids: {known}") from None
+
+
+def waveform_engines() -> list[EngineSpec]:
+    """Return engines that can emit speech; excludes Misaki and format tools."""
+    return [spec for spec in list_engines() if spec.emits_waveform]
+
+
+def synthesis_engines() -> list[EngineSpec]:
+    """Return text-to-speech adapters suitable for a script synth request."""
+    return [spec for spec in waveform_engines() if spec.kind == "synth"]
+
+
+def g2p_preprocessors() -> list[EngineSpec]:
+    """Return engines that provide pronunciation preprocessing."""
+    return [spec for spec in list_engines() if spec.g2p_preprocessor]

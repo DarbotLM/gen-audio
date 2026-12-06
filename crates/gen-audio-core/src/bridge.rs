@@ -164,7 +164,21 @@ pub fn plan(
             planned.push(output.to_string_lossy().to_string());
         }
         PythonTool::Synth => {
+            let engine = args
+                .get("engine")
+                .and_then(Value::as_str)
+                .unwrap_or("kokoro_onnx");
+            if !crate::engines::engine(engine).is_some_and(|spec| {
+                spec.emits_waveform && spec.kind == crate::engines::EngineKind::Synth
+            }) {
+                return Err("engine must be a supported text-to-speech adapter".into());
+            }
+            planned.push("--engine".into());
+            planned.push(engine.into());
             if args.get("text").is_some() || args.get("personaId").is_some() {
+                if !["kokoro_onnx", "kokoro_dayour"].contains(&engine) {
+                    return Err("persona samples require kokoro_onnx or kokoro_dayour".into());
+                }
                 let text = req_string(args, "text")?;
                 let persona = req_string(args, "personaId")?;
                 if text.trim().is_empty() || text.chars().count() > 500
@@ -193,6 +207,9 @@ pub fn plan(
                 if ["speed", "energy", "delivery"].iter().any(|key| args.get(key).is_some()) {
                     return Err("sample delivery controls require text and personaId".into());
                 }
+                if engine != "kokoro_onnx" && args.get("castMap").is_none() {
+                    return Err("non-ONNX script synthesis requires an explicit castMap".into());
+                }
                 let script_rel = args.get("script").and_then(Value::as_str)
                     .unwrap_or("examples/podcast_script_sample.txt");
                 let cast_rel = args.get("castMap").and_then(Value::as_str)
@@ -202,27 +219,42 @@ pub fn plan(
                 planned.push(read_user_repo_file(repo, cast_rel)?.to_string_lossy().to_string());
             }
             let output = scratch.prepare_output(req_name(args, "output")?)?;
-            let model_dir = model_dir(repo);
-            let model = kokoro_file("GEN_AUDIO_KOKORO_MODEL", &model_dir, "kokoro-v1.0.onnx");
-            let voices = kokoro_file("GEN_AUDIO_KOKORO_VOICES", &model_dir, "voices-v1.0.bin");
-            let (Some(model), Some(voices)) = (model, voices) else {
-                return Err(format!(
-                    "synth was not started: GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES are unset and {} has no kokoro-v1.0.onnx and voices-v1.0.bin. No speech was invented.",
-                    model_dir.display()
-                ));
-            };
-            let model_path = bounded_model_file(&model_dir, &model)?;
-            let voices_path = bounded_model_file(&model_dir, &voices)?;
             speech = Some(SpeechOutput {
                 manifest: output.with_extension("json"),
                 wav: output.clone(),
             });
             planned.push("-o".into());
             planned.push(output.to_string_lossy().to_string());
-            planned.push("--model".into());
-            planned.push(model_path.to_string_lossy().to_string());
-            planned.push("--voices".into());
-            planned.push(voices_path.to_string_lossy().to_string());
+            let model_dir = model_dir(repo);
+            if engine == "kokoro_onnx" {
+                let model = kokoro_file("GEN_AUDIO_KOKORO_MODEL", &model_dir, "kokoro-v1.0.onnx");
+                let voices = kokoro_file("GEN_AUDIO_KOKORO_VOICES", &model_dir, "voices-v1.0.bin");
+                let (Some(model), Some(voices)) = (model, voices) else {
+                    return Err(format!(
+                        "synth was not started: GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES are unset and {} has no kokoro-v1.0.onnx and voices-v1.0.bin. No speech was invented.",
+                        model_dir.display()
+                    ));
+                };
+                let model_path = bounded_model_file(&model_dir, &model)?;
+                let voices_path = bounded_model_file(&model_dir, &voices)?;
+                planned.push("--model".into());
+                planned.push(model_path.to_string_lossy().to_string());
+                planned.push("--voices".into());
+                planned.push(voices_path.to_string_lossy().to_string());
+            } else if [
+                "provider",
+                "vocab",
+                "trim",
+                "continuous",
+                "misakiG2p",
+                "sentencePause",
+                "clausePause",
+            ]
+            .iter()
+            .any(|key| args.get(key).is_some())
+            {
+                return Err("ONNX controls cannot be used with kokoro_dayour".into());
+            }
             if let Some(provider) = args.get("provider").and_then(Value::as_str) {
                 if provider.len() > 80
                     || !provider.ends_with("ExecutionProvider")
@@ -277,6 +309,14 @@ pub fn plan(
                 planned.push("--improve".into());
             } else if args.get("improve").is_some_and(|value| !value.is_boolean()) {
                 return Err("improve must be a boolean".into());
+            }
+            if let Some(profile) = args.get("cleanupProfile") {
+                let profile = profile.as_str().ok_or("cleanupProfile must be a string")?;
+                if !["publish", "agentvoice_24k"].contains(&profile) {
+                    return Err("unsupported cleanup profile".into());
+                }
+                planned.push("--cleanup-profile".into());
+                planned.push(profile.into());
             }
         }
     }
@@ -936,6 +976,7 @@ mod tests {
             json!({"output":"sample.wav","personaId":"anton","text":"Hello","energy":2}),
             json!({"output":"sample.wav","personaId":"anton","text":"Hello","speed":0}),
             json!({"output":"sample.wav","delivery":"happy"}),
+            json!({"output":"sample.wav","engine":"vibevoice","personaId":"anton","text":"Hello"}),
         ] {
             assert!(plan(PythonTool::Synth, &repo, &scratch, &args).is_err());
         }
@@ -958,6 +999,44 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("No speech was invented"));
+        let _ = std::fs::remove_dir_all(&scratch.dir);
+    }
+
+    #[test]
+    fn persona_sample_plans_torch_without_onnx_models() {
+        let scratch = Scratch::create().unwrap();
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        let _env = NoKokoroEnv::new();
+        let torch_plan = plan(
+            PythonTool::Synth,
+            &repo,
+            &scratch,
+            &json!({
+                "engine":"kokoro_dayour",
+                "personaId":"anton",
+                "text":"Hello",
+                "output":"sample.wav"
+            }),
+        )
+        .unwrap();
+        assert!(torch_plan
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--engine", "kokoro_dayour"]));
+        assert!(!torch_plan
+            .args
+            .iter()
+            .any(|arg| arg == "--model" || arg == "--voices"));
+        assert!(plan(
+            PythonTool::Synth,
+            &repo,
+            &scratch,
+            &json!({"engine":"misaki","output":"sample.wav"}),
+        )
+        .is_err());
         let _ = std::fs::remove_dir_all(&scratch.dir);
     }
 

@@ -1146,8 +1146,9 @@ if ("__TAURI_INTERNALS__" in window) {
   });
   setVoiceSynthesizer(async request => {
     const payload = await mcpCall("synth", {
-      text: request.text, personaId: request.personaId, delivery: request.delivery, energy: request.energy,
-      output: `voice-${crypto.randomUUID()}.wav`, improve: true,
+      engine: request.engine, text: request.text, personaId: request.personaId,
+      delivery: request.delivery, energy: request.energy,
+      output: `voice-${crypto.randomUUID()}.wav`, improve: true, cleanupProfile: "agentvoice_24k",
     });
     const body = toolBody(payload);
     if (body?.synthesizedSpeech !== true || typeof body.wavUrl !== "string") {
@@ -1157,7 +1158,7 @@ if ("__TAURI_INTERNALS__" in window) {
     if (!blob) throw new Error("The engine produced a sample but its recorded audio could not be loaded");
     const sample = body.voiceSample as { voice?: string; identityNote?: string } | undefined;
     return { blob, info: { label: request.personaId, kind: "synthesized", text: request.text,
-      engine: "kokoro_onnx", voice: sample?.voice, delivery: request.delivery, sha256: String(body.sha256),
+      engine: request.engine, voice: sample?.voice, delivery: request.delivery, sha256: String(body.sha256),
       identityNote: sample?.identityNote } };
   });
 }

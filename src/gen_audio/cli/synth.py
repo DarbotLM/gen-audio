@@ -9,9 +9,10 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from gen_audio.adapters import EngineRefusal, synthesize, synthesize_and_clean
 from gen_audio.artifacts import publish_copy
-from gen_audio.audio_io import write_wav
-from gen_audio.cast import CastMap, Turn, VoiceAssignment, load_cast_map, read_script
+from gen_audio.audio_io import read_wav, write_wav
+from gen_audio.cast import load_cast_map, read_script
 from gen_audio.media_presets import resolve as resolve_media_preset
 from gen_audio.library_manifest import OUTSIDE, WRITE_HINT, file_facts, label_work_dir_paths, outside_repo_label
 from gen_audio.synth_kokoro_onnx import (
@@ -19,14 +20,22 @@ from gen_audio.synth_kokoro_onnx import (
     OnnxSynthesisOptions,
     resolve_model_paths,
 )
+from gen_audio.engines import synthesis_engines
+from gen_audio.voice_synthesis import plan_persona_sample
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Synthesize a multi-speaker script with kokoro-onnx. Models are local files; nothing is downloaded."
+        description="Synthesize a multi-speaker script through a selected local waveform runtime."
+    )
+    parser.add_argument(
+        "--engine",
+        choices=tuple(spec.id for spec in synthesis_engines()),
+        default="kokoro_onnx",
+        help="waveform engine; persona samples currently use Kokoro ONNX or Torch",
     )
     parser.add_argument("script", type=Path, nargs="?", help="UTF-8 script with Speaker N turns")
-    parser.add_argument("--cast-map", type=Path, help="cast map JSON (engine kokoro_onnx)")
+    parser.add_argument("--cast-map", type=Path, help="cast map JSON matching --engine")
     parser.add_argument("--text", help="Actual sample text, up to 500 characters; requires --persona")
     parser.add_argument("--persona", help="Existing persona id for an individual voice sample")
     parser.add_argument("--speed", type=float, default=1.0, help="Persona sample synthesis speed, 0.5 to 2")
@@ -85,71 +94,6 @@ def build_parser() -> argparse.ArgumentParser:
 # Default repo root for the sidecar's input paths: the checkout this module runs from.
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-DELIVERY = {
-    "neutral": (1.0, 0.25, 0.1),
-    "happy": (1.05, 0.18, 0.07),
-    "tired": (0.85, 0.4, 0.18),
-    "energetic": (1.15, 0.12, 0.05),
-}
-
-
-def persona_sample(persona: str, text: str, speed: float, delivery: str, energy: float):
-    """Use existing persona voices; presets shape pacing, never claim emotional conditioning."""
-    from math import isfinite
-    import re
-    from gen_audio.prompt_script import PERSONAS, voice_for
-
-    if not isinstance(text, str) or not text.strip() or len(text) > 500:
-        raise ValueError("sample text must contain 1 to 500 characters")
-    if not isfinite(speed) or not 0.5 <= speed <= 2:
-        raise ValueError("sample speed must be from 0.5 to 2")
-    if not isfinite(energy) or not -1 <= energy <= 1:
-        raise ValueError("sample energy must be from -1 to 1")
-    factor, sentence, clause = DELIVERY[delivery]
-    language, base_speed, casting = "en-us", 1.0, None
-    if persona in PERSONAS:
-        voice = voice_for("kokoro_onnx", persona)
-        name = PERSONAS[persona]["name"]
-    else:
-        if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", persona) is None:
-            raise ValueError("invalid casting persona id")
-        catalog = json.loads((REPO_ROOT / "apps" / "desktop" / "public" / "library" / "agentvoice" / "assets.json").read_text(encoding="utf-8"))
-        if persona not in {row["alias"] for row in catalog["voices"]}:
-            raise ValueError("persona is not in the AgentVoice catalog")
-        path = REPO_ROOT / "voices" / "agents" / "persona-voice-casting" / f"{persona}.avp.wingent.audio.json"
-        casting = json.loads(path.read_text(encoding="utf-8"))
-        if casting.get("voiceModel") != "kokoro_onnx" or casting.get("personaId") != persona:
-            raise ValueError("casting configuration does not match the requested persona")
-        refs = casting.get("refs", [])
-        packs = [ref.removeprefix("kokoro-pack:") for ref in refs if ref.startswith("kokoro-pack:")]
-        locales = [ref.removeprefix("locale:") for ref in refs if ref.startswith("locale:")]
-        speeds = [float(ref.removeprefix("speed:")) for ref in refs if ref.startswith("speed:")]
-        if len(packs) != 1 or len(locales) != 1 or len(speeds) != 1:
-            raise ValueError("casting configuration must name one voice pack, locale, and speed")
-        voice, language, base_speed = packs[0], locales[0], speeds[0]
-        if language not in {"en-us", "en-gb"} or not isfinite(base_speed) or not 0.5 <= base_speed <= 2:
-            raise ValueError("unsupported casting locale or speed")
-        name = casting["agentName"]
-    pace = min(2.0, max(0.5, speed * base_speed * factor * (1 + 0.08 * energy)))
-    spoken = " ".join(text.split())
-    cast = CastMap("kokoro_onnx", language, pace, {
-        "1": VoiceAssignment("1", name, voice, language, pace),
-    })
-    controls = {"sentence_pause": sentence * (1 - energy * 0.3), "clause_pause": clause * (1 - energy * 0.3)}
-    receipt = {
-        "personaId": persona, "voice": voice, "text": spoken, "delivery": delivery,
-        "energy": energy, "speed": pace, "emotionConditioned": False,
-        "method": "kokoro-pacing-presets-v1", **controls,
-    }
-    if casting is not None:
-        receipt.update({
-            "castingConfig": str(path.relative_to(REPO_ROOT)).replace("\\", "/"),
-            "matchesOriginalSpeaker": False,
-            "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker.",
-        })
-    return [Turn("1", spoken, name, 1)], cast, controls, receipt
-
-
 def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_root: Path) -> dict:
     """The JSON written next to the WAV: the synth result, the WAV subtype, and
     the input files as provenance: repo-relative inside the repo, an
@@ -181,7 +125,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.text is not None or args.persona is not None:
             if args.script is not None or args.cast_map is not None or not args.persona or args.text is None:
                 raise ValueError("use --text and --persona together, without a script or cast map")
-            turns, cast, sample_controls, sample = persona_sample(args.persona, args.text, args.speed, args.delivery, args.energy)
+            plan = plan_persona_sample(
+                args.persona,
+                args.text,
+                args.speed,
+                args.delivery,
+                args.energy,
+                engine=args.engine,
+            )
+            turns, cast, sample_controls, sample = (
+                plan.turns,
+                plan.cast,
+                plan.controls,
+                plan.receipt,
+            )
         else:
             if args.script is None or args.cast_map is None:
                 raise ValueError("a script and --cast-map are required")
@@ -189,41 +146,75 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("delivery, energy, and speed controls require --text and --persona")
             turns = read_script(args.script)
             cast = load_cast_map(args.cast_map)
-        model_path, voices_path = resolve_model_paths(args.model, args.voices)
-        synth = KokoroOnnxSynthesizer(
-            model_path,
-            voices_path,
-            vocab_config=args.vocab,
-            espeak_lib=args.espeak_lib,
-            espeak_data=args.espeak_data,
-            provider=args.provider,
-        )
-        controls = OnnxSynthesisOptions.from_env()
-        changes = {
-            "trim": args.trim,
-            "continuous": args.continuous,
-            "use_misaki": args.misaki_g2p,
-            "sentence_pause": args.sentence_pause,
-            "clause_pause": args.clause_pause,
-        }
-        controls = replace(controls, **{**sample_controls, **{name: value for name, value in changes.items()
-            if value is not None}})
-        result = synth.synthesize_turns(
-            turns,
-            cast,
-            gap_s=args.gap,
-            improve_publish=args.improve,
-            cleanup_profile=args.cleanup_profile,
-            options=controls,
-            library=os.environ.get("GENAID_VOICES_DIR"),
-        )
-        # Raw engine samples can sit outside [-1, 1]. PCM_16 would clip them
-        # before improve() gets a chance to set the 0.89 peak. Float keeps the
-        # render; the publish chain writes PCM_16 once the peak is limited.
-        subtype = "PCM_16" if result.improved else "FLOAT"
-        write_wav(args.output, result.audio, result.sample_rate, subtype=subtype)
+        if cast.engine != args.engine:
+            raise ValueError(f"cast engine is {cast.engine!r}, not selected engine {args.engine!r}")
+        model_path = voices_path = None
+        if args.engine == "kokoro_onnx":
+            model_path, voices_path = resolve_model_paths(args.model, args.voices)
+            synth = KokoroOnnxSynthesizer(
+                model_path,
+                voices_path,
+                vocab_config=args.vocab,
+                espeak_lib=args.espeak_lib,
+                espeak_data=args.espeak_data,
+                provider=args.provider,
+            )
+            controls = OnnxSynthesisOptions.from_env()
+            changes = {
+                "trim": args.trim,
+                "continuous": args.continuous,
+                "use_misaki": args.misaki_g2p,
+                "sentence_pause": args.sentence_pause,
+                "clause_pause": args.clause_pause,
+            }
+            controls = replace(
+                controls,
+                **{
+                    **sample_controls,
+                    **{
+                        name: value
+                        for name, value in changes.items()
+                        if value is not None
+                    },
+                },
+            )
+            result = synth.synthesize_turns(
+                turns,
+                cast,
+                gap_s=args.gap,
+                improve_publish=args.improve,
+                cleanup_profile=args.cleanup_profile,
+                options=controls,
+                library=os.environ.get("GENAID_VOICES_DIR"),
+            )
+            subtype = "PCM_16" if result.improved else "FLOAT"
+            write_wav(args.output, result.audio, result.sample_rate, subtype=subtype)
+            manifest = result.manifest()
+            sample_rate, samples = result.sample_rate, int(result.audio.size)
+            turn_count = len(result.turns)
+        else:
+            render = synthesize_and_clean if args.improve else synthesize
+            receipt = render(
+                args.engine,
+                turns,
+                cast,
+                args.output,
+                gap_seconds=args.gap,
+                **({"profile": args.cleanup_profile} if args.improve else {}),
+            )
+            audio, sample_rate = read_wav(args.output)
+            samples = int(audio.size)
+            turn_count = int(receipt["turns"])
+            subtype = "PCM_16" if args.improve else "FLOAT"
+            manifest = {
+                **receipt,
+                "seconds": samples / sample_rate,
+                "improved": args.improve,
+            }
         manifest_path = args.output.with_suffix(".json")
-        inputs = {"model": model_path, "voices": voices_path, "output": args.output}
+        inputs = {"output": args.output}
+        if model_path is not None and voices_path is not None:
+            inputs.update({"model": model_path, "voices": voices_path})
         if args.script is not None:
             inputs.update({"script": args.script, "cast_map": args.cast_map})
         else:
@@ -232,11 +223,11 @@ def main(argv: list[str] | None = None) -> int:
                 inputs["casting_config"] = REPO_ROOT / sample["castingConfig"]
         if args.vocab:
             inputs["vocab"] = Path(args.vocab)
-        payload = sidecar_payload(result.manifest(), subtype, inputs, REPO_ROOT)
+        payload = sidecar_payload(manifest, subtype, inputs, REPO_ROOT)
         if sample is not None:
             payload["voiceSample"] = sample
         if preset:
-            actual_seconds = result.audio.size / result.sample_rate
+            actual_seconds = samples / sample_rate
             target_seconds = preset["duration"]["seconds"]
             payload["duration_preset"] = preset["duration"]
             payload["duration_evaluation"] = {
@@ -248,12 +239,12 @@ def main(argv: list[str] | None = None) -> int:
         manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         durable_wav = publish_copy(args.output, args.artifact_dir)
         durable_manifest = publish_copy(manifest_path, args.artifact_dir)
-    except (OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
+    except (EngineRefusal, OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(
-        f"wrote {durable_wav} ({result.sample_rate} Hz, {result.audio.size} samples, "
-        f"{len(result.turns)} turns); manifest {durable_manifest}"
+        f"wrote {durable_wav} ({sample_rate} Hz, {samples} samples, "
+        f"{turn_count} turns); manifest {durable_manifest}"
     )
     return 0
 

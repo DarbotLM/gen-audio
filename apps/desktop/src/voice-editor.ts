@@ -11,6 +11,7 @@ export interface VoiceEditorOptions {
   sample?: SampleReference;
 }
 export interface VoiceSynthesisRequest {
+  engine: "kokoro_onnx" | "kokoro_dayour";
   personaId: string;
   text: string;
   delivery: VoiceSettings["delivery"];
@@ -24,7 +25,7 @@ let synthesize: Synthesizer = async request => {
   if (!response.ok) throw new Error((await response.text()).slice(0, 300) || "Speech engine unavailable");
   const sample = JSON.parse(decodeURIComponent(response.headers.get("X-Voice-Sample") ?? "%7B%7D")) as { voice?: string; identityNote?: string };
   return { blob: await response.blob(), info: {
-    label: request.personaId, kind: "synthesized", text: request.text, engine: "kokoro_onnx",
+    label: request.personaId, kind: "synthesized", text: request.text, engine: request.engine,
     delivery: request.delivery, voice: sample.voice, identityNote: sample.identityNote,
   } };
 };
@@ -461,6 +462,8 @@ function openEditor(session: Session): void {
     persona.append(new Option(`${session.options.label} (casting voice)`, session.options.personaId));
   }
   persona.value = session.options.personaId ?? "alice";
+  const engine = node("select"); engine.setAttribute("aria-label", "Synthesis engine");
+  engine.append(new Option("Kokoro ONNX", "kokoro_onnx"), new Option("Kokoro Torch", "kokoro_dayour"));
   const delivery = node("select"); delivery.setAttribute("aria-label", "Synthesis delivery");
   for (const id of ["neutral", "happy", "tired", "energetic"]) delivery.append(new Option(id[0].toUpperCase() + id.slice(1), id));
   delivery.value = session.settings.delivery;
@@ -475,7 +478,13 @@ function openEditor(session: Session): void {
     const sourceVersion = ++session.sourceVersion;
     const requestedDelivery = delivery.value as VoiceSettings["delivery"], energy = session.settings.energy;
     try {
-      const result = await synthesize({ personaId: persona.value, text: text.value.trim(), delivery: requestedDelivery, energy });
+      const result = await synthesize({
+        engine: engine.value as VoiceSynthesisRequest["engine"],
+        personaId: persona.value,
+        text: text.value.trim(),
+        delivery: requestedDelivery,
+        energy,
+      });
       if (sourceVersion !== session.sourceVersion || !dialog.open) return;
       const audio = await decodeVoice(result.blob);
       if (sourceVersion !== session.sourceVersion || !dialog.open) return;
@@ -486,7 +495,7 @@ function openEditor(session: Session): void {
       if (sourceVersion === session.sourceVersion && !dialog.open) { session.busy = false; notify(session); }
     }
   });
-  synthesis.append(persona, delivery, text, render, node("p", "ve-help", "Kokoro delivery presets adjust synthesis pacing and pauses, not emotion-conditioned acting. This renders the selected persona; it does not clone a source recording. For a specific emotional performance, record/import that delivery."));
+  synthesis.append(engine, persona, delivery, text, render, node("p", "ve-help", "Kokoro delivery presets adjust synthesis pacing, not emotion-conditioned acting. ONNX also supports punctuation pauses. This renders the selected stock persona; it does not clone a source recording. For a specific emotional performance, record or import that delivery."));
   dialog.append(header, description, editor, saving, source, synthesis);
   document.body.append(dialog); dialog.showModal(); void ensureLoaded(session);
   dialog.addEventListener("close", () => {

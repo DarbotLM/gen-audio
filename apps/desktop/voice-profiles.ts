@@ -66,8 +66,9 @@ export function voiceProfiles(directory?: string): Plugin {
           void (async () => {
             let work: string | undefined;
             try {
-              const { personaId, text, delivery, energy } = JSON.parse(body);
+              const { engine, personaId, text, delivery, energy } = JSON.parse(body);
               if (!sampleIds.includes(personaId) ||
+                  !["kokoro_onnx", "kokoro_dayour"].includes(engine) ||
                   typeof text !== "string" || !text.trim() || text.length > 500 ||
                   !["neutral", "happy", "tired", "energetic"].includes(delivery) ||
                   typeof energy !== "number" || !Number.isFinite(energy) || energy < -1 || energy > 1) {
@@ -83,7 +84,7 @@ export function voiceProfiles(directory?: string): Plugin {
               const output = join(work, "sample.wav");
               const python = process.env.GEN_AUDIO_PYTHON || resolve(repo, ...runtime.paths.python.split(/[\\/]/));
               await promisify(execFile)(python, [join(repo, "scripts", "synth_kokoro_onnx.py"),
-                `--text=${text}`, `--persona=${personaId}`, "--delivery", delivery, "--energy", String(energy),
+                "--engine", engine, `--text=${text}`, `--persona=${personaId}`, "--delivery", delivery, "--energy", String(energy),
                 "--improve", "--cleanup-profile", "agentvoice_24k", "-o", output],
               { cwd: repo, timeout: 120000, maxBuffer: 128 * 1024, windowsHide: true });
               const receipt = JSON.parse(await readFile(join(work, "sample.json"), "utf8"));

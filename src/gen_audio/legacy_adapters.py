@@ -60,7 +60,14 @@ def probe(engine: str) -> Probe:
     return Probe(engine=engine, available=not missing, missing=missing)
 
 
-def synthesize(engine: str, turns: list[Turn], cast: CastMap, output: Path) -> dict:
+def synthesize(
+    engine: str,
+    turns: list[Turn],
+    cast: CastMap,
+    output: Path,
+    *,
+    gap_seconds: float | None = None,
+) -> dict:
     """Render ``turns`` to ``output``. Raises ``EngineRefusal`` when the engine cannot run.
 
     A successful adapter returns ``engine``, ``sample_rate``, ``samples``, and
@@ -86,7 +93,12 @@ def synthesize(engine: str, turns: list[Turn], cast: CastMap, output: Path) -> d
     if engine == "kokoro_onnx":
         return _synth_kokoro(turns, cast, output)
     if engine == "kokoro_dayour":
-        return _synth_kokoro_torch(turns, cast, output)
+        return _synth_kokoro_torch(
+            turns,
+            cast,
+            output,
+            gap_seconds=0.3 if gap_seconds is None else gap_seconds,
+        )
     if engine == "vibevoice":
         return _synth_vibevoice(turns, cast, output)
     if engine in {"vibevoice_realtime", "livevoice"}:
@@ -261,7 +273,13 @@ def _missing_kokoro_torch() -> list[str]:
     return missing
 
 
-def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
+def _synth_kokoro_torch(
+    turns: list[Turn],
+    cast: CastMap,
+    output: Path,
+    *,
+    gap_seconds: float = 0.3,
+) -> dict:
     """Run DarbotLM Kokoro with one shared KModel and explicit Misaki configs."""
     import torch
 
@@ -342,7 +360,7 @@ def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
                 output,
                 render,
                 trim=True,
-                gap_seconds=0.3,
+                gap_seconds=gap_seconds,
             )
         except (VoiceError, ValueError, OSError, RuntimeError) as exc:
             if isinstance(exc, EngineRefusal):

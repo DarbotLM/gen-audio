@@ -218,7 +218,11 @@ The Windows release build stages these previews automatically. Pass `-PreviewPyt
 
 The Studio Ignite `curious_builder` tile uses a **Bitdot preview**. Its recipe matches the original recording’s hash. The renderer uses the original cube’s signal, tonality, confidence and quality cells to protect salient bands during noise reduction. It estimates periodic excitation from harmonics visible in the spectrogram and retains noise excitation for unvoiced sounds. Wingen then analyzes the reconstruction into eight layers, decimates the audio from 16 to 12 kHz, packs it with 8-bit μ-law and supplies the archive’s decoded WAV to the player. The inferred excitation cannot establish the original speaker’s waveform or exact words.
 
-Use `--bitdot-host PATH` to select the Wingen executable outside a Windows release build. Use `--bitdot-artifacts DIRECTORY` to retain the intermediate WAV, eight-layer cube, archive and decoded WAV for comparison.
+`practical_explorer` instead uses a **curated source-clean preview**. Its exact Yumlog source WAV is cleaned with the reusable `agentvoice_24k` profile: preserve phase and duration, remove sub-70 Hz rumble, rebalance the 200/650/2500 Hz speech bands, cap peak at −3 dBFS while targeting −22 dBFS RMS, and publish mono PCM16 at 24 kHz. The receipt records spectral entropy, flatness, centroid, crest, contrast and band-energy measurements before and after cleanup. The Bitdot Braille VibeVoice-1.5B WAV is the reference hash in this recipe; it contributes a measured target, not copied voice identity.
+
+Use `--bitdot-host PATH` to select the Wingen executable outside a Windows release build. Use `--bitdot-artifacts DIRECTORY` to retain the intermediate WAV, eight-layer cube, archive and decoded WAV for comparison. Use `--alias practical_explorer --source-audio PATH` only when rebuilding the curated source-clean WAV from the exact catalog hash. A clean checkout preserves and verifies the committed curated WAV; it does not overwrite it with a random-phase sonification.
+
+All synthesis engines share the 24 kHz cleanup boundary through `adapters.synthesize_and_clean()` or the generation pipeline. Kokoro and Kokoro-ONNX emit speech, with Misaki optionally supplying G2P; Misaki itself is not a waveform engine. VibeVoice emits 24 kHz audio and receives the same measured cleanup and entropy receipt.
 
 The card contract is `schemas/card-viewport.schema.json`. The example board is `schemas/examples/viewport.example.json`.
 

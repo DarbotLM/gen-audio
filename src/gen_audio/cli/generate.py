@@ -26,6 +26,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--engine", required=True)
     parser.add_argument("--duration-s", type=float, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument(
+        "--cleanup-profile",
+        choices=("publish", "agentvoice_24k"),
+        default="agentvoice_24k",
+        help="24 kHz cleanup contract used after synthesis",
+    )
     parser.add_argument("--provider")
     parser.add_argument("--vocab")
     parser.add_argument("--trim", action=argparse.BooleanOptionalAction, default=None)
@@ -90,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
             duration_target_s=args.duration_s,
             script_asset=script_asset,
             speech=speech,
+            cleanup_profile=args.cleanup_profile,
         )
         manifest["spokenText"] = spoken_text
         manifest["speed"] = prepared.speed if prepared else cast.default_speed

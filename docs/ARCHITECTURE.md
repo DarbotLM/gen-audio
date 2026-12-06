@@ -77,13 +77,13 @@ device is unavailable.
 
 ## 24 kHz publish path
 
-Podcast delivery in this toolkit is mono, 24 kHz. `improve()` is the only function that defines that deliverable. Cube revision does not resample and does not replace this chain.
+Podcast delivery in this toolkit is mono, 24 kHz. `improve()` is the only function that defines that deliverable. Cube revision does not resample and does not replace this chain. `improve(profile="agentvoice_24k")` is the shared synthesis-and-clean path for recovered AgentVoice audio and generated speech; `adapters.synthesize_and_clean()` applies it after any registered synthesis engine.
 
 `PUBLISH_SAMPLE_RATE` is 24000. Resampling uses `scipy.signal.resample_poly` with the integer up/down ratio of the two rates.
 
 Float arrays inside the library are amplitude units, about [-1, 1]. `read_wav` asks soundfile for float32. Integer arrays passed straight into `as_mono` are divided by the integer full-scale value.
 
-`write_wav` defaults to PCM_16. A 0.89 peak can move by about one 16-bit step on the way back in. Pass `subtype="FLOAT"` if you need the float32 samples preserved.
+`write_wav` defaults to PCM_16. A 0.89 peak can move by about one 16-bit step on the way back in. Pass `subtype="FLOAT"` if you need the float32 samples preserved. The AgentVoice profile instead targets −22 dBFS RMS with a −3 dBFS peak ceiling.
 
 ## Improve pipeline order
 
@@ -93,6 +93,10 @@ The order is intentional. Do not reorder the stages in callers by running them a
 2. **High-pass at 70 Hz.** Butterworth order 2, zero-phase (`sosfiltfilt`, so the magnitude response is applied twice). This runs before peak normalization so a low-frequency thump does not decide the gain. Speech at a normal fundamental is above this cutoff; the stage is a rumble trim, not a telephone filter.
 3. **Peak normalize to 0.89 linear.** That is about −1.0 dBFS (`20 log10(0.89)`). Silence (peak under `1e-12`) is left alone, but the trim stage already refuses an all-silent file.
 4. **Resample to 24 kHz.** Last, so every engine lands on the same grid. The resampler can move the peak a little. The 0.89 target applies to the pre-resample signal.
+
+The `agentvoice_24k` profile keeps the same trim/high-pass/resample boundaries but inserts a phase-preserving presence profile: +2 dB at 200 Hz, −2.5 dB at 650 Hz, and +2.5 dB at 2.5 kHz. It records spectral entropy, flatness, centroid, crest factor, speech contrast, and energy ratios before and after cleanup. `realtime_spectral_entropy()` performs the same bounded calculation on the newest 250 ms for streaming decoders. These are deterministic acceptance measurements, not a MOS score.
+
+Kokoro and Kokoro-ONNX emit waveforms and can use either profile through `--improve`. VibeVoice emits 24 kHz PCM and uses the same profile through `adapters.synthesize_and_clean()` or the generation pipeline. Misaki is G2P-only; it improves Kokoro pronunciation but never emits or cleans an audio waveform itself.
 
 An empty file, a non-finite sample, or a file that is entirely under the trim threshold raises `ValueError` instead of writing a substitute tone.
 

@@ -18,7 +18,7 @@ from gen_audio.audio_io import read_wav, write_wav
 from gen_audio.cube_layers import library_cube, write_cube_png
 from gen_audio.cube_revision import bandwidth_95, measure
 from gen_audio.identity import ms_from_frames, round_half_up
-from gen_audio.improve import improve
+from gen_audio.improve import improve, measure_audio_quality
 from gen_audio.speakers import (
     UNRESOLVED,
     SpeechTimeline,
@@ -59,6 +59,7 @@ def run_pipeline(
     duration_target_s: float,
     script_asset: dict,
     speech: SpeechTimeline | None = None,
+    cleanup_profile: str = "agentvoice_24k",
 ) -> dict:
     """Run improve → spectrogram → cube → compare → video on one WAV."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -73,7 +74,8 @@ def run_pipeline(
         n_frames=int(raw_audio.size),
     )
 
-    improved = improve(raw_audio, raw_sr)
+    raw_quality = measure_audio_quality(raw_audio, raw_sr)
+    improved = improve(raw_audio, raw_sr, profile=cleanup_profile)
     speech_timeline = _timeline_after_improve(speech, raw_sr, improved)
     speech_s = duration_seconds(improved.audio, improved.sample_rate)
     fitted, padded = fit_duration(improved.audio, improved.sample_rate, duration_target_s)
@@ -83,6 +85,7 @@ def run_pipeline(
     # Re-read so the stored duration matches the file on disk, including PCM rounding.
     written_len = int(fitted.size)
     fitted, fitted_sr = read_wav(fitted_path)
+    fitted_quality = measure_audio_quality(fitted, fitted_sr)
     duration_s = duration_seconds(fitted, fitted_sr)
     if speech_timeline is not None:
         segments = speech_timeline.segments
@@ -256,6 +259,13 @@ def run_pipeline(
         "durationHonoured": (not padded) and abs(duration_s - float(duration_target_s)) < 0.05,
         "sample_rate": fitted_sr,
         "engine": engine,
+        "cleanup": {
+            "profile": cleanup_profile,
+            "stages": improved.stages,
+            "quality_before": raw_quality.as_dict(),
+            "quality_after": fitted_quality.as_dict(),
+            "spectral_entropy": fitted_quality.spectral_entropy,
+        },
         "assets": {
             "script": script_asset,
             "raw": raw_asset,

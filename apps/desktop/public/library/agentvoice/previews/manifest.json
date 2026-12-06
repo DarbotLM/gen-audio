@@ -1,6 +1,6 @@
 {
   "method": "Default unless overridden by the clip method: ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
-  "identity": "Approximate sonifications. Phase, fine temporal structure, level, and original voice identity are unknown.",
+  "identity": "Approximate sonifications unless a record names a curated source-clean method. Source-clean records retain the original waveform's phase, timing and voice identity.",
   "clips": [
     {
       "alias": "enthusiastic_tech_lead",
@@ -42,12 +42,50 @@
     {
       "alias": "practical_explorer",
       "file": "practical_explorer.spectrogram-preview.wav",
-      "frames": 47666352,
-      "sample_rate": 16000,
-      "represented_frames": 47664000,
+      "frames": 71499528,
+      "sample_rate": 24000,
+      "represented_frames": 71496000,
+      "method": "source-clean-v1",
+      "profile": "bitdot-reference-natural-v1",
+      "cleanup_profile": "agentvoice_24k",
+      "quality_before": {
+        "sample_rate": 16000,
+        "seconds": 2979.147,
+        "rms_dbfs": -19.14354744159243,
+        "peak_dbfs": -0.007955811906075777,
+        "crest_db": 19.135591629686353,
+        "spectral_entropy": 0.7236766603944187,
+        "spectral_flatness": 0.08822682989152178,
+        "spectral_centroid_hz": 716.4051984848817,
+        "speech_contrast_db": 34.350444109053555,
+        "band_energy": {
+          "80-300Hz": 0.10608960030643914,
+          "300-1200Hz": 0.7755559660262505,
+          "1200-3500Hz": 0.08913887442732814,
+          "3500-8000Hz": 0.021624820070299908
+        }
+      },
+      "quality_after": {
+        "sample_rate": 24000,
+        "seconds": 2979.147,
+        "rms_dbfs": -24.254797529926485,
+        "peak_dbfs": -2.9457817221398006,
+        "crest_db": 21.309015807786686,
+        "spectral_entropy": 0.7447463259174094,
+        "spectral_flatness": 0.13375134555294182,
+        "spectral_centroid_hz": 840.4608683952841,
+        "speech_contrast_db": 31.511111279156,
+        "band_energy": {
+          "80-300Hz": 0.22718449243985925,
+          "300-1200Hz": 0.5491447137399308,
+          "1200-3500Hz": 0.17115732016980847,
+          "3500-8000Hz": 0.035508580130358784
+        }
+      },
+      "reference_wav_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
       "source_wav_sha256": "8a9e0619fe7ff0580f68ec2e85a0b1b6e47ba6ab904b5cb44869af3e7f31dfee",
       "source_image_sha256": "3d34ee73b1e952263366d883ab5835f72ce64fabbe714a101f6cbbf1443d44d5",
-      "preview_sha256": "eb2f5868c087268a2b80ab0b339212001eae7e3d462d5691aab51ce566b2b76d"
+      "preview_sha256": "d70920c50c405a93f768f84420898c17eb065bc2dda3355118cfdec80a7a8096"
     },
     {
       "alias": "creative_planner",

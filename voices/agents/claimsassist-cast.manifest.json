@@ -5,8 +5,8 @@
   "gen_audio_base": "4b0b6db6ffd29a4b24a1d11dcf2070ce170f728c",
   "environment": {
     "python": "3.15.2",
-    "kokoro_onnx": "0.9.5 (DarbotLM/kokoro-onnx adaptive_framework checkout)",
-    "misaki": "0.9.4+py315.2",
+    "kokoro_onnx": "0.9.5 (editable, DarbotLM/kokoro-onnx 1e16515481ff933711961d62fedb71cb87473766)",
+    "misaki": "0.9.5 (editable, DarbotLM/misaki c958ff7c3846493672b0fcc5001ab7c5214afba2)",
     "model": "kokoro-v1.0.onnx",
     "voices_pack": "voices-v1.0.bin",
     "env": [
@@ -14,7 +14,8 @@
       "GEN_AUDIO_REPO",
       "GEN_AUDIO_KOKORO_MODEL",
       "GEN_AUDIO_KOKORO_VOICES"
-    ]
+    ],
+    "asr": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)"
   },
   "voices": [
     {
@@ -25,14 +26,15 @@
       "synth_engine": "kokoro_onnx",
       "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot has drafted the claim summary. I review it, and I decide what happens next.",
-      "clip_sha256": "7cdd743773527c66a6d0a09e0cf30e88faf1bd928520e137d33d96ca0fb95512",
+      "clip_sha256": "4dc9c507c3e40d568a8fd10b4dd71991fc13007c2b65e5c0d20c9d66a4fe226c",
       "clip_duration_s": 5.31,
       "sample_rate": 24000,
       "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-dana.script.txt --engine kokoro_onnx --cast-map <work>\\claims-dana.cast.json --misaki-g2p -o <work>\\claims-dana.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.133,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot has drafted the claim summary. I review it, and I decide what happens next.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -41,16 +43,17 @@
       "role": "FNOL Intake Specialist",
       "framework": "kokoro_onnx",
       "synth_engine": "kokoro_onnx",
-      "g2p": "espeak-ng (--no-misaki-g2p)",
-      "text": "Copilot captured the first notice of loss details. I confirm each field with the policyholder.",
-      "clip_sha256": "66a8f46908723e07d66fa19e01e7bbdc8d6b727be388111936aa5e13df1a20e3",
-      "clip_duration_s": 6.483,
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot captured the first notice of loss. I confirm each field with the policyholder.",
+      "clip_sha256": "38f780eaa3da091320ec5dca3075bf88de046a9e3418cfae6ac4d29a62ee6a60",
+      "clip_duration_s": 5.567,
       "sample_rate": 24000,
-      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-ruiz.script.txt --engine kokoro_onnx --cast-map <work>\\claims-ruiz.cast.json --no-misaki-g2p -o <work>\\claims-ruiz.wav",
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-ruiz.script.txt --engine kokoro_onnx --cast-map <work>\\claims-ruiz.cast.json --misaki-g2p -o <work>\\claims-ruiz.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.2,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot captured the first notice of loss. I confirm each field with the policy holder.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -61,14 +64,15 @@
       "synth_engine": "kokoro_onnx",
       "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot flags two line items that look high in this estimate. I decide whether to adjust them.",
-      "clip_sha256": "6c46367a34293d43fca70a9fc5706f7cf5cb1aa06a9fd7300c740b6cb7b47dc1",
+      "clip_sha256": "75d62b5099f21e982555185974c1bb1d1a0771ef1fe41d0d9b4d0254d18ec93a",
       "clip_duration_s": 5.856,
       "sample_rate": 24000,
       "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-okafor.script.txt --engine kokoro_onnx --cast-map <work>\\claims-okafor.cast.json --misaki-g2p -o <work>\\claims-okafor.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.294,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot flags two line items that look high in this estimate. I decide whether to adjust them.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -77,16 +81,17 @@
       "role": "Fraud Signals Analyst",
       "framework": "kokoro_onnx",
       "synth_engine": "kokoro_onnx",
-      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot highlights a possible fraud signal. I investigate, and I make the call.",
-      "clip_sha256": "0dc7b9d9e99222d7ff3b0d400505f2d9630604fd3df16a7367e537fc274afb14",
-      "clip_duration_s": 6.175,
+      "clip_sha256": "40e8dd213f2c0fc1d9d7bbe51dcd9f2134b0a9d87f1f5d019d2962a2fdd096a4",
+      "clip_duration_s": 5.823,
       "sample_rate": 24000,
-      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-lin.script.txt --engine kokoro_onnx --cast-map <work>\\claims-lin.cast.json --no-misaki-g2p -o <work>\\claims-lin.wav",
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-lin.script.txt --engine kokoro_onnx --cast-map <work>\\claims-lin.cast.json --misaki-g2p -o <work>\\claims-lin.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.077,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot highlights a possible fraud signal. I investigate and I make the call.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -97,14 +102,15 @@
       "synth_engine": "kokoro_onnx",
       "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot drafts a clear message for the customer. I edit it and send it myself.",
-      "clip_sha256": "866e0782c60a161f107e37df08a05ec49cc8969deb48f9df6ca32d71afe11274",
+      "clip_sha256": "736bb22d857fe5bb974442defaf20db6d0886a9723217c66c4c363029113bdfe",
       "clip_duration_s": 4.544,
       "sample_rate": 24000,
       "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-maya.script.txt --engine kokoro_onnx --cast-map <work>\\claims-maya.cast.json --misaki-g2p -o <work>\\claims-maya.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.2,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot drafts a clear message for the customer, I edit it and send it myself.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -113,16 +119,17 @@
       "role": "Settlement Lead",
       "framework": "kokoro_onnx",
       "synth_engine": "kokoro_onnx",
-      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot summarizes the settlement options. I choose the amount and approve the payment.",
-      "clip_sha256": "f46dce2620edf81162b3f54b406f13830bc9e9624689716fb9ad4a5819e53a86",
-      "clip_duration_s": 5.205,
+      "clip_sha256": "aa1590199e4b16bbf13700b0c81c7a2d2c8e7bdecb0cec8e20b9c468cdb93a2c",
+      "clip_duration_s": 4.864,
       "sample_rate": 24000,
-      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-brooks.script.txt --engine kokoro_onnx --cast-map <work>\\claims-brooks.cast.json --no-misaki-g2p -o <work>\\claims-brooks.wav",
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-brooks.script.txt --engine kokoro_onnx --cast-map <work>\\claims-brooks.cast.json --misaki-g2p -o <work>\\claims-brooks.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.308,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot summarizes the settlement options, I choose the amount and approve the payment.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -133,14 +140,15 @@
       "synth_engine": "kokoro_onnx",
       "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot points to the policy sections that may apply. I make the coverage determination.",
-      "clip_sha256": "1b30f8d8398d4c28f3ec1e5e00555cadfd36235a32e326c72322dc27aad7a192",
+      "clip_sha256": "cb212570f63e28e76543a7b6163e75a06047dd726be275e5a75c717ef304d4c0",
       "clip_duration_s": 5.427,
       "sample_rate": 24000,
       "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-patel.script.txt --engine kokoro_onnx --cast-map <work>\\claims-patel.cast.json --misaki-g2p -o <work>\\claims-patel.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0.071,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot points to the policy sections that may apply. I make the coverage determination.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     },
     {
@@ -149,16 +157,17 @@
       "role": "Claims Supervisor",
       "framework": "kokoro_onnx",
       "synth_engine": "kokoro_onnx",
-      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
       "text": "Copilot assembles the review packet. I stay in control and sign off on every claim.",
-      "clip_sha256": "117976b2123a11dd5b5ef90e3b3925792d08f5700b84f2a6b3976289ec2d4c96",
-      "clip_duration_s": 5.297,
+      "clip_sha256": "6b305f28cb3f3b24bbb0bdc46d13763c5aa2fdab11d87677e61957a24d7d9c55",
+      "clip_duration_s": 5.027,
       "sample_rate": 24000,
-      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-nguyen.script.txt --engine kokoro_onnx --cast-map <work>\\claims-nguyen.cast.json --no-misaki-g2p -o <work>\\claims-nguyen.wav",
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-nguyen.script.txt --engine kokoro_onnx --cast-map <work>\\claims-nguyen.cast.json --misaki-g2p -o <work>\\claims-nguyen.wav",
       "asr": {
-        "engine": "Windows SAPI MS-1033-80-DESK",
-        "wer": 0,
-        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot assembles the review packet. I stay in control and sign off on every claim.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
       }
     }
   ],

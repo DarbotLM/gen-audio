@@ -1,0 +1,69 @@
+==== ITEM 4 sizes (no deletions) ====
+2026-12-07T01:44:56.0286282-08:00
+asr-venv
+  path=C:\Users\dayour\proof-whblh-work\asr-venv
+  Test-Path=True
+  bytes=317383206  files=6621  human=302.68 MB  LastWriteTime=2026-12-07 00:27:49
+  .owner exists=False  names_devbox3=False
+voice-lib
+  path=C:\Users\dayour\proof-whblh-work\voice-lib
+  Test-Path=True
+  bytes=523831  files=1  human=0.50 MB  LastWriteTime=2026-12-07 00:29:31
+  .owner exists=False  names_devbox3=False
+yumlog-0.9.5
+  path=C:\Users\dayour\proof-whblh-work\yumlog-0.9.5
+  Test-Path=True
+  bytes=903294775  files=5  human=861.45 MB  LastWriteTime=2026-12-07 00:35:03
+  .owner exists=False  names_devbox3=False
+proof-whblh-work (whole)
+  path=C:\Users\dayour\proof-whblh-work
+  Test-Path=True
+  bytes=1230287711  files=6738  human=1,173.29 MB  LastWriteTime=2026-12-07 01:44:51
+  .owner path=C:\Users\dayour\proof-whblh-work\.owner exists=True names_devbox3=True
+  .owner text: owner: devbox3-agentworkshop-hub (Grok Bot executor)
+created: 2026-12-06 PT
+job: t35u proof audio scripts scratch; delete whole folder when done
+gen-audio-proof-wt-20261206
+  path=Q:\gen-audio-proof-wt-20261206
+  Test-Path=True
+  bytes=16602580  files=677  human=15.83 MB  LastWriteTime=2026-12-06 20:32:50
+  .owner path=Q:\gen-audio-proof-wt-20261206.owner exists=True names_devbox3=True
+  .owner text: owner: devbox3-agentworkshop-hub (Grok Bot executor)
+created: 2026-12-06 PT
+job: t35u proof manifest commit worktree for Q:\gen-audio-proof-wt-20261206 (remove with git worktree remove)
+proof-20261206-whblh
+  path=Q:\gen-audio\artifacts\proof-20261206-whblh
+  Test-Path=True
+  bytes=3854437  files=19  human=3.68 MB  LastWriteTime=2026-12-06 20:28:31
+  .owner path=Q:\gen-audio\artifacts\proof-20261206-whblh\.owner exists=True names_devbox3=True
+  .owner text: owner: devbox3-agentworkshop-hub (Grok Bot executor)
+created: 2026-12-06 PT
+job: t35u proof audio (fresh clip + 8 character voices)
+owns: this folder and all files in it
+proof-20261206-whblh.yumlog-harvest
+  path=Q:\gen-audio\artifacts\proof-20261206-whblh.yumlog-harvest
+  Test-Path=True
+  bytes=4210233  files=89  human=4.02 MB  LastWriteTime=2026-12-06 20:31:50
+  .owner path=Q:\gen-audio\artifacts\proof-20261206-whblh.yumlog-harvest\.owner exists=True names_devbox3=True
+  .owner text: owner: devbox3-agentworkshop-hub (Grok Bot executor)
+created: 2026-12-06 PT
+job: t35u Yumlog harvest of proof-20261206-whblh
+proof-20261207-whblh-r2
+  path=Q:\gen-audio\artifacts\proof-20261207-whblh-r2
+  Test-Path=True
+  bytes=5393655  files=20  human=5.14 MB  LastWriteTime=2026-12-07 01:40:59
+  .owner path=Q:\gen-audio\artifacts\proof-20261207-whblh-r2\.owner exists=True names_devbox3=True
+  .owner text: devbox3-agentworkshop-hub executor (t35u proof round 2, created 2026-12-07)
+%TEMP%\devbox3-a2swe-replay-registry
+  path=C:\Users\dayour\AppData\Local\Temp\devbox3-a2swe-replay-registry
+  Test-Path=True
+  bytes=195  files=1  human=0.00 MB  LastWriteTime=2026-12-02 00:50:30
+  .owner path=C:\Users\dayour\AppData\Local\Temp\devbox3-a2swe-replay-registry\.owner exists=True names_devbox3=True
+  .owner text: agent: devbox3-agentworkshop-hub
+created: 2026-12-02T00:50:30.1711278-08:00
+created refs in Q:\a2swe: tag backup/pre-replay-local-main-20261202, branch backup/local-main-0.5.1 (both at d66403f)
+==== other asr-venv / whisper venvs (search, no delete) ====
+C:\Users\dayour\proof-whblh-work\asr-venv
+==== pyvenv.cfg named hints ====
+C:\Users\dayour\proof-whblh-work\asr-venv
+Q:\gen-audio\.venv

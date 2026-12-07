@@ -1,0 +1,27 @@
+kokoro Q:\gen-audio\adaptive_framework\kokoro\kokoro\__init__.py c39dc33e87c052d3d0104de74428128171e71f9b misaki Q:\gen-audio\adaptive_framework\misaki\misaki\__init__.py c958ff7c3846493672b0fcc5001ab7c5214afba2
+{
+ "id": "fresh_clip_20261207",
+ "name": "Fresh proof clip (round 4 re-render on kokoro c39dc33e)",
+ "engine": "kokoro_dayour via gen_audio.cli.render_speech",
+ "voice": "bm_george (stock, unblended)",
+ "g2p": "Misaki (kokoro_dayour assigns Misaki explicitly; no --no-misaki-g2p)",
+ "started_local": "2026-12-07T01:46:02-08:00",
+ "command": "<text on stdin> | Q:\\gen-audio\\.venv\\Scripts\\python.exe -m gen_audio.cli.render_speech --engine kokoro_dayour --voice bm_george --language en-gb --output Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+ "exit": 0,
+ "cli_stdout": "{\"engine\": \"kokoro_dayour\", \"voice\": \"bm_george\", \"sampleRate\": 24000, \"durationSeconds\": 15.159625, \"audioSha256\": \"beacd8b081cfecd8c9e6a6b52cc7929a3bad11dcdd55b3e1b17134282592c14b\"}",
+ "cli_stderr_tail": "",
+ "render_s": 22.25,
+ "text": "Workshop hub proof clip, rendered on Monday, December seventh, twenty twenty six, at twelve thirty A M Pacific time. This is a brand new recording from the upgraded gen audio stack, with Misaki phonemes feeding the Kokoro fork.",
+ "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+ "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+ "misaki_sha_at_render": "c958ff7c3846493672b0fcc5001ab7c5214afba2"
+}
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v1_captain_odessa_vane_r4.wav 168600 4d666b7764bef44b58e8f0f8b7e440705689c1a07a9dd33198047736c42a964b
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v2_professor_ignatius_thorne_r4.wav 179400 d0026a605c07ca24f1348d8f966db19d03efcff6937ca02707f375d0aa9e5a0b
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v3_juno_reyes_r4.wav 127200 3e42b65c5b700cb32c4b4fcb504a65dad5730c14ab5e8e874fa4e1e65a9b87f7
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v4_brother_calloway_r4.wav 177600 6b5f4cdbef20af6e7b849729c0b1b5b9cca96799646b29bcfcd5edf004e9feea
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v5_dame_marigold_ashby_r4.wav 169200 179101f38096676d3a0f1fd3944b48714c4c7902169e8b834ba5100e2dcd0d0b
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v6_rook_halvorsen_r4.wav 165000 928bb2c4952659080e93e511268c98b76ce998534d0db5a8f1fb6e2267f8036c
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v7_pip_okonkwo_r4.wav 147000 7b393c2785de177bee235b539c4368c374a837b46a35ccf49528cc702439c7be
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v8_sergeant_delphine_kerr_r4.wav 169800 e1de4e9fd3fc1bcb73d6e9c0a1342ba3a9e3610e342d8b3eeb778596e9413824
+RENDER4_DONE

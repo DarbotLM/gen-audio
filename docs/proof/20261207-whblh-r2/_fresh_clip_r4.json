@@ -1,0 +1,17 @@
+{
+ "id": "fresh_clip_20261207",
+ "name": "Fresh proof clip (round 4 re-render on kokoro c39dc33e)",
+ "engine": "kokoro_dayour via gen_audio.cli.render_speech",
+ "voice": "bm_george (stock, unblended)",
+ "g2p": "Misaki (kokoro_dayour assigns Misaki explicitly; no --no-misaki-g2p)",
+ "started_local": "2026-12-07T01:46:02-08:00",
+ "command": "<text on stdin> | Q:\\gen-audio\\.venv\\Scripts\\python.exe -m gen_audio.cli.render_speech --engine kokoro_dayour --voice bm_george --language en-gb --output Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+ "exit": 0,
+ "cli_stdout": "{\"engine\": \"kokoro_dayour\", \"voice\": \"bm_george\", \"sampleRate\": 24000, \"durationSeconds\": 15.159625, \"audioSha256\": \"beacd8b081cfecd8c9e6a6b52cc7929a3bad11dcdd55b3e1b17134282592c14b\"}",
+ "cli_stderr_tail": "",
+ "render_s": 22.25,
+ "text": "Workshop hub proof clip, rendered on Monday, December seventh, twenty twenty six, at twelve thirty A M Pacific time. This is a brand new recording from the upgraded gen audio stack, with Misaki phonemes feeding the Kokoro fork.",
+ "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+ "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+ "misaki_sha_at_render": "c958ff7c3846493672b0fcc5001ab7c5214afba2"
+}

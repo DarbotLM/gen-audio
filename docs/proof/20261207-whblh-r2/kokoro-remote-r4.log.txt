@@ -1,0 +1,37 @@
+==== before ====
+origin	https://github.com/dayour/kokoro.git (fetch)
+origin	https://github.com/dayour/kokoro.git (push)
+HEAD: c39dc33e87c052d3d0104de74428128171e71f9b
+branch: main
+upstream: origin/main
+remote add exit=0
+set-url --push DISABLED exit=0
+==== remotes after add ====
+darbotlm	https://github.com/DarbotLM/kokoro.git (fetch)
+darbotlm	DISABLED (push)
+origin	https://github.com/dayour/kokoro.git (fetch)
+origin	https://github.com/dayour/kokoro.git (push)
+git : From https://github.com/DarbotLM/kokoro
+At C:\Users\dayour\proof-whblh-work\r4-kokoro-remote.ps1:17 char:1
++ git fetch darbotlm main 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (From https://github.com/DarbotLM/kokoro:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+ * branch            main       -> FETCH_HEAD
+ * [new branch]      main       -> darbotlm/main
+fetch darbotlm main exit=0
+darbotlm/main: c39dc33e87c052d3d0104de74428128171e71f9b
+FETCH_HEAD: c39dc33e87c052d3d0104de74428128171e71f9b
+c39dc33e is ancestor of darbotlm/main:
+ancestor exit=0 (0 means yes)
+HEAD == darbotlm/main? True
+ahead/behind HEAD...darbotlm/main (left=ahead of DarbotLM, right=behind): 0	0
+commits on darbotlm/main not in HEAD:
+commits on HEAD not in darbotlm/main:
+origin still dayour:
+https://github.com/dayour/kokoro.git
+https://github.com/dayour/kokoro.git
+DISABLED
+upstream unchanged: origin/main
+## main...origin/main [ahead 2]

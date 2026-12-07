@@ -1,0 +1,658 @@
+{
+ "node": "CPC-dayou-WHBLH (workshop-hub)",
+ "created_local": "2026-12-07T01:47:05-08:00",
+ "timezone": "America/Los_Angeles",
+ "job": "t35u proof audio, round 4 (re-render on kokoro c39dc33e; tiny.en + small.en scores for r3 set and r4 set)",
+ "set": "r4",
+ "normalization_rules": {
+  "scorer": "faster-whisper 1.2.0 {model}.en, local HF cache (Systran/faster-whisper-{model}.en), int8 CPU, beam_size=5, language=en; audio resampled 24k->16k (scipy resample_poly 2/3) and passed as float32 array",
+  "wer_definition": "word-level Levenshtein (substitution, insertion, deletion each cost 1) divided by reference word count; reference = the exact script text rendered",
+  "strict_raw": [
+   "lowercase",
+   "replace hyphen with space",
+   "replace every char outside [a-z0-9' ] with a space (all punctuation stripped; apostrophes kept)",
+   "split on whitespace",
+   "NO digit-to-word conversion, NO number/time/abbreviation handling, so digits in the ASR transcript count as errors against spelled-out reference words"
+  ],
+  "normalized": [
+   "apply the strict_raw steps AFTER the following rewrite, applied to BOTH reference and ASR transcript",
+   "H:MM time -> cardinal hour + 'oh '+minute if minute 1-9, nothing if :00, else cardinal minute",
+   "standalone 4-digit number 1000-2099 -> year reading (num2words to='year', e.g. 2026 -> twenty twenty-six, 1230 -> twelve thirty)",
+   "Nth/NNth ordinal digits -> ordinal words (7th -> seventh)",
+   "any other digit run -> cardinal words (num2words)",
+   "a.m./p.m. WITH dots (a.m., a. m.) -> 'a m' / 'p m'; undotted 'am'/'pm' is left alone so the word 'am' is never rewritten",
+   "commas -> space; hyphens -> space (so twenty-six == twenty six)",
+   "no stemming, no spelling correction, no homophone mapping: 'Kakoro' vs 'Kokoro' and 'scents' vs 'sense' stay errors"
+  ],
+  "bar": "WER <= 0.05"
+ },
+ "asr_models": {
+  "tiny.en": "Systran/faster-whisper-tiny.en from the default Hugging Face Hub cache at %USERPROFILE%\\.cache\\huggingface\\hub\\models--Systran--faster-whisper-tiny.en (present since 2026-11-19; used throughout rounds 2-3)",
+  "small.en": "Systran/faster-whisper-small.en from the same Hugging Face Hub cache (same source as tiny.en)"
+ },
+ "gen_audio_engine_sha": "4b0b6db6ffd29a4b24a1d11dcf2070ce170f728c",
+ "fork_shas": {
+  "misaki": "c958ff7c3846493672b0fcc5001ab7c5214afba2",
+  "kokoro": "c39dc33e87c052d3d0104de74428128171e71f9b",
+  "kokoro-onnx": "1e16515481ff933711961d62fedb71cb87473766"
+ },
+ "python": "3.15.2",
+ "all_hashes_distinct": true,
+ "speaker_distinctness": {
+  "method": "PROXY ONLY: cosine distance of MFCC(2-20) mean+std at 16 kHz (numpy/scipy); not a speaker-embedding model",
+  "min": 0.0121,
+  "max": 0.1726,
+  "pairs": {
+   "v1_captain_odessa_vane|v2_professor_ignatius_thorne": 0.0596,
+   "v1_captain_odessa_vane|v3_juno_reyes": 0.0247,
+   "v1_captain_odessa_vane|v4_brother_calloway": 0.0463,
+   "v1_captain_odessa_vane|v5_dame_marigold_ashby": 0.0556,
+   "v1_captain_odessa_vane|v6_rook_halvorsen": 0.0176,
+   "v1_captain_odessa_vane|v7_pip_okonkwo": 0.0222,
+   "v1_captain_odessa_vane|v8_sergeant_delphine_kerr": 0.0121,
+   "v2_professor_ignatius_thorne|v3_juno_reyes": 0.0665,
+   "v2_professor_ignatius_thorne|v4_brother_calloway": 0.0231,
+   "v2_professor_ignatius_thorne|v5_dame_marigold_ashby": 0.1726,
+   "v2_professor_ignatius_thorne|v6_rook_halvorsen": 0.0676,
+   "v2_professor_ignatius_thorne|v7_pip_okonkwo": 0.0904,
+   "v2_professor_ignatius_thorne|v8_sergeant_delphine_kerr": 0.0946,
+   "v3_juno_reyes|v4_brother_calloway": 0.0731,
+   "v3_juno_reyes|v5_dame_marigold_ashby": 0.0665,
+   "v3_juno_reyes|v6_rook_halvorsen": 0.0314,
+   "v3_juno_reyes|v7_pip_okonkwo": 0.0179,
+   "v3_juno_reyes|v8_sergeant_delphine_kerr": 0.0196,
+   "v4_brother_calloway|v5_dame_marigold_ashby": 0.1678,
+   "v4_brother_calloway|v6_rook_halvorsen": 0.0489,
+   "v4_brother_calloway|v7_pip_okonkwo": 0.0766,
+   "v4_brother_calloway|v8_sergeant_delphine_kerr": 0.0738,
+   "v5_dame_marigold_ashby|v6_rook_halvorsen": 0.0643,
+   "v5_dame_marigold_ashby|v7_pip_okonkwo": 0.079,
+   "v5_dame_marigold_ashby|v8_sergeant_delphine_kerr": 0.0434,
+   "v6_rook_halvorsen|v7_pip_okonkwo": 0.0328,
+   "v6_rook_halvorsen|v8_sergeant_delphine_kerr": 0.0209,
+   "v7_pip_okonkwo|v8_sergeant_delphine_kerr": 0.0164
+  }
+ },
+ "items": [
+  {
+   "id": "v1_captain_odessa_vane",
+   "name": "Captain Odessa Vane",
+   "persona": "Salvage tug captain, dry and unhurried",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "a",
+   "blend": {
+    "af_kore": 0.6,
+    "af_sarah": 0.4
+   },
+   "speed": 0.92,
+   "text": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v1_captain_odessa_vane_r4.wav",
+   "sha256": "4d666b7764bef44b58e8f0f8b7e440705689c1a07a9dd33198047736c42a964b",
+   "bytes": 337244,
+   "mtime_local": "2026-12-07T01:46:07",
+   "sample_rate": 24000,
+   "duration_s": 7.025,
+   "peak": 0.4618,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "lˈInz ɑɹ fˈæst, ðə bˈɑɹʤ ɪz ˈWəɹz. nˈObˌɑdi tˈʌʧᵻz ðə wˈɪnʧ ˌʌntˈɪl ˌI sˈA ðə tˈId hæz tˈɜɹnd.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+   "asr_transcript_small": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned."
+  },
+  {
+   "id": "v2_professor_ignatius_thorne",
+   "name": "Professor Ignatius Thorne",
+   "persona": "British archivist, precise and fussy",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "b",
+   "blend": {
+    "bm_fable": 0.7,
+    "bm_lewis": 0.3
+   },
+   "speed": 0.88,
+   "text": "Kindly return the ledger to the third shelf. The binding is older than this building, and twice as patient.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v2_professor_ignatius_thorne_r4.wav",
+   "sha256": "d0026a605c07ca24f1348d8f966db19d03efcff6937ca02707f375d0aa9e5a0b",
+   "bytes": 358844,
+   "mtime_local": "2026-12-07T01:46:10",
+   "sample_rate": 24000,
+   "duration_s": 7.475,
+   "peak": 0.5293,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Kindly return the ledger to the third shelf. The binding is older than this building and twice as patient.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Kindly return the ledger to the third shelf. The binding is older than this building and twice as patient.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "kˈIndli ɹɪtˈɜːn ðə lˈɛʤə tə ðə θˈɜːd ʃˈɛlf. ðə bˈIndɪŋ ɪz ˈQldə ðən ðɪs bˈɪldɪŋ, and twˈIs az pˈAʃᵊnt.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "Kindly return the ledger to the third shelf. The binding is older than this building and twice as patient.",
+   "asr_transcript_small": "Kindly return the ledger to the third shelf. The binding is older than this building and twice as patient."
+  },
+  {
+   "id": "v3_juno_reyes",
+   "name": "Juniper Juno Reyes",
+   "persona": "Rally co-driver calling pace notes",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "a",
+   "blend": {
+    "af_nova": 0.5,
+    "af_jessica": 0.5
+   },
+   "speed": 1.15,
+   "text": "Left four, tightens over crest, keep in. Two hundred, then right six long into the forest gate.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v3_juno_reyes_r4.wav",
+   "sha256": "3e42b65c5b700cb32c4b4fcb504a65dad5730c14ab5e8e874fa4e1e65a9b87f7",
+   "bytes": 254444,
+   "mtime_local": "2026-12-07T01:46:11",
+   "sample_rate": 24000,
+   "duration_s": 5.3,
+   "peak": 0.4648,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Left four, tightens over crest, keep in, 200 then right six long into the forest gate.",
+     "wer_raw": 0.1176,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Left 4 tightens over crest keep in, 200 then right 6 long into the forest gate.",
+     "wer_raw": 0.2353,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "lˈɛft fˈɔɹ, tˈItnz ˈOvəɹ kɹˈɛst, kˈip ˈɪn. tˈu hˈʌndɹəd, ðˈɛn ɹˈIt sˈɪks lˈɔŋ ˈɪntu ðə fˈɔɹəst ɡˈAt.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.1176,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "Left four, tightens over crest, keep in, 200 then right six long into the forest gate.",
+   "asr_transcript_small": "Left 4 tightens over crest keep in, 200 then right 6 long into the forest gate."
+  },
+  {
+   "id": "v4_brother_calloway",
+   "name": "Brother Calloway",
+   "persona": "Monastery beekeeper, warm and slow",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "a",
+   "blend": {
+    "am_michael": 0.45,
+    "am_echo": 0.35,
+    "am_puck": 0.2
+   },
+   "speed": 0.85,
+   "text": "The bees are quiet this morning. Bring the smoker gently, and they will forgive us for borrowing the honey.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v4_brother_calloway_r4.wav",
+   "sha256": "6b5f4cdbef20af6e7b849729c0b1b5b9cca96799646b29bcfcd5edf004e9feea",
+   "bytes": 355244,
+   "mtime_local": "2026-12-07T01:46:13",
+   "sample_rate": 24000,
+   "duration_s": 7.4,
+   "peak": 0.4632,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "ðə bˈiz ɑɹ kwˈIət ðɪs mˈɔɹnɪŋ. bɹˈɪŋ ðə smˈOkəɹ ʤˈɛntli, ænd ðA wɪl fəɹɡˈɪv ˌʌs fɔɹ bˈɑɹəwɪŋ ðə hˈʌni.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey.",
+   "asr_transcript_small": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey."
+  },
+  {
+   "id": "v5_dame_marigold_ashby",
+   "name": "Dame Marigold Ashby",
+   "persona": "Retired theatre critic, theatrical and cutting",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "en-gb",
+   "british": true,
+   "blend": {
+    "bf_emma": 0.65,
+    "bf_isabella": 0.35
+   },
+   "speed": 0.95,
+   "text": "The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.",
+   "text_r2": "The second act was a triumph of scenery over sense. I adored the curtains. The curtains deserved a bow.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v5_dame_marigold_ashby_r4.wav",
+   "note_r3": "re-rendered 2026-12-07 for WER bar; only wording changed: 'over sense' -> 'over meaning'. Voice blend/speed/engine unchanged.",
+   "sha256": "179101f38096676d3a0f1fd3944b48714c4c7902169e8b834ba5100e2dcd0d0b",
+   "bytes": 338444,
+   "mtime_local": "2026-12-07T01:46:15",
+   "sample_rate": 24000,
+   "duration_s": 7.05,
+   "peak": 0.6785,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "The second act was a triumph of scenery over meaning, I adored the curtains. The curtains deserved a bow.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "ðə sˈɛkᵊnd ˈakt wɒz ɐ tɹˈIʌmf ɒv sˈiːnəɹi ˈQvə mˈiːnɪŋ. ˌI ədˈɔːd ðə kˈɜːtᵊnz. ðə kˈɜːtᵊnz dɪzˈɜːvd ɐ bˈQ.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.",
+   "asr_transcript_small": "The second act was a triumph of scenery over meaning, I adored the curtains. The curtains deserved a bow."
+  },
+  {
+   "id": "v6_rook_halvorsen",
+   "name": "Rook Halvorsen",
+   "persona": "Night-shift lighthouse radio operator",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "en-us",
+   "british": false,
+   "blend": {
+    "am_fenrir": 0.6,
+    "am_eric": 0.4
+   },
+   "speed": 0.9,
+   "text": "Vessel bearing north, this is the point light. Visibility is dropping. Hold your course and sound your horn.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v6_rook_halvorsen_r4.wav",
+   "sha256": "928bb2c4952659080e93e511268c98b76ce998534d0db5a8f1fb6e2267f8036c",
+   "bytes": 330044,
+   "mtime_local": "2026-12-07T01:46:17",
+   "sample_rate": 24000,
+   "duration_s": 6.875,
+   "peak": 0.6604,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Vessel bearing north, this is the point light. Visibility is dropping, hold your course and sound your horn.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Vessel bearing north, this is the point light. Visibility is dropping. Hold your course and sound your horn.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "vˈɛsᵊl bˈɛɹɪŋ nˈɔɹθ, ðɪs ɪz ðə pˈYnt lˈIt. vˌɪzəbˈɪləTi ɪz dɹˈɑpɪŋ. hˈOld jʊɹ kˈɔɹs ænd sˈWnd jʊɹ hˈɔɹn.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "Vessel bearing north, this is the point light. Visibility is dropping, hold your course and sound your horn.",
+   "asr_transcript_small": "Vessel bearing north, this is the point light. Visibility is dropping. Hold your course and sound your horn."
+  },
+  {
+   "id": "v7_pip_okonkwo",
+   "name": "Pip Okonkwo",
+   "persona": "Junior robotics intern, excited",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "en-us",
+   "british": false,
+   "blend": {
+    "af_aoede": 0.7,
+    "af_river": 0.3
+   },
+   "speed": 1.1,
+   "text": "It walked! The little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v7_pip_okonkwo_r4.wav",
+   "sha256": "7b393c2785de177bee235b539c4368c374a837b46a35ccf49528cc702439c7be",
+   "bytes": 294044,
+   "mtime_local": "2026-12-07T01:46:18",
+   "sample_rate": 24000,
+   "duration_s": 6.125,
+   "peak": 0.4819,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "It walked the little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "It walked, the little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+     "wer_raw": 0.0,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "ˌɪt wˈɔkt! ðə lˈɪTᵊl ɹˈObˌɑt ˈækʧəwəli wˈɔkt əkɹˈɔs ðə bˈɛnʧ, ænd ðˈɛn ɪt sˈæt dˌWn lˈIk ɪt wʌz pɹˈWd ʌv ɪtsˈɛlf.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0,
+   "wer_normalized": 0.0,
+   "asr_transcript_tiny": "It walked the little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+   "asr_transcript_small": "It walked, the little robot actually walked across the bench, and then it sat down like it was proud of itself."
+  },
+  {
+   "id": "v8_sergeant_delphine_kerr",
+   "name": "Sergeant Delphine Kerr",
+   "persona": "Mountain rescue dispatcher, calm under pressure",
+   "engine": "kokoro_torch_kpipeline (dayour fork @ c39dc33)",
+   "lang": "en-gb",
+   "british": true,
+   "blend": {
+    "bf_alice": 0.5,
+    "bf_lily": 0.3,
+    "af_alloy": 0.2
+   },
+   "speed": 1.0,
+   "text": "Team two, your casualty is above the scree line. Wind is rising from the west. Confirm when you have eyes on.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v8_sergeant_delphine_kerr_r4.wav",
+   "sha256": "e1de4e9fd3fc1bcb73d6e9c0a1342ba3a9e3610e342d8b3eeb778596e9413824",
+   "bytes": 339644,
+   "mtime_local": "2026-12-07T01:46:20",
+   "sample_rate": 24000,
+   "duration_s": 7.075,
+   "peak": 0.4427,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Team 2, your casualty is above the screen line. Wind is rising from the west. Confirm when you have eyes on.",
+     "wer_raw": 0.0952,
+     "wer_normalized": 0.0476
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Team 2, your casualty is above the scree line, wind is rising from the west, confirm when you have eyes on.",
+     "wer_raw": 0.0476,
+     "wer_normalized": 0.0
+    }
+   },
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "tˈiːm tˈuː, jɔː kˈaʒjʊlti ɪz əbˈʌv ðə skɹˈiː lˈIn. wˈɪnd ɪz ɹˈIzɪŋ fɹɒm ðə wˈɛst. kənfˈɜːm wˌɛn juː hav ˈIz ˌɒn.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "wer_raw": 0.0952,
+   "wer_normalized": 0.0476,
+   "asr_transcript_tiny": "Team 2, your casualty is above the screen line. Wind is rising from the west. Confirm when you have eyes on.",
+   "asr_transcript_small": "Team 2, your casualty is above the scree line, wind is rising from the west, confirm when you have eyes on."
+  },
+  {
+   "id": "fresh_clip_20261207",
+   "name": "Fresh proof clip (round 4 re-render on kokoro c39dc33e)",
+   "engine": "kokoro_dayour via gen_audio.cli.render_speech",
+   "voice": "bm_george (stock, unblended)",
+   "g2p": "Misaki (kokoro_dayour assigns Misaki explicitly; no --no-misaki-g2p)",
+   "started_local": "2026-12-07T01:46:02-08:00",
+   "command": "<text on stdin> | Q:\\gen-audio\\.venv\\Scripts\\python.exe -m gen_audio.cli.render_speech --engine kokoro_dayour --voice bm_george --language en-gb --output Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+   "exit": 0,
+   "cli_stdout": "{\"engine\": \"kokoro_dayour\", \"voice\": \"bm_george\", \"sampleRate\": 24000, \"durationSeconds\": 15.159625, \"audioSha256\": \"beacd8b081cfecd8c9e6a6b52cc7929a3bad11dcdd55b3e1b17134282592c14b\"}",
+   "cli_stderr_tail": "",
+   "render_s": 22.25,
+   "text": "Workshop hub proof clip, rendered on Monday, December seventh, twenty twenty six, at twelve thirty A M Pacific time. This is a brand new recording from the upgraded gen audio stack, with Misaki phonemes feeding the Kokoro fork.",
+   "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207_r4.wav",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "misaki_sha_at_render": "c958ff7c3846493672b0fcc5001ab7c5214afba2",
+   "sha256": "beacd8b081cfecd8c9e6a6b52cc7929a3bad11dcdd55b3e1b17134282592c14b",
+   "bytes": 1455404,
+   "mtime_local": "2026-12-07T01:46:01",
+   "sample_rate": 24000,
+   "duration_s": 15.16,
+   "peak": 0.3596,
+   "scores": {
+    "tiny.en": {
+     "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Workshop hub proof clip rendered on Monday, December 7th, 2026, at 1230 a.m. Pacific time. This is a brand new recording from the upgraded gen audio stack with Misaki phonemes feeding the Kakoro fork.",
+     "wer_raw": 0.1842,
+     "wer_normalized": 0.0263
+    },
+    "small.en": {
+     "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+     "asr_transcript": "Workshop Hub Proofclip, rendered on Monday, December 7th, 2026, at 12.30am Pacific Time. This is a brand new recording from the upgraded Gen Audio Stack, with Misaki Phonemes feeding the Kokoro fork.",
+     "wer_raw": 0.2632,
+     "wer_normalized": 0.1316
+    }
+   },
+   "wer_raw": 0.1842,
+   "wer_normalized": 0.0263,
+   "asr_transcript_tiny": "Workshop hub proof clip rendered on Monday, December 7th, 2026, at 1230 a.m. Pacific time. This is a brand new recording from the upgraded gen audio stack with Misaki phonemes feeding the Kakoro fork.",
+   "asr_transcript_small": "Workshop Hub Proofclip, rendered on Monday, December 7th, 2026, at 12.30am Pacific Time. This is a brand new recording from the upgraded Gen Audio Stack, with Misaki Phonemes feeding the Kokoro fork."
+  }
+ ],
+ "prior_r3_set": {
+  "note": "The previously scored set (v5 is the r3 wording render). kokoro_sha_at_render is 3ccce9b for these clips.",
+  "items": [
+   {
+    "id": "v1_captain_odessa_vane",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v1_captain_odessa_vane.wav",
+    "sha256": "4e0083de03e61b964be018a79e875f77cf1202c809b74698ac7fff7c313f7a60",
+    "duration_s": 7.025,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v2_professor_ignatius_thorne",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v2_professor_ignatius_thorne.wav",
+    "sha256": "2c764c8576d0de8ff5062c8ebb86166052da051d9a7d71ea0a03c4ebd9d8f609",
+    "duration_s": 7.475,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Kindly return the ledger to the third shelf. The binding is older than this building and twice as patient.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Kindly return the ledger to the third shelf. The binding is older than this building, and twice as patient.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v3_juno_reyes",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v3_juno_reyes.wav",
+    "sha256": "e21d87f06ef5b2c46759a3fff8c94244f9e2f79fe52002422e966fb13c993744",
+    "duration_s": 5.3,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Left four, tightens over crest, keep in, 200, then right six long into the forest gate.",
+      "wer_raw": 0.1176,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Left 4 tightens over crest keep in, 200 then right 6 long into the forest gate.",
+      "wer_raw": 0.2353,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v4_brother_calloway",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v4_brother_calloway.wav",
+    "sha256": "428a71da8576f72dfce83b75fa40cb9d5c2fea87aa933da587531da510ed56ba",
+    "duration_s": 7.4,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "The bees are quiet this morning, bring the smoker gently and they will forgive us for borrowing the honey.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v5_dame_marigold_ashby",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v5_dame_marigold_ashby_r3.wav",
+    "sha256": "eb2bedc9084c35fc1f007b153048176e364c149fa2f5dafde281c252a5952a5f",
+    "duration_s": 7.05,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "The second act was a triumph of scenery over meaning, I adored the curtains. The curtains deserved a bow.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v6_rook_halvorsen",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v6_rook_halvorsen.wav",
+    "sha256": "dd69c4b6adf8fba9f31bf6f3f48011617a0449db053f14c3b9e474196b851993",
+    "duration_s": 6.875,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Vessel bearing north, this is the point light. Visibility is dropping, hold your course and sound your horn.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Vessel bearing north, this is the point light. Visibility is dropping. Hold your course and sound your horn.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v7_pip_okonkwo",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v7_pip_okonkwo.wav",
+    "sha256": "0e46e745aed095507ad2ac15d337ab716b6e53062b6a1a65e39974789efd368e",
+    "duration_s": 6.125,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "It walked the little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "It walked, the little robot actually walked across the bench, and then it sat down like it was proud of itself.",
+      "wer_raw": 0.0,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "v8_sergeant_delphine_kerr",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\v8_sergeant_delphine_kerr.wav",
+    "sha256": "497127437067178f7f462155adfb473786387fac5653f56bfa98130c03b71afd",
+    "duration_s": 7.075,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Team 2, your casualty is above the screen line. Wind is rising from the west. Confirm when you have eyes on.",
+      "wer_raw": 0.0952,
+      "wer_normalized": 0.0476
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Team 2, your casualty is above the scree line. Wind is rising from the west. Confirm when you have eyes on.",
+      "wer_raw": 0.0476,
+      "wer_normalized": 0.0
+     }
+    }
+   },
+   {
+    "id": "fresh_clip_20261207",
+    "file": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207.wav",
+    "sha256": "2a932e5663dd3aeb30f6e124e0b4b0b6c8fa78c1e487839cada72e676c6c09a0",
+    "duration_s": 15.16,
+    "sample_rate": 24000,
+    "kokoro_sha_at_render": "3ccce9ba6c97877bf41fa229cbdafff77ba56834",
+    "scores": {
+     "tiny.en": {
+      "asr_engine": "faster-whisper 1.2.0 tiny.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Workshop hub proof clip rendered on Monday, December 7th, 2026, at 1230 a.m. Pacific time. This is a brand new recording from the upgraded gen audio stack with Misaki phonemes feeding the Kakoro fork.",
+      "wer_raw": 0.1842,
+      "wer_normalized": 0.0263
+     },
+     "small.en": {
+      "asr_engine": "faster-whisper 1.2.0 small.en (Systran, local HF cache, int8 CPU)",
+      "asr_transcript": "Workshop Hub Proofclip, rendered on Monday, December 7th, 2026, at 12.30am Pacific Time. This is a brand new recording from the upgraded Gen Audio Stack, with Misaki Phonemes feeding the Kokoro fork.",
+      "wer_raw": 0.2632,
+      "wer_normalized": 0.1316
+     }
+    }
+   }
+  ]
+ }
+}

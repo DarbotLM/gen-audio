@@ -48,6 +48,7 @@ import { bindSemanticCubePanel } from "./semantic-cube-panel";
 import { loadLibraryCatalog, mediaUrl, sourceSha256, type LibraryCatalog } from "./library-assets";
 import { decorateLibraryTiles } from "./livestrip";
 import { releaseDetachedActorTracks, setActorTrackLoader } from "./clip-tracks";
+import { releaseDetachedTileCubes, setTileCubeOpener } from "./tile-cube";
 import { fillAgentVoiceSlides, flipAgentVoiceTile, loadAgentVoiceCatalog } from "./agentvoice";
 import { profilePreview, type ProfilePreview, type VoiceSelection } from "./profiles";
 import {
@@ -93,7 +94,8 @@ const loadShippedDocument = async (): Promise<ViewportDocument> => releaseDoc as
 const loadDevAssets = async (): Promise<unknown[]> => [];
 
 const board = required("#board");
-new MutationObserver(() => { releaseDetachedVoiceEditors(); releaseDetachedActorTracks(); }).observe(board, { childList: true, subtree: true });
+setTileCubeOpener((url, id) => reportAsync(openCube(url, id), "cube"));
+new MutationObserver(() => { releaseDetachedVoiceEditors(); releaseDetachedActorTracks(); releaseDetachedTileCubes(); }).observe(board, { childList: true, subtree: true });
 const empty = required("#empty");
 const status = required("#status");
 setReportSink((message) => {

@@ -201,8 +201,8 @@ function draw(canvas: HTMLCanvasElement, session: Session): void {
     });
     ctx.stroke(); ctx.setLineDash([]);
   };
-  if (session.originalMeasurement) trace(session.originalMeasurement.average, color("--cp-text-muted"), true);
-  trace(measurement.average, color("--cp-text"), false);
+  if (session.originalMeasurement) trace(session.originalMeasurement.average, color("--cp-link"), true);
+  trace(measurement.average, color("--cp-accent"), false);
   canvas.setAttribute("aria-label", `${session.options.label} measured eight-band frequency spectrum; edited RMS ${measurement.average.map(db => db.toFixed(1)).join(", ")} dBFS. Dashed line: source; solid: edited; dots: time-sliced band RMS.`);
 }
 
@@ -343,7 +343,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     }
   }
   const observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); void ensureLoaded(session); }
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); draw(canvas, session); void ensureLoaded(session); }
   });
   observer.observe(root); session.listeners.add(update); update();
   const view = { root, dispose: () => {

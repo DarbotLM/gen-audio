@@ -51,7 +51,18 @@ html[data-theme="dark"] {
   --cp-highlight: rgba(253, 142, 161, 0.12);
 }
 .voice-editor, .ve-dialog {
-  color-scheme: light;
+  color-scheme: dark;
+  --cp-bg: var(--bg);
+  --cp-bg-elevated: var(--card);
+  --cp-surface: var(--card);
+  --cp-surface-soft: var(--bg);
+  --cp-border: var(--line);
+  --cp-border-strong: var(--cp-link);
+  --cp-text: var(--text);
+  --cp-text-muted: var(--muted);
+  --cp-accent: var(--accent);
+  --cp-accent-hover: var(--focus);
+  --cp-overlay: color-mix(in srgb, var(--bg) 80%, transparent);
   font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
   background: var(--cp-surface);
   color: var(--cp-text);
@@ -68,13 +79,16 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 }
 .clip-actor-tracks { display: grid; gap: 4px; flex-shrink: 0; }
 .clip-actor-tracks .ve-help { margin: 0; }
-.library-tile .face.front { overflow-y: auto; overscroll-behavior: contain; }
+.library-tile .face { overflow-y: auto; overscroll-behavior: contain; }
 .clip-actor-tracks > label { display: grid; gap: 4px; font-size: 0.75rem; color: var(--cp-text-muted); }
 .clip-actor-tracks select {
   min-width: 0; width: 100%; padding: 4px 8px; border-radius: 0.625rem;
   border: 1px solid var(--cp-border); background: var(--cp-surface); color: var(--cp-text);
 }
 .spec-strip-slot[hidden], .library-tile .cube-thumb[hidden] { display: none; }
+.av-cube { --cp-bg: var(--bg); --cp-text: var(--text); }
+.library-tile .library-bitcube { min-height: 140px; }
+.library-tile .av-cube-canvas { max-height: none; min-height: 110px; }
 .ve-heading, .ve-dialog-heading {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }

@@ -1,10 +1,11 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { renderClipTracks } from "./clip-tracks";
+import { renderTileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
-import { renderTransport } from "./playback";
+import { getClipAudio, renderTransport } from "./playback";
 import { renderVoiceEditor } from "./voice-editor";
 import { SnapAnimator, WheelGesture, stepIndex, type SlideKey } from "./snap";
 import type { ViewportCard, ViewportDocument } from "./validate";
@@ -410,18 +411,9 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
     face.append(engineBack(card));
   } else if (card.kind === "VoiceProfile" && definition.id === "persona") {
     face.append(voiceProfileBack(card));
-  } else if (card.kind === "LibraryClip" && definition.id === "cube") {
-    face.append(paragraph(String(card.body.cubeJsonUrl ? "Inverse-HDR cube attached to this clip." : "No cube JSON is available.")));
-    if (typeof card.body.inv_hdr === "number") face.append(paragraph(`inv-HDR ${card.body.inv_hdr.toFixed(3)}`));
-    if (typeof card.body.cubePngUrl === "string") {
-      const image = window.document.createElement("img");
-      image.className = "cube-thumb";
-      image.alt = "Inverse-HDR cube layers";
-      image.src = card.body.cubePngUrl;
-      face.append(image);
-    }
-  } else if (card.kind === "LibraryClip" && definition.id === "layers") {
-    face.append(paragraph("Cube layers: signal, tonality, confidence, quality."));
+  } else if (card.kind === "LibraryClip" && (definition.id === "cube" || definition.id === "layers")) {
+    face.append(renderTileCube(typeof card.body.cubeJsonUrl === "string" ? card.body.cubeJsonUrl : undefined,
+      () => { const audio = getClipAudio(card.id); return audio?.dataset.clipId === card.id ? audio : undefined; }, card.id));
   } else if (card.kind === "LibraryClip" && definition.id === "spectrogram") {
     face.append(paragraph("The Clip face's strip follows this tile's audio clock."));
   } else {

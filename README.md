@@ -254,6 +254,13 @@ hash-verified WAVs and provenance receipts outside the app bundle. The embedded
 through its authenticated local listener and verifies their hashes before
 playback. Alternate tracks never reuse the original clip's cube or spectrogram.
 
+The Audio tiles' **Cube** and **Layers** faces render the original recording's
+actual eight-layer revision-5 JSON using the same scaled point-cloud renderer
+as the AgentVoice backs, not static PNGs. Each cube fills its tile and follows
+only its own original audio clock; actor recordings never borrow that analysis.
+**Open in Cube tab** opens the full orbit/zoom view. The bitcube equalizer uses
+the existing blue/green/black card theme, with blue source and green edited traces.
+
 `scripts/synth_kokoro_onnx.py --persona alice --text "Your sample text" --delivery
 happy --energy 0.5 --improve -o sample.wav` uses the same synthesis path as the
 editor. Casting aliases such as `thoughtful_guide` are also accepted. The native

@@ -11,8 +11,7 @@
 // spectrogram or cube is borrowed.
 
 import { checkMediaPath, isUid } from "./asset";
-import { ACOUSTIC_LAYERS } from "./acoustic-layers";
-import { LAYER_COLORS, parseCubeDoc, type CubePoint } from "./cubeview";
+import { createTileCube, type TileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, glyphMark } from "./glyph";
 import { mediaUrl, type AssetEnvelope } from "./library-assets";
 import { emptyStrip, spectrogramStrip } from "./livestrip";
@@ -204,121 +203,14 @@ function timeline(model: AgentVoiceModel): HTMLElement {
   return bar;
 }
 
-interface MiniCube {
-  root: HTMLElement;
-  start(): void;
-}
-
 /** The voice's cube drawn from its own cube JSON, with the time slice on this tile's audio clock. */
-function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: string, options: AgentVoiceOptions): MiniCube {
-  const root = el("div", "av-cube");
+function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: string, options: AgentVoiceOptions): TileCube {
   const url = model.cube ? mediaUrl(model.cube, "cube_json") : null;
-  if (!model.cube || !url || !model.clip) {
-    root.dataset.state = "none";
-    root.append(el("p", "av-cube-label", `No cube \u2014 ${model.status === "ok" ? "no cube was computed for this voice." : "this voice has no WAV."}`));
-    return { root, start() {} };
-  }
-  const canvas = el("canvas", "av-cube-canvas");
-  canvas.setAttribute("role", "img");
-  const label = el("p", "av-cube-label", "Inverse-HDR cube \u00b7 loading");
-  const legend = el("ul", "av-cube-legend");
-  for (const [name, title] of ACOUSTIC_LAYERS) {
-    const item = el("li", "", title);
-    item.dataset.layer = name;
-    legend.append(item);
-  }
-  const open = el("button", "av-open-cube", "Open in Cube tab");
-  open.type = "button";
-  open.addEventListener("click", (event) => {
-    event.stopPropagation();
-    options.openCube?.(id, url, model.clip?.uid ?? "", model.alias);
+  return createTileCube({
+    url: model.cube && model.clip ? url : null, uid: model.cube?.uid, audio: () => audio,
+    unavailable: `No cube \u2014 ${model.status === "ok" ? "no cube was computed for this voice." : "this voice has no WAV."}`,
+    open: url ? () => options.openCube?.(id, url, model.clip?.uid ?? "", model.alias) : undefined,
   });
-  root.dataset.state = "loading";
-  root.dataset.uid = model.cube.uid;
-  root.append(canvas, legend, label, open);
-  let points: CubePoint[] = [];
-  let coversS = 0;
-  let timeBins = 0;
-  let loaded: Promise<void> | null = null;
-  let frame = 0;
-  const seconds = () => (audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
-  const draw = () => {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.round((canvas.clientWidth || 240) * ratio));
-    const height = Math.max(1, Math.round((canvas.clientHeight || 110) * ratio));
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    ctx.fillStyle = "#06090f";
-    ctx.fillRect(0, 0, width, height);
-    const depthX = width * 0.16;
-    const depthY = height * 0.2;
-    const spanX = width - depthX - 12 * ratio;
-    const spanY = height - depthY - 10 * ratio;
-    const project = (t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY];
-    const now = seconds();
-    const slice = coversS > 0 ? Math.min(1, now / coversS) : 0;
-    const near = timeBins > 0 ? 1.5 / timeBins : 0.01;
-    const dot = Math.max(1.5, 1.6 * ratio);
-    // Back layers first, as in the cube PNG.
-    for (const point of [...points].sort((a, b) => b.z - a.z)) {
-      const [x, y] = project(point.t, point.f, point.z);
-      const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
-      const lit = Math.abs(point.t - slice) <= near;
-      const alpha = lit ? 1 : 0.25 + 0.55 * Math.max(0, Math.min(1, point.v));
-      ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
-      ctx.fillRect(x - dot / 2, y - dot / 2, lit ? dot * 1.8 : dot, lit ? dot * 1.8 : dot);
-    }
-    // The time-slice plane through all eight layers at the playhead.
-    const [x0, y0] = project(slice, 0, 0);
-    const [x1, y1] = project(slice, 1, 0);
-    const [x2, y2] = project(slice, 1, 1);
-    const [x3, y3] = project(slice, 0, 1);
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(244,251,255,0.10)";
-    ctx.strokeStyle = now > coversS + 0.001 && coversS > 0 ? "#ff8a3d" : "rgba(244,251,255,0.75)";
-    ctx.lineWidth = Math.max(1, ratio);
-    ctx.fill();
-    ctx.stroke();
-    root.dataset.slice = slice.toFixed(4);
-    root.dataset.seconds = now.toFixed(2);
-  };
-  const loop = () => {
-    draw();
-    frame = audio && !audio.paused && !audio.ended ? window.requestAnimationFrame(loop) : 0;
-  };
-  const kick = () => {
-    if (!frame) frame = window.requestAnimationFrame(loop);
-  };
-  const load = () => {
-    loaded ??= fetch(url)
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`cube JSON ${response.status}`))))
-      .then((data) => {
-        const parsed = parseCubeDoc(url, data);
-        if (typeof parsed === "string") throw new Error(parsed);
-        points = parsed.points;
-        coversS = parsed.meta.coversS ?? 0;
-        timeBins = parsed.meta.timeBins;
-        root.dataset.state = "ready";
-        const inv = parsed.meta.invHdr === null ? "?" : parsed.meta.invHdr.toFixed(4);
-        label.textContent = `Inverse-HDR cube rev ${parsed.meta.revision ?? "?"} \u00b7 inv_hdr ${inv} \u00b7 ${parsed.meta.points} points \u00b7 ${parsed.meta.freqBins}\u00d7${parsed.meta.timeBins} bins \u00b7 slice follows this tile's audio`;
-        canvas.setAttribute("aria-label", label.textContent);
-        draw();
-      })
-      .catch((error: unknown) => {
-        root.dataset.state = "missing";
-        label.textContent = `No cube \u2014 the cube JSON did not load (${String(error instanceof Error ? error.message : error)}).`;
-      });
-  };
-  if (audio) for (const name of ["play", "playing", "seeked", "timeupdate"]) audio.addEventListener(name, kick);
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => draw()).observe(canvas);
-  return { root, start: load };
 }
 
 function appearanceList(model: AgentVoiceModel, id: string): HTMLElement {

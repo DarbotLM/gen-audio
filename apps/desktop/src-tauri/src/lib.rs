@@ -440,7 +440,25 @@ pub fn run() {
     // before setup, so it never starts a second sidecar or tray).
     let pending = runtime(preferred_addr(), None, false, "starting", "starting");
 
-    let mut builder = tauri::Builder::default().runtime(tauri_runtime_cef::Cef::default());
+    let mut cef = tauri_runtime_cef::Cef::default();
+    // Normal launches keep remote debugging disabled; a review must opt in explicitly.
+    if let Some(port) = std::env::args()
+        .find_map(|arg| {
+            arg.strip_prefix("--remote-debugging-port=")?
+                .parse::<u16>()
+                .ok()
+        })
+        .filter(|port| *port >= 1024)
+    {
+        cef = cef
+            .global_preference("devtools.remote_debugging.allowed", true)
+            .with_settings(move |settings| settings.remote_debugging_port = i32::from(port))
+            .remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
+                port,
+                allowed_origins: Vec::new(),
+            });
+    }
+    let mut builder = tauri::Builder::default().runtime(cef);
 
     #[cfg(desktop)]
     {

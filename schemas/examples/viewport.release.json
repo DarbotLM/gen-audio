@@ -532,6 +532,56 @@
       "uid": "ga:card:4qprunbbtl3h3teawtaq5agmc4"
     },
     {
+      "body": {
+        "accent": "General American",
+        "agentName": "Max",
+        "disclaimer": "Persona configuration for Max. Real reference audio is supplied separately by the voice editor; this metadata is not a podcast render.",
+        "domain": "Energetic hosting and studio banter",
+        "notPodcast": true,
+        "personaId": "max",
+        "purpose": "Bring fun and momentum to a conversation",
+        "refs": [
+          "persona:max",
+          "voice-blend:persona-max"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "synthesizedSpeech": false,
+        "tone": "upbeat",
+        "traits": "Playful male Kokoro blend of am_puck and am_fenrir. The reference sample uses energetic pacing; not emotion-conditioned acting.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-max",
+      "kind": "VoiceProfile",
+      "title": "Max",
+      "uid": "ga:card:ritjmcw33fzv6slvnhrnzhb3py"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "Chach",
+        "disclaimer": "Persona configuration for Chach. Real reference audio is supplied separately by the voice editor; this metadata is not a podcast render.",
+        "domain": "Presentations and thoughtful conversation",
+        "notPodcast": true,
+        "personaId": "chach",
+        "purpose": "Explain ideas with polished, clear delivery",
+        "refs": [
+          "persona:chach",
+          "voice-blend:persona-chach"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "synthesizedSpeech": false,
+        "tone": "articulate",
+        "traits": "Well-spoken female Kokoro blend of af_bella and af_heart, with measured pacing and clear punctuation.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-chach",
+      "kind": "VoiceProfile",
+      "title": "Chach",
+      "uid": "ga:card:aiuobbpv7fusxqxu3fwteiqthe"
+    },
+    {
       "adaptive": {
         "body": [
           {
@@ -580,6 +630,246 @@
       "kind": "LibraryClip",
       "title": "Cube explainer",
       "uid": "ga:card:72pxivh23dgi6hruzry7hzykbu"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "Frank",
+        "disclaimer": "Persona configuration for Frank. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Multi-speaker scripts",
+        "notPodcast": true,
+        "personaId": "frank",
+        "purpose": "Second chair on a briefing",
+        "refs": [
+          "kokoro-pack:am_michael",
+          "persona:frank"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "plain",
+        "traits": "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-frank",
+      "kind": "VoiceProfile",
+      "title": "Frank",
+      "uid": "ga:card:myxuo6gblq4rsevkyhvdtxn3be"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "Nova",
+        "disclaimer": "Persona configuration for Nova. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Readiness and health",
+        "notPodcast": true,
+        "personaId": "nova",
+        "purpose": "Read a status line",
+        "refs": [
+          "persona:nova",
+          "voice-blend:persona-nova"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "clear",
+        "traits": "Mid pitch, little glide. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-nova",
+      "kind": "VoiceProfile",
+      "title": "Nova",
+      "uid": "ga:card:rcxaehz3fptozaybcqxl3l4yui"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "Ivo",
+        "disclaimer": "Persona configuration for Ivo. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Engine honesty",
+        "notPodcast": true,
+        "personaId": "ivo",
+        "purpose": "Name what is stubbed",
+        "refs": [
+          "persona:ivo",
+          "voice-blend:persona-ivo"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "dry",
+        "traits": "Flat delivery. Magpie, VibeVoice, and Pocket stay unavailable when this persona is selected.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-ivo",
+      "kind": "VoiceProfile",
+      "title": "Ivo",
+      "uid": "ga:card:yleopdpjmsahuye3qdo6z25mx4"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "Sable",
+        "disclaimer": "Persona configuration for Sable. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Clip outros",
+        "notPodcast": true,
+        "personaId": "sable",
+        "purpose": "Close a segment",
+        "refs": [
+          "persona:sable",
+          "voice-blend:persona-sable"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "soft",
+        "traits": "Softer high end. Does not imply a video track.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-sable",
+      "kind": "VoiceProfile",
+      "title": "Sable",
+      "uid": "ga:card:zfuam4da2ctoumu73x24rqqpn4"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "darbot_devbox1",
+        "disclaimer": "Persona configuration for darbot_devbox1. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "darbot_devbox1",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:darbot_devbox1",
+          "voice-blend:darbot_devbox1"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "calm",
+        "traits": "Fleet node agent. Speaks the voices/agents/darbot_devbox1.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-darbot_devbox1",
+      "kind": "VoiceProfile",
+      "title": "darbot_devbox1",
+      "uid": "ga:card:swzyp6ko7syykplgplxpdvxffi"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "darbot-devbox2",
+        "disclaimer": "Persona configuration for darbot-devbox2. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "darbot_devbox2",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:darbot_devbox2",
+          "voice-blend:darbot-devbox2"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "bright",
+        "traits": "Fleet node agent. Speaks the voices/agents/darbot-devbox2.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-darbot_devbox2",
+      "kind": "VoiceProfile",
+      "title": "darbot-devbox2",
+      "uid": "ga:card:osci4gzn7xdv2wdjmeuslni6ce"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "devbox3-agentworkshop-hub",
+        "disclaimer": "Persona configuration for devbox3-agentworkshop-hub. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "devbox3_agentworkshop_hub",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:devbox3_agentworkshop_hub",
+          "voice-blend:devbox3-agentworkshop-hub"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "workshop",
+        "traits": "Fleet node agent. Speaks the voices/agents/devbox3-agentworkshop-hub.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-devbox3_agentworkshop_hub",
+      "kind": "VoiceProfile",
+      "title": "devbox3-agentworkshop-hub",
+      "uid": "ga:card:d4vurmbd6qmqfgmgmghqm3fv24"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "devbox4-poweragent",
+        "disclaimer": "Persona configuration for devbox4-poweragent. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "devbox4_poweragent",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:devbox4_poweragent",
+          "voice-blend:devbox4-poweragent"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "calm",
+        "traits": "Fleet node agent. Speaks the voices/agents/devbox4-poweragent.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-devbox4_poweragent",
+      "kind": "VoiceProfile",
+      "title": "devbox4-poweragent",
+      "uid": "ga:card:6owtszg45y62afqjorlrigo3wq"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "darbotlm",
+        "disclaimer": "Persona configuration for darbotlm. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "darbotlm",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:darbotlm",
+          "voice-blend:darbotlm"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "balanced",
+        "traits": "Fleet node agent. Speaks the voices/agents/darbotlm.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-darbotlm",
+      "kind": "VoiceProfile",
+      "title": "darbotlm",
+      "uid": "ga:card:wzfrsglmxsybblbfqiuytc6nwe"
+    },
+    {
+      "body": {
+        "accent": "General American",
+        "agentName": "darbotlabs",
+        "disclaimer": "Persona configuration for darbotlabs. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Darbot fleet",
+        "notPodcast": true,
+        "personaId": "darbotlabs",
+        "purpose": "Speak for its Darbot node",
+        "refs": [
+          "persona:darbotlabs",
+          "voice-blend:darbotlabs"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "warm",
+        "traits": "Fleet node agent. Speaks the voices/agents/darbotlabs.json Kokoro blend through Misaki. Not a connector.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "id": "profile-darbotlabs",
+      "kind": "VoiceProfile",
+      "title": "darbotlabs",
+      "uid": "ga:card:wdunb52rmimtktdbne5brvfjzq"
     }
   ],
   "columns": 3,

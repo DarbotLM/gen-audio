@@ -1,6 +1,11 @@
 /** Agent personas vs TTS voice models. Connector ids are not agents. */
 
 export const MAX_AGENTS = 8;
+export const SAMPLED_PERSONA_IDS = [
+  "anton", "alice", "khortana", "rocky", "optimus", "max", "chach",
+  "frank", "nova", "ivo", "sable", "darbot_devbox1", "darbot_devbox2",
+  "devbox3_agentworkshop_hub", "devbox4_poweragent", "darbotlm", "darbotlabs",
+] as const;
 
 export interface Persona {
   id: string;
@@ -86,6 +91,30 @@ export const PERSONAS: Persona[] = [
     refs: ["persona:optimus", "voice-blend:persona-optimus", "tts:kokoro_onnx", "cube:library_cube_explainer", "clip:lib-cube-explainer"],
     f0: 118,
     formants: [520, 1400, 2550],
+  },
+  {
+    id: "max",
+    name: "Max",
+    tone: "upbeat",
+    purpose: "Bring fun and momentum to a conversation",
+    domain: "Energetic hosting and studio banter",
+    accent: "General American",
+    traits: "Playful male Kokoro blend of am_puck and am_fenrir. The reference sample uses energetic pacing; not emotion-conditioned acting.",
+    refs: ["persona:max", "voice-blend:persona-max"],
+    f0: 111,
+    formants: [270, 1770, 2672],
+  },
+  {
+    id: "chach",
+    name: "Chach",
+    tone: "articulate",
+    purpose: "Explain ideas with polished, clear delivery",
+    domain: "Presentations and thoughtful conversation",
+    accent: "General American",
+    traits: "Well-spoken female Kokoro blend of af_bella and af_heart, with measured pacing and clear punctuation.",
+    refs: ["persona:chach", "voice-blend:persona-chach"],
+    f0: 205,
+    formants: [328, 1008, 2309],
   },
   {
     id: "frank",

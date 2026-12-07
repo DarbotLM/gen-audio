@@ -5,13 +5,14 @@ import { execFile } from "node:child_process";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Plugin } from "vite";
+import { SAMPLED_PERSONA_IDS } from "./src/catalog.ts";
 
 /** Package only the individual WAVs identified by the casting manifest. */
 export function voiceProfiles(directory?: string): Plugin {
   const sampleRoot = resolve(import.meta.dirname, "public", "library", "persona-samples");
   const samples = JSON.parse(readFileSync(join(sampleRoot, "manifest.json"), "utf8"));
   const agentVoices = JSON.parse(readFileSync(resolve(import.meta.dirname, "public", "library", "agentvoice", "assets.json"), "utf8"));
-  const sampleIds = ["anton", "alice", "khortana", "rocky", "optimus", ...agentVoices.voices.map((voice: { alias: string }) => voice.alias)];
+  const sampleIds = [...SAMPLED_PERSONA_IDS, ...agentVoices.voices.map((voice: { alias: string }) => voice.alias)];
   for (const personaId of sampleIds) {
     const sample = samples[personaId];
     if (!sample || sample.kind !== "synthesized" || sample.engine !== "kokoro_onnx" ||

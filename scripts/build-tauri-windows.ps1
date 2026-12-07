@@ -13,6 +13,8 @@ frontendDist, no installers. Faster, for local checks.
 
 Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
+Pass -NoRestore to reuse installed frontend and cached native dependencies.
+Missing dependencies then fail rather than triggering a restore.
 Every native step is exit-code checked. Before any build step, every library
 WAV named in schemas/asset-object/media.lock.json must be staged with the
 locked SHA-256 and size. Git LFS stores the WAVs embedded in the release. The script prints exactly one BUILD_OK line, and only after the
@@ -38,11 +40,13 @@ param(
     [string]$WavSource,
     [string]$PreviewPython,
     [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES,
+    [switch]$NoRestore,
     [switch]$AllowMissingLibraryWavs
 )
 
 $ErrorActionPreference = 'Stop'
 $previousVoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
+$previousCargoOffline = $env:CARGO_NET_OFFLINE
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
@@ -139,13 +143,20 @@ try {
     $triple = ((& rustc -vV) | Select-String -Pattern '^host: ').ToString().Split(':', 2)[1].Trim()
     if ($LASTEXITCODE -ne 0 -or -not $triple) { throw 'could not read the rustc host triple' }
     Write-Step "host triple $triple"
+    $cargoBuildArgs = @('--release', '--locked')
+    $dotnetRestoreArgs = @()
+    if ($NoRestore) {
+        $env:CARGO_NET_OFFLINE = 'true'
+        $cargoBuildArgs += '--offline'
+        $dotnetRestoreArgs += '--no-restore'
+    }
 
     # Sidecar freshness is cargo's fingerprint verdict plus a content hash, never
     # the file mtime: a no-op rebuild does not rewrite gen-audio-mcp.exe, so the
     # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
     # clean of the two crates to get past it).
     Write-Step 'build gen-audio-mcp sidecar'
-    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs @('--release', '--locked')
+    $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs $cargoBuildArgs
     $sidecar = Get-Item -LiteralPath $artifact.Executable
     $sidecarHash = Get-Sha256 -LiteralPath $sidecar.FullName
     Write-Step "sidecar $($sidecar.FullName) $($sidecar.Length) bytes sha256 $sidecarHash; cargo: $(if ($artifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -193,7 +204,7 @@ try {
     }
 
     Write-Step 'build gen-audio-acp agent'
-    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs @('--release', '--locked')
+    $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs $cargoBuildArgs
     $acp = Get-Item -LiteralPath $acpArtifact.Executable
     $acpHash = Get-Sha256 -LiteralPath $acp.FullName
     Write-Step "acp $($acp.FullName) $($acp.Length) bytes sha256 $acpHash; cargo: $(if ($acpArtifact.Fresh) { 'up to date (fingerprint fresh)' } else { 'rebuilt' })"
@@ -236,7 +247,7 @@ try {
     $desktopVersion = (Get-Content -LiteralPath (Join-Path $desktop 'package.json') -Raw | ConvertFrom-Json).version
     $wingenProject = Join-Path $root 'src\wingen.audio\wingen.audio.csproj'
     $wingenPublish = Join-Path $root ("target\wingen.audio\publish-" + [guid]::NewGuid().ToString('N'))
-    Invoke-Checked dotnet publish $wingenProject '-c' 'Release' '-r' 'win-x64' '--self-contained' 'true' '-o' $wingenPublish `
+    Invoke-Checked dotnet publish $wingenProject '-c' 'Release' '-r' 'win-x64' '--self-contained' 'true' '-o' $wingenPublish @dotnetRestoreArgs `
         "-p:WingenHostVersion=$desktopVersion" '-p:EnforceCodeStyleInBuild=false' '-p:TreatWarningsAsErrors=false'
     $wingen = Get-Item -LiteralPath (Join-Path $wingenPublish 'wingen.audio.exe')
     $wingenHash = Get-Sha256 -LiteralPath $wingen.FullName
@@ -307,18 +318,24 @@ try {
         Invoke-Checked $PreviewPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
     } elseif (Test-Path -LiteralPath $repoPython -PathType Leaf) {
         Invoke-Checked $repoPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
+    } elseif ($NoRestore) {
+        throw 'A configured Python environment with NumPy and Pillow is required with -NoRestore.'
     } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
         Invoke-Checked uv run --no-project --with numpy --with pillow python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     } else {
         Invoke-Checked python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     }
 
-    Write-Step 'frontend dependencies (npm ci)'
-    Push-Location $desktop
-    try {
-        Invoke-Checked npm ci
-    } finally {
-        Pop-Location
+    if ($NoRestore) {
+        Write-Step 'reuse existing frontend dependencies (-NoRestore)'
+    } else {
+        Write-Step 'frontend dependencies (npm ci)'
+        Push-Location $desktop
+        try {
+            Invoke-Checked npm ci
+        } finally {
+            Pop-Location
+        }
     }
 
     # A release build never carries the dev fixture cards.
@@ -371,6 +388,7 @@ try {
     $tauriArgs = @('--no', '--', $TauriCli, 'build')
     if ($Mode -eq 'Full') { $tauriArgs += @('--bundles', 'nsis,msi') } else { $tauriArgs += '--no-bundle' }
     $tauriArgs += @('--', '--locked')
+    if ($NoRestore) { $tauriArgs += '--offline' }
     Write-Step "npx $($tauriArgs -join ' ')"
     Push-Location $srcTauri
     try {
@@ -525,6 +543,7 @@ try {
     throw
 } finally {
     $env:GEN_AUDIO_VOICE_PROFILES = $previousVoiceProfileSource
+    $env:CARGO_NET_OFFLINE = $previousCargoOffline
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }

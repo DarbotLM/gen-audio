@@ -1,5 +1,7 @@
 export const VOICE_BANDS = [80, 160, 315, 630, 1250, 2000, 3200, 5000] as const;
 export const SAMPLE_SECONDS = 30;
+export const EQ_GAIN_LIMIT = 24;
+export const PITCH_LIMIT = 24;
 
 export interface VoiceAudio {
   sampleRate: number;
@@ -11,12 +13,24 @@ export interface VoiceSettings {
   speed: number;
   energy: number;
   pitch: number;
+  tone: number;
   delivery: "neutral" | "happy" | "tired" | "energetic";
 }
 
 export function defaultVoiceSettings(): VoiceSettings {
-  return { bands: VOICE_BANDS.map(() => 0), speed: 1, energy: 0, pitch: 0, delivery: "neutral" };
+  return { bands: VOICE_BANDS.map(() => 0), speed: 1, energy: 0, pitch: 0, tone: 0, delivery: "neutral" };
 }
+
+export const VOICE_PRESETS: Readonly<Record<string, VoiceSettings>> = {
+  "Studio neutral": defaultVoiceSettings(),
+  "Higher, brighter, energetic": { bands: [-10, -6, -3, 0, 3, 5, 4, 3], speed: 1.03, energy: 0.45, pitch: 7, tone: 5, delivery: "energetic" },
+  "Soft and quiet": { bands: [-5, -3, 1, 1, 0, -4, -6, -8], speed: 0.98, energy: -0.65, pitch: 2, tone: 1, delivery: "tired" },
+  "Deep and resonant": { bands: [4, 6, 4, 1, -2, -3, -2, -2], speed: 1, energy: 0.15, pitch: -5, tone: -4, delivery: "neutral" },
+  "Clear broadcast": { bands: [-18, -8, -4, 1, 3, 6, 5, 2], speed: 1, energy: 0.35, pitch: 0, tone: 0, delivery: "neutral" },
+  "Warm storyteller": { bands: [-4, 3, 5, 3, 0, -2, -3, -4], speed: 0.99, energy: -0.1, pitch: -1, tone: -2, delivery: "neutral" },
+  "Crisp and focused": { bands: [-12, -5, -3, 0, 4, 5, 2, -2], speed: 1.01, energy: 0.2, pitch: 0, tone: 1, delivery: "neutral" },
+  "Airy and light": { bands: [-10, -6, -2, 0, 2, 3, 5, 7], speed: 1, energy: -0.15, pitch: 3, tone: 4, delivery: "neutral" },
+};
 
 export function checkedSettings(value: unknown): VoiceSettings {
   const v = value as Partial<VoiceSettings> | null;
@@ -27,9 +41,10 @@ export function checkedSettings(value: unknown): VoiceSettings {
   if (!v || !Array.isArray(v.bands) || v.bands.length !== 8 ||
       !["neutral", "happy", "tired", "energetic"].includes(String(v.delivery))) throw new Error("Invalid voice settings");
   return {
-    bands: v.bands.map(n => number(n, -12, 12)),
+    bands: v.bands.map(n => number(n, -EQ_GAIN_LIMIT, EQ_GAIN_LIMIT)),
     speed: number(v.speed, 0.5, 2), energy: number(v.energy, -1, 1),
-    pitch: number(v.pitch, -12, 12), delivery: v.delivery as VoiceSettings["delivery"],
+    pitch: number(v.pitch, -PITCH_LIMIT, PITCH_LIMIT),
+    tone: number(v.tone ?? 0, -12, 12), delivery: v.delivery as VoiceSettings["delivery"],
   };
 }
 
@@ -132,11 +147,48 @@ export function changeProsody(audio: VoiceAudio, settings: VoiceSettings): Voice
   return {
     sampleRate: audio.sampleRate,
     channels: audio.channels.map(samples => {
-      if (settings.speed === 1 && settings.pitch === 0) return samples.slice();
       const stretched = stretch(samples, pitch / settings.speed);
-      return settings.pitch === 0 ? stretched : resample(stretched, length);
+      const shifted = settings.pitch === 0 ? stretched : resample(stretched, length);
+      return shiftEnvelope(shifted, 2 ** ((settings.tone - settings.pitch) / 12), audio.sampleRate);
     }),
   };
+}
+
+/** Warp the smoothed vocal-tract envelope without moving fundamental-frequency harmonics. */
+function shiftEnvelope(samples: Float32Array, ratio: number, sampleRate: number): Float32Array<ArrayBuffer> {
+  if (Math.abs(ratio - 1) < 1e-8) return samples.slice();
+  const size = 2048, hop = 256;
+  const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / size));
+  const output = new Float64Array(samples.length + size), weights = new Float64Array(output.length);
+  const lifter = Math.max(12, Math.min(64, Math.round(sampleRate * 0.0015)));
+  for (let frame = 0; frame * hop < samples.length + size / 2; frame++) {
+    const real = new Float64Array(size), imaginary = new Float64Array(size);
+    for (let i = 0; i < size; i++) real[i] = (samples[frame * hop + i - size / 2] ?? 0) * window[i];
+    fft(real, imaginary);
+    const envelope = Float64Array.from(real, (re, k) => Math.log(Math.max(1e-8, Math.hypot(re, imaginary[k]))));
+    const cepstrum = new Float64Array(size);
+    fft(envelope, cepstrum, true);
+    for (let q = lifter + 1; q < size - lifter; q++) envelope[q] = 0;
+    cepstrum.fill(0);
+    fft(envelope, cepstrum);
+    for (let k = 0; k <= size / 2; k++) {
+      const position = Math.min(size / 2, k / ratio), low = Math.floor(position);
+      const target = envelope[low] + (envelope[Math.min(low + 1, size / 2)] - envelope[low]) * (position - low);
+      const gain = Math.exp(Math.max(-Math.log(16), Math.min(Math.log(16), target - envelope[k])));
+      real[k] *= gain; imaginary[k] *= gain;
+      if (k > 0 && k < size / 2) { real[size - k] = real[k]; imaginary[size - k] = -imaginary[k]; }
+    }
+    fft(real, imaginary, true);
+    for (let i = 0; i < size; i++) {
+      const at = frame * hop + i;
+      if (at >= output.length) break;
+      output[at] += real[i] * window[i]; weights[at] += window[i] ** 2;
+    }
+  }
+  return Float32Array.from({ length: samples.length }, (_, i) => {
+    const at = i + size / 2;
+    return weights[at] > 1e-8 ? output[at] / weights[at] : 0;
+  });
 }
 
 export interface BandMeasurement {

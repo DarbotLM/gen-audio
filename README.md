@@ -206,18 +206,28 @@ Viewport tabs are Voice models, AgentVoice, Audio, Video and Cube. AgentVoice sh
 
 Persona and AgentVoice tiles also expose a **flat bitcube voice EQ** measured
 from actual sample audio: eight bands at 80, 160, 315, 630, 1250, 2000, 3200,
-and 5000 Hz, with gains from -12 to +12 dB. The dashed spectrum is the source,
+and 5000 Hz, with gains from -24 to +24 dB. The dashed spectrum is the source,
 the solid spectrum is the edited audio, and the dots are time-sliced band RMS.
-Speed (0.5-2x) and pitch (-12 to +12 semitones) are independent; energy changes
+Speed (0.5-2x) and pitch (-24 to +24 semitones) are independent; Tone shifts
+the vocal-tract envelope without changing pitch. All four dials use 0.01 steps;
+vertical dragging moves one step per pixel, or ten with Shift. Energy changes
 gain and dynamics, with a -1 dBFS output ceiling when processing is applied.
-**Edit voice** opens original/edited audition, microphone recording, audio
+**Open studio** opens original/edited audition, microphone recording, audio
 import, named editable variations saved in IndexedDB, WAV export, and settings
 export. Recording and imported excerpts are bounded to 30 seconds; imported
 files must be smaller than 100 MB. Saves belong to the current app/browser
 origin, so export audio before moving to another installation.
 
-The five pictured personas have genuine Kokoro samples using their existing
-packs or blends. The twelve AgentVoice casting samples use the stock voices,
+All seventeen catalog personas have VoiceProfile tiles and genuine Kokoro samples using their
+packs or blends. **Max** combines `am_puck` and `am_fenrir` with upbeat,
+energetic reference pacing; **Chach** combines `af_bella` and `af_heart` for
+a warm, articulate female voice. Both appear in the desktop persona cards,
+the Agent selector, and the voice editor's synthesis selector. Each actor has
+eight editable shaping presets with subtle speed offsets (at most 3%).
+**Create 8 preset profiles** renders each preset against that actor's current
+sample and saves the original audio plus editable settings locally, without
+overwriting existing presets or custom edits. The twelve
+AgentVoice casting samples use the stock voices,
 locales, and speeds declared in `voices/agents/persona-voice-casting/`; they
 explicitly **do not claim to match the original Yumlog speakers**. Original
 recordings, reconstructions, spectrograms, and cubes remain under **Source
@@ -508,7 +518,7 @@ Windows tooling uses a small set of canonical entry points. Compatibility script
 |---|---|
 | `scripts\toolbox.ps1 -Step Node -RepoRoot <path>` | Fresh-node bootstrap: clone or preserve the checkout, install the complete framework and model files, build, test, persist local configuration, launch Node/MCP/preview, and verify health. |
 | `scripts\run.ps1 -Service Mcp\|Node\|Desktop\|Preview [-Port n] [-Check]` | Launches against checkout-local `models/`, `.venv/` and `artifacts/runtime/`. Native desktop children inherit the same configuration. `-Check` prints the launch plan without side effects. |
-| `scripts\build-tauri-windows.ps1 [-Mode Full\|NoBundle] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci`, and invokes the locally installed Tauri CLI. `Full` (default) builds and verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. `NoBundle` runs `tauri build --no-bundle`, which still embeds `frontendDist`. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
+| `scripts\build-tauri-windows.ps1 [-Mode Full\|NoBundle] [-NoRestore] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci` unless `-NoRestore` reuses installed dependencies, and invokes the locally installed Tauri CLI. `Full` (default) builds and verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. `NoBundle` runs `tauri build --no-bundle`, which still embeds `frontendDist`. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
 | `scripts\cube_layers.ps1 WAV OUT_JSON -Stem name -Engine engine [-Label text] [-Png OUT_PNG]` | PowerShell 7 operator entry point for Library rev-5 cube generation. `.NET 11`/F# owns WAV parsing, STFT, the eight layers, preview selection, JSON, and native PNG output inside `wingen.audio.exe`; Python is not launched. |
 | `scripts\pack-windows-msix-nuget.ps1` | Allowlisted packaging helper called by `build-tauri-windows.ps1 -Mode Full` after NSIS/MSI verification. It creates `bundle\msix` and `bundle\nuget` from verified `gen-audio.exe`, MCP and ACP release binaries, rechecks archive payload hashes, and signs both only when `-CertificateThumbprint` names an existing certificate with a private key. |
 | `wingen.audio.exe` | Self-contained .NET 11 Windows-native execution host. C# owns worker HTTP, JSON limits, atomic artifact promotion, PowerTorch runtime access, and MXC execution; F# owns worker contracts and placement scoring. `worker` drives the `/v1` model-worker API, `mxc` uses DarbotLM/MXC ProcessContainer or WSLC, and `powertorch probe` reports the pinned native tensor/runtime capabilities. |

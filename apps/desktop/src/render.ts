@@ -1,5 +1,5 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
-import { personaById } from "./catalog";
+import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -24,6 +24,7 @@ export type SlideSchema = {
 /** Viewport tab (data-layer) -> slide id. "clips" is the pre-rename tab id, kept for old callers. */
 export const LAYER_SLIDES: Record<string, string> = {
   models: "models",
+  profiles: "profiles",
   agentvoice: "agentvoice",
   audio: "library",
   clips: "library",
@@ -38,6 +39,7 @@ export function slideForLayer(layer: string | undefined): string {
 
 /** Slide id -> the tab that owns it (both Audio slides light the Audio tab). */
 export function layerForSlide(slideId: string | undefined): string {
+  if (slideId === "profiles") return "profiles";
   if (slideId === "library" || slideId === "audio-agentvoice") return "audio";
   if (slideId === "agentvoice") return "agentvoice";
   if (slideId === "models") return "models";
@@ -115,8 +117,8 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
     title: "Agent Voice Profiles",
     blurb: "Agent personas. Flip a tile for tone, purpose, domain, accent, traits, and refs.",
     columns: 3,
-    layer: "models",
-    cardIds: ["profile-anton", "profile-alice", "profile-khortana", "profile-rocky", "profile-optimus"],
+    layer: "profiles",
+    cardIds: SAMPLED_PERSONA_IDS.map(id => `profile-${id}`),
   },
   {
     id: "agentvoice",

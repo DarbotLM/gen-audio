@@ -1,5 +1,6 @@
 import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
-import { defaultVoiceSettings, measureVoice, SAMPLE_SECONDS, VOICE_BANDS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
+import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
+import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
 import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
 import { deleteVoice, listVoices, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
 
@@ -44,6 +45,7 @@ interface Session {
   selectedId: string;
   message: string;
   busy: boolean;
+  creatingPresets?: boolean;
   version: number;
   sourceVersion: number;
   loaded?: Promise<void>;
@@ -80,10 +82,12 @@ function fail(session: Session, error: unknown, complete = false): void {
   session.message = message(error); if (complete) session.busy = false; notify(session);
 }
 
-async function replaceSource(session: Session, source: VoiceAudio, info: VoiceSourceInfo, settings = defaultVoiceSettings(), selectedId = ""): Promise<void> {
+async function replaceSource(session: Session, source: VoiceAudio, info: VoiceSourceInfo, settings?: VoiceSettings, selectedId = ""): Promise<void> {
   session.sourceVersion++;
   session.source = source; session.sourceInfo = info; session.sourceBlob = new Blob([wavBytes(source)], { type: "audio/wav" });
-  session.originalMeasurement = measureVoice(source); session.settings = structuredClone(settings); session.selectedId = selectedId;
+  const defaults = defaultVoiceSettings();
+  if (["neutral", "happy", "tired", "energetic"].includes(info.delivery ?? "")) defaults.delivery = info.delivery as VoiceSettings["delivery"];
+  session.originalMeasurement = measureVoice(source); session.settings = structuredClone(settings ?? defaults); session.selectedId = selectedId;
   await process(session);
 }
 
@@ -197,29 +201,32 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const canvas = node("canvas", "ve-spectrum");
   canvas.setAttribute("role", "img");
   const bands = node("div", "ve-bands");
+  const bandNames = ["Sub", "Bass", "Warmth", "Body", "Tone", "Clarity", "Presence", "Air"];
   const controls: { input: HTMLInputElement; output: HTMLOutputElement; value: () => number; label: (n: number) => string }[] = [];
   for (const [index, frequency] of VOICE_BANDS.entries()) {
     const label = node("label", "ve-band");
     label.append(node("span", "", frequency >= 1000 ? `${frequency / 1000}k` : String(frequency)));
-    const input = node("input"); input.type = "range"; input.min = "-12"; input.max = "12"; input.step = "0.5";
+    const input = node("input"); input.type = "range"; input.min = String(-EQ_GAIN_LIMIT); input.max = String(EQ_GAIN_LIMIT); input.step = "0.5";
     input.setAttribute("aria-label", `${session.options.label} ${frequency} Hz gain`);
     const output = node("output", "", "0");
     input.addEventListener("input", () => { session.settings.bands[index] = Number(input.value); schedule(session); });
-    label.append(input, output); bands.append(label);
+    label.append(input, output, node("span", "", bandNames[index])); bands.append(label);
     controls.push({ input, output, value: () => session.settings.bands[index], label: n => `${n > 0 ? "+" : ""}${n.toFixed(1)}` });
   }
-  bands.setAttribute("aria-label", "Eight equalizer gains, minus 12 to plus 12 dB");
+  bands.setAttribute("aria-label", "Eight equalizer gains, minus 24 to plus 24 dB");
   const knobs = node("div", "ve-knobs");
   for (const [key, title, min, max, step, format] of [
-    ["speed", "Speed", 0.5, 2, 0.05, (n: number) => `${n.toFixed(2)}x`],
-    ["energy", "Energy", -1, 1, 0.05, (n: number) => n === 0 ? "Neutral" : `${n > 0 ? "+" : ""}${Math.round(n * 100)}%`],
-    ["pitch", "Pitch", -12, 12, 0.5, (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)} st`],
+    ["speed", "Speed", 0.5, 2, 0.01, (n: number) => `${n.toFixed(2)}x`],
+    ["energy", "Energy", -1, 1, 0.01, (n: number) => n === 0 ? "Neutral" : `${n > 0 ? "+" : ""}${Math.round(n * 100)}%`],
+    ["pitch", "Pitch", -PITCH_LIMIT, PITCH_LIMIT, 0.01, (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2)} st`],
+    ["tone", "Tone", -12, 12, 0.01, (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2)} st`],
   ] as const) {
     const label = node("label", "ve-knob");
     const dial = node("span", "ve-dial");
     const indicator = node("span", "ve-dial-indicator"); dial.append(indicator);
     const input = node("input"); input.type = "range"; input.min = String(min); input.max = String(max); input.step = String(step);
     input.setAttribute("aria-label", `${session.options.label} ${title}`);
+    input.title = "Drag vertically: 0.01 per pixel. Hold Shift for 0.10 steps.";
     input.addEventListener("input", () => { session.settings[key] = Number(input.value); schedule(session); });
     let drag: { y: number; value: number; pointerId: number } | undefined;
     input.addEventListener("pointerdown", event => {
@@ -229,8 +236,8 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     });
     input.addEventListener("pointermove", event => {
       if (!drag || drag.pointerId !== event.pointerId) return;
-      const value = Math.max(min, Math.min(max, Math.round((drag.value + (drag.y - event.clientY) * (max - min) / 160) / step) * step));
-      session.settings[key] = value; schedule(session);
+      const value = Number(Math.max(min, Math.min(max, Math.round((drag.value + (drag.y - event.clientY) * step * (event.shiftKey ? 10 : 1)) / step) * step)).toFixed(2));
+      session.settings[key] = Number((Math.round(value / step) * step).toFixed(2)); schedule(session);
     });
     const endDrag = () => { drag = undefined; };
     input.addEventListener("pointerup", endDrag); input.addEventListener("pointercancel", endDrag);
@@ -238,6 +245,20 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     const output = node("output");
     label.append(node("span", "", title), dial, output); knobs.append(label);
     controls.push({ input, output, value: () => session.settings[key], label: format });
+    if (expanded) {
+      const numeric = node("input", "ve-control-value");
+      numeric.type = "number"; numeric.min = String(min); numeric.max = String(max); numeric.step = String(step);
+      numeric.setAttribute("aria-label", `${session.options.label} ${title} value`);
+      numeric.addEventListener("change", () => {
+        const value = numeric.valueAsNumber;
+        if (!Number.isFinite(value) || value < min || value > max) { numeric.value = String(session.settings[key]); return; }
+        session.settings[key] = value; schedule(session);
+      });
+      label.append(numeric);
+      const syncNumeric = () => { numeric.value = String(session.settings[key]); numeric.disabled = !session.source || Boolean(session.creatingPresets); };
+      session.listeners.add(syncNumeric); syncNumeric();
+      root.addEventListener("ve-dispose", () => session.listeners.delete(syncNumeric), { once: true });
+    }
     const update = () => { indicator.style.transform = `rotate(${-135 + (session.settings[key] - min) / (max - min) * 270}deg)`; };
     session.listeners.add(update);
     root.addEventListener("ve-dispose", () => session.listeners.delete(update), { once: true });
@@ -250,33 +271,43 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const sourceKind = heading.querySelector<HTMLElement>(".ve-source-kind")!;
   const status = node("p", "ve-status"); status.setAttribute("role", "status");
   const buttons = node("div", "ve-actions");
-  let original = false, audioUrl = "", installed: VoiceAudio | undefined, loaded: (() => void) | undefined;
+  let original = false, auditionVersion = session.version, audioUrl = "", installed: VoiceAudio | undefined, loaded: (() => void) | undefined;
   const audition = action("Original", () => { original = !original; installed = undefined; update(); });
   audition.setAttribute("aria-pressed", "false");
   const reset = action("Reset", () => { session.settings = defaultVoiceSettings(); schedule(session); });
   buttons.append(audition, reset);
-  if (!expanded) buttons.append(action("Edit voice", () => openEditor(session)));
+  if (!expanded) buttons.append(action("Open studio", () => openEditor(session)));
+  const presets = node("select"); presets.setAttribute("aria-label", `${session.options.label} voice shaping preset`);
+  presets.append(new Option("8 actor presets", ""), ...Object.keys(VOICE_PRESETS).map(name => new Option(name, name)));
+  presets.addEventListener("change", () => {
+    if (!VOICE_PRESETS[presets.value]) return;
+    session.settings = structuredClone(VOICE_PRESETS[presets.value]); session.selectedId = "";
+    schedule(session); presets.value = "";
+  });
+  buttons.append(presets);
   root.append(heading, canvas, bands, knobs, transport, buttons, status);
 
   function update(): void {
+    if (auditionVersion !== session.version) { original = false; auditionVersion = session.version; }
     const hasAudio = Boolean(session.source);
     for (const [i, control] of controls.entries()) {
       control.input.value = String(control.value()); control.output.value = control.label(control.value());
-      control.input.disabled = !hasAudio || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
+      control.input.disabled = !hasAudio || Boolean(session.creatingPresets) || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
       if (hasAudio && i < 8 && control.input.disabled) {
         control.output.value = "N/A"; control.input.title = "Above this recording's Nyquist frequency";
       }
     }
-    audition.disabled = !hasAudio; reset.disabled = !hasAudio;
+    audition.disabled = !hasAudio; reset.disabled = !hasAudio || Boolean(session.creatingPresets);
+    presets.disabled = !hasAudio || Boolean(session.creatingPresets);
     transport.querySelector<HTMLButtonElement>("button")!.disabled = !hasAudio || (session.busy && !original);
-    audition.textContent = original ? "Edited" : "Original"; audition.setAttribute("aria-pressed", String(original));
-    sourceKind.textContent = session.sourceInfo?.kind ?? "No sample";
+    audition.textContent = original ? "Return to edited" : "Compare original"; audition.setAttribute("aria-pressed", String(original));
+    sourceKind.textContent = session.sourceInfo ? `${session.sourceInfo.kind} · ${session.busy ? "Rendering" : original ? "Original" : "Edited"}` : "No sample";
     status.textContent = session.message;
     root.dataset.busy = String(session.busy);
     draw(canvas, session);
     const selected = original ? session.source : session.output;
     audio.dataset.clipTitle = `${session.options.label} ${original ? "source sample" : "voice variation"}`;
-    if (selected && selected !== installed) {
+    if (selected && selected !== installed && (!session.busy || original)) {
       const playing = !audio.paused;
       const oldDuration = audio.duration;
       const fraction = oldDuration > 0 ? audio.currentTime / oldDuration : 0;
@@ -323,11 +354,11 @@ function download(blob: Blob, filename: string): void {
 
 function openEditor(session: Session): void {
   const dialog = node("dialog", "ve-dialog");
-  const title = node("h2", "", `${session.options.label} voice variations`);
+  const title = node("h2", "", `${session.options.label} voice studio`);
   const close = action("Close", () => dialog.close());
   const header = node("div", "ve-dialog-heading"); header.append(title, close);
   const editor = buildEditor(session, true);
-  const description = node("p", "ve-help", "Measured recorded audio, not a persona drawing. Eight EQ bands in dB; speed changes duration without changing pitch; pitch is in semitones. Energy changes intensity and dynamics. Saves stay on this device; export WAV to keep an audio copy.");
+  const description = node("p", "ve-help", "Eight broad EQ bands, ±24 dB. Pitch shifts up/down two octaves while Tone shifts the vocal-tract envelope independently. Speed changes duration; Energy shapes volume and compression. These effects reshape recorded audio, not accent or emotional acting. Saves stay on this device.");
   const saved = node("select"); saved.setAttribute("aria-label", "Saved voice variation");
   const name = node("input"); name.type = "text"; name.maxLength = 80; name.placeholder = "Variation name"; name.setAttribute("aria-label", "Variation name");
   name.value = session.saved.find(row => row.id === session.selectedId)?.name ?? "";
@@ -345,6 +376,39 @@ function openEditor(session: Session): void {
   };
   const saveChanges = action("Save changes", () => save(false));
   const saveNew = action("Save as new", () => save(true));
+  const createPresets = action("Create 8 preset profiles", async () => {
+    if (session.creatingPresets || session.busy || !session.sourceBlob || !session.sourceInfo) return;
+    const sourceVersion = session.sourceVersion, sourceBlob = session.sourceBlob, sourceInfo = { ...session.sourceInfo };
+    const settings = structuredClone(session.settings), selectedId = session.selectedId;
+    session.creatingPresets = true; notify(session);
+    let created = 0, error: unknown;
+    try {
+      const existing = new Set((await listVoices(session.options.key)).map(row => row.id));
+      for (const [presetName, presetSettings] of Object.entries(VOICE_PRESETS)) {
+        const id = `preset-v1:${session.options.key}:${presetName}`;
+        if (existing.has(id)) continue;
+        if (sourceVersion !== session.sourceVersion) throw new Error("Source changed; preset generation stopped.");
+        session.settings = structuredClone(presetSettings);
+        const previousOutput = session.output;
+        await process(session);
+        if (sourceVersion !== session.sourceVersion || !session.output || session.output === previousOutput || session.busy) {
+          throw new Error(session.message || "Preset render failed.");
+        }
+        await saveVoice({ id, voiceKey: session.options.key, name: `${session.options.label} - ${presetName}`,
+          settings: structuredClone(presetSettings), source: sourceBlob, sourceInfo, updatedAt: new Date().toISOString() });
+        created++;
+      }
+      session.saved = await listVoices(session.options.key);
+    } catch (failure) { error = failure; }
+    finally {
+      session.creatingPresets = false;
+      if (sourceVersion === session.sourceVersion) {
+        session.settings = settings; session.selectedId = selectedId; await process(session);
+      }
+      session.message = error ? message(error) : `${created} new profiles rendered and saved; 8 actor presets available on this device. Existing edits were preserved.`;
+      notify(session);
+    }
+  });
   const remove = action("Delete variation", async () => {
     if (!session.selectedId) return;
     if (!window.confirm(`Delete "${saved.selectedOptions[0]?.textContent}"? The original sample is kept.`)) return;
@@ -362,14 +426,17 @@ function openEditor(session: Session): void {
     const safeName = (name.value.trim() || session.options.label).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80);
     download(new Blob([JSON.stringify({ schemaVersion: 1, name: name.value.trim(), source: session.sourceInfo,
       settings: session.settings, bandFrequenciesHz: VOICE_BANDS,
-      processing: "eight-band EQ, phase-vocoder speed/pitch, energy dynamics" }, null, 2)], { type: "application/json" }), `${safeName}.voice.json`);
+      processing: "eight-band EQ, phase-vocoder speed/pitch, cepstral formant/tone shaping, energy dynamics" }, null, 2)], { type: "application/json" }), `${safeName}.voice.json`);
   });
-  saving.append(saved, name, saveChanges, saveNew, remove, exportAudio, exportSettings);
+  saving.append(saved, name, saveChanges, saveNew, createPresets, remove, exportAudio, exportSettings);
   const refreshSaved = () => {
     saved.replaceChildren(new Option("Choose a saved variation", ""), ...session.saved.map(row => new Option(row.name, row.id)));
     saved.value = session.selectedId;
-    saveChanges.disabled = !session.selectedId || session.busy || !session.source;
-    saveNew.disabled = session.busy || !session.source; remove.disabled = !session.selectedId;
+    const generating = session.busy || Boolean(session.creatingPresets);
+    saved.disabled = Boolean(session.creatingPresets);
+    saveChanges.disabled = !session.selectedId || generating || !session.source;
+    saveNew.disabled = generating || !session.source; remove.disabled = !session.selectedId || generating;
+    createPresets.disabled = generating || !session.source;
     exportAudio.disabled = session.busy || !session.output;
   };
   session.listeners.add(refreshSaved); refreshSaved();
@@ -379,7 +446,7 @@ function openEditor(session: Session): void {
     try {
       const version = ++session.sourceVersion;
       const audio = await decodeVoice(row.source); if (version !== session.sourceVersion) return;
-      name.value = row.name; delivery.value = row.settings.delivery; text.value = row.sourceInfo.text ?? text.value;
+        name.value = row.name; delivery.value = row.settings.delivery; text.value = row.sourceInfo.text ?? text.value;
       await replaceSource(session, audio, row.sourceInfo, row.settings, row.id);
     } catch (error) { fail(session, error); }
   });
@@ -457,7 +524,7 @@ function openEditor(session: Session): void {
   }
   const synthesis = node("fieldset", "ve-synthesis"); synthesis.append(node("legend", "", "Synthesize delivery"));
   const persona = node("select"); persona.setAttribute("aria-label", "Synthesis persona");
-  for (const [id, label] of [["anton", "Anton"], ["alice", "Alice"], ["khortana", "Khortana"], ["rocky", "Rocky"], ["optimus", "Optimus Timelarp"]]) persona.append(new Option(label, id));
+  for (const id of SAMPLED_PERSONA_IDS) persona.append(new Option(personaById(id)!.name, id));
   if (session.options.personaId && ![...persona.options].some(option => option.value === session.options.personaId)) {
     persona.append(new Option(`${session.options.label} (casting voice)`, session.options.personaId));
   }

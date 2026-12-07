@@ -20,7 +20,7 @@ export async function decodeVoice(blob: Blob): Promise<VoiceAudio> {
 }
 
 export async function equalizeVoice(audio: VoiceAudio, settings: VoiceSettings): Promise<VoiceAudio> {
-  if (settings.bands.every(v => v === 0) && settings.energy === 0 && settings.speed === 1 && settings.pitch === 0) return audio;
+  if (settings.bands.every(v => v === 0) && settings.energy === 0 && settings.speed === 1 && settings.pitch === 0 && settings.tone === 0) return audio;
   const context = new OfflineAudioContext(audio.channels.length, audio.channels[0].length, audio.sampleRate);
   const buffer = context.createBuffer(audio.channels.length, audio.channels[0].length, audio.sampleRate);
   audio.channels.forEach((samples, ch) => buffer.copyToChannel(samples, ch));
@@ -31,18 +31,18 @@ export async function equalizeVoice(audio: VoiceAudio, settings: VoiceSettings):
     if (frequency >= audio.sampleRate / 2 || settings.bands[i] === 0) return;
     const filter = context.createBiquadFilter();
     filter.type = i === 0 ? "lowshelf" : i === 7 ? "highshelf" : "peaking";
-    filter.frequency.value = frequency; filter.Q.value = 1.1; filter.gain.value = settings.bands[i];
+    filter.frequency.value = frequency; filter.Q.value = 0.65; filter.gain.value = settings.bands[i];
     previous.connect(filter); previous = filter;
   });
   if (settings.energy > 0) {
     const compressor = context.createDynamicsCompressor();
     compressor.threshold.value = -28; compressor.knee.value = 12;
-    compressor.ratio.value = 1 + settings.energy * 4;
+    compressor.ratio.value = 1 + settings.energy * 7;
     compressor.attack.value = 0.004; compressor.release.value = 0.12;
     previous.connect(compressor); previous = compressor;
   }
   const gain = context.createGain();
-  gain.gain.value = 10 ** (settings.energy * 6 / 20);
+  gain.gain.value = 10 ** (settings.energy * 15 / 20);
   previous.connect(gain); gain.connect(context.destination); source.start();
   const rendered = await context.startRendering();
   const channels = audio.channels.map((_, ch) => rendered.getChannelData(ch).slice());

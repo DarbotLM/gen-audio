@@ -79,10 +79,11 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
   accent-color: var(--cp-accent);
 }
 .ve-band output { font-size: 0.58rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ve-knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ve-knobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ve-knob { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 2px; font-size: 0.6rem; }
 .ve-knob > span:first-child { grid-column: 1 / -1; text-align: center; }
 .ve-knob > output { text-align: center; font-size: 0.55rem; white-space: nowrap; }
+.ve-control-value { grid-column: 1 / -1; width: 100%; min-width: 0; }
 .ve-dial {
   display: inline-block; position: relative; width: 24px; height: 24px;
   border-radius: 50%; border: 2px solid var(--cp-border-strong); background: var(--cp-surface-soft);
@@ -112,6 +113,11 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 .profile-tile h2 { margin: 2px 0; }
 .profile-tile .face.front, .agentvoice-tile .face.front { overflow-y: auto; overscroll-behavior: contain; }
 .profile-tile .voice-editor { margin-top: 4px; }
+.slide[data-slide="profiles"] {
+  grid-auto-rows: minmax(340px, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .agentvoice-tile .av-archive { flex-shrink: 0; }
 .ve-dialog {
   width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px);

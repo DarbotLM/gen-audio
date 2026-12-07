@@ -1137,8 +1137,9 @@ async function nativeLibraryBlob(path: string): Promise<Blob | null> {
 }
 
 if ("__TAURI_INTERNALS__" in window) {
-  setVoiceFetch(async (path, range) => {
-    if (!path.startsWith("/library/voice-samples/")) return fetch(path, { headers: range ? { Range: range } : {} });
+  setVoiceFetch(async path => {
+    // CEF's embedded asset protocol does not serve HTTP byte ranges.
+    if (!path.startsWith("/library/voice-samples/")) return fetch(path);
     const origin = await mcpReady;
     if (!mcpToken || !path.startsWith("/library/")) throw new Error("Owned audio listener unavailable");
     // The native library serves complete bounded files; loadVoiceExcerpt cancels after its excerpt.

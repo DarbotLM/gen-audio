@@ -180,5 +180,153 @@
     "delivery": "neutral",
     "sha256": "79478039de6d3f77c9bd09bd9f1581fd0be56fec951a0b1c0e384c49e1845e91",
     "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  },
+  "max": {
+    "url": "/library/persona-samples/max.wav",
+    "label": "Max",
+    "kind": "synthesized",
+    "text": "Hey, I'm Max! Bring your big ideas and your curiosity. Let's make something brilliant, have a little fun, and keep the good energy going. Ready? Let's jump in!",
+    "engine": "kokoro_onnx",
+    "voice": "persona-max",
+    "delivery": "energetic",
+    "sha256": "27b93f88a7d7d4bfdca4dec79bb169cebb6523ed6055fa1adeda79465d79d777",
+    "mapEstimates": {
+      "method": "reference-sample median voiced F0 and broad spectral-envelope peaks; browser-map hints, not fixed vocal formants",
+      "pitchMedianHz": 111.11111111111111,
+      "spectralEnvelopePeaksHz": [
+        270,
+        1770,
+        2672
+      ]
+    }
+  },
+  "chach": {
+    "url": "/library/persona-samples/chach.wav",
+    "label": "Chach",
+    "kind": "synthesized",
+    "text": "Hello, I'm Chach. A clear explanation begins with a thoughtful idea, carefully chosen words, and a little warmth. Let's take our time, consider the details, and make every sentence count.",
+    "engine": "kokoro_onnx",
+    "voice": "persona-chach",
+    "delivery": "neutral",
+    "sha256": "4994fbcbcba40ce4ee9229c3e1020e289b7505874e1d8ec6b632ffb30337f94f",
+    "mapEstimates": {
+      "method": "reference-sample median voiced F0 and broad spectral-envelope peaks; browser-map hints, not fixed vocal formants",
+      "pitchMedianHz": 205.12820512820514,
+      "spectralEnvelopePeaksHz": [
+        328,
+        1008,
+        2309
+      ]
+    }
+  },
+  "frank": {
+    "url": "/library/persona-samples/frank.wav",
+    "label": "Frank",
+    "kind": "synthesized",
+    "text": "Hello, I'm Frank. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "am_michael",
+    "delivery": "neutral",
+    "sha256": "b51fa51ab65b2dc20b5e37b61e7d438af9293fc4eba329dbfd24c6aede656365",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "nova": {
+    "url": "/library/persona-samples/nova.wav",
+    "label": "Nova",
+    "kind": "synthesized",
+    "text": "Hello, I'm Nova. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "persona-nova",
+    "delivery": "neutral",
+    "sha256": "c1b0159ba1a911eeb404b7bdda69c31fc6a5b30dcd05027aca32f0da3dbde0ed",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "ivo": {
+    "url": "/library/persona-samples/ivo.wav",
+    "label": "Ivo",
+    "kind": "synthesized",
+    "text": "Hello, I'm Ivo. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "persona-ivo",
+    "delivery": "neutral",
+    "sha256": "eb37fbf0fc95598e1de222f30b6d6f3f48ef5f7c67a84f117f3840c74290b06b",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "sable": {
+    "url": "/library/persona-samples/sable.wav",
+    "label": "Sable",
+    "kind": "synthesized",
+    "text": "Hello, I'm Sable. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "persona-sable",
+    "delivery": "neutral",
+    "sha256": "70277988a7035204f24d1ba0574806cc0f6d47bf21fa31e387300c95fb550732",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "darbot_devbox1": {
+    "url": "/library/persona-samples/darbot_devbox1.wav",
+    "label": "darbot_devbox1",
+    "kind": "synthesized",
+    "text": "Hello, I'm darbot_devbox1. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "darbot_devbox1",
+    "delivery": "neutral",
+    "sha256": "084279279f2e344b751d98fb4a1024c6b5beec08588f442e81a3f5c0cb8dd67e",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "darbot_devbox2": {
+    "url": "/library/persona-samples/darbot_devbox2.wav",
+    "label": "darbot-devbox2",
+    "kind": "synthesized",
+    "text": "Hello, I'm darbot-devbox2. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "darbot-devbox2",
+    "delivery": "neutral",
+    "sha256": "fffebba6a2253bbe4838f535b31c0e6f9c3dce00e5b3dd3278a60533a745ef2e",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "devbox3_agentworkshop_hub": {
+    "url": "/library/persona-samples/devbox3_agentworkshop_hub.wav",
+    "label": "devbox3-agentworkshop-hub",
+    "kind": "synthesized",
+    "text": "Hello, I'm devbox3-agentworkshop-hub. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "devbox3-agentworkshop-hub",
+    "delivery": "neutral",
+    "sha256": "ec99caa28b98e04182c7558c69f8ca927b9856cc4d7a176eaba21487a76f0a4c",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "devbox4_poweragent": {
+    "url": "/library/persona-samples/devbox4_poweragent.wav",
+    "label": "devbox4-poweragent",
+    "kind": "synthesized",
+    "text": "Hello, I'm devbox4-poweragent. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "devbox4-poweragent",
+    "delivery": "neutral",
+    "sha256": "5fee2ed60b82c915dea58d5f452449a3f1d2dc00975796f9008b571695c2139b",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "darbotlm": {
+    "url": "/library/persona-samples/darbotlm.wav",
+    "label": "darbotlm",
+    "kind": "synthesized",
+    "text": "Hello, I'm darbotlm. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "darbotlm",
+    "delivery": "neutral",
+    "sha256": "64c363380fdc0f82e3e30f32fcc82d9398528e7d9dcd987462f170f5158a004f",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+  },
+  "darbotlabs": {
+    "url": "/library/persona-samples/darbotlabs.wav",
+    "label": "darbotlabs",
+    "kind": "synthesized",
+    "text": "Hello, I'm darbotlabs. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "engine": "kokoro_onnx",
+    "voice": "darbotlabs",
+    "delivery": "neutral",
+    "sha256": "893f0e03b01b086fa9539ccba8dc74c575c2b5422a9542fb2122f1679a394284",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
   }
 }

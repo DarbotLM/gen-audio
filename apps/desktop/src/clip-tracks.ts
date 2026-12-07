@@ -1,0 +1,109 @@
+import { pauseClip, releaseDetachedTransports, renderTransport } from "./playback";
+
+interface ActorTrack {
+  actorId: string;
+  label: string;
+  voice: string;
+  url: string;
+  sha256: string;
+  duration: number;
+  bytes: number;
+}
+interface ClipTracks { tracks: ActorTrack[]; reason?: string; }
+let manifest: Promise<Record<string, ClipTracks>> | undefined;
+let loadTrack: (path: string) => Promise<Blob | null> = async () => {
+  throw new Error("Actor recordings require the installed desktop audio listener.");
+};
+const views = new Set<{ root: HTMLElement; dispose: () => void }>();
+
+export function setActorTrackLoader(loader: typeof loadTrack): void { loadTrack = loader; }
+export function releaseDetachedActorTracks(): void {
+  for (const view of [...views]) if (!view.root.isConnected) view.dispose();
+}
+
+async function catalog(): Promise<Record<string, ClipTracks>> {
+  return manifest ??= fetch("/library/actor-tracks.json").then(async response => {
+    if (!response.ok) throw new Error("Actor track catalog unavailable.");
+    const data = await response.json();
+    if (data.schemaVersion !== 1 || !data.clips || typeof data.clips !== "object") throw new Error("Invalid actor track catalog.");
+    for (const clip of Object.values(data.clips) as ClipTracks[]) {
+      if (!Array.isArray(clip.tracks)) throw new Error("Invalid actor track list.");
+      const ids = new Set<string>();
+      for (const track of clip.tracks) {
+        if (!/^[a-z][a-z0-9_]*$/.test(track.actorId) || ids.has(track.actorId) ||
+            typeof track.label !== "string" || !track.label || track.label.length > 80 ||
+            typeof track.voice !== "string" || !/^[a-f0-9]{64}$/.test(track.sha256) ||
+            !/^\/library\/voice-samples\/actor-tracks\/[a-z0-9_-]+\/[a-z0-9_-]+\.wav$/.test(track.url) ||
+            !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > 7200 ||
+            !Number.isSafeInteger(track.bytes) || track.bytes <= 44 || track.bytes > 64 * 1024 * 1024) {
+          throw new Error("Invalid actor recording.");
+        }
+        ids.add(track.actorId);
+      }
+    }
+    return data.clips;
+  }).catch(error => { manifest = undefined; throw error; });
+}
+
+export function renderClipTracks(
+  clipId: string, title: string, originalUrl: string | undefined, originalDuration: number | undefined,
+  selected: (actor: boolean) => void,
+): HTMLElement {
+  const root = document.createElement("section"); root.className = "clip-actor-tracks";
+  const label = document.createElement("label"); label.textContent = "Recording track";
+  const picker = document.createElement("select"); picker.setAttribute("aria-label", `${title} recording track`);
+  picker.append(new Option("Original recording", "")); picker.disabled = true; label.append(picker);
+  const status = document.createElement("p"); status.className = "ve-help"; status.setAttribute("role", "status");
+  const transport = document.createElement("div");
+  transport.append(renderTransport(clipId, originalUrl, originalDuration));
+  root.append(label, transport, status);
+  let tracks: ActorTrack[] = [], sequence = 0, blobUrl = "", installedActor = "", installedClip = clipId;
+  const view = { root, dispose: () => {
+    sequence++; pauseClip(installedClip);
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    views.delete(view);
+    releaseDetachedTransports();
+  } };
+  views.add(view);
+  void catalog().then(entry => {
+    if (!root.isConnected) return;
+    tracks = entry[clipId]?.tracks ?? [];
+    picker.append(...tracks.map(track => new Option(`${track.label} - ${track.duration.toFixed(1)}s`, track.actorId)));
+    picker.disabled = !tracks.length;
+    status.textContent = tracks.length ? `${tracks.length} Kokoro actor tracks · exact source words · synthetic casting, not cloning.`
+      : entry[clipId]?.reason ?? "Exact source transcript unavailable; original recording retained.";
+  }).catch(error => { if (root.isConnected) status.textContent = String(error); });
+  picker.addEventListener("change", () => {
+    const request = ++sequence, actor = picker.value;
+    pauseClip(installedClip);
+    void (async () => {
+      try {
+        const track = tracks.find(row => row.actorId === actor);
+        if (actor && !track) throw new Error("Actor recording not found.");
+        let nextUrl = "", nextClip = clipId, nextTransport: HTMLElement;
+        if (track) {
+          status.textContent = `Loading ${track.label}'s recording...`;
+          const blob = await loadTrack(track.url);
+          if (request !== sequence || !root.isConnected) return;
+          if (!blob || blob.size !== track.bytes) throw new Error("Actor recording missing or incomplete.");
+          const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+          if (request !== sequence || !root.isConnected) return;
+          const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+          if (hash !== track.sha256) throw new Error("Actor recording integrity check failed.");
+          nextUrl = URL.createObjectURL(blob); nextClip = `actor-track-${clipId}-${actor}`;
+          nextTransport = renderTransport(nextClip, nextUrl, track.duration, { reportUserPlay: false, label: `${title} - ${track.label}` });
+        } else nextTransport = renderTransport(clipId, originalUrl, originalDuration);
+        transport.replaceChildren(nextTransport); releaseDetachedTransports();
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = nextUrl; installedActor = actor; installedClip = nextClip; root.dataset.actorId = actor;
+        selected(Boolean(track));
+        status.textContent = track ? `${track.label} · ${track.voice} · ${track.duration.toFixed(1)}s · Kokoro. Original clip analysis is hidden: it does not describe this recording.`
+          : `${tracks.length} actor recordings available. Original recording and analysis selected.`;
+      } catch (error) {
+        if (request !== sequence || !root.isConnected) return;
+        picker.value = installedActor; status.textContent = error instanceof Error ? error.message : String(error);
+      }
+    })();
+  });
+  return root;
+}

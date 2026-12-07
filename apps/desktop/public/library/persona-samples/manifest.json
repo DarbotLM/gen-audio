@@ -66,10 +66,11 @@
     "kind": "synthesized",
     "text": "This is the Curious Builder casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
     "engine": "kokoro_onnx",
-    "voice": "af_heart",
+    "voice": "af_jessica",
     "delivery": "neutral",
-    "sha256": "2dbfb6c6f9ed59d9308e00d2813ae53e384599dfea8acb3573de9e294ab7710e",
-    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+    "sha256": "eb975b79c54c3e4c71bbbe96afd5d5e6351dccd7f67f0a2f44a4535267b8ce49",
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker.",
+    "replacesSha256": "2dbfb6c6f9ed59d9308e00d2813ae53e384599dfea8acb3573de9e294ab7710e"
   },
   "thoughtful_guide": {
     "url": "/library/persona-samples/thoughtful_guide.wav",
@@ -225,10 +226,11 @@
     "kind": "synthesized",
     "text": "Hello, I'm Frank. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
     "engine": "kokoro_onnx",
-    "voice": "am_michael",
+    "voice": "bm_fable",
     "delivery": "neutral",
-    "sha256": "b51fa51ab65b2dc20b5e37b61e7d438af9293fc4eba329dbfd24c6aede656365",
-    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker."
+    "sha256": "6bd7019f6f5f5e571929e4fabaadf2f1e3891b2110980d93b48e604663e157cb",
+    "identityNote": "Synthetic Kokoro casting voice, not a recording of an original speaker.",
+    "replacesSha256": "b51fa51ab65b2dc20b5e37b61e7d438af9293fc4eba329dbfd24c6aede656365"
   },
   "nova": {
     "url": "/library/persona-samples/nova.wav",

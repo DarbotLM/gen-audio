@@ -74,3 +74,22 @@ export async function deleteVoice(id: string): Promise<void> {
     transaction.onabort = () => reject(transaction.error);
   });
 }
+
+export async function refreshVoiceSource(previous: SavedVoice, source: Blob, sourceInfo: VoiceSourceInfo): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction("variations", "readwrite");
+    const store = transaction.objectStore("variations");
+    const request = store.get(previous.id);
+    request.onsuccess = () => {
+      const current = request.result as SavedVoice | undefined;
+      if (current?.updatedAt !== previous.updatedAt || current.name !== previous.name ||
+          current.sourceInfo.sha256 !== previous.sourceInfo.sha256 ||
+          JSON.stringify(current.settings) !== JSON.stringify(previous.settings)) return;
+      store.put({ ...current, source, sourceInfo, updatedAt: new Date().toISOString() });
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error ?? new Error("Voice source refresh was aborted"));
+  });
+}

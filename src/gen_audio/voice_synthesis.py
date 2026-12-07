@@ -66,6 +66,8 @@ def plan_persona_sample(
     if persona in PERSONAS:
         voice = voice_for(engine, persona)
         name = PERSONAS[persona]["name"]
+        if voice.startswith("b"):
+            language = "en-gb"
     else:
         if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", persona) is None:
             raise ValueError("invalid casting persona id")

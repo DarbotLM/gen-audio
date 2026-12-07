@@ -2,9 +2,9 @@ import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
 import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
-import { deleteVoice, listVoices, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
+import { deleteVoice, listVoices, refreshVoiceSource, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
 
-interface SampleReference extends VoiceSourceInfo { url: string; }
+interface SampleReference extends VoiceSourceInfo { url: string; replacesSha256?: string; }
 export interface VoiceEditorOptions {
   key: string;
   label: string;
@@ -101,6 +101,20 @@ async function ensureLoaded(session: Session): Promise<void> {
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
       const source = await loadVoiceExcerpt(reference.url);
+      if (sourceVersion !== session.sourceVersion) return;
+      if (reference.replacesSha256) {
+        const rows = await listVoices(session.options.key);
+        for (const [presetName, settings] of Object.entries(VOICE_PRESETS)) {
+          const row = rows.find(item => item.id === `preset-v1:${session.options.key}:${presetName}`);
+          if (row?.sourceInfo.kind !== "synthesized" || row.sourceInfo.sha256 !== reference.replacesSha256 ||
+              row.sourceInfo.url !== reference.url || row.sourceInfo.startSeconds !== 0 ||
+              row.name !== `${session.options.label} - ${presetName}` ||
+              JSON.stringify(row.settings) !== JSON.stringify(settings)) continue;
+          await refreshVoiceSource(row, new Blob([wavBytes(source)], { type: "audio/wav" }),
+            { ...reference, startSeconds: 0 });
+        }
+        session.saved = await listVoices(session.options.key); notify(session);
+      }
       if (sourceVersion !== session.sourceVersion) return;
       await replaceSource(session, source, { ...reference, startSeconds: 0 });
     } catch (error) { session.loaded = undefined; if (sourceVersion === session.sourceVersion) fail(session, error, true); }

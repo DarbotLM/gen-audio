@@ -767,10 +767,11 @@
         "tone": "plain",
         "purpose": "Second chair on a briefing",
         "domain": "Multi-speaker scripts",
-        "accent": "General American",
-        "traits": "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
+        "accent": "British English",
+        "traits": "Articulate British casting with bm_fable, deliberately distinct from Optimus Timelarp's American am_fenrir/am_adam blend.",
         "refs": [
-          "kokoro-pack:am_michael",
+          "kokoro-pack:bm_fable",
+          "locale:en-gb",
           "persona:frank"
         ],
         "spectrogram2d": "none",

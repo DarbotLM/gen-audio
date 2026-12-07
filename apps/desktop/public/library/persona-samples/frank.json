@@ -1,15 +1,15 @@
 {
   "engine": "kokoro_onnx",
   "sample_rate": 24000,
-  "samples": 239451,
-  "seconds": 9.977125,
+  "samples": 210026,
+  "seconds": 8.751083333333334,
   "gap_s": 0.35,
   "improved": true,
   "speakers": [
     {
       "idx": 0,
       "persona": "Frank",
-      "voice": "am_michael",
+      "voice": "bm_fable",
       "engine": "kokoro_onnx"
     }
   ],
@@ -17,7 +17,7 @@
     {
       "speaker_idx": 0,
       "start_s": 0.0,
-      "end_s": 9.977125
+      "end_s": 8.751083333333334
     }
   ],
   "phoneme_timings": [],
@@ -28,36 +28,36 @@
   "quality": {
     "before": {
       "sample_rate": 24000,
-      "seconds": 10.069333333333333,
-      "rms_dbfs": -23.736024144104043,
-      "peak_dbfs": -3.6339449425135975,
-      "crest_db": 20.102079201590442,
-      "spectral_entropy": 0.6942088765895835,
-      "spectral_flatness": 0.14544950790939537,
-      "spectral_centroid_hz": 758.9891789404272,
-      "speech_contrast_db": 37.276613769668586,
+      "seconds": 8.832,
+      "rms_dbfs": -24.253515099761284,
+      "peak_dbfs": -4.355903971828049,
+      "crest_db": 19.897611127933235,
+      "spectral_entropy": 0.7348701906746549,
+      "spectral_flatness": 0.21838168107214587,
+      "spectral_centroid_hz": 1223.0910816262394,
+      "speech_contrast_db": 25.050407653541452,
       "band_energy": {
-        "80-300Hz": 0.36505091429423314,
-        "300-1200Hz": 0.5040910295147709,
-        "1200-3500Hz": 0.04314754376183238,
-        "3500-8000Hz": 0.060435928364928074
+        "80-300Hz": 0.41782845363424687,
+        "300-1200Hz": 0.35690162572121487,
+        "1200-3500Hz": 0.08361396348894716,
+        "3500-8000Hz": 0.12694919236801694
       }
     },
     "after": {
       "sample_rate": 24000,
-      "seconds": 9.977125,
-      "rms_dbfs": -21.999999996607183,
-      "peak_dbfs": -3.0156743999531295,
-      "crest_db": 18.984325596654053,
-      "spectral_entropy": 0.7064816593025226,
-      "spectral_flatness": 0.20172658156659762,
-      "spectral_centroid_hz": 895.0335413111275,
-      "speech_contrast_db": 36.21018720768121,
+      "seconds": 8.751083333333334,
+      "rms_dbfs": -22.000000001651312,
+      "peak_dbfs": -3.2114739954756577,
+      "crest_db": 18.788526006175655,
+      "spectral_entropy": 0.7063036843033019,
+      "spectral_flatness": 0.2621806624537708,
+      "spectral_centroid_hz": 1237.7338164272883,
+      "speech_contrast_db": 46.55222543290729,
       "band_energy": {
-        "80-300Hz": 0.49261299162876865,
-        "300-1200Hz": 0.3109241087707999,
-        "1200-3500Hz": 0.08596976692014735,
-        "3500-8000Hz": 0.08303840385657178
+        "80-300Hz": 0.5571905718973169,
+        "300-1200Hz": 0.18711414893286205,
+        "1200-3500Hz": 0.10970700684199357,
+        "3500-8000Hz": 0.13470779589935578
       }
     }
   },
@@ -65,18 +65,18 @@
     {
       "speaker_id": "1",
       "name": "Frank",
-      "voice": "am_michael",
-      "lang": "en-us",
+      "voice": "bm_fable",
+      "lang": "en-gb",
       "speed": 1.0,
       "text": "Hello, I'm Frank. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
-      "samples": 241664,
+      "samples": 211968,
       "sample_rate": 24000,
       "timings": []
     }
   ],
   "wav_subtype": "PCM_16",
   "inputs": {
-    "output": "apps/desktop/public/library/persona-samples/frank.wav",
+    "output": "artifacts/runtime/casting-refresh/frank.wav",
     "model": "models/kokoro-v1.0.onnx",
     "voices": "models/voices-v1.0.bin",
     "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
@@ -84,7 +84,7 @@
   "voiceSample": {
     "personaId": "frank",
     "engine": "kokoro_onnx",
-    "voice": "am_michael",
+    "voice": "bm_fable",
     "text": "Hello, I'm Frank. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
     "delivery": "neutral",
     "energy": 0.0,

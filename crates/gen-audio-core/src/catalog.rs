@@ -152,9 +152,9 @@ const PERSONAS: &[Persona] = &[
         tone: "plain",
         purpose: "Second chair on a briefing",
         domain: "Multi-speaker scripts",
-        accent: "General American",
-        traits: "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
-        refs: &["kokoro-pack:am_michael", "persona:frank"],
+        accent: "British English",
+        traits: "Clear British stock casting, deliberately contrasting with Optimus Timelarp's resonant American blend. Not an original-speaker recording.",
+        refs: &["kokoro-pack:bm_fable", "locale:en-gb", "persona:frank"],
     },
     Persona {
         id: "nova",

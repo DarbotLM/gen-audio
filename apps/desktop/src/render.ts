@@ -1,5 +1,6 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
+import { renderClipTracks } from "./clip-tracks";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -644,8 +645,10 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     if (speech) {
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
       const sr = String(body.sample_rate ?? "?");
-      wrap.append(paragraph((dur ? dur.toFixed(1) : "?") + "s · " + sr + " Hz"));
-      wrap.append(renderTransport(card.id, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur));
+      wrap.append(paragraph("Original: " + (dur ? dur.toFixed(1) : "?") + "s · " + sr + " Hz"));
+      wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
+        wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .cube-thumb").forEach(element => { element.hidden = actor; });
+      }));
       // Filled from /library/assets.json once it loads (spectrogram strip + clip glyph).
       const slot = window.document.createElement("div");
       slot.className = "spec-strip-slot";
@@ -659,7 +662,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
         wrap.append(img);
       }
       if (typeof body.inv_hdr === "number") {
-        wrap.append(paragraph("inv-HDR " + body.inv_hdr.toFixed(3)));
+        wrap.append(paragraph("Original inv-HDR " + body.inv_hdr.toFixed(3)));
       }
     } else {
       wrap.append(paragraph("No WAV — honest empty tile."));

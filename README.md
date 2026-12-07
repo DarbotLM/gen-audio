@@ -237,6 +237,23 @@ Kokoro synthesis speed and pauses; Kokoro is not an emotion-conditioned acting
 model. The energy knob also affects the recorded audio's intensity and dynamics.
 Neither a preset nor the EQ is a voice-cloning claim.
 
+Real Audio clip tiles have a **Recording track** selector: the original recording
+or a separate full performance by each of the 29 studio/casting actors.
+The cube explainer has an exact shipped transcript and supports all 29 tracks.
+Clips without their exact source text retain only the original; no guessed or
+transcribed replacement is generated. Frank uses British `bm_fable`, distinct
+from Optimus Timelarp's American blend; Curious Builder uses `af_jessica`,
+distinct from Alice. Unmodified factory presets follow refreshed casting samples;
+custom edits and original recordings are preserved.
+
+Generate these tracks through the existing CLI with
+`scripts\synth_kokoro_onnx.py --actor-tracks -o <user-library>\voice-samples\actor-tracks`.
+One resident CPU Kokoro session checks distinct style vectors and writes
+hash-verified WAVs and provenance receipts outside the app bundle. The embedded
+`library/actor-tracks.json` contains only metadata. The desktop loads recordings
+through its authenticated local listener and verifies their hashes before
+playback. Alternate tracks never reuse the original clip's cube or spectrogram.
+
 `scripts/synth_kokoro_onnx.py --persona alice --text "Your sample text" --delivery
 happy --energy 0.5 --improve -o sample.wav` uses the same synthesis path as the
 editor. Casting aliases such as `thoughtful_guide` are also accepted. The native

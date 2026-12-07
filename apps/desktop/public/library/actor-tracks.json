@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "actors": [
+    {
+      "id": "anton",
+      "label": "Anton",
+      "voice": "persona-anton",
+      "language": "en-us",
+      "styleSha256": "3bf46ed04bb50952b10d2caf5dc8c1a2e89287b9b19bb1119cc90805bcef741c"
+    },
+    {
+      "id": "alice",
+      "label": "Alice",
+      "voice": "af_heart",
+      "language": "en-us",
+      "styleSha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b"
+    },
+    {
+      "id": "khortana",
+      "label": "Khortana",
+      "voice": "persona-khortana",
+      "language": "en-us",
+      "styleSha256": "c30d5442a935681a61eb19de992cff24f2d519135ab94379f0a7810107012ae1"
+    },
+    {
+      "id": "rocky",
+      "label": "Rocky",
+      "voice": "persona-rocky",
+      "language": "en-us",
+      "styleSha256": "e5e3ca62cb5efdda3f3b00242adfacfd609cb9db3aabb6523558a7c6ce0fd2ea"
+    },
+    {
+      "id": "optimus",
+      "label": "Optimus Timelarp",
+      "voice": "persona-optimus",
+      "language": "en-us",
+      "styleSha256": "c4dec8238b5bc81180795a82bb45ecc9988fac844b7277cf4df4a0557ff98cff"
+    },
+    {
+      "id": "max",
+      "label": "Max",
+      "voice": "persona-max",
+      "language": "en-us",
+      "styleSha256": "e1c22060a69f14f21384c85b705442317e5e3a281d244746c805cc61986d6188"
+    },
+    {
+      "id": "chach",
+      "label": "Chach",
+      "voice": "persona-chach",
+      "language": "en-us",
+      "styleSha256": "ca94221900df0377d78d53c98a5f90a9eca400091fc3bb157553eb61a10155a5"
+    },
+    {
+      "id": "frank",
+      "label": "Frank",
+      "voice": "bm_fable",
+      "language": "en-gb",
+      "styleSha256": "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1"
+    },
+    {
+      "id": "nova",
+      "label": "Nova",
+      "voice": "persona-nova",
+      "language": "en-us",
+      "styleSha256": "03571d6d3e22ece6dd7acac19e958ef7d030545a63da2f18958d87b8cf2ebb01"
+    },
+    {
+      "id": "ivo",
+      "label": "Ivo",
+      "voice": "persona-ivo",
+      "language": "en-us",
+      "styleSha256": "430f1a39509941f0c2df744500251e75fc582f935cd20de33b06afac6aae7fdb"
+    },
+    {
+      "id": "sable",
+      "label": "Sable",
+      "voice": "persona-sable",
+      "language": "en-us",
+      "styleSha256": "77119fbe0d82d1cf2b860a4aa24f97f3a85b005ccb24f8f03b5da504d6ffd6c1"
+    },
+    {
+      "id": "darbot_devbox1",
+      "label": "darbot_devbox1",
+      "voice": "darbot_devbox1",
+      "language": "en-us",
+      "styleSha256": "c50b56a455e6b1e354da483b3fae6c22d91f6a90a0fccf401ef9a7efc34fe289"
+    },
+    {
+      "id": "darbot_devbox2",
+      "label": "darbot-devbox2",
+      "voice": "darbot-devbox2",
+      "language": "en-us",
+      "styleSha256": "65a5dc6b349d194b106342a000148d879e525abf83f52cb856f50b85dbae4305"
+    },
+    {
+      "id": "devbox3_agentworkshop_hub",
+      "label": "devbox3-agentworkshop-hub",
+      "voice": "devbox3-agentworkshop-hub",
+      "language": "en-us",
+      "styleSha256": "b7fbf5001bed08beb79b97cb9aa07ac1aff42433e35a28d3e599d42770219f43"
+    },
+    {
+      "id": "devbox4_poweragent",
+      "label": "devbox4-poweragent",
+      "voice": "devbox4-poweragent",
+      "language": "en-us",
+      "styleSha256": "d9c873a396908e1d68e60476aa0ef991668559fcdb024818051c6a242d5a0bc9"
+    },
+    {
+      "id": "darbotlm",
+      "label": "darbotlm",
+      "voice": "darbotlm",
+      "language": "en-us",
+      "styleSha256": "16e12698e8bfa3c9d392b547934325e4ce4d074cc09cde9998c9e84088be4290"
+    },
+    {
+      "id": "darbotlabs",
+      "label": "darbotlabs",
+      "voice": "darbotlabs",
+      "language": "en-us",
+      "styleSha256": "4e6926118afc77f9561985a3dd9c4f365bf7deb8a406b78398c735ea96a5bb0d"
+    },
+    {
+      "id": "enthusiastic_tech_lead",
+      "label": "Enthusiastic Tech Lead",
+      "voice": "am_puck",
+      "language": "en-us",
+      "styleSha256": "fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0"
+    },
+    {
+      "id": "curious_builder",
+      "label": "Curious Builder",
+      "voice": "af_jessica",
+      "language": "en-us",
+      "styleSha256": "a240a5e3c15b43563d6e923bdca8ef5613a23471d9b77653694012435df23bd8"
+    },
+    {
+      "id": "thoughtful_guide",
+      "label": "Thoughtful Guide",
+      "voice": "bf_emma",
+      "language": "en-gb",
+      "styleSha256": "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73"
+    },
+    {
+      "id": "practical_explorer",
+      "label": "Practical Explorer",
+      "voice": "af_sarah",
+      "language": "en-us",
+      "styleSha256": "4409fbc125afabacc615d94db5398d847006a737b0247d6892b7a9a0007a2f0a"
+    },
+    {
+      "id": "creative_planner",
+      "label": "Creative Planner",
+      "voice": "af_nova",
+      "language": "en-us",
+      "styleSha256": "18778272caa0d0eebaea251c35fd635f038434f9eee5e691d02a174bd328414f"
+    },
+    {
+      "id": "friendly_maker",
+      "label": "Friendly Maker",
+      "voice": "af_bella",
+      "language": "en-us",
+      "styleSha256": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b"
+    },
+    {
+      "id": "focused_navigator",
+      "label": "Focused Navigator",
+      "voice": "bm_daniel",
+      "language": "en-gb",
+      "styleSha256": "6b3194bbceffb746733cbc22c8f593dd44e401a71d53895a2dca891bc595a1e8"
+    },
+    {
+      "id": "bright_organizer",
+      "label": "Bright Organizer",
+      "voice": "bf_lily",
+      "language": "en-gb",
+      "styleSha256": "5e0ee32ebe64a467124976b14e69590746f1c4ce41a12b587a50c862edfea335"
+    },
+    {
+      "id": "patient_mentor",
+      "label": "Patient Mentor",
+      "voice": "bm_george",
+      "language": "en-gb",
+      "styleSha256": "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc"
+    },
+    {
+      "id": "inventive_designer",
+      "label": "Inventive Designer",
+      "voice": "af_aoede",
+      "language": "en-us",
+      "styleSha256": "4a004c33430762e2461eedb2013fad808ef4ab3121f5300f554476caf58d8361"
+    },
+    {
+      "id": "steady_facilitator",
+      "label": "Steady Facilitator",
+      "voice": "am_michael",
+      "language": "en-us",
+      "styleSha256": "1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1"
+    },
+    {
+      "id": "observant_reviewer",
+      "label": "Observant Reviewer",
+      "voice": "am_onyx",
+      "language": "en-us",
+      "styleSha256": "da5d135b424164916d75a68ffb4c2abce3d7d5ccc82dd1ee6cf447ce286145e6"
+    }
+  ],
+  "clips": {
+    "lib-cube-explainer": {
+      "tracks": [
+        {
+          "actorId": "anton",
+          "label": "Anton",
+          "voice": "persona-anton",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/anton-3bf46ed04bb5-275185025df1.wav",
+          "sha256": "df166e1164b4e9d62667cefd949cd87333d618a13a8428ad62794b7e5301484f",
+          "duration": 149.29958333333335,
+          "bytes": 7166424
+        },
+        {
+          "actorId": "alice",
+          "label": "Alice",
+          "voice": "af_heart",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/alice-d583ccff3cdc-275185025df1.wav",
+          "sha256": "d2b5a7fc622f5b83f350f48d1577533b261e586cc60ca039eeb36af56c14175e",
+          "duration": 150.053,
+          "bytes": 7202588
+        },
+        {
+          "actorId": "khortana",
+          "label": "Khortana",
+          "voice": "persona-khortana",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/khortana-c30d5442a935-275185025df1.wav",
+          "sha256": "f4eccfb1f6cf8914bb77ca4324d311c163cdbe7002f9642180ca6be8d2b0cfbe",
+          "duration": 145.89945833333334,
+          "bytes": 7003218
+        },
+        {
+          "actorId": "rocky",
+          "label": "Rocky",
+          "voice": "persona-rocky",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/rocky-e5e3ca62cb5e-275185025df1.wav",
+          "sha256": "c475791c9ea5df8b78cf35e15c47b82f719f19bbac1a3453731a36ea2a6a77f2",
+          "duration": 138.22308333333334,
+          "bytes": 6634752
+        },
+        {
+          "actorId": "optimus",
+          "label": "Optimus Timelarp",
+          "voice": "persona-optimus",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/optimus-c4dec8238b5b-275185025df1.wav",
+          "sha256": "e500b234ca544e468aca201ad704aa572bf3c1e12a6da509fe979e28dbb15671",
+          "duration": 145.04204166666668,
+          "bytes": 6962062
+        },
+        {
+          "actorId": "max",
+          "label": "Max",
+          "voice": "persona-max",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/max-e1c22060a69f-275185025df1.wav",
+          "sha256": "6a549d79329e022e9ea8bc9cae61332f0c2e6ef43123c518c86e0ee29aeef0df",
+          "duration": 147.88045833333334,
+          "bytes": 7098306
+        },
+        {
+          "actorId": "chach",
+          "label": "Chach",
+          "voice": "persona-chach",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/chach-ca94221900df-275185025df1.wav",
+          "sha256": "afde4811dc71a93cdab063e474757a1f361c4c8bbdc33bce17723d7035d0b2bb",
+          "duration": 153.27258333333333,
+          "bytes": 7357128
+        },
+        {
+          "actorId": "frank",
+          "label": "Frank",
+          "voice": "bm_fable",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/frank-f88908319680-275185025df1.wav",
+          "sha256": "804b910f50c95c12d72c476d2d341cff27875ebf8e3a77c3dea36a6d7ef876bc",
+          "duration": 132.41683333333333,
+          "bytes": 6356052
+        },
+        {
+          "actorId": "nova",
+          "label": "Nova",
+          "voice": "persona-nova",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/nova-03571d6d3e22-275185025df1.wav",
+          "sha256": "413510a62a9eed6ff2f0191d3658ace0b5aa0dce374a66fee20abcaa6cc9058d",
+          "duration": 132.1835,
+          "bytes": 6344852
+        },
+        {
+          "actorId": "ivo",
+          "label": "Ivo",
+          "voice": "persona-ivo",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/ivo-430f1a395099-275185025df1.wav",
+          "sha256": "5139adb87759ff7177568738682dce9dee18d9ea610fd477c1239894565fca12",
+          "duration": 132.87720833333333,
+          "bytes": 6378150
+        },
+        {
+          "actorId": "sable",
+          "label": "Sable",
+          "voice": "persona-sable",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/sable-77119fbe0d82-275185025df1.wav",
+          "sha256": "58be71affeb59f2c9bf77739b7f6587767cd54d7d0feaffbdef58d1d7eb57a10",
+          "duration": 149.13845833333335,
+          "bytes": 7158690
+        },
+        {
+          "actorId": "darbot_devbox1",
+          "label": "darbot_devbox1",
+          "voice": "darbot_devbox1",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/darbot_devbox1-c50b56a455e6-275185025df1.wav",
+          "sha256": "38126db3a321b6c972564e668ed3f36929baee8fb146dc3066495f8bf90f2b8e",
+          "duration": 155.74266666666668,
+          "bytes": 7475692
+        },
+        {
+          "actorId": "darbot_devbox2",
+          "label": "darbot-devbox2",
+          "voice": "darbot-devbox2",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/darbot_devbox2-65a5dc6b349d-275185025df1.wav",
+          "sha256": "9635dc68e55f46527a9c3b6cb990bf61be2a9cd64aa11bf502aad750a09b3370",
+          "duration": 190.72145833333335,
+          "bytes": 9154674
+        },
+        {
+          "actorId": "devbox3_agentworkshop_hub",
+          "label": "devbox3-agentworkshop-hub",
+          "voice": "devbox3-agentworkshop-hub",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/devbox3_agentworkshop_hub-b7fbf5001bed-275185025df1.wav",
+          "sha256": "f910e3013153cbd646c12451e3f7117f5fdfdc72b9e602a46b3de8c76dd6f4da",
+          "duration": 126.541125,
+          "bytes": 6074018
+        },
+        {
+          "actorId": "devbox4_poweragent",
+          "label": "devbox4-poweragent",
+          "voice": "devbox4-poweragent",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/devbox4_poweragent-d9c873a39690-275185025df1.wav",
+          "sha256": "637cec4e65d20d4f342e075591ce088be4ef5c0a81d7b3b6eb7255ae03ddb52c",
+          "duration": 143.833,
+          "bytes": 6904028
+        },
+        {
+          "actorId": "darbotlm",
+          "label": "darbotlm",
+          "voice": "darbotlm",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/darbotlm-16e12698e8bf-275185025df1.wav",
+          "sha256": "d7bb3020e605c04cad3d0093b41bb3e4e9680452620dd49d123ec4524304f48d",
+          "duration": 137.38645833333334,
+          "bytes": 6594594
+        },
+        {
+          "actorId": "darbotlabs",
+          "label": "darbotlabs",
+          "voice": "darbotlabs",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/darbotlabs-4e6926118afc-275185025df1.wav",
+          "sha256": "bbd479c67fe5470b0287e1fb2c3d64b97057b7c1da568b233a9d5592d3c529ad",
+          "duration": 140.50158333333334,
+          "bytes": 6744120
+        },
+        {
+          "actorId": "enthusiastic_tech_lead",
+          "label": "Enthusiastic Tech Lead",
+          "voice": "am_puck",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/enthusiastic_tech_lead-fcf73c989033-275185025df1.wav",
+          "sha256": "e35c749ac19dfef6784c16a527fd28fbde8b038fa0653f70b6fe096cf9f5cc8b",
+          "duration": 137.991,
+          "bytes": 6623612
+        },
+        {
+          "actorId": "curious_builder",
+          "label": "Curious Builder",
+          "voice": "af_jessica",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/curious_builder-a240a5e3c15b-275185025df1.wav",
+          "sha256": "055edb0d5029b70ac007869c74029377e1e77702309bbbafdcae990ef32bbe54",
+          "duration": 130.79691666666668,
+          "bytes": 6278296
+        },
+        {
+          "actorId": "thoughtful_guide",
+          "label": "Thoughtful Guide",
+          "voice": "bf_emma",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/thoughtful_guide-669fe0647f9d-275185025df1.wav",
+          "sha256": "272f929c414c6bd2934bf04dfc8d58c264281a17e3fa042dab7a67d05b4a1892",
+          "duration": 141.60616666666667,
+          "bytes": 6797140
+        },
+        {
+          "actorId": "practical_explorer",
+          "label": "Practical Explorer",
+          "voice": "af_sarah",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/practical_explorer-4409fbc125af-275185025df1.wav",
+          "sha256": "3dceb4a0f1a4bb9f8544e5989484f4fab354d44cb2e0227a48b6d504a2c3130c",
+          "duration": 144.11970833333334,
+          "bytes": 6917790
+        },
+        {
+          "actorId": "creative_planner",
+          "label": "Creative Planner",
+          "voice": "af_nova",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/creative_planner-18778272caa0-275185025df1.wav",
+          "sha256": "e56777861aaae007ff312f1d58f99a64df09fed12b1d43398c83ec7dc28374a2",
+          "duration": 127.20308333333334,
+          "bytes": 6105792
+        },
+        {
+          "actorId": "friendly_maker",
+          "label": "Friendly Maker",
+          "voice": "af_bella",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/friendly_maker-f69d836209b7-275185025df1.wav",
+          "sha256": "58bc26aeb30eb806f41d4c285883e24016f17ce97e95ac071879fb7cc2c4bb47",
+          "duration": 152.84725,
+          "bytes": 7336712
+        },
+        {
+          "actorId": "focused_navigator",
+          "label": "Focused Navigator",
+          "voice": "bm_daniel",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/focused_navigator-6b3194bbceff-275185025df1.wav",
+          "sha256": "c3ffe2e78810758ba12a546e1ebae4de36e662615fa55b012e7adeaa541ec356",
+          "duration": 133.27245833333333,
+          "bytes": 6397122
+        },
+        {
+          "actorId": "bright_organizer",
+          "label": "Bright Organizer",
+          "voice": "bf_lily",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/bright_organizer-5e0ee32ebe64-275185025df1.wav",
+          "sha256": "433b1072f24ee0732f3f6dfdd6dc74390c30f35f25187c2af1e59445b7d4bfb0",
+          "duration": 129.79129166666667,
+          "bytes": 6230026
+        },
+        {
+          "actorId": "patient_mentor",
+          "label": "Patient Mentor",
+          "voice": "bm_george",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/patient_mentor-c4b235a4c1f2-275185025df1.wav",
+          "sha256": "1f515def6806cfe44142a6d6b520e2de7cb31451378ebcd1bba1e2a85434376f",
+          "duration": 167.53554166666666,
+          "bytes": 8041750
+        },
+        {
+          "actorId": "inventive_designer",
+          "label": "Inventive Designer",
+          "voice": "af_aoede",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/inventive_designer-4a004c334307-275185025df1.wav",
+          "sha256": "da1a8ff0683dde358ead496cdeabac4df331f60724ad6e907f410b8683af80c4",
+          "duration": 146.20804166666667,
+          "bytes": 7018030
+        },
+        {
+          "actorId": "steady_facilitator",
+          "label": "Steady Facilitator",
+          "voice": "am_michael",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/steady_facilitator-1d1f21dd8da3-275185025df1.wav",
+          "sha256": "e16b0032bb469610e0cba91781fef660dad732e96cb75062ead07fbd348195f4",
+          "duration": 170.19845833333332,
+          "bytes": 8169570
+        },
+        {
+          "actorId": "observant_reviewer",
+          "label": "Observant Reviewer",
+          "voice": "am_onyx",
+          "url": "/library/voice-samples/actor-tracks/lib-cube-explainer/observant_reviewer-da5d135b4241-275185025df1.wav",
+          "sha256": "9e59f5c50603a91080b637753ebc5a1b077b7d1e579aff7e28b2548390a535a5",
+          "duration": 137.82541666666665,
+          "bytes": 6615664
+        }
+      ],
+      "sourceSha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9",
+      "transcriptSha256": "275185025df1759736df25b3e34c3d255044c0ef01847ee19dc18abe912b122e"
+    },
+    "lib-kokoro-onnx": {
+      "tracks": [],
+      "reason": "Exact source transcript unavailable; original recording retained."
+    },
+    "lib-kokoro": {
+      "tracks": [],
+      "reason": "Exact source transcript unavailable; original recording retained."
+    },
+    "lib-misaki-kokoro": {
+      "tracks": [],
+      "reason": "Exact source transcript unavailable; original recording retained."
+    },
+    "lib-bitdot-braille-vibevoice": {
+      "tracks": [],
+      "reason": "Exact source transcript unavailable; original recording retained."
+    }
+  }
+}

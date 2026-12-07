@@ -66,6 +66,15 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
   gap: 4px;
   min-width: 0;
 }
+.clip-actor-tracks { display: grid; gap: 4px; flex-shrink: 0; }
+.clip-actor-tracks .ve-help { margin: 0; }
+.library-tile .face.front { overflow-y: auto; overscroll-behavior: contain; }
+.clip-actor-tracks > label { display: grid; gap: 4px; font-size: 0.75rem; color: var(--cp-text-muted); }
+.clip-actor-tracks select {
+  min-width: 0; width: 100%; padding: 4px 8px; border-radius: 0.625rem;
+  border: 1px solid var(--cp-border); background: var(--cp-surface); color: var(--cp-text);
+}
+.spec-strip-slot[hidden], .library-tile .cube-thumb[hidden] { display: none; }
 .ve-heading, .ve-dialog-heading {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }

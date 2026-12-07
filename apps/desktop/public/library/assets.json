@@ -1164,7 +1164,7 @@
     {
       "body": {
         "body": {
-          "accent": "General American",
+          "accent": "British English",
           "agentName": "Frank",
           "disclaimer": "Persona configuration for Frank. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
           "domain": "Multi-speaker scripts",
@@ -1172,13 +1172,14 @@
           "personaId": "frank",
           "purpose": "Second chair on a briefing",
           "refs": [
-            "kokoro-pack:am_michael",
+            "kokoro-pack:bm_fable",
+            "locale:en-gb",
             "persona:frank"
           ],
           "spectrogram2d": "none",
           "spectrogram3d": "none",
           "tone": "plain",
-          "traits": "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
+          "traits": "Articulate British casting with bm_fable, deliberately distinct from Optimus Timelarp's American am_fenrir/am_adam blend.",
           "voiceModel": "kokoro_onnx"
         },
         "id": "profile-frank",
@@ -1209,7 +1210,7 @@
       },
       "relations": {
         "bound_to": [
-          "ga:voice_profile:r4fkrhflsxqngqpckshnq2vlzu"
+          "ga:voice_profile:4qkg6rsnk5s2peekgdf7j5hfv4"
         ]
       },
       "schema_version": "1.0.0",
@@ -5422,6 +5423,66 @@
     },
     {
       "body": {
+        "accent": "British English",
+        "agentName": "Frank",
+        "disclaimer": "Persona configuration for Frank. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
+        "domain": "Multi-speaker scripts",
+        "notPodcast": true,
+        "personaId": "frank",
+        "purpose": "Second chair on a briefing",
+        "refs": [
+          "kokoro-pack:bm_fable",
+          "locale:en-gb",
+          "persona:frank"
+        ],
+        "spectrogram2d": "none",
+        "spectrogram3d": "none",
+        "tone": "plain",
+        "traits": "Articulate British casting with bm_fable, deliberately distinct from Optimus Timelarp's American am_fenrir/am_adam blend.",
+        "voiceModel": "kokoro_onnx"
+      },
+      "display": {
+        "glyph": "⣤⠔",
+        "title": "Frank"
+      },
+      "fields": {
+        "accent": "British English",
+        "domain": "Multi-speaker scripts",
+        "persona_id": "frank",
+        "purpose": "Second chair on a briefing",
+        "refs": [
+          "kokoro-pack:bm_fable",
+          "locale:en-gb",
+          "persona:frank"
+        ],
+        "tone": "plain",
+        "traits": "Articulate British casting with bm_fable, deliberately distinct from Optimus Timelarp's American am_fenrir/am_adam blend.",
+        "voice_model": "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta"
+      },
+      "honesty": {
+        "claims": [
+          "persona_config",
+          "not_a_podcast_render"
+        ],
+        "fixture": false,
+        "not_podcast": true,
+        "synthesized_speech": false
+      },
+      "kind": "voice_profile",
+      "legacy_id": "frank",
+      "media": [],
+      "provenance": {
+        "generator": "VoiceProfile (v0)"
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [],
+      "status": "ok",
+      "uid": "ga:voice_profile:4qkg6rsnk5s2peekgdf7j5hfv4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "accent": "General American",
         "agentName": "Nova",
         "disclaimer": "Persona configuration for Nova. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
@@ -6072,64 +6133,6 @@
     {
       "body": {
         "accent": "General American",
-        "agentName": "Frank",
-        "disclaimer": "Persona configuration for Frank. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
-        "domain": "Multi-speaker scripts",
-        "notPodcast": true,
-        "personaId": "frank",
-        "purpose": "Second chair on a briefing",
-        "refs": [
-          "kokoro-pack:am_michael",
-          "persona:frank"
-        ],
-        "spectrogram2d": "none",
-        "spectrogram3d": "none",
-        "tone": "plain",
-        "traits": "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
-        "voiceModel": "kokoro_onnx"
-      },
-      "display": {
-        "glyph": "⢏⠊",
-        "title": "Frank"
-      },
-      "fields": {
-        "accent": "General American",
-        "domain": "Multi-speaker scripts",
-        "persona_id": "frank",
-        "purpose": "Second chair on a briefing",
-        "refs": [
-          "kokoro-pack:am_michael",
-          "persona:frank"
-        ],
-        "tone": "plain",
-        "traits": "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
-        "voice_model": "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta"
-      },
-      "honesty": {
-        "claims": [
-          "persona_config",
-          "not_a_podcast_render"
-        ],
-        "fixture": false,
-        "not_podcast": true,
-        "synthesized_speech": false
-      },
-      "kind": "voice_profile",
-      "legacy_id": "frank",
-      "media": [],
-      "provenance": {
-        "generator": "VoiceProfile (v0)"
-      },
-      "relations": {},
-      "schema_version": "1.0.0",
-      "src": [],
-      "status": "ok",
-      "uid": "ga:voice_profile:r4fkrhflsxqngqpckshnq2vlzu",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "accent": "General American",
         "agentName": "darbot_devbox1",
         "disclaimer": "Persona configuration for darbot_devbox1. Its reference sample is synthetic Kokoro casting, not an original-speaker recording.",
         "domain": "Darbot fleet",
@@ -6471,7 +6474,7 @@
     "voice_profile:darbotlm": "ga:voice_profile:ysyk4jrsybdazktnudaghoohji",
     "voice_profile:devbox3_agentworkshop_hub": "ga:voice_profile:3x4mb423m3bncs3reuao65zttm",
     "voice_profile:devbox4_poweragent": "ga:voice_profile:bbvy7fnoimr2nyn7xtmyhxxb5y",
-    "voice_profile:frank": "ga:voice_profile:r4fkrhflsxqngqpckshnq2vlzu",
+    "voice_profile:frank": "ga:voice_profile:4qkg6rsnk5s2peekgdf7j5hfv4",
     "voice_profile:ivo": "ga:voice_profile:eccapsclv7ptz366vfsbw2augm",
     "voice_profile:khortana": "ga:voice_profile:olm6jnzapingrpr3vc2zcdqaqa",
     "voice_profile:max": "ga:voice_profile:xsbfqa4ksdjvy6wm4mqwzowd3i",

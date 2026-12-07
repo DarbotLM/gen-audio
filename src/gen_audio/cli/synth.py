@@ -38,10 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cast-map", type=Path, help="cast map JSON matching --engine")
     parser.add_argument("--text", help="Actual sample text, up to 500 characters; requires --persona")
     parser.add_argument("--persona", help="Existing persona id for an individual voice sample")
+    parser.add_argument("--actor-tracks", action="store_true", help="Render all actor versions of exact library transcripts; -o is the external track directory")
     parser.add_argument("--speed", type=float, default=1.0, help="Persona sample synthesis speed, 0.5 to 2")
     parser.add_argument("--delivery", choices=("neutral", "happy", "tired", "energetic"), default="neutral")
     parser.add_argument("--energy", type=float, default=0.0, help="Sample delivery pacing intensity, -1 to 1")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="output WAV path")
+    parser.add_argument("-o", "--output", type=Path, required=True, help="output WAV path, or external voice-samples/actor-tracks directory with --actor-tracks")
     parser.add_argument("--model", help="path to the kokoro ONNX model (or GEN_AUDIO_KOKORO_MODEL)")
     parser.add_argument("--voices", help="path to the kokoro voices bin (or GEN_AUDIO_KOKORO_VOICES)")
     parser.add_argument(
@@ -117,8 +118,18 @@ def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     try:
+        if args.actor_tracks:
+            overrides = [name for name, value in vars(args).items()
+                         if name not in {"actor_tracks", "output", "engine"} and value != parser.get_default(name)]
+            if args.engine != "kokoro_onnx" or overrides:
+                raise ValueError("actor tracks use fixed validated Kokoro casting and exact library transcripts, without synthesis overrides")
+            from gen_audio.cli.actor_tracks import generate
+
+            generate(args.output)
+            return 0
         preset = resolve_media_preset(args.duration_preset) if args.duration_preset else None
         sample = None
         sample_controls = {}

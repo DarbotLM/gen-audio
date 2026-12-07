@@ -470,7 +470,7 @@ function openEditor(session: Session): void {
   delivery.addEventListener("change", () => { session.settings.delivery = delivery.value as VoiceSettings["delivery"]; });
   const syncDelivery = () => { delivery.value = session.settings.delivery; };
   session.listeners.add(syncDelivery);
-  const text = node("textarea"); text.rows = 3; text.maxLength = 500; text.setAttribute("aria-label", "Voice sample script");
+  const text = node("textarea"); text.rows = 3; text.maxLength = 500; text.setAttribute("aria-label", "Voice delivery text");
   text.value = session.sourceInfo?.text ?? "This is my voice sample. I can shape its tone, pacing, and energy, then save a variation.";
   const render = action("Render speech sample", async () => {
     if (!text.value.trim() || session.busy) return;

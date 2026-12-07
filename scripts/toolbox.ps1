@@ -547,7 +547,10 @@ function Install-DependencySet {
     $node = Install-Node
     if (-not (Get-Tool @('npm.cmd'))) { throw "npm was not found beside $node." }
     Install-Uv
-    Invoke-External (Get-Tool @('uv.exe')) @('python', 'install', $PythonVersion) $RepoRoot
+    $uvExe = Get-Tool @('uv.exe')
+    $foundPython = & $uvExe python find $PythonVersion 2>$null
+    if ($LASTEXITCODE -eq 0 -and $foundPython) { Write-ToolboxLog 'OK' "Python $PythonVersion already available: $foundPython" }
+    else { Invoke-External $uvExe @('python', 'install', $PythonVersion) $RepoRoot }
     if (-not (Get-Tool @('ffmpeg.exe')) -or -not (Get-Tool @('ffprobe.exe'))) {
         Install-WingetPackage -Id 'Gyan.FFmpeg'
         Add-PathPrefix (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links')

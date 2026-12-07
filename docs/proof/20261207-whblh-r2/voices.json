@@ -1,0 +1,115 @@
+{
+ "out_dir": "Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2",
+ "voices": [
+  {
+   "id": "v1_captain_odessa_vane",
+   "name": "Captain Odessa Vane",
+   "persona": "Salvage tug captain, dry and unhurried",
+   "engine": "kokoro_torch_kpipeline",
+   "lang": "a",
+   "blend": {
+    "af_kore": 0.6,
+    "af_sarah": 0.4
+   },
+   "speed": 0.92,
+   "text": "Lines are fast, the barge is ours. Nobody touches the winch until I say the tide has turned."
+  },
+  {
+   "id": "v2_professor_ignatius_thorne",
+   "name": "Professor Ignatius Thorne",
+   "persona": "British archivist, precise and fussy",
+   "engine": "kokoro_torch_kpipeline",
+   "lang": "b",
+   "blend": {
+    "bm_fable": 0.7,
+    "bm_lewis": 0.3
+   },
+   "speed": 0.88,
+   "text": "Kindly return the ledger to the third shelf. The binding is older than this building, and twice as patient."
+  },
+  {
+   "id": "v3_juno_reyes",
+   "name": "Juniper Juno Reyes",
+   "persona": "Rally co-driver calling pace notes",
+   "engine": "kokoro_torch_kpipeline",
+   "lang": "a",
+   "blend": {
+    "af_nova": 0.5,
+    "af_jessica": 0.5
+   },
+   "speed": 1.15,
+   "text": "Left four, tightens over crest, keep in. Two hundred, then right six long into the forest gate."
+  },
+  {
+   "id": "v4_brother_calloway",
+   "name": "Brother Calloway",
+   "persona": "Monastery beekeeper, warm and slow",
+   "engine": "kokoro_torch_kpipeline",
+   "lang": "a",
+   "blend": {
+    "am_michael": 0.45,
+    "am_echo": 0.35,
+    "am_puck": 0.2
+   },
+   "speed": 0.85,
+   "text": "The bees are quiet this morning. Bring the smoker gently, and they will forgive us for borrowing the honey."
+  },
+  {
+   "id": "v5_dame_marigold_ashby",
+   "name": "Dame Marigold Ashby",
+   "persona": "Retired theatre critic, theatrical and cutting",
+   "engine": "kokoro_onnx",
+   "lang": "en-gb",
+   "british": true,
+   "blend": {
+    "bf_emma": 0.65,
+    "bf_isabella": 0.35
+   },
+   "speed": 0.95,
+   "text": "The second act was a triumph of scenery over sense. I adored the curtains. The curtains deserved a bow."
+  },
+  {
+   "id": "v6_rook_halvorsen",
+   "name": "Rook Halvorsen",
+   "persona": "Night-shift lighthouse radio operator",
+   "engine": "kokoro_onnx",
+   "lang": "en-us",
+   "british": false,
+   "blend": {
+    "am_fenrir": 0.6,
+    "am_eric": 0.4
+   },
+   "speed": 0.9,
+   "text": "Vessel bearing north, this is the point light. Visibility is dropping. Hold your course and sound your horn."
+  },
+  {
+   "id": "v7_pip_okonkwo",
+   "name": "Pip Okonkwo",
+   "persona": "Junior robotics intern, excited",
+   "engine": "kokoro_onnx",
+   "lang": "en-us",
+   "british": false,
+   "blend": {
+    "af_aoede": 0.7,
+    "af_river": 0.3
+   },
+   "speed": 1.1,
+   "text": "It walked! The little robot actually walked across the bench, and then it sat down like it was proud of itself."
+  },
+  {
+   "id": "v8_sergeant_delphine_kerr",
+   "name": "Sergeant Delphine Kerr",
+   "persona": "Mountain rescue dispatcher, calm under pressure",
+   "engine": "kokoro_onnx",
+   "lang": "en-gb",
+   "british": true,
+   "blend": {
+    "bf_alice": 0.5,
+    "bf_lily": 0.3,
+    "af_alloy": 0.2
+   },
+   "speed": 1.0,
+   "text": "Team two, your casualty is above the scree line. Wind is rising from the west. Confirm when you have eyes on."
+  }
+ ]
+}

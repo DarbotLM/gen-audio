@@ -1,0 +1,23 @@
+{
+ "id": "fresh_clip_20261207",
+ "name": "Fresh proof clip (round 2)",
+ "engine": "kokoro_dayour via gen_audio.cli.render_speech",
+ "voice": "bm_george (stock, unblended)",
+ "g2p": "Misaki (kokoro_dayour assigns Misaki explicitly; no --no-misaki-g2p)",
+ "started_local": "2026-12-07T00:30:23",
+ "command": "<text on stdin> | Q:\\gen-audio\\.venv\\Scripts\\python.exe -m gen_audio.cli.render_speech --engine kokoro_dayour --voice bm_george --language en-gb --output Q:\\gen-audio\\artifacts\\proof-20261207-whblh-r2\\fresh_clip_20261207.wav",
+ "exit": 0,
+ "cli_stdout": "{\"engine\": \"kokoro_dayour\", \"voice\": \"bm_george\", \"sampleRate\": 24000, \"durationSeconds\": 15.159666666666666, \"audioSha256\": \"2a932e5663dd3aeb30f6e124e0b4b0b6c8fa78c1e487839cada72e676c6c09a0\"}",
+ "cli_stderr_tail": "",
+ "render_s": 21.38,
+ "env": {
+  "GEN_AUDIO_KOKORO_TORCH_CONFIG": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\config.json",
+  "GEN_AUDIO_KOKORO_TORCH_WEIGHTS": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\kokoro-v1_0.pth",
+  "GENAID_VOICES_DIR": "C:\\Users\\dayour\\proof-whblh-work\\voice-lib",
+  "GENAID_MODEL_BASE": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M",
+  "HF_HUB_OFFLINE": "1"
+ },
+ "voice_pack": "C:\\Users\\dayour\\proof-whblh-work\\voice-lib\\kokoro\\voices\\bm_george.pt",
+ "voice_pack_sha256": "1bc9e18f5d9219501a6dddfaf000c4f2d697293031984a53d34dc882f5254ada",
+ "text": "Workshop hub proof clip, rendered on Monday, December seventh, twenty twenty six, at twelve thirty A M Pacific time. This is a brand new recording from the upgraded gen audio stack, with Misaki phonemes feeding the Kokoro fork."
+}

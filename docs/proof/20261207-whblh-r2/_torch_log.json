@@ -1,0 +1,74 @@
+{
+ "kokoro_file": "Q:\\gen-audio\\adaptive_framework\\kokoro\\kokoro\\__init__.py",
+ "misaki_file": "Q:\\gen-audio\\adaptive_framework\\misaki\\misaki\\__init__.py",
+ "misaki_version": "0.9.5",
+ "weights": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\kokoro-v1_0.pth",
+ "config": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\config.json",
+ "weights_sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+ "items": [
+  {
+   "id": "v1_captain_odessa_vane",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_torch_kpipeline",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "lˈInz ɑɹ fˈæst, ðə bˈɑɹʤ ɪz ˈWəɹz. nˈObˌɑdi tˈʌʧᵻz ðə wˈɪnʧ ˌʌntˈɪl ˌI sˈA ðə tˈId hæz tˈɜɹnd.",
+   "render_s": 2.1
+  },
+  {
+   "id": "v2_professor_ignatius_thorne",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_torch_kpipeline",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "kˈIndli ɹɪtˈɜːn ðə lˈɛʤə tə ðə θˈɜːd ʃˈɛlf. ðə bˈIndɪŋ ɪz ˈQldə ðən ðɪs bˈɪldɪŋ, and twˈIs az pˈAʃᵊnt.",
+   "render_s": 1.98
+  },
+  {
+   "id": "v3_juno_reyes",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_torch_kpipeline",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "lˈɛft fˈɔɹ, tˈItnz ˈOvəɹ kɹˈɛst, kˈip ˈɪn. tˈu hˈʌndɹəd, ðˈɛn ɹˈIt sˈɪks lˈɔŋ ˈɪntu ðə fˈɔɹəst ɡˈAt.",
+   "render_s": 1.76
+  },
+  {
+   "id": "v4_brother_calloway",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_torch_kpipeline",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "ðə bˈiz ɑɹ kwˈIət ðɪs mˈɔɹnɪŋ. bɹˈɪŋ ðə smˈOkəɹ ʤˈɛntli, ænd ðA wɪl fəɹɡˈɪv ˌʌs fɔɹ bˈɑɹəwɪŋ ðə hˈʌni.",
+   "render_s": 2.09
+  },
+  {
+   "id": "v5_dame_marigold_ashby",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_onnx",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "ðə sˈɛkᵊnd ˈakt wɒz ɐ tɹˈIʌmf ɒv sˈiːnəɹi ˈQvə sˈɛns. ˌI ədˈɔːd ðə kˈɜːtᵊnz. ðə kˈɜːtᵊnz dɪzˈɜːvd ɐ bˈQ.",
+   "render_s": 1.99
+  },
+  {
+   "id": "v6_rook_halvorsen",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_onnx",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "vˈɛsᵊl bˈɛɹɪŋ nˈɔɹθ, ðɪs ɪz ðə pˈYnt lˈIt. vˌɪzəbˈɪləTi ɪz dɹˈɑpɪŋ. hˈOld jʊɹ kˈɔɹs ænd sˈWnd jʊɹ hˈɔɹn.",
+   "render_s": 1.91
+  },
+  {
+   "id": "v7_pip_okonkwo",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_onnx",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=a",
+   "phonemes": "ˌɪt wˈɔkt! ðə lˈɪTᵊl ɹˈObˌɑt ˈækʧəwəli wˈɔkt əkɹˈɔs ðə bˈɛnʧ, ænd ðˈɛn ɪt sˈæt dˌWn lˈIk ɪt wʌz pɹˈWd ʌv ɪtsˈɛlf.",
+   "render_s": 1.83
+  },
+  {
+   "id": "v8_sergeant_delphine_kerr",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "first_round_engine": "kokoro_onnx",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "tˈiːm tˈuː, jɔː kˈaʒjʊlti ɪz əbˈʌv ðə skɹˈiː lˈIn. wˈɪnd ɪz ɹˈIzɪŋ fɹɒm ðə wˈɛst. kənfˈɜːm wˌɛn juː hav ˈIz ˌɒn.",
+   "render_s": 1.97
+  }
+ ]
+}

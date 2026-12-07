@@ -21,7 +21,15 @@
     "persona-chach.json",
     "persona-nova.json",
     "persona-ivo.json",
-    "persona-sable.json"
+    "persona-sable.json",
+    "claims-dana.json",
+    "claims-ruiz.json",
+    "claims-okafor.json",
+    "claims-lin.json",
+    "claims-maya.json",
+    "claims-brooks.json",
+    "claims-patel.json",
+    "claims-nguyen.json"
   ],
   "g2p": [
     "g2p/misaki.en-us.json"

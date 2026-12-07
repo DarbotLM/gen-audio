@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0.0",
+  "id": "claimsassist-cast-2026-12-06",
+  "note": "Eight Copilot ClaimsAssist for Auto character voices (claims processor point of view). Descriptors are voices/agents/claims-*.json. Clips are not shipped; sha256, duration and command identify each local render. Every clip was synthesized by kokoro_onnx (Kokoro v1.0 ONNX); Misaki supplied G2P only where the g2p field says so.",
+  "gen_audio_base": "4b0b6db6ffd29a4b24a1d11dcf2070ce170f728c",
+  "environment": {
+    "python": "3.15.2",
+    "kokoro_onnx": "0.9.5 (DarbotLM/kokoro-onnx adaptive_framework checkout)",
+    "misaki": "0.9.4+py315.2",
+    "model": "kokoro-v1.0.onnx",
+    "voices_pack": "voices-v1.0.bin",
+    "env": [
+      "GEN_AUDIO_ROOT",
+      "GEN_AUDIO_REPO",
+      "GEN_AUDIO_KOKORO_MODEL",
+      "GEN_AUDIO_KOKORO_VOICES"
+    ]
+  },
+  "voices": [
+    {
+      "id": "kokoro_onnx.agent-claims-dana",
+      "agent_voice": "claims-dana",
+      "role": "Claims Processor",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot has drafted the claim summary. I review it, and I decide what happens next.",
+      "clip_sha256": "7cdd743773527c66a6d0a09e0cf30e88faf1bd928520e137d33d96ca0fb95512",
+      "clip_duration_s": 5.31,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-dana.script.txt --engine kokoro_onnx --cast-map <work>\\claims-dana.cast.json --misaki-g2p -o <work>\\claims-dana.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.133,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-ruiz",
+      "agent_voice": "claims-ruiz",
+      "role": "FNOL Intake Specialist",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "text": "Copilot captured the first notice of loss details. I confirm each field with the policyholder.",
+      "clip_sha256": "66a8f46908723e07d66fa19e01e7bbdc8d6b727be388111936aa5e13df1a20e3",
+      "clip_duration_s": 6.483,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-ruiz.script.txt --engine kokoro_onnx --cast-map <work>\\claims-ruiz.cast.json --no-misaki-g2p -o <work>\\claims-ruiz.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.2,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-okafor",
+      "agent_voice": "claims-okafor",
+      "role": "Damage Estimate Reviewer",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot flags two line items that look high in this estimate. I decide whether to adjust them.",
+      "clip_sha256": "6c46367a34293d43fca70a9fc5706f7cf5cb1aa06a9fd7300c740b6cb7b47dc1",
+      "clip_duration_s": 5.856,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-okafor.script.txt --engine kokoro_onnx --cast-map <work>\\claims-okafor.cast.json --misaki-g2p -o <work>\\claims-okafor.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.294,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-lin",
+      "agent_voice": "claims-lin",
+      "role": "Fraud Signals Analyst",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "text": "Copilot highlights a possible fraud signal. I investigate, and I make the call.",
+      "clip_sha256": "0dc7b9d9e99222d7ff3b0d400505f2d9630604fd3df16a7367e537fc274afb14",
+      "clip_duration_s": 6.175,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-lin.script.txt --engine kokoro_onnx --cast-map <work>\\claims-lin.cast.json --no-misaki-g2p -o <work>\\claims-lin.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.077,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-maya",
+      "agent_voice": "claims-maya",
+      "role": "Customer Communication Lead",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot drafts a clear message for the customer. I edit it and send it myself.",
+      "clip_sha256": "866e0782c60a161f107e37df08a05ec49cc8969deb48f9df6ca32d71afe11274",
+      "clip_duration_s": 4.544,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-maya.script.txt --engine kokoro_onnx --cast-map <work>\\claims-maya.cast.json --misaki-g2p -o <work>\\claims-maya.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.2,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-brooks",
+      "agent_voice": "claims-brooks",
+      "role": "Settlement Lead",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "text": "Copilot summarizes the settlement options. I choose the amount and approve the payment.",
+      "clip_sha256": "f46dce2620edf81162b3f54b406f13830bc9e9624689716fb9ad4a5819e53a86",
+      "clip_duration_s": 5.205,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-brooks.script.txt --engine kokoro_onnx --cast-map <work>\\claims-brooks.cast.json --no-misaki-g2p -o <work>\\claims-brooks.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.308,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-patel",
+      "agent_voice": "claims-patel",
+      "role": "Coverage Reviewer",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot points to the policy sections that may apply. I make the coverage determination.",
+      "clip_sha256": "1b30f8d8398d4c28f3ec1e5e00555cadfd36235a32e326c72322dc27aad7a192",
+      "clip_duration_s": 5.427,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-patel.script.txt --engine kokoro_onnx --cast-map <work>\\claims-patel.cast.json --misaki-g2p -o <work>\\claims-patel.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0.071,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-nguyen",
+      "agent_voice": "claims-nguyen",
+      "role": "Claims Supervisor",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "espeak-ng (--no-misaki-g2p)",
+      "text": "Copilot assembles the review packet. I stay in control and sign off on every claim.",
+      "clip_sha256": "117976b2123a11dd5b5ef90e3b3925792d08f5700b84f2a6b3976289ec2d4c96",
+      "clip_duration_s": 5.297,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe scripts\\synth_kokoro_onnx.py <work>\\claims-nguyen.script.txt --engine kokoro_onnx --cast-map <work>\\claims-nguyen.cast.json --no-misaki-g2p -o <work>\\claims-nguyen.wav",
+      "asr": {
+        "engine": "Windows SAPI MS-1033-80-DESK",
+        "wer": 0,
+        "note": "Windows SAPI dictation, not VibeVoice ASR-HF; coarse check only"
+      }
+    }
+  ],
+  "blocked": [
+    {
+      "framework": "vibevoice",
+      "reason": "no local model directory; render_speech refusal: vibevoice package is not installed; GEN_AUDIO_VIBEVOICE_MODEL is unset (expected a local VibeVoice model directory)."
+    },
+    {
+      "framework": "vibevoice_realtime",
+      "reason": "render_speech refusal: set GEN_AUDIO_DLM_SPEECH_URL to the dlm_speech HTTP(S) base URL."
+    },
+    {
+      "framework": "personaplex",
+      "reason": "no local weights; render_speech refusal: unknown engine personaplex (no render_speech adapter)."
+    },
+    {
+      "framework": "kokoro_dayour",
+      "reason": "no local torch checkpoint; refusal: cannot find the requested files in the local cache (Hugging Face forced offline)."
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\v5_dame_marigold_ashby_r3.wav 169200 eb2bedc9084c35fc1f007b153048176e364c149fa2f5dafde281c252a5952a5f
+RENDER3_DONE

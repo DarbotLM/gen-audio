@@ -1,0 +1,131 @@
+==== ITEM 5 a2swe (report only) ====
+2026-12-07T01:36:35.3791189-08:00
+
+
+FullName      : Q:\a2swe\installed\a2swe-desktop.exe
+Length        : 12600832
+LastWriteTime : 12/2/2026 12:49:56 AM
+
+
+
+
+
+FileVersion    : 0.6.2
+ProductVersion : 0.6.2
+
+
+
+plugin: 0.6.2+e9ecdfb4d73c36a4a42bc7f2ad1a83421e9b1a4a
+PID 44212 a2swe-desktop 'a2swe native console' responding=True
+local HEAD: cf22feacb09ab44e509979b4bad6e1d6751b52b6
+origin/main (tracking after fetch): 0bb2eb2409ed9e053212871b8b0536e534220ffe
+ls-remote: 0bb2eb2409ed9e053212871b8b0536e534220ffe	refs/heads/main
+ahead/behind (HEAD...origin/main): 0	3
+dirty: 0
+==== commits between ====
+0bb2eb24 2026-12-06 23:52:27 -0800 dayour Fix inferred visual provenance type for linked library videos (#3)
+933a8b84 2026-12-06 23:28:02 -0800 darbotlabs Merge pull request #2 from DarbotLM/video-library-flipcards-and-swarm
+4b6f20f1 2026-12-06 23:25:31 -0800 dayour Add video Flipcards, local rankings, and SWE Swarm source links
+==== files changed ====
+ docs/catalog/agentconker.json                  | 323 +++++++++++++++++++++++++
+ docs/content/platform/video-library.md         |  24 ++
+ docs/scripts/flipcards.test.mjs                |  61 +++++
+ docs/src/components/library/VideoFlipcard.tsx  |  96 ++++++++
+ docs/src/components/library/conker.ts          |  19 ++
+ docs/src/components/library/flipcards.mjs      |  67 +++++
+ docs/src/components/library/shared.tsx         |   5 +-
+ docs/src/components/library/video-flipcard.css |  26 ++
+ docs/src/pages/video-library.tsx               | 105 ++++++--
+ 9 files changed, 707 insertions(+), 19 deletions(-)
+==== version at HEAD vs origin/main ====
+HEAD package.json version: 0.9.5
+origin/main package.json version: 0.9.5
+==== ITEM 4 kokoro: fetch DarbotLM/kokoro (objects only, no remote added) ====
+HEAD: 3ccce9ba6c97877bf41fa229cbdafff77ba56834
+dirty: 0
+origin	https://github.com/dayour/kokoro.git (fetch)
+origin	https://github.com/dayour/kokoro.git (push)
+git : From https://github.com/DarbotLM/kokoro
+At C:\Users\dayour\proof-whblh-work\r3-a2swe-kokoro.ps1:26 char:1
++ git fetch https://github.com/DarbotLM/kokoro.git main 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (From https://github.com/DarbotLM/kokoro:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+ * branch            main       -> FETCH_HEAD
+FETCH_HEAD: c39dc33e87c052d3d0104de74428128171e71f9b
+c50ff8c resolves: c50ff8c6358dd7e2b36915d3fc82f63f1f06545c
+is c50ff8c ancestor of FETCH_HEAD:
+exit=0
+is HEAD ancestor of FETCH_HEAD (ff possible):
+exit=0
+ahead/behind HEAD...FETCH_HEAD: 0	3
+c39dc33 2026-12-07 00:19:05 -0800 dayour Stop replacing the host's loguru handlers on import and narrow the state_dict fallback
+c50ff8c 2026-12-07 00:10:08 -0800 Darbot Allow misaki 0.9.x from 0.9.5 (was pinned to ==0.9.4+py315.2) and relax the version test
+4a4c73a 2026-12-06 22:40:17 -0800 Darbot Drop the find-links entry that pointed at a missing ../dist/wheels-cp315 directory
+==== deps at FETCH_HEAD ====
+
+version = "0.9.4"
+requires-python = ">=3.15,<3.16"
+    "huggingface-hub>=2.4.0,<3",
+    "loguru>=0.8.0,<1",
+    "misaki[en]>=0.9.5,<0.10",
+    "numpy>=2.5.5,<3",
+    "torch>=2.15.0,<3",
+    "transformers>=5.24.1,<6"
+ja = ["misaki[ja]>=0.9.5,<0.10"]
+zh = ["misaki[zh]>=0.9.5,<0.10"]
+trf = ["misaki[trf]>=0.9.5,<0.10"]
+misaki = { path = "../misaki", editable = true }
+==== diff pyproject HEAD..FETCH_HEAD ====
+diff --git a/pyproject.toml b/pyproject.toml
+index 18e0b0e..62de128 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -22,16 +22,16 @@ requires-python = ">=3.15,<3.16"
+ dependencies = [
+     "huggingface-hub>=2.4.0,<3",
+     "loguru>=0.8.0,<1",
+-    "misaki[en]==0.9.4+py315.2",
++    "misaki[en]>=0.9.5,<0.10",
+     "numpy>=2.5.5,<3",
+     "torch>=2.15.0,<3",
+     "transformers>=5.24.1,<6"
+ ]
+
+ [project.optional-dependencies]
+-ja = ["misaki[ja]==0.9.4+py315.2"]
+-zh = ["misaki[zh]==0.9.4+py315.2"]
+-trf = ["misaki[trf]==0.9.4+py315.2"]
++ja = ["misaki[ja]>=0.9.5,<0.10"]
++zh = ["misaki[zh]>=0.9.5,<0.10"]
++trf = ["misaki[trf]>=0.9.5,<0.10"]
+
+ [dependency-groups]
+ dev = ["pytest>=9.2.0,<10"]
+@@ -45,9 +45,6 @@ export = [
+     "scipy>=1.18.1,<2",
+ ]
+
+-[tool.uv]
+-find-links = ["../dist/wheels-cp315"]
+-
+ [tool.uv.sources]
+ misaki = { path = "../misaki", editable = true }
+
+ README.md                          |  4 ++--
+ kokoro/__init__.py                 | 16 +---------------
+ kokoro/istftnet.py                 |  5 +----
+ kokoro/model.py                    |  2 +-
+ pyproject.toml                     | 11 ++++-------
+ tests/test_python_compatibility.py |  3 ++-
+ 6 files changed, 11 insertions(+), 30 deletions(-)
+==== misaki local deps (regex) ====
+    "regex>=2026.12.2",
+huggingface_hub    2.5.0
+kokoro             0.9.4      Q:\gen-audio\adaptive_framework\kokoro
+kokoro-onnx        0.9.5      Q:\gen-audio\adaptive_framework\kokoro-onnx
+misaki             0.9.5      Q:\gen-audio\adaptive_framework\misaki
+regex              2026.11.25
+torch              2.15.0+cpu
+transformers       5.24.1

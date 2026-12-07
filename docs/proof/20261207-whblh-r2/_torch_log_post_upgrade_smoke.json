@@ -1,0 +1,19 @@
+{
+ "kokoro_file": "Q:\\gen-audio\\adaptive_framework\\kokoro\\kokoro\\__init__.py",
+ "misaki_file": "Q:\\gen-audio\\adaptive_framework\\misaki\\misaki\\__init__.py",
+ "items": [
+  {
+   "id": "v5_dame_marigold_ashby",
+   "engine": "kokoro_torch_kpipeline (dayour fork)",
+   "g2p": "misaki.en.G2P via KPipeline lang_code=b",
+   "phonemes": "ðə sˈɛkᵊnd ˈakt wɒz ɐ tɹˈIʌmf ɒv sˈiːnəɹi ˈQvə mˈiːnɪŋ. ˌI ədˈɔːd ðə kˈɜːtᵊnz. ðə kˈɜːtᵊnz dɪzˈɜːvd ɐ bˈQ.",
+   "render_s": 1.75,
+   "text": "The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.",
+   "text_round2": "The second act was a triumph of scenery over sense. I adored the curtains. The curtains deserved a bow.",
+   "kokoro_sha_at_render": "c39dc33e87c052d3d0104de74428128171e71f9b",
+   "misaki_sha_at_render": "c958ff7c3846493672b0fcc5001ab7c5214afba2",
+   "sha256": "51b11fe71f1a1753feaac893665e28f8d99aba91ddd642d46f4ce25ac7990a9b",
+   "samples": 169200
+  }
+ ]
+}

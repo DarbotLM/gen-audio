@@ -1,0 +1,51 @@
+==== BEFORE ====
+2026-12-07T01:39:17.6133318-08:00
+kokoro HEAD: 3ccce9ba6c97877bf41fa229cbdafff77ba56834
+dirty: 0
+
+Version: 0.9.4
+Editable project location: Q:\gen-audio\adaptive_framework\kokoro
+==== regex on corp feed? (read-only index probe) ====
+regex cp315 win_amd64 versions >=2026.11: ['2026.11.15', '2026.11.18', '2026.11.19', '2026.11.23', '2026.11.24', '2026.11.25', '2026.11.7', '2026.11.8', '2026.11.9']
+has >=2026.12.2: False
+==== ff-only merge to DarbotLM c39dc33 (contains c50ff8c) ====
+commit
+Updating 3ccce9b..c39dc33
+Fast-forward
+ README.md                          |  4 ++--
+ kokoro/__init__.py                 | 16 +---------------
+ kokoro/istftnet.py                 |  5 +----
+ kokoro/model.py                    |  2 +-
+ pyproject.toml                     | 11 ++++-------
+ tests/test_python_compatibility.py |  3 ++-
+ 6 files changed, 11 insertions(+), 30 deletions(-)
+merge exit=0
+kokoro HEAD after: c39dc33e87c052d3d0104de74428128171e71f9b
+c50ff8c is ancestor of HEAD:
+exit=0
+## main...origin/main [ahead 2]
+==== refresh editable metadata (no deps, corp feed only) ====
+    Found existing installation: kokoro 0.9.4
+    Uninstalling kokoro-0.9.4:
+      Successfully uninstalled kokoro-0.9.4
+Successfully installed kokoro-0.9.4
+pip exit=0
+==== AFTER ====
+Name: kokoro
+Version: 0.9.4
+Editable project location: Q:\gen-audio\adaptive_framework\kokoro
+Requires: huggingface-hub, loguru, misaki, numpy, torch, transformers
+  _editable_impl_kokoro.pth
+  kokoro-0.9.4.dist-info\direct_url.json
+-e git+https://github.com/dayour/kokoro.git@c39dc33e87c052d3d0104de74428128171e71f9b#egg=kokoro
+-e git+https://github.com/dayour/kokoro-onnx.git@1e16515481ff933711961d62fedb71cb87473766#egg=kokoro_onnx
+-e git+https://github.com/dayour/misaki.git@c958ff7c3846493672b0fcc5001ab7c5214afba2#egg=misaki
+regex==2026.11.25
+==== pip check ====
+kokoro-onnx 0.9.5 requires onnxruntime, which is not installed.
+misaki 0.9.5 has requirement regex>=2026.12.2, but you have regex 2026.11.25.
+pip check exit=1
+==== render smoke: KPipeline v5 ====
+rendered Q:\gen-audio\artifacts\proof-20261207-whblh-r2\smoke_v5_post_kokoro_upgrade.wav 169200 51b11fe71f1a1753feaac893665e28f8d99aba91ddd642d46f4ce25ac7990a9b
+SMOKE_DONE
+smoke exit=0

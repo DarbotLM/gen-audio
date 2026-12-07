@@ -1,0 +1,5 @@
+{"engine": "kokoro_dayour", "voice": "bm_george", "sampleRate": 24000, "durationSeconds": 6.252916666666667, "audioSha256": "5ce6835032a3e450879d80d0026cb688f2588a871322ec56f6d5c4ba2ddeda21"}
+render_speech exit=0
+smoke_v5_post_kokoro_upgrade.wav dur 7.05 sr 24000 WER_raw 0.0 | The second act was a triumph of scenery over meaning. I adored the curtains. The curtains deserved a bow.
+smoke_cli_post_kokoro_upgrade.wav dur 6.253 sr 24000 WER_raw 0.1538 | Smoke test after the Kakoro fork upgrade. Misaki phonemes feed the Kakoro pipeline.
+asr exit=0

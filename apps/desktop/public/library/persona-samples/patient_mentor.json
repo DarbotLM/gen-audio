@@ -80,7 +80,7 @@
     "voices": "models/voices-v1.0.bin",
     "output": "apps/desktop/public/library/persona-samples/patient_mentor.wav",
     "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
-    "casting_config": "voices/agents/persona-voice-casting/patient_mentor.avp.wingent.audio.json"
+    "casting_config": "voices/agents/patient_mentor.avp.wingent.audio.json"
   },
   "voiceSample": {
     "personaId": "patient_mentor",
@@ -93,7 +93,7 @@
     "method": "kokoro-pacing-presets-v1",
     "sentence_pause": 0.25,
     "clause_pause": 0.1,
-    "castingConfig": "voices/agents/persona-voice-casting/patient_mentor.avp.wingent.audio.json",
+    "castingConfig": "voices/agents/patient_mentor.avp.wingent.audio.json",
     "matchesOriginalSpeaker": false,
     "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
   }

@@ -88,7 +88,6 @@ def plan_persona_sample(
             REPO_ROOT
             / "voices"
             / "agents"
-            / "persona-voice-casting"
             / f"{persona}.avp.wingent.audio.json"
         )
         casting = json.loads(path.read_text(encoding="utf-8"))

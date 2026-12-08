@@ -80,7 +80,7 @@
     "model": "models/kokoro-v1.0.onnx",
     "voices": "models/voices-v1.0.bin",
     "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
-    "casting_config": "voices/agents/persona-voice-casting/curious_builder.avp.wingent.audio.json"
+    "casting_config": "voices/agents/curious_builder.avp.wingent.audio.json"
   },
   "voiceSample": {
     "personaId": "curious_builder",
@@ -95,7 +95,7 @@
     "punctuationPausesApplied": true,
     "sentence_pause": 0.25,
     "clause_pause": 0.1,
-    "castingConfig": "voices/agents/persona-voice-casting/curious_builder.avp.wingent.audio.json",
+    "castingConfig": "voices/agents/curious_builder.avp.wingent.audio.json",
     "matchesOriginalSpeaker": false,
     "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
   }

@@ -24,6 +24,6 @@
     "persona-sable.json"
   ],
   "g2p": [
-    "g2p/misaki.en-us.json"
+    "misaki.en-us.json"
   ]
 }

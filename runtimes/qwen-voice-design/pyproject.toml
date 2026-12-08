@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=84.1.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gen-audio-qwen-runtime"
+version = "0.1.0"
+description = "Isolated Qwen3-TTS 12 Hz inference runtime with maintained Transformers 5 compatibility"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0 AND MIT"
+license-files = ["LICENSE", "LICENSE-Intel"]
+dependencies = [
+  "transformers>=5.14.0,<6",
+  "accelerate>=1.12.0,<2",
+  "huggingface-hub>=1.16.0,<3",
+  "librosa>=0.11.0",
+  "numpy>=2.2,<2.3",
+  "soundfile>=0.13.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["qwen_tts*"]

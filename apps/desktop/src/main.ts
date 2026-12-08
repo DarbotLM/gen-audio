@@ -48,6 +48,7 @@ import { bindSemanticCubePanel } from "./semantic-cube-panel";
 import { loadLibraryCatalog, mediaUrl, sourceSha256, type LibraryCatalog } from "./library-assets";
 import { decorateLibraryTiles } from "./livestrip";
 import { releaseDetachedActorTracks, setActorTrackLoader } from "./clip-tracks";
+import { setPerformanceCatalogLoader } from "./actor-performances";
 import { releaseDetachedTileCubes, setTileCubeOpener } from "./tile-cube";
 import { fillAgentVoiceSlides, flipAgentVoiceTile, loadAgentVoiceCatalog } from "./agentvoice";
 import { profilePreview, type ProfilePreview, type VoiceSelection } from "./profiles";
@@ -1141,6 +1142,7 @@ async function nativeLibraryBlob(path: string): Promise<Blob | null> {
 
 if ("__TAURI_INTERNALS__" in window) {
   setActorTrackLoader(nativeLibraryBlob);
+  setPerformanceCatalogLoader(nativeLibraryBlob);
   setVoiceFetch(async path => {
     // CEF's embedded asset protocol does not serve HTTP byte ranges.
     if (!path.startsWith("/library/voice-samples/")) return fetch(path);

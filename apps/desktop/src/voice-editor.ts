@@ -1,6 +1,7 @@
-import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
+import { decodeVoice, equalizeVoice, loadVerifiedVoiceSample, loadVoiceExcerpt } from "./voice-audio";
+import { designedActor, LEGACY_PERFORMANCE_NAMES, performanceGenerationProgress, type DesignedActor, type PerformanceSample } from "./actor-performances";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
-import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
+import { defaultVoiceSettings, EQ_GAIN_LIMIT, LEGACY_VOICE_PRESETS, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
 import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
 import { deleteVoice, listVoices, refreshVoiceSource, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
 
@@ -46,6 +47,9 @@ interface Session {
   message: string;
   busy: boolean;
   creatingPresets?: boolean;
+  actor?: DesignedActor;
+  performance?: string;
+  loadingPerformance?: boolean;
   version: number;
   sourceVersion: number;
   loaded?: Promise<void>;
@@ -84,11 +88,61 @@ function fail(session: Session, error: unknown, complete = false): void {
 
 async function replaceSource(session: Session, source: VoiceAudio, info: VoiceSourceInfo, settings?: VoiceSettings, selectedId = ""): Promise<void> {
   session.sourceVersion++;
+  session.loadingPerformance = false;
   session.source = source; session.sourceInfo = info; session.sourceBlob = new Blob([wavBytes(source)], { type: "audio/wav" });
+  session.performance = info.delivery && session.actor?.performances[info.delivery]?.sha256 === info.sha256 ? info.delivery : undefined;
   const defaults = defaultVoiceSettings();
   if (["neutral", "happy", "tired", "energetic"].includes(info.delivery ?? "")) defaults.delivery = info.delivery as VoiceSettings["delivery"];
   session.originalMeasurement = measureVoice(source); session.settings = structuredClone(settings ?? defaults); session.selectedId = selectedId;
   await process(session);
+}
+
+async function installActorProfiles(session: Session, legacy?: SampleReference): Promise<number> {
+  if (!session.actor) return 0;
+  let rows = await listVoices(session.options.key), created = 0;
+  for (const [name, sample] of Object.entries(session.actor.performances)) {
+    const title = `${session.options.label} - ${name}`;
+    if (rows.some(row => row.sourceInfo.sha256 === sample.sha256 && row.name === title)) continue;
+    const source = await loadVerifiedVoiceSample(sample.url, sample.sha256, sample.bytes);
+    const blob = new Blob([wavBytes(source)], { type: "audio/wav" });
+    const oldName = LEGACY_PERFORMANCE_NAMES[name];
+    const old = rows.find(row => row.id === `preset-v1:${session.options.key}:${oldName}`);
+    const unchanged = old && legacy?.sha256 && old.sourceInfo.sha256 === legacy.sha256 &&
+      old.sourceInfo.kind === "synthesized" && old.sourceInfo.url === legacy.url &&
+      old.sourceInfo.startSeconds === 0 &&
+      old.name === `${session.options.label} - ${oldName}` &&
+      [LEGACY_VOICE_PRESETS[oldName], VOICE_PRESETS[oldName]].some(settings => JSON.stringify(old.settings) === JSON.stringify(settings));
+    if (unchanged) {
+      await refreshVoiceSource(old, blob, { ...sample, startSeconds: 0 },
+        { settings: defaultVoiceSettings(), name: title });
+    } else {
+      const id = `performance-v1:${session.options.key}:${name}`;
+      if (rows.some(row => row.id === id)) continue;
+      await saveVoice({ id, voiceKey: session.options.key, name: title, source: blob,
+        sourceInfo: { ...sample, startSeconds: 0 }, settings: defaultVoiceSettings(), updatedAt: new Date().toISOString() });
+      created++;
+    }
+    rows = await listVoices(session.options.key);
+  }
+  session.saved = rows;
+  return created;
+}
+
+async function choosePerformance(session: Session, name: string): Promise<void> {
+  const sample: PerformanceSample | undefined = session.actor?.performances[name];
+  if (!sample || session.creatingPresets) return;
+  const request = ++session.sourceVersion;
+  clearTimeout(session.timer); session.version++; session.cancelRender?.();
+  session.loadingPerformance = true; session.busy = true;
+  session.message = `Loading generated ${name.toLowerCase()} performance...`; notify(session);
+  try {
+    const audio = await loadVerifiedVoiceSample(sample.url, sample.sha256, sample.bytes);
+    if (request !== session.sourceVersion) return;
+    session.loadingPerformance = false;
+    await replaceSource(session, audio, { ...sample, startSeconds: 0 });
+  } catch (error) {
+    if (request === session.sourceVersion) { session.loadingPerformance = false; fail(session, error, true); }
+  }
 }
 
 async function ensureLoaded(session: Session): Promise<void> {
@@ -97,19 +151,22 @@ async function ensureLoaded(session: Session): Promise<void> {
     const sourceVersion = session.sourceVersion;
     session.busy = true; session.message = "Loading recorded audio..."; notify(session);
     try {
-      const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
-        : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
+      const stock = session.options.personaId ? await personaSample(session.options.personaId) : undefined;
+      session.actor = session.options.personaId ? await designedActor(session.options.personaId) : undefined;
+      const reference = session.actor?.base ?? (session.options.sample?.kind === "synthesized" ? session.options.sample : stock ?? session.options.sample);
       if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
-      const source = await loadVoiceExcerpt(reference.url);
+      const source = session.actor ? await loadVerifiedVoiceSample(session.actor.base.url, session.actor.base.sha256, session.actor.base.bytes)
+        : await loadVoiceExcerpt(reference.url);
       if (sourceVersion !== session.sourceVersion) return;
-      if (reference.replacesSha256) {
+      if (session.actor) await installActorProfiles(session, stock ?? session.options.sample);
+      if ("replacesSha256" in reference && reference.replacesSha256) {
         const rows = await listVoices(session.options.key);
         for (const [presetName, settings] of Object.entries(VOICE_PRESETS)) {
           const row = rows.find(item => item.id === `preset-v1:${session.options.key}:${presetName}`);
           if (row?.sourceInfo.kind !== "synthesized" || row.sourceInfo.sha256 !== reference.replacesSha256 ||
               row.sourceInfo.url !== reference.url || row.sourceInfo.startSeconds !== 0 ||
               row.name !== `${session.options.label} - ${presetName}` ||
-              JSON.stringify(row.settings) !== JSON.stringify(settings)) continue;
+              ![settings, LEGACY_VOICE_PRESETS[presetName]].some(recipe => JSON.stringify(row.settings) === JSON.stringify(recipe))) continue;
           await refreshVoiceSource(row, new Blob([wavBytes(source)], { type: "audio/wav" }),
             { ...reference, startSeconds: 0 });
         }
@@ -148,7 +205,11 @@ async function process(session: Session): Promise<void> {
     if (version !== session.version) return;
     session.output = output; session.measurement = measureVoice(output); session.busy = false;
     const duration = output.channels[0].length / output.sampleRate;
-    session.message = `${duration.toFixed(1)}s measured audio. ${session.sourceInfo?.identityNote ?? "Energy shapes intensity/dynamics; delivery presets shape synthesized pacing."}`;
+    session.message = `${duration.toFixed(1)}s measured audio. ${session.performance
+      ? `${session.performance}: generated acting; EQ controls edit this performance.`
+      : !session.actor && performanceGenerationProgress() > 0 && performanceGenerationProgress() < 29
+      ? "Stock reference: this actor's new designed performances are still generating."
+      : session.sourceInfo?.identityNote ?? "EQ recipes reshape this recording; they do not synthesize acting."}`;
     notify(session);
   } catch (error) { if (version === session.version) { session.cancelRender = undefined; fail(session, error, true); } }
 }
@@ -286,14 +347,16 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const status = node("p", "ve-status"); status.setAttribute("role", "status");
   const buttons = node("div", "ve-actions");
   let original = false, auditionVersion = session.version, audioUrl = "", installed: VoiceAudio | undefined, loaded: (() => void) | undefined;
+  let installedSourceVersion = -1;
   const audition = action("Original", () => { original = !original; installed = undefined; update(); });
   audition.setAttribute("aria-pressed", "false");
   const reset = action("Reset", () => { session.settings = defaultVoiceSettings(); schedule(session); });
   buttons.append(audition, reset);
   if (!expanded) buttons.append(action("Open studio", () => openEditor(session)));
   const presets = node("select"); presets.setAttribute("aria-label", `${session.options.label} voice shaping preset`);
-  presets.append(new Option("8 actor presets", ""), ...Object.keys(VOICE_PRESETS).map(name => new Option(name, name)));
+  presets.append(new Option("8 shaping recipes", ""), ...Object.keys(VOICE_PRESETS).map(name => new Option(name, name)));
   presets.addEventListener("change", () => {
+    if (session.actor) { void choosePerformance(session, presets.value); return; }
     if (!VOICE_PRESETS[presets.value]) return;
     session.settings = structuredClone(VOICE_PRESETS[presets.value]); session.selectedId = "";
     schedule(session); presets.value = "";
@@ -306,29 +369,40 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     const hasAudio = Boolean(session.source);
     for (const [i, control] of controls.entries()) {
       control.input.value = String(control.value()); control.output.value = control.label(control.value());
-      control.input.disabled = !hasAudio || Boolean(session.creatingPresets) || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
+      control.input.disabled = !hasAudio || Boolean(session.creatingPresets) || Boolean(session.loadingPerformance) || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
       if (hasAudio && i < 8 && control.input.disabled) {
         control.output.value = "N/A"; control.input.title = "Above this recording's Nyquist frequency";
       }
     }
-    audition.disabled = !hasAudio; reset.disabled = !hasAudio || Boolean(session.creatingPresets);
+    audition.disabled = !hasAudio || Boolean(session.loadingPerformance); reset.disabled = !hasAudio || Boolean(session.creatingPresets) || Boolean(session.loadingPerformance);
     presets.disabled = !hasAudio || Boolean(session.creatingPresets);
+    const names = Object.keys(session.actor?.performances ?? VOICE_PRESETS);
+    if (presets.dataset.mode !== (session.actor ? "acting" : "eq")) {
+      presets.dataset.mode = session.actor ? "acting" : "eq";
+      presets.setAttribute("aria-label", `${session.options.label} ${session.actor ? "acted delivery" : "voice shaping preset"}`);
+      presets.replaceChildren(new Option(session.actor ? "8 acted deliveries" : "8 shaping recipes", ""),
+        ...names.map(name => new Option(name, name)));
+    }
+    if (session.actor && !session.loadingPerformance) presets.value = session.performance ?? "";
     transport.querySelector<HTMLButtonElement>("button")!.disabled = !hasAudio || (session.busy && !original);
     audition.textContent = original ? "Return to edited" : "Compare original"; audition.setAttribute("aria-pressed", String(original));
-    sourceKind.textContent = session.sourceInfo ? `${session.sourceInfo.kind} · ${session.busy ? "Rendering" : original ? "Original" : "Edited"}` : "No sample";
+    sourceKind.textContent = session.sourceInfo ? `${session.sourceInfo.engine ?? session.sourceInfo.kind} · ${session.busy ? "Rendering" : original ? "Original" : "Edited"}` : "No sample";
     status.textContent = session.message;
     root.dataset.busy = String(session.busy);
+    root.dataset.sourceEngine = session.sourceInfo?.engine ?? "";
+    root.dataset.performance = session.performance ?? "";
+    if (session.sourceInfo) root.dispatchEvent(new CustomEvent("voice-source", { bubbles: true, detail: session.sourceInfo }));
     draw(canvas, session);
     const selected = original ? session.source : session.output;
     audio.dataset.clipTitle = `${session.options.label} ${original ? "source sample" : "voice variation"}`;
     if (selected && selected !== installed && (!session.busy || original)) {
       const playing = !audio.paused;
       const oldDuration = audio.duration;
-      const fraction = oldDuration > 0 ? audio.currentTime / oldDuration : 0;
+      const fraction = installedSourceVersion === session.sourceVersion && oldDuration > 0 ? audio.currentTime / oldDuration : 0;
       audio.pause();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioUrl = URL.createObjectURL(new Blob([wavBytes(selected)], { type: "audio/wav" }));
-      installed = selected; audio.src = audioUrl; registerPlayer(clipId, audio);
+      installed = selected; installedSourceVersion = session.sourceVersion; audio.src = audioUrl; registerPlayer(clipId, audio);
       transport.dataset.missing = "0";
       const seconds = selected.channels[0].length / selected.sampleRate;
       transport.querySelector<HTMLElement>(".transport-time")!.textContent = `0:00 / ${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -343,7 +417,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     }
   }
   const observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); draw(canvas, session); void ensureLoaded(session); }
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); update(); void ensureLoaded(session); }
   });
   observer.observe(root); session.listeners.add(update); update();
   const view = { root, dispose: () => {
@@ -372,7 +446,9 @@ function openEditor(session: Session): void {
   const close = action("Close", () => dialog.close());
   const header = node("div", "ve-dialog-heading"); header.append(title, close);
   const editor = buildEditor(session, true);
-  const description = node("p", "ve-help", "Eight broad EQ bands, ±24 dB. Pitch shifts up/down two octaves while Tone shifts the vocal-tract envelope independently. Speed changes duration; Energy shapes volume and compression. These effects reshape recorded audio, not accent or emotional acting. Saves stay on this device.");
+  const description = node("p", "ve-help", session.actor
+    ? `${session.actor.description} Choose a separately generated acted delivery, such as a patient insurance agent. Eight EQ bands and precise speed, pitch, tone, and energy controls edit that performance independently. Saves stay on this device.`
+    : "Eight broad EQ bands, ±24 dB. Pitch shifts up/down two octaves while Tone shifts the vocal-tract envelope independently. Speed changes duration; Energy shapes volume and compression. These effects reshape recorded audio, not accent or emotional acting. Saves stay on this device.");
   const saved = node("select"); saved.setAttribute("aria-label", "Saved voice variation");
   const name = node("input"); name.type = "text"; name.maxLength = 80; name.placeholder = "Variation name"; name.setAttribute("aria-label", "Variation name");
   name.value = session.saved.find(row => row.id === session.selectedId)?.name ?? "";
@@ -390,7 +466,17 @@ function openEditor(session: Session): void {
   };
   const saveChanges = action("Save changes", () => save(false));
   const saveNew = action("Save as new", () => save(true));
-  const createPresets = action("Create 8 preset profiles", async () => {
+  const createPresets = action(session.actor ? "Save 8 acted performances" : "Create 8 preset profiles", async () => {
+    if (session.actor) {
+      if (session.creatingPresets) return;
+      session.creatingPresets = true; notify(session);
+      try {
+        const count = await installActorProfiles(session);
+        session.message = `${count} new profiles saved; eight separately generated acted deliveries available. Custom edits were preserved.`;
+      } catch (error) { fail(session, error); }
+      finally { session.creatingPresets = false; notify(session); }
+      return;
+    }
     if (session.creatingPresets || session.busy || !session.sourceBlob || !session.sourceInfo) return;
     const sourceVersion = session.sourceVersion, sourceBlob = session.sourceBlob, sourceInfo = { ...session.sourceInfo };
     const settings = structuredClone(session.settings), selectedId = session.selectedId;
@@ -510,12 +596,22 @@ function openEditor(session: Session): void {
   const detail = node("p", "ve-help");
   const sourceDetail = () => {
     const info = session.sourceInfo;
-    detail.textContent = info ? `${info.kind}: ${info.label}${info.engine ? ` · ${info.engine}` : ""}${info.voice ? ` · ${info.voice}` : ""}. ${session.source ? (session.source.channels[0].length / session.source.sampleRate).toFixed(1) : "0"}s excerpt. ${info.identityNote ?? (info.kind === "reconstructed" ? "This source is an approximate reconstruction, not the original voice waveform." : "")}` : "No sample loaded.";
+    detail.textContent = info ? `${info.kind}: ${info.label}${info.engine ? ` · ${info.engine}` : ""}${info.voice ? ` · ${info.voice}` : ""}. ${session.source ? (session.source.channels[0].length / session.source.sampleRate).toFixed(1) : "0"}s excerpt. ${info.delivery ? `Delivery: ${info.delivery}. ` : ""}${info.instruction ?? info.identityNote ?? (info.kind === "reconstructed" ? "This source is an approximate reconstruction, not the original voice waveform." : "")}` : "No sample loaded.";
   };
   session.listeners.add(sourceDetail); sourceDetail();
-  const shipped = action("Load shipped sample", async () => {
+  const shipped = action(session.actor ? "Load designed actor sample" : "Load latest actor sample", async () => {
     try {
       const version = ++session.sourceVersion;
+      if (session.options.personaId) {
+        const actor = await designedActor(session.options.personaId);
+        if (version !== session.sourceVersion || !dialog.open) return;
+        if (actor) {
+          session.actor = actor;
+          await installActorProfiles(session, await personaSample(session.options.personaId));
+          if (version !== session.sourceVersion || !dialog.open) return;
+          await choosePerformance(session, "Studio neutral"); return;
+        }
+      }
       const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No shipped sample for this voice");
@@ -536,7 +632,7 @@ function openEditor(session: Session): void {
       } catch (error) { fail(session, error); }
     }));
   }
-  const synthesis = node("fieldset", "ve-synthesis"); synthesis.append(node("legend", "", "Synthesize delivery"));
+  const synthesis = node("fieldset", "ve-synthesis"); synthesis.append(node("legend", "", session.actor ? "Synthesize stock casting sample" : "Synthesize delivery"));
   const persona = node("select"); persona.setAttribute("aria-label", "Synthesis persona");
   for (const id of SAMPLED_PERSONA_IDS) persona.append(new Option(personaById(id)!.name, id));
   if (session.options.personaId && ![...persona.options].some(option => option.value === session.options.personaId)) {
@@ -576,7 +672,9 @@ function openEditor(session: Session): void {
       if (sourceVersion === session.sourceVersion && !dialog.open) { session.busy = false; notify(session); }
     }
   });
-  synthesis.append(engine, persona, delivery, text, render, node("p", "ve-help", "Kokoro delivery presets adjust synthesis pacing, not emotion-conditioned acting. ONNX also supports punctuation pauses. This renders the selected stock persona; it does not clone a source recording. For a specific emotional performance, record or import that delivery."));
+  synthesis.append(engine, persona, delivery, text, render, node("p", "ve-help", session.actor
+    ? "This section generates a Kokoro stock casting sample, not your designed actor. Choose an acted delivery above to use the separately generated Qwen performance, or record/import another performance."
+    : "Kokoro delivery presets adjust synthesis pacing, not emotion-conditioned acting. ONNX also supports punctuation pauses. This renders the selected stock persona; it does not clone a source recording. For a specific emotional performance, record or import that delivery."));
   dialog.append(header, description, editor, saving, source, synthesis);
   document.body.append(dialog); dialog.showModal(); void ensureLoaded(session);
   dialog.addEventListener("close", () => {

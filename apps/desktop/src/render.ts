@@ -662,8 +662,16 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
       wrap.append(emptyStrip("this clip has no WAV, so there is nothing to analyze."));
     }
   } else if (kind === "VoiceProfile") {
-    wrap.append(pill(String(body.voiceModel ?? "voice"), false));
-    wrap.append(paragraph(String(body.tone ?? "")));
+    const voiceModel = pill(String(body.voiceModel ?? "voice"), false);
+    const voiceTone = paragraph(String(body.tone ?? ""));
+    wrap.append(voiceModel);
+    wrap.addEventListener("voice-source", event => {
+      const source = (event as CustomEvent<{ engine?: string; kind: string; delivery?: string; instruction?: string }>).detail;
+      voiceModel.textContent = source.engine ?? source.kind;
+      voiceTone.textContent = source.engine === "qwen_voice_design" ? source.delivery ?? "Designed actor" : String(body.tone ?? "");
+      voiceTone.title = source.instruction ?? "";
+    });
+    wrap.append(voiceTone);
     wrap.append(paragraph(displayPurpose(body)));
     const personaId = String(body.personaId ?? "");
     wrap.append(renderVoiceEditor({ key: `persona:${personaId}`, label: card.title, personaId }));

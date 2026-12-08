@@ -21,7 +21,7 @@ export function defaultVoiceSettings(): VoiceSettings {
   return { bands: VOICE_BANDS.map(() => 0), speed: 1, energy: 0, pitch: 0, tone: 0, delivery: "neutral" };
 }
 
-export const VOICE_PRESETS: Readonly<Record<string, VoiceSettings>> = {
+export const LEGACY_VOICE_PRESETS: Readonly<Record<string, VoiceSettings>> = {
   "Studio neutral": defaultVoiceSettings(),
   "Higher, brighter, energetic": { bands: [-10, -6, -3, 0, 3, 5, 4, 3], speed: 1.03, energy: 0.45, pitch: 7, tone: 5, delivery: "energetic" },
   "Soft and quiet": { bands: [-5, -3, 1, 1, 0, -4, -6, -8], speed: 0.98, energy: -0.65, pitch: 2, tone: 1, delivery: "tired" },
@@ -30,6 +30,17 @@ export const VOICE_PRESETS: Readonly<Record<string, VoiceSettings>> = {
   "Warm storyteller": { bands: [-4, 3, 5, 3, 0, -2, -3, -4], speed: 0.99, energy: -0.1, pitch: -1, tone: -2, delivery: "neutral" },
   "Crisp and focused": { bands: [-12, -5, -3, 0, 4, 5, 2, -2], speed: 1.01, energy: 0.2, pitch: 0, tone: 1, delivery: "neutral" },
   "Airy and light": { bands: [-10, -6, -2, 0, 2, 3, 5, 7], speed: 1, energy: -0.15, pitch: 3, tone: 4, delivery: "neutral" },
+};
+
+export const VOICE_PRESETS: Readonly<Record<string, VoiceSettings>> = {
+  "Studio neutral": defaultVoiceSettings(),
+  "Higher, brighter, energetic": { bands: [-3, -2, -1, 0, 1, 2, 1.5, 1], speed: 1.01, energy: 0.15, pitch: 2, tone: 1, delivery: "energetic" },
+  "Soft and quiet": { bands: [-1, -1, 0.5, 0.5, 0, -1, -2, -2.5], speed: 0.99, energy: -0.3, pitch: 0, tone: 0, delivery: "tired" },
+  "Deep and resonant": { bands: [1, 2.5, 1.5, 0.5, -0.5, -0.5, -0.5, -0.5], speed: 1, energy: 0.05, pitch: -1.5, tone: -1, delivery: "neutral" },
+  "Clear broadcast": { bands: [-6, -3, -1, 0.5, 1.5, 2, 1.5, 0.5], speed: 1, energy: 0.1, pitch: 0, tone: 0, delivery: "neutral" },
+  "Warm storyteller": { bands: [-1, 1.5, 2, 1, 0, -0.5, -1, -1], speed: 1, energy: -0.05, pitch: -0.5, tone: -0.5, delivery: "neutral" },
+  "Crisp and focused": { bands: [-4, -2, -1, 0, 1.5, 2, 1, -0.5], speed: 1.01, energy: 0.1, pitch: 0, tone: 0, delivery: "neutral" },
+  "Airy and light": { bands: [-3, -2, -0.5, 0, 1, 1.5, 2, 2.5], speed: 1, energy: -0.05, pitch: 1, tone: 0.5, delivery: "neutral" },
 };
 
 export function checkedSettings(value: unknown): VoiceSettings {

@@ -57,6 +57,17 @@ export type VoiceFetch = (path: string, range?: string) => Promise<Response>;
 let fetchVoice: VoiceFetch = (path, range) => fetch(path, { headers: range ? { Range: range } : {} });
 export function setVoiceFetch(next: VoiceFetch): void { fetchVoice = next; }
 
+export async function loadVerifiedVoiceSample(path: string, sha256: string, size: number): Promise<VoiceAudio> {
+  const response = await fetchVoice(path);
+  if (!response.ok) throw new Error(`Generated performance unavailable (HTTP ${response.status})`);
+  const bytes = await response.arrayBuffer();
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(n => n.toString(16).padStart(2, "0")).join("");
+  if (bytes.byteLength !== size || digest !== sha256) throw new Error("Generated performance failed audio integrity verification");
+  const audio = await decodeVoice(new Blob([bytes], { type: "audio/wav" }));
+  if (audio.channels.some(channel => channel.some(sample => !Number.isFinite(sample)))) throw new Error("Generated performance has invalid audio samples");
+  return audio;
+}
+
 async function readRange(path: string, start: number, end: number): Promise<ArrayBuffer> {
   const response = await fetchVoice(path, `bytes=${start}-${end}`);
   if (!response.ok) throw new Error(`Sample unavailable (HTTP ${response.status})`);

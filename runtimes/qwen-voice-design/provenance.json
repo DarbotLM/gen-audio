@@ -1,0 +1,14 @@
+{
+  "repository": "intel/AI-Playground",
+  "revision": "1aa842352bebe454774c4c3840755451810ca8ab",
+  "sourceDirectory": "qwen3-tts/vendor/qwen_tts",
+  "upstream": "QwenLM/Qwen3-TTS",
+  "upstreamPackage": "qwen-tts",
+  "upstreamVersion": "0.1.1",
+  "license": "Apache-2.0 AND MIT",
+  "localModelCodeChanges": [
+    "Adapt the Qwen 12 Hz encoder to Transformers 5.24's read-only Mimi properties and map original checkpoint keys into the split encoder submodel.",
+    "Bridge Transformers 5.24 generation cache inputs/outputs and restore explicit Qwen cache positions."
+  ],
+  "purpose": "Use the maintained 12 Hz Transformers 5 compatibility port without the unrelated Gradio demo dependency."
+}

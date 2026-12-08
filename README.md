@@ -176,7 +176,7 @@ Targets: Windows (WebView2, NSIS, MSI, MSIX and a tools NuGet package), macOS (W
 Release builds embed `apps/desktop/dist` (`frontendDist`: `../dist`). `devUrl` is only for `tauri dev`. The scripts build the Vite app and refuse to continue if `apps/desktop/dist/index.html` is missing, then run `tauri build`. The installed app keeps a tray icon and a taskbar button while the window is open. It starts and authenticates its own `gen-audio-mcp` beside the executable on `127.0.0.1:8765` (or a configured `GEN_AUDIO_MCP_ADDR` inside the CSP-approved `8765`-`8770` range), choosing another loopback port in that range when the address is occupied rather than attaching to an unrelated listener. The random bearer credential is sent only in child environment, IPC, HTTP headers, and an owner-restricted `mcp.addr` descriptor; it is never in a URL or process argument. The child must prove the boot nonce through an authenticated `initialize`. The app carries `gen-audio-acp` as another external sidecar. Closing the window hides it. Quit stops the owned MCP sidecar and removes the descriptor. On Windows, login autostart is disabled unless `GEN_AUDIO_AUTOSTART=1` is explicitly set.
 
 ```bash
-# Windows: scripts\build-tauri-windows.ps1 -Mode Full|NoBundle (see Scripts below), the only build script.
+# Windows: scripts\build-tauri-windows.ps1 (see Scripts below), the only build script.
 # There is no Linux or macOS build script; CI's rust job runs `cargo check -p gen-audio-desktop` on Linux.
 
 # Windows, from Windows PowerShell 5.1 or PowerShell 7:
@@ -228,7 +228,7 @@ eight editable shaping presets with subtle speed offsets (at most 3%).
 sample and saves the original audio plus editable settings locally, without
 overwriting existing presets or custom edits. The twelve
 AgentVoice casting samples use the stock voices,
-locales, and speeds declared in `voices/agents/persona-voice-casting/`; they
+locales, and speeds declared in `voices/agents/*.avp.wingent.audio.json`; they
 explicitly **do not claim to match the original Yumlog speakers**. Original
 recordings, reconstructions, spectrograms, and cubes remain under **Source
 recording + analysis**. Render a fresh sample with the local engine or import a
@@ -236,6 +236,29 @@ recorded performance. Happy, tired, and energetic delivery presets adjust
 Kokoro synthesis speed and pauses; Kokoro is not an emotion-conditioned acting
 model. The energy knob also affects the recorded audio's intensity and dynamics.
 Neither a preset nor the EQ is a voice-cloning claim.
+
+The optional isolated Qwen voice-design runtime adds newly designed actor voices
+and **eight acted deliveries**, rather than pitch-shifted copies of one recording.
+`voices\designed_actors.json` defines all 29 identities and their context prompts,
+including a patient, understanding insurance agent. Alice is warm, bright,
+conversational American; Khortana is lower, composed, articulate British.
+The acting is synthesized first; the eight EQ sliders and precise dials then edit
+that performance independently. "Deep and resonant" uses natural generated chest
+resonance instead of the old aggressive pitch/formant recipe.
+
+Install `runtimes\requirements-qwen-voice-design.txt` in the isolated Python 3.12
+environment, then use the existing synthesis CLI:
+`python -m gen_audio.cli.synth --actor-performances -o <user-library>\voice-samples\designed-actors`.
+The generator verifies local model hashes, retains one CPU model, generates
+eight performances per actor, and publishes `library\actor-performances.json`
+only after all 232 WAVs pass integrity checks. Audio remains outside the app bundle
+and is loaded through the authenticated native library listener. Unchanged factory
+profiles migrate to generated performances; custom names/settings/sources are
+preserved. Stock Kokoro synthesis and old Audio-track casting remain explicitly
+labeled separately from the designed performances.
+The installed desktop can also load completed eight-performance actor batches
+from the authenticated generation-state catalog while other actors are still
+rendering; pending actors remain explicitly labeled as stock references.
 
 Real Audio clip tiles have a **Recording track** selector: the original recording
 or a separate full performance by each of the 29 studio/casting actors.
@@ -453,8 +476,8 @@ configured. MCP output is confined to `artifacts/runtime/mcp/`;
 pre-existing files cannot be overwritten or read as scratch inputs.
 
 Build the native MCP with `cargo build --release -p gen-audio-mcp`. Build the
-desktop through `scripts\build-tauri-windows.ps1 -Mode NoBundle` (or `Full` for
-installers); the locked library WAVs from Git LFS must be present and must
+desktop and its release packages through `scripts\build-tauri-windows.ps1`;
+the locked library WAVs from Git LFS must be present and must
 match `schemas/asset-object/media.lock.json`.
 
 ## Quickstart
@@ -542,9 +565,9 @@ Windows tooling uses a small set of canonical entry points. Compatibility script
 |---|---|
 | `scripts\toolbox.ps1 -Step Node -RepoRoot <path>` | Fresh-node bootstrap: clone or preserve the checkout, install the complete framework and model files, build, test, persist local configuration, launch Node/MCP/preview, and verify health. |
 | `scripts\run.ps1 -Service Mcp\|Node\|Desktop\|Preview [-Port n] [-Check]` | Launches against checkout-local `models/`, `.venv/` and `artifacts/runtime/`. Native desktop children inherit the same configuration. `-Check` prints the launch plan without side effects. |
-| `scripts\build-tauri-windows.ps1 [-Mode Full\|NoBundle] [-NoRestore] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci` unless `-NoRestore` reuses installed dependencies, and invokes the locally installed Tauri CLI. `Full` (default) builds and verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. `NoBundle` runs `tauri build --no-bundle`, which still embeds `frontendDist`. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
+| `scripts\build-tauri-windows.ps1 [-NoRestore] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci` unless `-NoRestore` reuses installed dependencies, and invokes the locally installed Tauri CLI with embedded `frontendDist`. Every build verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
 | `scripts\cube_layers.ps1 WAV OUT_JSON -Stem name -Engine engine [-Label text] [-Png OUT_PNG]` | PowerShell 7 operator entry point for Library rev-5 cube generation. `.NET 11`/F# owns WAV parsing, STFT, the eight layers, preview selection, JSON, and native PNG output inside `wingen.audio.exe`; Python is not launched. |
-| `scripts\pack-windows-msix-nuget.ps1` | Allowlisted packaging helper called by `build-tauri-windows.ps1 -Mode Full` after NSIS/MSI verification. It creates `bundle\msix` and `bundle\nuget` from verified `gen-audio.exe`, MCP and ACP release binaries, rechecks archive payload hashes, and signs both only when `-CertificateThumbprint` names an existing certificate with a private key. |
+| `scripts\pack-windows-msix-nuget.ps1` | Allowlisted packaging helper called by `build-tauri-windows.ps1` after NSIS/MSI verification. It creates `bundle\msix` and `bundle\nuget` from verified `gen-audio.exe`, MCP and ACP release binaries, rechecks archive payload hashes, and signs both only when `-CertificateThumbprint` names an existing certificate with a private key. |
 | `wingen.audio.exe` | Self-contained .NET 11 Windows-native execution host. C# owns worker HTTP, JSON limits, atomic artifact promotion, PowerTorch runtime access, and MXC execution; F# owns worker contracts and placement scoring. `worker` drives the `/v1` model-worker API, `mxc` uses DarbotLM/MXC ProcessContainer or WSLC, and `powertorch probe` reports the pinned native tensor/runtime capabilities. |
 | `scripts\cluster.ps1` / `scripts\model_clients.ps1` | PowerShell 7 production control plane. Cluster control adds CIM, GPU, volume, worker, path, and native-host inventory with SSH and fallback. Model clients prefer `wingen.audio.exe` when available and retain PowerShell HTTP as a resilient extension path. |
 | `scripts\plugins.ps1` | Native adapter registry and remoting boundary. VibeVoice 7B and PersonaPlex dispatch through `wingen.audio.exe`, with Windows `~\.ssh`, logged-in WSL SSH state, or PowerShell Remoting. `adapters.py` remains only as a compatibility bridge for not-yet-migrated engines. |
@@ -556,7 +579,7 @@ See [docs/WINGEN_AUDIO.md](docs/WINGEN_AUDIO.md) for the verified command
 surface, native model state, PowerTorch/MXC pinning, SSH/WSL/PowerShell remoting,
 release integration, and the exact remaining production gates.
 
-`scripts/lib/devenv.ps1` holds the shared helpers (`Import-VsDevEnv`, `Invoke-Checked`) and is the only file that may source `vcvars64.bat`. The remaining `scripts/*.py` files are compatibility shims into `gen_audio.cli`. Library rev-5 cube JSON/PNG comes from `scripts\cube_layers.ps1 WAV OUT_JSON -Stem STEM -Engine ENGINE [-Label LABEL] [-Png PNG]`; the F# generator records its own normalized source hash. The existing Python manifest command still synchronizes legacy cube blocks while the rest of manifest ownership moves native. The Library manifest has one home, `apps/desktop/public/library/manifest.json`. Vite copies it into `dist` at build time.
+`scripts/devenv.ps1` holds the shared helpers (`Import-VsDevEnv`, `Invoke-Checked`) and is the only file that may source `vcvars64.bat`. The remaining `scripts/*.py` files are compatibility shims into `gen_audio.cli`. Library rev-5 cube JSON/PNG comes from `scripts\cube_layers.ps1 WAV OUT_JSON -Stem STEM -Engine ENGINE [-Label LABEL] [-Png PNG]`; the F# generator records its own normalized source hash. The existing Python manifest command still synchronizes legacy cube blocks while the rest of manifest ownership moves native. The Library manifest has one home, `apps/desktop/public/library/manifest.json`. Vite copies it into `dist` at build time.
 
 ## Layout
 
@@ -607,7 +630,7 @@ git diff --exit-code -- apps/desktop/public/library schemas
 npm --prefix apps/desktop ci
 npm --prefix apps/desktop test
 npm --prefix apps/desktop run build
-pwsh -NoProfile -File scripts/lib/release-gate.ps1 -Dist apps/desktop/dist
+pwsh -NoProfile -File scripts/release-gate.ps1 -Dist apps/desktop/dist
 ```
 
 PowerShell, build-script, runner, and native runtime orchestration contracts run

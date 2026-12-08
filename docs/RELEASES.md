@@ -7,7 +7,7 @@
 The desktop now pins published Vite 8.4.0, PostCSS 8.5.33 and source-map-js 1.2.4
 instead of the newer versions unavailable to the build feed. Tauri 3 remains
 pinned to the same DarbotLM release. Run the existing
-`scripts\build-tauri-windows.ps1 -Mode Full`; `npm ci` must succeed with the
+`scripts\build-tauri-windows.ps1`; `npm ci` must succeed with the
 checked-in integrity hashes and no temporary lockfile changes. Locally repacked
 dependencies are not equivalent to the published registry artifacts.
 
@@ -153,7 +153,7 @@ The `v0.1.0` GitHub release contains:
 | `SHA256SUMS.txt` | SHA-256 hashes for every release binary/archive. |
 | `provenance.json` | Source commit, tag, tool versions, and artifact inventory. |
 
-Run `scripts\build-tauri-windows.ps1 -Mode Full` to build the native Windows
+Run `scripts\build-tauri-windows.ps1` to build the native Windows
 desktop release. The script requires every library WAV to match
 `schemas/asset-object/media.lock.json`, builds and handshakes the MCP and ACP
 sidecars, verifies their staged hashes, verifies the embedded Vite output, and
@@ -204,8 +204,8 @@ cargo test --locked --workspace
 npm --prefix apps/desktop ci
 npm --prefix apps/desktop test
 npm --prefix apps/desktop run build
-pwsh -NoProfile -File scripts\lib\release-gate.ps1 -Dist apps\desktop\dist
-pwsh -NoProfile -File scripts\build-tauri-windows.ps1 -Mode Full
+pwsh -NoProfile -File scripts\release-gate.ps1 -Dist apps\desktop\dist
+pwsh -NoProfile -File scripts\build-tauri-windows.ps1
 uv build
 cargo build --locked --release -p gen-audio-mcp -p gen-audio-acp -p gen-audio-harness
 ```

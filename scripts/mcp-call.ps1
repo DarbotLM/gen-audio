@@ -44,8 +44,8 @@ Set-StrictMode -Version 2.0
 # uses the console's OEM code page and turns non-ASCII into '?'.
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) }
 catch { Write-Verbose "Console output encoding unchanged: $($_.Exception.Message)" }
-. (Join-Path $PSScriptRoot 'lib\devenv.ps1')
-. (Join-Path $PSScriptRoot 'lib\runtime-config.ps1')
+. (Join-Path $PSScriptRoot 'devenv.ps1')
+. (Join-Path $PSScriptRoot 'runtime-config.ps1')
 $runtimeConfig = Read-GenAudioRuntimeConfig -RepoRoot (Split-Path -Parent $PSScriptRoot)
 
 function Test-McpLoopbackAddress {

@@ -103,7 +103,7 @@ clone, run `git lfs install` and `git lfs pull` if any `*.wav` file is missing
 or is LFS pointer text. When the locked clips match `schemas\asset-object\media.lock.json`, run:
 
 ```powershell
-pwsh -NoProfile -File scripts\build-tauri-windows.ps1 -Mode Full
+pwsh -NoProfile -File scripts\build-tauri-windows.ps1
 ```
 
 The node and MCP framework do not depend on those sample clips.

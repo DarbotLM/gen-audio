@@ -72,7 +72,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         shell: pwsh
         run: |
-          . ./scripts/lib/devenv.ps1
+          . ./scripts/devenv.ps1
           $problems = @(Get-LibraryWavProblem -Root (Get-Location).Path)
           if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
           $folder = 'apps/desktop/public/library/agentvoice/previews'
@@ -92,7 +92,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         shell: pwsh
         run: |
-          ./scripts/lib/release-gate.ps1 -Dist apps/desktop/dist
+          ./scripts/release-gate.ps1 -Dist apps/desktop/dist
 
   windows-scripts:
     # Line endings, PSScriptAnalyzer (pinned 1.25.0) over every tracked

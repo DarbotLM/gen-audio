@@ -3,7 +3,7 @@
 Pack verified Gen-Audio release binaries as MSIX and a tools NuGet package.
 
 .DESCRIPTION
-Runs after scripts\build-tauri-windows.ps1 -Mode Full, so the MSIX and NuGet
+Runs after scripts\build-tauri-windows.ps1, so the MSIX and NuGet
 package contain the same gen-audio.exe, gen-audio-mcp.exe, gen-audio-acp.exe,
 and wingen.audio.exe that passed the build's provenance gates. The build passes
 their sha256 values to make that invariant explicit.
@@ -30,7 +30,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
-. (Join-Path $PSScriptRoot 'lib\devenv.ps1')
+. (Join-Path $PSScriptRoot 'devenv.ps1')
 
 if (-not (Test-IsWindowsHost)) {
     throw 'pack-windows-msix-nuget.ps1 packages Windows artifacts; run it on Windows.'
@@ -122,7 +122,7 @@ $binaries = @(
     foreach ($spec in $payloadSpecs) {
         $path = Join-Path $releaseDir $spec.Name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "$path is missing; run scripts\build-tauri-windows.ps1 -Mode Full first"
+            throw "$path is missing; run scripts\build-tauri-windows.ps1 first"
         }
         $item = Get-Item -LiteralPath $path
         $hash = Get-Sha256 -LiteralPath $item.FullName
@@ -131,7 +131,7 @@ $binaries = @(
                 throw "Expected sha256 for $($spec.Name) is not a 64-digit hexadecimal value"
             }
             if ($hash -ne $spec.Expected.ToLowerInvariant()) {
-                throw "$($item.FullName) has sha256 $hash; the verified Full build expected $($spec.Expected.ToLowerInvariant())"
+                throw "$($item.FullName) has sha256 $hash; the verified release build expected $($spec.Expected.ToLowerInvariant())"
             }
         }
         [pscustomobject]@{ Name = $item.Name; Path = $item.FullName; Length = $item.Length; Sha256 = $hash }

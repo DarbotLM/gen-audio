@@ -194,7 +194,7 @@ dotnet publish .\src\wingen.audio\wingen.audio.csproj -c Release -r win-x64 --se
 Production release:
 
 ```powershell
-pwsh -NoProfile -File .\scripts\build-tauri-windows.ps1 -Mode Full
+pwsh -NoProfile -File .\scripts\build-tauri-windows.ps1
 ```
 
 The release build verifies the MXC and PowerTorch probes, hashes

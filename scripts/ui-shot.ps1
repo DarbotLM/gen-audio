@@ -20,7 +20,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
-. (Join-Path $PSScriptRoot 'lib\devenv.ps1')
+. (Join-Path $PSScriptRoot 'devenv.ps1')
 
 if (-not (Test-IsWindowsHost)) { throw 'ui-shot.ps1 uses Win32 PrintWindow; run it on Windows.' }
 

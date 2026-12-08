@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $PSScriptRoot 'lib\runtime-config.ps1')
+. (Join-Path $PSScriptRoot 'runtime-config.ps1')
 $configArgs = @{ RepoRoot = $root }
 if ($Port) {
     switch ($Service) {

@@ -8,7 +8,7 @@ commands, artifacts, CI and security findings; a document is not proof.
 
 ## Windows release
 
-- Use `scripts/build-tauri-windows.ps1 -Mode Full` for the native release;
+- Use `scripts\build-tauri-windows.ps1` for the native release;
   the existing build owns staging, MCP/ACP handshakes, native host publication,
   frontend compilation, payload hashes and NSIS/MSI/MSIX/NuGet packaging.
 - A packaged launch must display the window and tray, start the owned MCP

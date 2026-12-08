@@ -7,11 +7,11 @@ Describe 'run.ps1 launch planning' {
     BeforeEach {
         $script:Checkout = Join-Path $TestDrive 'checkout'
         $script:Scripts = Join-Path $script:Checkout 'scripts'
-        New-Item -ItemType Directory -Force -Path (Join-Path $script:Scripts 'lib') | Out-Null
+        New-Item -ItemType Directory -Force -Path $script:Scripts | Out-Null
         foreach ($file in @('run.ps1', 'runtime.json')) {
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot "scripts\$file") -Destination $script:Scripts
         }
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\lib\runtime-config.ps1') -Destination (Join-Path $script:Scripts 'lib')
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\runtime-config.ps1') -Destination $script:Scripts
     }
 
     It 'reads checkout descriptor ports instead of user environment values' {
@@ -139,10 +139,10 @@ Describe 'PowerShell runtime contracts' {
     It 'resolves launch plans from a checkout with spaces for every service' {
         $repo = Join-Path $TestDrive 'checkout with spaces'
         $scripts = Join-Path $repo 'scripts'
-        New-Item -ItemType Directory -Force -Path (Join-Path $scripts 'lib') | Out-Null
+        New-Item -ItemType Directory -Force -Path $scripts | Out-Null
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\run.ps1') -Destination $scripts
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\runtime.json') -Destination $scripts
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\lib\runtime-config.ps1') -Destination (Join-Path $scripts 'lib')
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'scripts\runtime-config.ps1') -Destination $scripts
 
         $savedModelBase = $env:GENAID_MODEL_BASE
         try {
@@ -174,7 +174,7 @@ Describe 'PowerShell runtime contracts' {
     }
 
     It 'removes process variables when their value is null' {
-        . (Join-Path $script:RepoRoot 'scripts\lib\runtime-config.ps1')
+        . (Join-Path $script:RepoRoot 'scripts\runtime-config.ps1')
         $name = 'GA_PESTER_PROBE'
         $saved = [Environment]::GetEnvironmentVariable($name, 'Process')
         try {

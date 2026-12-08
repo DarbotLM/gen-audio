@@ -3,15 +3,12 @@
 Release-build Gen-Audio for Windows. This is the only supported build path.
 
 .DESCRIPTION
--Mode Full (default): NSIS and MSI installers that contain gen-audio.exe (tray
+Builds NSIS and MSI installers that contain gen-audio.exe (tray
 app), the gen-audio-mcp sidecar and the gen-audio-acp agent, plus an MSIX and
 a tools NuGet package of the same verified binaries
 (scripts\pack-windows-msix-nuget.ps1). Packages stay unsigned unless
 -CertificateThumbprint names an existing code-signing certificate.
--Mode NoBundle: `tauri build --no-bundle`. Same release exe with the embedded
-frontendDist, no installers. Faster, for local checks.
-
-Both modes go through the tauri CLI (pinned), so the release exe always has
+The build goes through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Pass -NoRestore to reuse installed frontend and cached native dependencies.
 Missing dependencies then fail rather than triggering a restore.
@@ -25,14 +22,11 @@ first output line (BUILD_LOG) and BUILD_OK (log=) name it.
 Works on Windows PowerShell 5.1 and PowerShell 7.
 
 .EXAMPLE
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-tauri-windows.ps1 -Mode Full
-pwsh -NoProfile -File scripts/build-tauri-windows.ps1 -Mode NoBundle
-pwsh -NoProfile -File scripts/build-tauri-windows.ps1 -WavSource \\node\share\gen-audio-library
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-tauri-windows.ps1
+pwsh -NoProfile -File scripts\build-tauri-windows.ps1 -WavSource \\node\share\gen-audio-library
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Full', 'NoBundle')]
-    [string]$Mode = 'Full',
     [string]$CertificateThumbprint,
     # Folder holding verified copies of the media.lock.json WAVs (another
     # node, a share, SMAX D:\gen-audio\artifacts\library). Only files with the
@@ -47,13 +41,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $previousVoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
 $previousCargoOffline = $env:CARGO_NET_OFFLINE
+$previousPythonPath = $env:PYTHONPATH
 Set-StrictMode -Version 2.0
-. (Join-Path $PSScriptRoot 'lib\devenv.ps1')
+. (Join-Path $PSScriptRoot 'devenv.ps1')
 
 # The CLI is installed by npm ci from the exact devDependency in apps/desktop.
 $TauriCli = 'tauri'
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $PSScriptRoot 'lib\runtime-config.ps1')
+. (Join-Path $PSScriptRoot 'runtime-config.ps1')
 $runtimeConfig = Read-GenAudioRuntimeConfig -RepoRoot $root
 $desktop = Join-Path $root 'apps\desktop'
 $srcTauri = Join-Path $desktop 'src-tauri'
@@ -91,12 +86,10 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-N
 Start-Transcript -LiteralPath $buildLog -Force | Out-Null
 Write-Output "BUILD_LOG $buildLog"
 try {
-    Write-Step "build-tauri-windows.ps1 -Mode $Mode (PowerShell $($PSVersionTable.PSVersion))"
-    if ($Mode -eq 'Full') {
-        $sevenZip = Get-SevenZip
-        if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to verify the NSIS and MSI installer payloads' }
-    }
+    Write-Step "build-tauri-windows.ps1 (PowerShell $($PSVersionTable.PSVersion))"
     if (-not (Test-IsWindowsHost)) { throw 'build-tauri-windows.ps1 builds Windows installers; run it on Windows.' }
+    $sevenZip = Get-SevenZip
+    if (-not $sevenZip) { throw '7-Zip (7z.exe) is required to verify the NSIS and MSI installer payloads' }
     foreach ($tool in 'cargo', 'rustc', 'npm', 'npx', 'node') {
         if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is required on PATH" }
     }
@@ -151,10 +144,7 @@ try {
         $dotnetRestoreArgs += '--no-restore'
     }
 
-    # Sidecar freshness is cargo's fingerprint verdict plus a content hash, never
-    # the file mtime: a no-op rebuild does not rewrite gen-audio-mcp.exe, so the
-    # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
-    # clean of the two crates to get past it).
+    # Cargo fingerprints identify fresh sidecars; content hashes verify staging.
     Write-Step 'build gen-audio-mcp sidecar'
     $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs $cargoBuildArgs
     $sidecar = Get-Item -LiteralPath $artifact.Executable
@@ -273,9 +263,7 @@ try {
     }
     Write-Step "wingen.audio $($wingen.FullName) $($wingen.Length) bytes sha256 $wingenHash; MXC $($mxcIdentity.nativeVersion); PowerTorch $($powerTorchIdentity.pin)"
 
-    # Stage the sidecar where tauri externalBin expects it. Never copy a file
-    # onto itself (the old script copied target\release\gen-audio-mcp.exe onto
-    # the same path and failed).
+    # Stage sidecars at the paths declared by Tauri externalBin.
     $binDir = Join-Path $srcTauri 'binaries'
     New-Item -ItemType Directory -Force -Path $binDir | Out-Null
     $staged = Join-Path $binDir "gen-audio-mcp-$triple.exe"
@@ -311,19 +299,20 @@ try {
     }
     if ($VoiceProfileSource) { $env:GEN_AUDIO_VOICE_PROFILES = (Resolve-Path -LiteralPath $VoiceProfileSource).ProviderPath }
     $library = Join-Path $desktop 'public\library'
-    $previewScript = Join-Path $root 'scripts\spectrogram_preview.py'
     $previewOutput = Join-Path $library 'agentvoice\previews'
+    $env:PYTHONPATH = ((Join-Path $root 'src'), $previousPythonPath | Where-Object { $_ }) -join [IO.Path]::PathSeparator
+    $previewArgs = @('-m', 'gen_audio.cli.spectrogram_preview', $library, $previewOutput, '--bitdot-host', $stagedWingen)
     $repoPython = Join-Path $root '.venv\Scripts\python.exe'
     if ($PreviewPython) {
-        Invoke-Checked $PreviewPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked $PreviewPython @previewArgs
     } elseif (Test-Path -LiteralPath $repoPython -PathType Leaf) {
-        Invoke-Checked $repoPython $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked $repoPython @previewArgs
     } elseif ($NoRestore) {
         throw 'A configured Python environment with NumPy and Pillow is required with -NoRestore.'
     } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
-        Invoke-Checked uv run --no-project --with numpy --with pillow python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked uv run --no-project --with numpy --with pillow python @previewArgs
     } else {
-        Invoke-Checked python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked python @previewArgs
     }
 
     if ($NoRestore) {
@@ -344,9 +333,7 @@ try {
         Remove-Item Env:VITE_GEN_AUDIO_FIXTURES
     }
 
-    # Outputs are judged by content, never mtime: a no-op rebuild leaves an
-    # up-to-date gen-audio.exe with its old mtime, which the old mtime check
-    # called stale. Fingerprint them before the build, compare after.
+    # Compare output content before and after the build; timestamps do not prove freshness.
     # Installers are this build's version (tauri.conf.json), not the newest file.
     $installerGlob = @{ nsis = "*_$($conf.version)_*-setup.exe"; msi = "*_$($conf.version)_*.msi" }
     $indexPath = Join-Path $desktop 'dist\index.html'
@@ -385,8 +372,7 @@ try {
 
     # tauri build runs beforeBuildCommand (npm run build) in apps/desktop, so
     # dist is rebuilt before cargo compiles the WebView.
-    $tauriArgs = @('--no', '--', $TauriCli, 'build')
-    if ($Mode -eq 'Full') { $tauriArgs += @('--bundles', 'nsis,msi') } else { $tauriArgs += '--no-bundle' }
+    $tauriArgs = @('--no', '--', $TauriCli, 'build', '--bundles', 'nsis,msi')
     $tauriArgs += @('--', '--locked')
     if ($NoRestore) { $tauriArgs += '--offline' }
     Write-Step "npx $($tauriArgs -join ' ')"
@@ -426,10 +412,8 @@ try {
     # Provenance: tauri copies cargo's gen-audio-desktop binary to
     # target\release\gen-audio.exe and bundles that file. Exactly one cargo
     # unit must hold a bin with the same sha256: that proves the exe is this
-    # build's compile output, not a leftover copy, and picks the cargo layout
-    # (Get-CargoUnit) the checks below read. cargo 1.100 writes no
-    # .fingerprint dir, so the old .fingerprint-only gate found 0 and failed.
-    # Units an older cargo left in the other layout are listed and ignored.
+    # build's compile output and selects the cargo layout for subsequent checks.
+    # Get-CargoUnit supports both build-unit and .fingerprint layouts.
     $desktopUnits = @(Get-CargoUnit -ProfileDir $releaseDir -Package 'gen-audio-desktop')
     # Where the unit's binary is: current layout build\<pkg>\<hash>\out\
     # gen_audio_desktop.exe (cargo 1.100); legacy layout deps\gen_audio_desktop.exe
@@ -499,44 +483,42 @@ try {
     }
     Write-Step "exe $($exe.Path) sha256 $($exe.Sha256) ($($exe.State))"
 
-    if ($Mode -eq 'Full') {
-        $bundleDir = Join-Path $releaseDir 'bundle'
-        foreach ($kind in 'nsis', 'msi') {
-            $found = @(Get-ChildItem -Path (Join-Path $bundleDir $kind) -Filter $installerGlob[$kind] -ErrorAction SilentlyContinue)
-            if ($found.Count -ne 1) { throw "expected one $kind installer $($installerGlob[$kind]) (version $($conf.version)) under $bundleDir\$kind, found $($found.Count): $(($found | ForEach-Object { $_.Name }) -join ', ')" }
-            $installer = $found[0].FullName
-            $built = Assert-BuildOutput -LiteralPath $installer -What "$kind installer" -Before $before[$installer]
-            Write-Output "INSTALLER path=$($built.Path) size=$($built.Length) sha256=$($built.Sha256) state=$($built.State)"
-            # The exe the installer actually carries (NSIS: gen-audio.exe; MSI cab: Path).
-            $payloadDir = Join-Path $releaseDir "payload-check\$kind"
-            if (Test-Path -LiteralPath $payloadDir) { Remove-Item -LiteralPath $payloadDir -Recurse -Force }
-            New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
-            try {
-                $member = if ($kind -eq 'nsis') { 'gen-audio.exe' } else { 'Path' }
-                Invoke-Checked $sevenZip e $installer $member "-o$payloadDir" -y | Out-Null
-                $payloadExe = Join-Path $payloadDir $member
-                if (-not (Test-Path -LiteralPath $payloadExe -PathType Leaf)) { throw "$kind installer has no $member payload" }
-                $match = Compare-TauriBundleExe -Built $exe.Path -Payload $payloadExe
-                Write-Output "INSTALLER_PAYLOAD kind=$kind sha256=$($match.PayloadSha256) bundle_type=$($match.PayloadType) built_bundle_type=$($match.BuiltType) marker_offset=$($match.Offset) other_bytes=identical"
-            } finally {
-                Remove-Item -LiteralPath (Join-Path $releaseDir 'payload-check') -Recurse -Force -ErrorAction SilentlyContinue
-            }
+    $bundleDir = Join-Path $releaseDir 'bundle'
+    foreach ($kind in 'nsis', 'msi') {
+        $found = @(Get-ChildItem -Path (Join-Path $bundleDir $kind) -Filter $installerGlob[$kind] -ErrorAction SilentlyContinue)
+        if ($found.Count -ne 1) { throw "expected one $kind installer $($installerGlob[$kind]) (version $($conf.version)) under $bundleDir\$kind, found $($found.Count): $(($found | ForEach-Object { $_.Name }) -join ', ')" }
+        $installer = $found[0].FullName
+        $built = Assert-BuildOutput -LiteralPath $installer -What "$kind installer" -Before $before[$installer]
+        Write-Output "INSTALLER path=$($built.Path) size=$($built.Length) sha256=$($built.Sha256) state=$($built.State)"
+        # The exe the installer actually carries (NSIS: gen-audio.exe; MSI cab: Path).
+        $payloadDir = Join-Path $releaseDir "payload-check\$kind"
+        if (Test-Path -LiteralPath $payloadDir) { Remove-Item -LiteralPath $payloadDir -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
+        try {
+            $member = if ($kind -eq 'nsis') { 'gen-audio.exe' } else { 'Path' }
+            Invoke-Checked $sevenZip e $installer $member "-o$payloadDir" -y | Out-Null
+            $payloadExe = Join-Path $payloadDir $member
+            if (-not (Test-Path -LiteralPath $payloadExe -PathType Leaf)) { throw "$kind installer has no $member payload" }
+            $match = Compare-TauriBundleExe -Built $exe.Path -Payload $payloadExe
+            Write-Output "INSTALLER_PAYLOAD kind=$kind sha256=$($match.PayloadSha256) bundle_type=$($match.PayloadType) built_bundle_type=$($match.BuiltType) marker_offset=$($match.Offset) other_bytes=identical"
+        } finally {
+            Remove-Item -LiteralPath (Join-Path $releaseDir 'payload-check') -Recurse -Force -ErrorAction SilentlyContinue
         }
-
-        # Run only after the NSIS and MSI outputs (including the app payload)
-        # have passed their content/provenance gates. Pass those exact hashes so
-        # MSIX and NuGet cannot silently package different release binaries.
-        $packArgs = @{
-            ExpectedExeSha256 = $exe.Sha256
-            ExpectedMcpSha256 = $sidecarHash
-            ExpectedAcpSha256 = $acpHash
-            ExpectedWingenSha256 = $wingenHash
-        }
-        if ($CertificateThumbprint) { $packArgs.CertificateThumbprint = $CertificateThumbprint }
-        & (Join-Path $PSScriptRoot 'pack-windows-msix-nuget.ps1') @packArgs
     }
 
-    Write-Output "BUILD_OK mode=$Mode exe=$($exe.Path) size=$($exe.Length) sha256=$($exe.Sha256) state=$($exe.State) log=$buildLog"
+    # Run only after the NSIS and MSI outputs (including the app payload)
+    # have passed their content/provenance gates. Pass those exact hashes so
+    # MSIX and NuGet cannot silently package different release binaries.
+    $packArgs = @{
+        ExpectedExeSha256 = $exe.Sha256
+        ExpectedMcpSha256 = $sidecarHash
+        ExpectedAcpSha256 = $acpHash
+        ExpectedWingenSha256 = $wingenHash
+    }
+    if ($CertificateThumbprint) { $packArgs.CertificateThumbprint = $CertificateThumbprint }
+    & (Join-Path $PSScriptRoot 'pack-windows-msix-nuget.ps1') @packArgs
+
+    Write-Output "BUILD_OK exe=$($exe.Path) size=$($exe.Length) sha256=$($exe.Sha256) state=$($exe.State) log=$buildLog"
 } catch {
     # Record the failure inside the transcript before it closes, then rethrow.
     Write-Output "BUILD_FAIL log=$buildLog $($_.Exception.Message)"
@@ -544,6 +526,7 @@ try {
 } finally {
     $env:GEN_AUDIO_VOICE_PROFILES = $previousVoiceProfileSource
     $env:CARGO_NET_OFFLINE = $previousCargoOffline
+    $env:PYTHONPATH = $previousPythonPath
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }

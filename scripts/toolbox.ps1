@@ -344,7 +344,7 @@ function Initialize-Repository {
         if (-not (Test-Checkout)) { throw "The cloned repository is not Gen-Audio: $RepoRoot" }
         Write-ToolboxLog 'OK' "Cloned $RepoUrl at $RepoRef to $RepoRoot"
     }
-    $runtimeLibrary = Join-Path $RepoRoot 'scripts\lib\runtime-config.ps1'
+    $runtimeLibrary = Join-Path $RepoRoot 'scripts\runtime-config.ps1'
     . $runtimeLibrary
     # Dot-sourcing inside this function scopes the library's functions to it, so
     # later steps (Write-RuntimeDescriptor) could not call them. Promote every
@@ -470,14 +470,14 @@ function Install-Uv {
 }
 
 # This entry point runs standalone (downloaded to %TEMP%) before a checkout
-# exists, so it carries its own copy of the check in scripts\lib\devenv.ps1.
+# exists, so it carries its own copy of the check in scripts\devenv.ps1.
 $script:MsvcBuildToolsInstallCommand = 'winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --source winget --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
 
 function Resolve-MsvcToolchain {
     # Newest Visual Studio whose MSVC toolset has the x64 compiler and the x64
     # libraries. VS 2026 Build Tools can be installed without them (or without any
     # MSVC toolset), and Rust then fails at link time, so fall back to VS 2022.
-    # Importing the toolset environment stays in scripts/lib/devenv.ps1.
+    # Importing the toolset environment stays in scripts/devenv.ps1.
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { return $false }
     $json = & $vswhere -all -products '*' -format json 2>$null
@@ -1382,7 +1382,7 @@ function Test-Framework {
         Invoke-External $powershell ($shellArguments + $analyzer) $RepoRoot
         Invoke-External $powershell ($shellArguments + $pester) $RepoRoot
         # build_assets names any missing or mismatched locked media and fails; there is no skip path.
-        $cargoGeneration = '. (Join-Path (Get-Location) ''scripts\lib\devenv.ps1''); ' +
+        $cargoGeneration = '. (Join-Path (Get-Location) ''scripts\devenv.ps1''); ' +
             'Import-VsDevEnv; cargo run --locked -q -p gen-audio-core --example build_assets -- --from-lock; ' +
             'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; ' +
             'cargo run --locked -q -p gen-audio-core --example asset_vectors; exit $LASTEXITCODE'
@@ -1400,9 +1400,9 @@ function Test-Framework {
             $cargoTest += ' --exclude gen-audio-desktop'
             Add-BestEffortWarning 'The desktop crate tests were skipped because the externalBin sidecars are not staged; run scripts\build-tauri-windows.ps1 first.'
         }
-        Invoke-External $powershell ($shellArguments + ('. (Join-Path (Get-Location) ''scripts\lib\devenv.ps1''); Import-VsDevEnv; ' + $cargoTest + '; exit $LASTEXITCODE')) $RepoRoot
+        Invoke-External $powershell ($shellArguments + ('. (Join-Path (Get-Location) ''scripts\devenv.ps1''); Import-VsDevEnv; ' + $cargoTest + '; exit $LASTEXITCODE')) $RepoRoot
         Invoke-External $npm @('test') $desktop
-        Invoke-External $powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $RepoRoot 'scripts\lib\release-gate.ps1'), '-Dist', (Join-Path $desktop 'dist')) $RepoRoot
+        Invoke-External $powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $RepoRoot 'scripts\release-gate.ps1'), '-Dist', (Join-Path $desktop 'dist')) $RepoRoot
     } finally {
         Set-GenAudioProcessVariable -Name 'GEN_AUDIO_TOOLBOX_LEASE' -Value $savedLease
         foreach ($name in $names) {

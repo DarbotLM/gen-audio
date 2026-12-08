@@ -1,6 +1,6 @@
 BeforeAll {
     $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-    $script:DevEnv = Join-Path $script:RepoRoot 'scripts\lib\devenv.ps1'
+    $script:DevEnv = Join-Path $script:RepoRoot 'scripts\devenv.ps1'
     $script:BuildScript = Join-Path $script:RepoRoot 'scripts\build-tauri-windows.ps1'
     $script:Packer = Join-Path $script:RepoRoot 'scripts\pack-windows-msix-nuget.ps1'
     . $script:DevEnv
@@ -154,10 +154,10 @@ Describe 'build and packaging contracts' {
         $cubeText | Should -Match 'generatorPath = "src/WingenAudio.Contracts/CubeLayers.fs"'
     }
 
-    It 'builds both locked sidecars and uses the local Tauri CLI' {
+    It 'builds both locked sidecars and always bundles with the local Tauri CLI' {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $text | Should -Match ([regex]::Escape('$TauriCli = ''tauri'''))
-        $text | Should -Match ([regex]::Escape('$tauriArgs = @(''--no'', ''--'', $TauriCli, ''build'')'))
+        $text | Should -Match ([regex]::Escape('$tauriArgs = @(''--no'', ''--'', $TauriCli, ''build'', ''--bundles'', ''nsis,msi'')'))
         $block = $text.Substring($text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"), $text.IndexOf("Write-Step 'frontend dependencies") - $text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"))
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp'
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp'
@@ -311,7 +311,7 @@ Describe 'build and packaging contracts' {
         $start = $text.IndexOf('Start-Transcript')
         $body = $text.Substring($start)
         $body | Should -Match '\}\s*finally\s*\{[\s\S]*?Stop-Transcript'
-        $text.IndexOf('Write-Step "build-tauri-windows.ps1 -Mode') | Should -BeGreaterThan $start
+        $text.IndexOf('Write-Step "build-tauri-windows.ps1 (PowerShell') | Should -BeGreaterThan $start
         foreach ($old in @('Assert-Fresh', 'LastWriteTime', '$runStart')) {
             $text | Should -Not -Match ([regex]::Escape($old))
         }
@@ -326,8 +326,8 @@ Describe 'build and packaging contracts' {
 
     It 'writes and closes a transcript when a build fails' -Skip:(($env:OS -eq 'Windows_NT') -or -not (Get-Command git -ErrorAction SilentlyContinue)) {
         $root = Join-Path $TestDrive 'build-repo'
-        New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts\lib') | Out-Null
-        foreach ($relative in @('scripts\build-tauri-windows.ps1', 'scripts\lib\devenv.ps1', 'scripts\runtime.json', 'scripts\lib\runtime-config.ps1')) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root 'scripts') | Out-Null
+        foreach ($relative in @('scripts\build-tauri-windows.ps1', 'scripts\devenv.ps1', 'scripts\runtime.json', 'scripts\runtime-config.ps1')) {
             $destination = Join-Path $root $relative
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
             Copy-Item -LiteralPath (Join-Path $script:RepoRoot $relative) -Destination $destination
@@ -338,7 +338,7 @@ Describe 'build and packaging contracts' {
         (Invoke-Captured -File 'git' -Arguments (@('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'seed')) -WorkingDirectory $root).ExitCode | Should -Be 0
         $sha = (Invoke-Captured -File 'git' -Arguments @('rev-parse', '--short=12', 'HEAD') -WorkingDirectory $root).Output
         $result = Invoke-Captured -File (Get-Process -Id $PID).Path `
-            -Arguments @('-NoProfile', '-File', (Join-Path $root 'scripts\build-tauri-windows.ps1'), '-Mode', 'NoBundle') `
+            -Arguments @('-NoProfile', '-File', (Join-Path $root 'scripts\build-tauri-windows.ps1')) `
             -WorkingDirectory $root
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -Match 'run it on Windows'
@@ -346,7 +346,7 @@ Describe 'build and packaging contracts' {
         $logs | Should -HaveCount 1
         $logs[0].Name | Should -Match "^build-$sha-\d{8}-\d{6}\.log$"
         $transcript = Get-Content -LiteralPath $logs[0].FullName -Raw
-        $transcript | Should -Match 'build-tauri-windows\.ps1 -Mode NoBundle'
+        $transcript | Should -Match 'build-tauri-windows\.ps1 \(PowerShell'
         $transcript | Should -Match 'run it on Windows'
         $transcript | Should -Match 'PowerShell transcript end'
         $result.Output | Should -Match ([regex]::Escape("BUILD_LOG $($logs[0].FullName)"))
@@ -373,7 +373,7 @@ Describe 'script sprawl contract' {
 
     It 'keeps MSVC, Tauri and cargo-clean ownership on canonical entry points' {
         $owners = @{
-            Vcvars = 'scripts/lib/devenv.ps1'
+            Vcvars = 'scripts/devenv.ps1'
             TauriBuild = 'scripts/build-tauri-windows.ps1'
             CargoClean = 'scripts/build-tauri-windows.ps1'
         }

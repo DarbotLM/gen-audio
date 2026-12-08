@@ -34,7 +34,7 @@ if ($Action -eq 'Queue') {
     if (-not $QueueAction) { throw 'Queue requires -QueueAction.' }
     $queueArgs = @{ Action = $QueueAction; PayloadBase64 = $PayloadBase64 }
     if ($StatePath) { $queueArgs.StatePath = $StatePath }
-    & (Join-Path $PSScriptRoot 'lib\cluster-queue.ps1') @queueArgs
+    & (Join-Path $PSScriptRoot 'cluster-queue.ps1') @queueArgs
     return
 }
 Set-StrictMode -Version 2.0

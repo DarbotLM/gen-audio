@@ -26,6 +26,7 @@ models/
 audio/
 artifacts/
 out/
+purgatory/
 /adaptive_framework/misaki/
 /adaptive_framework/kokoro/
 /adaptive_framework/kokoro-onnx/
@@ -41,6 +42,7 @@ voice-library/
 *.onnx
 *.ort
 *.bin
+*.pt
 
 # Rust / Node
 target/

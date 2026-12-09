@@ -46,10 +46,12 @@ export async function designedActor(id: string): Promise<DesignedActor | undefin
     const hashes = new Set<string>();
     for (const [id, actor] of Object.entries(data.actors)) {
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(id) || !/^[a-f0-9]{64}$/.test(actor.designSha256) ||
-          Object.keys(actor.performances).length !== 8 ||
+          Object.keys(actor.performances).length !== Object.keys(LEGACY_PERFORMANCE_NAMES).length ||
           actor.base.sha256 !== actor.performances["Studio neutral"]?.sha256) throw new Error("Invalid actor performance set");
-      for (const sample of Object.values(actor.performances)) {
-        if (sample.engine !== "qwen_voice_design" || sample.kind !== "synthesized" || sample.voice !== `designed-${id}` ||
+      for (const [name, sample] of Object.entries(actor.performances)) {
+        if (!Object.hasOwn(LEGACY_PERFORMANCE_NAMES, name) || sample.delivery !== name ||
+            sample.engine !== "qwen_voice_design" || sample.kind !== "synthesized" || sample.voice !== `designed-${id}` ||
+            !sample.url.startsWith(`/library/voice-samples/designed-actors/${id}/`) ||
             !/^\/library\/voice-samples\/designed-actors\/[a-z0-9_]+\/[a-z0-9-]+\.wav$/.test(sample.url) ||
             !/^[a-f0-9]{64}$/.test(sample.sha256) || hashes.has(sample.sha256) ||
             !Number.isInteger(sample.bytes) || sample.bytes < 44 || sample.bytes > 64 * 1024 * 1024 ||
@@ -58,6 +60,8 @@ export async function designedActor(id: string): Promise<DesignedActor | undefin
         }
         hashes.add(sample.sha256);
       }
+      // Playback must use the URL and metadata of the sample we just validated.
+      actor.base = actor.performances["Studio neutral"];
     }
     completed = Object.keys(data.actors).length;
     expires = data.complete === true ? Infinity : Date.now() + 15000;

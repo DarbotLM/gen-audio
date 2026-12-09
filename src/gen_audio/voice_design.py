@@ -35,6 +35,34 @@ def _write_json(path: Path, data: dict) -> None:
     pending.replace(path)
 
 
+def _sample_filename(plan_sha: str, delivery: str) -> str:
+    slug = re.sub("[^a-z0-9]+", "-", delivery.lower()).strip("-")
+    return f"{plan_sha[:16]}-{slug}.wav"
+
+
+def _verify_performances(folder: Path, plan_sha: str, performances: dict, seen: set[str]) -> None:
+    import soundfile as sf
+
+    actor = folder.name
+    if set(performances) != PERFORMANCE_NAMES:
+        raise ValueError(f"Stored actor must have all eight named performances: {actor}")
+    for name, sample in performances.items():
+        path = folder / _sample_filename(plan_sha, name)
+        if (sample["url"] != f"/library/voice-samples/designed-actors/{actor}/{path.name}"
+                or sample["voice"] != f"designed-{actor}" or sample["delivery"] != name
+                or sample["engine"] != "qwen_voice_design" or sample["kind"] != "synthesized"):
+            raise ValueError(f"Stored performance does not match the design: {actor}/{name}")
+        if path.stat().st_size != sample["bytes"] or _digest(path) != sample["sha256"]:
+            raise ValueError(f"Stored performance integrity failed: {actor}/{name}")
+        audio, rate = sf.read(path)
+        duration = len(audio) / rate
+        if (rate != 24000 or audio.ndim != 1 or not 2 <= duration <= 30
+                or duration != sample["duration"] or not np.isfinite(audio).all()
+                or not np.any(audio) or sample["sha256"] in seen):
+            raise ValueError(f"Invalid or duplicate stored performance: {actor}/{name}")
+        seen.add(sample["sha256"])
+
+
 def generate_performances(output: Path, model_path: Path | None = None) -> None:
     import soundfile as sf
     import torch
@@ -99,7 +127,7 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
         started = time.perf_counter()
         if record_path.exists():
             record = json.loads(record_path.read_text(encoding="utf-8"))
-            if record.get("planSha256") != plan_sha:
+            if record.get("planSha256") != plan_sha or record.get("plan") != plan:
                 raise ValueError(f"Stored performance plan changed: {actor}")
         else:
             if model is None:
@@ -123,8 +151,7 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
                 peak = float(np.max(np.abs(wave)))
                 if peak > 10 ** (-1 / 20):
                     wave *= 10 ** (-1 / 20) / peak
-                slug = re.sub("[^a-z0-9]+", "-", name.lower()).strip("-")
-                filename = f"{plan_sha[:16]}-{slug}.wav"
+                filename = _sample_filename(plan_sha, name)
                 path = folder / filename
                 staged = path.with_suffix(".partial.wav")
                 sf.write(staged, wave, rate, subtype="PCM_16")
@@ -138,14 +165,7 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
             record = {"planSha256": plan_sha, "plan": plan, "performances": performances,
                       "generationSeconds": time.perf_counter() - started}
             _write_json(record_path, record)
-        for name, sample in record["performances"].items():
-            path = folder / Path(sample["url"]).name
-            if path.stat().st_size != sample["bytes"] or _digest(path) != sample["sha256"]:
-                raise ValueError(f"Stored performance integrity failed: {actor}/{name}")
-            audio, rate = sf.read(path)
-            if rate != 24000 or not np.isfinite(audio).all() or not np.any(audio) or sample["sha256"] in seen:
-                raise ValueError(f"Invalid or duplicate stored performance: {actor}/{name}")
-            seen.add(sample["sha256"])
+        _verify_performances(folder, plan_sha, record["performances"], seen)
         manifest["actors"][actor] = {"label": labels[actor], "description": description,
             "designSha256": plan_sha, "base": record["performances"]["Studio neutral"],
             "performances": record["performances"]}

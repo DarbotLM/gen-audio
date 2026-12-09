@@ -246,8 +246,12 @@ The acting is synthesized first; the eight EQ sliders and precise dials then edi
 that performance independently. "Deep and resonant" uses natural generated chest
 resonance instead of the old aggressive pitch/formant recipe.
 
-Install `runtimes\requirements-qwen-voice-design.txt` in the isolated Python 3.12
-environment, then use the existing synthesis CLI:
+This preservation revision lacks the vendored `qwen_tts/core/models` source
+package required by the worker. Installing dependencies or model weights alone
+will not enable generation. Once that source is restored, the intended command
+in the isolated Python 3.12 environment with
+`runtimes\requirements-qwen-voice-design.txt` and the checkout's `src` on
+`PYTHONPATH` is:
 `python -m gen_audio.cli.synth --actor-performances -o <user-library>\voice-samples\designed-actors`.
 The generator verifies local model hashes, retains one CPU model, generates
 eight performances per actor, and publishes `library\actor-performances.json`

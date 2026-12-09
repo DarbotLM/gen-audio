@@ -1,5 +1,5 @@
 # Shared helpers for the canonical scripts. Dot-source it; it is not an entry point.
-#   . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
+#   . (Join-Path $PSScriptRoot 'devenv.ps1')
 # Works on Windows PowerShell 5.1 and PowerShell 7.
 #
 # This is the only file allowed to import the MSVC environment (vcvars64).

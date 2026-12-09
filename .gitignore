@@ -23,6 +23,10 @@ env/
 
 # Local model weights and generated audio. Do not commit these.
 models/
+# The Qwen core/models directory contains inference source, not weights.
+!/runtimes/qwen-voice-design/qwen_tts/core/models/
+/runtimes/qwen-voice-design/qwen_tts/core/models/*
+!/runtimes/qwen-voice-design/qwen_tts/core/models/*.py
 audio/
 artifacts/
 out/

@@ -90,7 +90,7 @@ async function replaceSource(session: Session, source: VoiceAudio, info: VoiceSo
   session.sourceVersion++;
   session.loadingPerformance = false;
   session.source = source; session.sourceInfo = info; session.sourceBlob = new Blob([wavBytes(source)], { type: "audio/wav" });
-  session.performance = info.delivery && session.actor?.performances[info.delivery]?.sha256 === info.sha256 ? info.delivery : undefined;
+  session.performance = info.delivery && info.sha256 && session.actor?.performances[info.delivery]?.sha256 === info.sha256 ? info.delivery : undefined;
   const defaults = defaultVoiceSettings();
   if (["neutral", "happy", "tired", "energetic"].includes(info.delivery ?? "")) defaults.delivery = info.delivery as VoiceSettings["delivery"];
   session.originalMeasurement = measureVoice(source); session.settings = structuredClone(settings ?? defaults); session.selectedId = selectedId;
@@ -151,14 +151,15 @@ async function ensureLoaded(session: Session): Promise<void> {
     const sourceVersion = session.sourceVersion;
     session.busy = true; session.message = "Loading recorded audio..."; notify(session);
     try {
-      const stock = session.options.personaId ? await personaSample(session.options.personaId) : undefined;
+      const stock = session.options.sample?.kind === "synthesized" ? session.options.sample
+        : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       session.actor = session.options.personaId ? await designedActor(session.options.personaId) : undefined;
-      const reference = session.actor?.base ?? (session.options.sample?.kind === "synthesized" ? session.options.sample : stock ?? session.options.sample);
+      const reference = session.actor?.base ?? stock;
       if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
       const source = session.actor ? await loadVerifiedVoiceSample(session.actor.base.url, session.actor.base.sha256, session.actor.base.bytes)
         : await loadVoiceExcerpt(reference.url);
       if (sourceVersion !== session.sourceVersion) return;
-      if (session.actor) await installActorProfiles(session, stock ?? session.options.sample);
+      if (session.actor) await installActorProfiles(session, stock);
       if ("replacesSha256" in reference && reference.replacesSha256) {
         const rows = await listVoices(session.options.key);
         for (const [presetName, settings] of Object.entries(VOICE_PRESETS)) {
@@ -370,7 +371,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     for (const [i, control] of controls.entries()) {
       control.input.value = String(control.value()); control.output.value = control.label(control.value());
       control.input.disabled = !hasAudio || Boolean(session.creatingPresets) || Boolean(session.loadingPerformance) || (i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2);
-      if (hasAudio && i < 8 && control.input.disabled) {
+      if (hasAudio && i < 8 && VOICE_BANDS[i] >= (session.source?.sampleRate ?? 0) / 2) {
         control.output.value = "N/A"; control.input.title = "Above this recording's Nyquist frequency";
       }
     }

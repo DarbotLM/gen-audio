@@ -51,11 +51,11 @@ def blend_parts(voice: dict) -> list[tuple[str, float]]:
 
 
 def agent_g2p(voice: dict):
-    """The Misaki config the blend names: ``voices/agents/g2p`` first, then the shipped ``voices/g2p``."""
+    """Prefer the Misaki config alongside the agent blends over the shipped default."""
     from gen_audio.voices.model import g2p_config_path, load_g2p
 
     g2p_id = voice.get("g2p")
     if not isinstance(g2p_id, str) or not g2p_id:
         raise VoiceError(f"agent voice {voice.get('id')} names no g2p config", code="missing_misaki")
-    local = agents_dir() / "g2p" / f"{g2p_id}.json"
+    local = agents_dir() / f"{g2p_id}.json"
     return load_g2p(local if local.is_file() else g2p_config_path(g2p_id))

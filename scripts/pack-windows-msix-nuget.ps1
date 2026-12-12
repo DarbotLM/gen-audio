@@ -148,7 +148,10 @@ $cefFiles = @(
     'locales/en-US.pak', 'locales/en-US_FEMININE.pak', 'locales/en-US_MASCULINE.pak', 'locales/en-US_NEUTER.pak'
 )
 foreach ($name in $cefFiles) {
-    $file = Get-Item -LiteralPath (Join-Path $releaseDir $name) -ErrorAction Stop
+    # cef-dll-sys 156 leaves CREDITS.html in target\release\build rather than next to libcef.dll.
+    $source = @((Join-Path $releaseDir $name), (Join-Path (Join-Path $releaseDir 'build') $name)) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $source) { throw "Missing Chromium distribution file: $name" }
+    $file = Get-Item -LiteralPath $source -ErrorAction Stop
     if ($file.Length -le 0) { throw "Empty Chromium distribution file: $name" }
     $binaries += [pscustomobject]@{
         Name = $name; Path = $file.FullName; Length = $file.Length; Sha256 = Get-Sha256 -LiteralPath $file.FullName

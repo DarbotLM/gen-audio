@@ -321,7 +321,7 @@ try {
     } elseif ($NoRestore) {
         throw 'A configured Python environment with NumPy and Pillow is required with -NoRestore.'
     } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
-        Invoke-Checked uv run --no-project --with numpy --with pillow python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked uv run --no-project --with numpy --with pillow --with soundfile python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     } else {
         Invoke-Checked python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     }

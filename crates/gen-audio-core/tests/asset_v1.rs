@@ -264,8 +264,8 @@ fn media_lock_pins_every_cube_file_byte_for_byte() {
     let actual = cube_file_facts(|_, bytes| bytes);
     assert_eq!(
         actual.len(),
-        14,
-        "(5 library + 2 pipeline_r2 compare) cubes x (JSON, PNG)"
+        (8 + 2) * 2,
+        "(8 library + 2 pipeline_r2 compare) cubes x (JSON, PNG)"
     );
     assert_eq!(verify_cube_lock(&locked, &actual), Ok(()));
 }

@@ -54,42 +54,6 @@ body {
 }
 .skip:focus { top: 0.5rem; }
 
-.top {
-  flex: 0 0 auto;
-  padding: 0.28rem 1.1rem 0.2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.28rem;
-}
-.brand-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  min-width: 0;
-}
-.brand {
-  display: flex;
-  gap: 0.45rem;
-  align-items: baseline;
-  flex: 0 0 auto;
-}
-.mark {
-  letter-spacing: 0.18em;
-  font-size: 0.68rem;
-  color: var(--muted);
-}
-.product { font-size: 1rem; font-weight: 650; line-height: 1.1; }
-.lede {
-  color: var(--muted);
-  margin: 0;
-  font-size: 0.74rem;
-  line-height: 1.25;
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .foot { color: var(--muted); margin: 0.15rem 0; font-size: 0.74rem; }
 .status:empty { display: none; }
 .status {

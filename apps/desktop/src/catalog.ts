@@ -36,7 +36,7 @@ export const PERSONAS: Persona[] = [
     id: "anton",
     name: "Anton",
     tone: "measured",
-    purpose: "Host a Darbot WinGEN briefing",
+    purpose: "Host a Gen-Audio briefing",
     domain: "Desktop app and SDK layout",
     accent: "General American",
     traits: "Low-mid pitch, even pace, short pauses. Not a connector model.",

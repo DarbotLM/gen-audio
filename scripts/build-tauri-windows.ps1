@@ -409,8 +409,8 @@ try {
     foreach ($ref in @([regex]::Matches($html, '(?:src|href)="/(assets/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })) {
         if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $desktop 'dist') $ref) -PathType Leaf)) { throw "dist/index.html references /$ref, which is not in dist" }
     }
-    foreach ($marker in '<title>Darbot WinGEN</title>', 'brand-row', 'id="board"') {
-        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the Darbot WinGEN desktop UI" }
+    foreach ($marker in "<title>$($conf.productName)</title>", 'id="layer-switch"', 'id="board"') {
+        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the Gen-Audio desktop UI" }
     }
     if ($html -match '/src/main\.ts') { throw 'dist/index.html references /src/main.ts; that is the Vite dev page, not a production build' }
     # Release ships the Library deck only: no dev fixture assets, no example deck chunk.

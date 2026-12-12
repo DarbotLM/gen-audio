@@ -311,8 +311,22 @@ Describe 'build and packaging contracts' {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $text | Should -Match 'Write-Output "BUILD_OK [^"]*log=\$buildLog'
         $start = $text.IndexOf('Start-Transcript')
-        $body = $text.Substring($start)
-        $body | Should -Match '\}\s*finally\s*\{\s*Stop-Transcript'
+        $tokens = $null
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$parseErrors)
+        $parseErrors | Should -BeNullOrEmpty
+        $finalizers = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.TryStatementAst] -and $null -ne $node.Finally
+        }, $true)
+        $stops = foreach ($finalizer in $finalizers) {
+            $finalizer.Finally.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.PipelineAst] -and
+                    $_.PipelineElements[0] -is [System.Management.Automation.Language.CommandAst] -and
+                    $_.PipelineElements[0].GetCommandName() -eq 'Stop-Transcript'
+            }
+        }
+        $stops | Should -Not -BeNullOrEmpty
         $text.IndexOf('Write-Step "build-tauri-windows.ps1 -Mode') | Should -BeGreaterThan $start
         foreach ($old in @('Assert-Fresh', 'LastWriteTime', '$runStart')) {
             $text | Should -Not -Match ([regex]::Escape($old))

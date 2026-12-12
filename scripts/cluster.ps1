@@ -177,22 +177,21 @@ function Invoke-WingenAudioRemoteJson {
         [ValidateRange(1, 7200)]
         [int]$TimeoutSeconds = 60
     )
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
     $local = [StringComparer]::OrdinalIgnoreCase.Equals([string]$Node.id, $env:COMPUTERNAME)
-    $file = if ($local) { (Get-Process -Id $PID).Path } else { 'ssh' }
-    $arguments = if ($local) {
-        @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded)
-    } else {
-        @(
-            '-T', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes', '-o',
-            "ConnectTimeout=$([Math]::Clamp([int]($TimeoutSeconds / 2), 5, 30))",
-            [string]$Node.ssh, 'pwsh.exe', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded
-        )
-    }
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $output = @(& $file @arguments 2>&1 | ForEach-Object { "$_" })
+        $output = if ($local) {
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
+            @(& (Get-Process -Id $PID).Path '-NoProfile' '-NonInteractive' '-EncodedCommand' $encoded 2>&1 |
+                ForEach-Object { "$_" })
+        } else {
+            $sshTarget = [string]$Node.ssh
+            @($Script | & ssh '-T' '-o' 'BatchMode=yes' '-o' 'IdentitiesOnly=yes' '-o' `
+                "ConnectTimeout=$([Math]::Clamp([int]($TimeoutSeconds / 2), 5, 30))" `
+                $sshTarget 'pwsh.exe' '-NoProfile' '-NonInteractive' '-Command' '-' 2>&1 |
+                ForEach-Object { "$_" })
+        }
         $exitCode = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previous

@@ -267,7 +267,7 @@ editor. Casting aliases such as `thoughtful_guide` are also accepted. The native
 `synth` tool accepts `text`, `personaId`, `delivery`, `energy`, and `speed`; its
 response exposes `wavUrl` only after validating and persisting actual speech.
 
-Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. "Clear viewport" shows the empty state inside the same border. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture"; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
+Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. The workspace opens directly on the viewport controls; connection and operation messages appear at its lower edge when needed. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture" to the viewport controls; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
 
 When the original AgentVoice WAV is missing, the catalog still records its SHA-256. Use that hash to identify an exact copy. To hear the frequency and timing information retained by the library images, run this command from an installed Gen-Audio Python environment:
 

@@ -1188,7 +1188,11 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
 [data-layer="volume"] { --swatch: rgb(212, 232, 99); }
 .video-layers label:has(:disabled) { opacity: 0.55; }
 
-.plugin-control { display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; font-size:.8rem; }
+.face.back:has(.plugin-control) > .kind { display:none; }
+.face.back:has(.plugin-control) h2 { margin:0 1.6rem .25rem 0; font-size:.95rem; flex:none; }
+.library-tile .face.back:has(.back-tabs) { overflow-y:auto; overscroll-behavior:contain; }
+.library-tile .face.back:has(.back-tabs) > * { flex-shrink:0; }
+.plugin-control { display:grid; min-height:0; overflow-y:auto; overscroll-behavior:contain; grid-auto-rows:max-content; padding-right:.2rem; grid-template-columns:minmax(0,1fr); gap:.4rem; font-size:.8rem; }
 .plugin-control :is(select,textarea,pre) { box-sizing:border-box; width:100%; min-width:0; color:inherit; background:#10161e; border:1px solid #425060; border-radius:.4rem; padding:.4rem; }
 .plugin-control :is(textarea,pre) { font:12px/1.4 Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:13rem; overflow:auto; overscroll-behavior:contain; margin:0; }
 .plugin-control textarea { resize:vertical; }

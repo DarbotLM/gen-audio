@@ -16,6 +16,7 @@ let loadTrack: (path: string) => Promise<Blob | null> = async () => {
 };
 const views = new Set<{ root: HTMLElement; dispose: () => void }>();
 
+export { loadTrack as loadLibraryAudio };
 export function setActorTrackLoader(loader: typeof loadTrack): void { loadTrack = loader; }
 export function releaseDetachedActorTracks(): void {
   for (const view of [...views]) if (!view.root.isConnected) view.dispose();

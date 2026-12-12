@@ -7,12 +7,12 @@ Seven surfaces are registered with `gen_audio_connectors::roster`, the MCP `list
 | `mcp` | `local` | This process. No vendor call. |
 | `acp` | `local` | This process. No vendor call. |
 | `harness` | `local` | This process. No vendor call. |
-| `copilot` | `mock` | HTTPS call to GitHub Models, or to `COPILOT_STUDIO_ENDPOINT` if set. |
-| `claude` | `mock` | HTTPS call to the Anthropic Messages API, or the Claude Code CLI when explicitly enabled. |
-| `gpt` | `mock` | HTTPS call to the OpenAI chat completions URL. |
-| `gemini` | `mock` | HTTPS call to Gemini `generateContent`. |
+| `copilot` | `unconfigured` | HTTPS call to GitHub Models, or to `COPILOT_STUDIO_ENDPOINT` if set. |
+| `claude` | `unconfigured` | HTTPS call to the Anthropic Messages API, or the Claude Code CLI when explicitly enabled. |
+| `gpt` | `unconfigured` | HTTPS call to the OpenAI chat completions URL. |
+| `gemini` | `unconfigured` | HTTPS call to Gemini `generateContent`. |
 
-`complete` on a vendor connector returns text that says it is **not model output** whenever it did not perform the HTTP call. A credential alone does not send the prompt. Set `GEN_AUDIO_CONNECTOR_LIVE=1` as well. With live calls enabled, health reports `configured` and `authenticated: false`: health does not contact a vendor, so only a successful completion proves authentication. The registry validates plugin ids and duplicate factories at startup.
+Vendor completions return an error when the provider is unavailable. Set the provider credentials and `GEN_AUDIO_CONNECTOR_LIVE=1` to enable requests. The local configuration check cannot verify vendor authentication. Only a completed provider call verifies access.
 
 `complete_one_with_limit` is the bounded completion path used by script
 authoring. Its output budget is 256 through 4096 tokens; the legacy
@@ -68,7 +68,7 @@ MCP exposes three authoring tools without adding a speech-synthesis path:
   more than the connector's verified token cap is refused rather than clipped.
 - `draft_generate` may contact only the selected configured vendor connector.
   It first rebuilds the plan and requires both `confirmed: true` and the exact
-  current `promptSha256`. Mock, local, wrong-connector, provider-truncated, and
+  current `promptSha256`. Simulated, local, wrong-connector, provider-truncated, and
   malformed dialogue outputs are refused. Accepted dialogue still needs human
   review and always returns `needsReview: true` and `synthesizedSpeech: false`.
 
@@ -86,3 +86,28 @@ module never invokes the speech bridge or a local model worker.
 `serve_health` builds `http://<host>:8002/genaid-audio/health`. An unprobed row sets `healthy` and `probed` to false and does not set `ok`, so `isError` stays false without claiming the node is up. A probe sets `healthy` only when the JSON body has `"service": "genaid-audio"`. `GET /health` on the MCP port is the MCP process, not the node speech route. That body says `"service": "gen-audio-mcp"`. `initialize` accepts protocol versions `2024-11-05` and `2025-03-26` and stores no session. The harness `cast_resolved` event reads `voices/cast_map.example.json` and sets `synthesized` to false. ACP `session/new` requires `cwd` and does not open that directory. Its typed session-store interface explicitly advertises process-lifetime in-memory semantics in the default binary; durable stores can be injected without changing protocol handling. Intent plugins are registry-validated, and unrecognized prompts return an unsupported-intent error instead of falling back to a fake list action.
 
 Synth from MCP reads `GEN_AUDIO_KOKORO_MODEL` and `GEN_AUDIO_KOKORO_VOICES` from the environment, and both files must sit under `GEN_AUDIO_MODEL_DIR`. `script` and `castMap` may only name files under `examples/` or `voices/`. The Claude Code prompt is written to the CLI stdin, not argv. `CLAUDE_CODE_BIN` must be a file named `claude`. The desktop capability set allows the three app commands and does not grant shell or filesystem plugins. `run_fixture_improve` returns status fields only, not Python stdout.
+
+## Desktop plugins
+
+Open **Plugins**, then **Details & tools** on a card. **Details** checks local configuration. **Tools** exposes the desktop MCP registry, including input schemas. Each card starts with its own connector ID. The other tools operate on the shared desktop session. **Pipeline** accepts a JSON array of one to sixteen tool calls and stops at the first failed call. A queued UI action can finish later. Check the viewport or job state before depending on its output.
+
+For a local test, select **synth**, choose a preset, change the text and press **Run tool**. Use a fresh WAV name every time. A successful text sample is saved under `voice-samples` in the user library. The player retrieves the recording through the desktop listener.
+
+| Engine | personaId | Runtime |
+| --- | --- | --- |
+| `pocket_tts` | `alba` | Pocket TTS and the Alba embedding |
+| `magpie` | `aria` | NeMo Speech with Magpie and NanoCodec |
+| `vibevoice` | `alice` | VibeVoice 1.5B with the bundled synthetic Alice reference |
+
+These presets accept one line of text up to 500 characters with default delivery, energy and speed. The Windows launcher supplies `GEN_AUDIO_PYTHON`, `GEN_AUDIO_MODEL_DIR`, `GEN_AUDIO_POCKET_PYTHON`, `GEN_AUDIO_VIBEVOICE_PYTHON`, `GEN_AUDIO_VIBEVOICE_MODEL_DIR` and `GEN_AUDIO_VIBEVOICE_TOKENIZER`. Set `GEN_AUDIO_WORKER_ROOT` to the trusted local worker distribution containing the compatible `gen_audio` package, including `adapters`, `pocket_worker`, and `model_workers`. This installation uses the preserved local 7c884fb checkout with its worker changes. Weights, worker distribution and Python environments are installed separately.
+
+The Windows build emits [Agent Plugins 1.0](https://agent-plugins.org/specification) metadata in `target/release/plugin.json` and [MCP configuration](https://agent-plugins.org/plugin-authors/mcp-servers) in `target/release/mcp.json`. Launch the matching app first. The stdio server uses `--desktop` and the matching repository's owner-restricted session file. Keep the files local to the install and regenerate them if the checkout moves.
+
+The `labs.darbot.acp` manifest extension describes the ACP executable for clients that recognize this extension. Other ACP clients can launch `gen-audio-acp.exe` directly with the same `GEN_AUDIO_REPO`. Use ACP v1 `initialize`, `session/new`, then [session/prompt](https://agentclientprotocol.com/protocol/v1/prompt-turn) with one of these text commands.
+
+```text
+/tool {"name":"connector_health","arguments":{"id":"mcp"}}
+/pipeline [{"name":"list_engines"},{"name":"library_list"}]
+```
+
+The slash commands are specific to this agent. Inspect each tool update and the final success flag. For vendor drafting, review the exact output from `draft_plan` before a separate confirmed `draft_generate` request. Never put credentials in the pipeline.

@@ -507,6 +507,8 @@ fn explicit_tool_failure(value: &Value, is_error: bool) -> Option<String> {
     if is_error || value.get("ok").and_then(Value::as_bool) == Some(false) {
         let detail = value
             .get("reason")
+            .or_else(|| value.get("speechRefusal"))
+            .or_else(|| value.get("stderr").filter(|s| s.as_str().is_some_and(|t| !t.trim().is_empty())))
             .or_else(|| value.get("error"))
             .and_then(Value::as_str)
             .unwrap_or(if is_error {

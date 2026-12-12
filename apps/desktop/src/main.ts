@@ -1133,7 +1133,7 @@ function refreshVideoTiles(): void {
   videoPanel?.update([...clips.values()]);
 }
 
-export async function nativeLibraryBlob(path: string): Promise<Blob | null> {
+async function nativeLibraryBlob(path: string): Promise<Blob | null> {
   const origin = await mcpReady;
   return mcpToken ? fetchLibraryBlob(fetch, origin, path, mcpFailures, mcpToken) : null;
 }

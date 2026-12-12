@@ -1,6 +1,6 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
-import { renderClipTracks } from "./clip-tracks";
+import { loadLibraryAudio, renderClipTracks } from "./clip-tracks";
 import { renderTileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
@@ -547,6 +547,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
     group.append(run, player, result);
     run.onclick = async () => {
       run.disabled = tools.disabled = args.disabled = true;
+      group.querySelectorAll("select").forEach((select) => { select.disabled = true; });
       player.pause();
       if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
       player.removeAttribute("src");
@@ -564,8 +565,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         for (const step of [...updates].reverse()) {
           const output = step.rawOutput as {wavUrl?:string; synthesizedSpeech?:boolean} | undefined;
           if (output?.synthesizedSpeech && output.wavUrl?.startsWith("/library/voice-samples/")) {
-            const { nativeLibraryBlob } = await import("./main");
-            const blob = await nativeLibraryBlob(output.wavUrl);
+            const blob = await loadLibraryAudio(output.wavUrl);
             if (blob) {
               player.src = URL.createObjectURL(blob);
               player.hidden = false;
@@ -582,8 +582,10 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         result.textContent = "Could not run · " + String(error);
       } finally {
         run.disabled = tools.disabled = args.disabled = false;
+        group.querySelectorAll("select").forEach((select) => { select.disabled = false; });
+        if (face.hidden) return;
         result.focus({preventScroll:true});
-        result.scrollIntoView({block:"nearest"});
+        group.scrollTop = Math.max(0, (player.hidden ? result : player).getBoundingClientRect().top - group.getBoundingClientRect().top + group.scrollTop);
       }
     };
   } else if (card.kind === "EngineStatus" && definition.id === "cubes") {

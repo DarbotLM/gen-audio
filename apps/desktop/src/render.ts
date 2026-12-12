@@ -366,7 +366,8 @@ function frontFace(card: ViewportCard): HTMLElement {
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   if (card.kind === "SpectrogramPanel") title.classList.add("spec-title");
-  face.append(row, title, bodyFor(card, card.kind, card.body));
+  if (card.kind !== "LibraryClip") face.append(row);
+  face.append(title, bodyFor(card, card.kind, card.body));
   return face;
 }
 
@@ -447,7 +448,7 @@ function clipFacts(card: ViewportCard): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "clip-facts";
   const speech = body.synthesizedSpeech === true;
-  wrap.append(pill(speech ? "real synth" : String(body.status ?? "unavailable"), !speech));
+  wrap.append(pill(liveLabel(card), !speech));
   const semantic = paragraph(typeof body.semanticName === "string" && body.semanticName ? body.semanticName : String(body.summary ?? ""));
   semantic.className = "summary semantic-name";
   wrap.append(semantic);
@@ -696,7 +697,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     if (speech) {
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
       wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
-        wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .cube-thumb").forEach(element => { element.hidden = actor; });
+        wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .spec-strip, .cube-thumb").forEach(element => { element.hidden = actor; });
       }));
       // Filled from /library/assets.json once it loads (spectrogram strip + clip glyph).
       const slot = window.document.createElement("div");

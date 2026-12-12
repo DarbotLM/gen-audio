@@ -165,7 +165,7 @@ function clipIdentity(uid: string, options: DecorateOptions): HTMLElement | null
   return row;
 }
 
-/** Fill the strip and put the clip uid's passive glyph plus explicit copy button on its Clip face. */
+/** Keep playback on the front and the clip identity and strip caption under Tags. */
 export function decorateLibraryTiles(
   board: HTMLElement,
   catalog: LibraryCatalog | null,
@@ -177,10 +177,10 @@ export function decorateLibraryTiles(
     const clip = catalog?.clipForTile(id) ?? null;
     if (clip) {
       tile.dataset.clipUid = clip.uid;
-      const title = tile.querySelector<HTMLElement>('.face[data-face-id="clip"] > h2');
-      if (title && !tile.querySelector(".clip-identity")) {
+      const facts = tile.querySelector<HTMLElement>(".clip-facts");
+      if (facts && !facts.querySelector(".clip-identity")) {
         const identity = clipIdentity(clip.uid, options);
-        if (identity) title.after(identity);
+        if (identity) facts.prepend(identity);
       }
       const cube = catalog?.derivedFrom(clip.uid, "cube_ihdr");
       if (cube) {
@@ -203,6 +203,10 @@ export function decorateLibraryTiles(
       slot.replaceWith(emptyStrip("no spectrogram was computed for this clip."));
       return;
     }
-    slot.replaceWith(spectrogramStrip(spec, clip, tile.querySelector("audio")).root);
+    const strip = spectrogramStrip(spec, clip, tile.querySelector("audio")).root;
+    const caption = strip.querySelector(".spec-strip-label");
+    if (caption) tile.querySelector(".clip-facts")?.append(caption);
+    strip.hidden = slot.hidden;
+    slot.replaceWith(strip);
   });
 }

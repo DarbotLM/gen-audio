@@ -79,6 +79,7 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 }
 .clip-actor-tracks { display: grid; gap: 4px; flex-shrink: 0; }
 .clip-actor-tracks .ve-help { margin: 0; }
+.clip-actor-tracks .ve-help:empty, .clip-actor-tracks > label[hidden], .clip-actor-tracks .transport[hidden], .library-tile .spec-strip[hidden] { display: none; }
 .library-tile .face { overflow-y: auto; overscroll-behavior: contain; }
 .clip-actor-tracks > label { display: grid; gap: 4px; font-size: 0.75rem; color: var(--cp-text-muted); }
 .clip-actor-tracks select {

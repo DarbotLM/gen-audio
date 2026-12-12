@@ -359,7 +359,8 @@ fn client_json_request(
         .map_err(|_| "invalid loopback MCP address".to_string())?;
     let mut stream = TcpStream::connect_timeout(&socket, Duration::from_secs(2))
         .map_err(|err| err.to_string())?;
-    let deadline = Instant::now() + Duration::from_secs(15);
+    let synth = payload.is_some_and(|v| v["params"]["name"] == "synth");
+    let deadline = Instant::now() + Duration::from_secs(if synth { 540 } else { 15 });
     let authorization = token
         .as_deref()
         .map(|value| format!("Authorization: Bearer {value}\r\n"))

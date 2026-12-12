@@ -32,8 +32,18 @@ struct McpRuntime {
 struct SidecarChild(Mutex<Option<Child>>);
 
 #[tauri::command]
-fn connector_statuses() -> Vec<gen_audio_connectors::HealthReport> {
-    gen_audio_connectors::health_all()
+async fn connector_statuses(tools: Option<bool>, acp: Option<String>) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    if tools == Some(true) { return Ok(json!(gen_audio_mcp::tool_defs())); }
+    let Some(text) = acp else { return Ok(json!(gen_audio_connectors::health_all())); };
+    tauri::async_runtime::spawn_blocking(move || {
+        let agent = gen_audio_acp::Agent::new();
+        gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}))?;
+        let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+        let session = gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":cwd,"mcpServers":[]}}))?.response.ok_or("No ACP session")?;
+        let turn = gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":session["result"]["sessionId"],"prompt":[{"type":"text","text":text}]}}))?;
+        Ok(json!({"response":turn.response,"events":turn.notifications}))
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Dev/test-only commands (E1 addendum): they serve the labeled fixture deck

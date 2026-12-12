@@ -27,7 +27,7 @@
       "body": {
         "engineId": "vibevoice",
         "status": "external",
-        "summary": "Compare slot for VibeVoice 1.5B (Alice/Frank in the 2026-10-06 notes). No adapter and no weights in this app."
+        "summary": "VibeVoice 1.5B using the synthesized Alice reference. Local sample available in Audio."
       },
       "id": "engine-vibevoice",
       "kind": "EngineStatus",
@@ -38,7 +38,7 @@
       "body": {
         "engineId": "magpie",
         "status": "external",
-        "summary": "Compare slot for Magpie TTS (Sofia/Jason in the 2026-10-06 notes). No adapter and no weights in this app."
+        "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Local sample available in Audio."
       },
       "id": "engine-magpie",
       "kind": "EngineStatus",
@@ -49,7 +49,7 @@
       "body": {
         "engineId": "pocket_tts",
         "status": "external",
-        "summary": "Kyutai Pocket TTS, used in place of PersonaPlex when its weights are unavailable. No adapter in this app."
+        "summary": "Pocket TTS using the Alba preset. Local sample available in Audio."
       },
       "id": "engine-pocket",
       "kind": "EngineStatus",
@@ -118,8 +118,8 @@
       "body": {
         "authenticated": false,
         "connectorId": "copilot",
-        "detail": "GitHub Models bridge. Mock until a token is set and GEN_AUDIO_CONNECTOR_LIVE=1.",
-        "mode": "mock"
+        "detail": "Copilot requires a configured provider and enabled live calls.",
+        "mode": "unconfigured"
       },
       "id": "conn-copilot",
       "kind": "ConnectorStatus",
@@ -130,8 +130,8 @@
       "body": {
         "authenticated": false,
         "connectorId": "claude",
-        "detail": "Anthropic Messages API. Claude Code CLI stays off unless GEN_AUDIO_CLAUDE_CODE_CLI=1.",
-        "mode": "mock"
+        "detail": "Claude requires a configured provider and enabled live calls.",
+        "mode": "unconfigured"
       },
       "id": "conn-claude",
       "kind": "ConnectorStatus",
@@ -142,8 +142,8 @@
       "body": {
         "authenticated": false,
         "connectorId": "gpt",
-        "detail": "OpenAI chat completions. Mock without OPENAI_API_KEY.",
-        "mode": "mock"
+        "detail": "GPT requires a configured provider and enabled live calls.",
+        "mode": "unconfigured"
       },
       "id": "conn-gpt",
       "kind": "ConnectorStatus",
@@ -154,8 +154,8 @@
       "body": {
         "authenticated": false,
         "connectorId": "gemini",
-        "detail": "Gemini generateContent. Mock without an API key.",
-        "mode": "mock"
+        "detail": "Gemini requires a configured provider and enabled live calls.",
+        "mode": "unconfigured"
       },
       "id": "conn-gemini",
       "kind": "ConnectorStatus",
@@ -470,10 +470,16 @@
     },
     {
       "body": {
+        "cubeJsonUrl": "/library/library_magpie_cube3d.json",
+        "cubePngUrl": "/library/library_magpie_cube3d.png",
+        "duration_s": 9.102222222222222,
         "engineId": "magpie",
-        "status": "unavailable",
-        "summary": "GGUF weights exist on box; magpie-tts.cpp not built. No fake audio.",
-        "synthesizedSpeech": false
+        "inv_hdr": 0.1357716137481534,
+        "sample_rate": 22050,
+        "status": "ok",
+        "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Eight measured layers from this recording.",
+        "synthesizedSpeech": true,
+        "wavUrl": "/library/library_magpie.wav"
       },
       "id": "lib-magpie",
       "kind": "LibraryClip",
@@ -482,10 +488,16 @@
     },
     {
       "body": {
+        "cubeJsonUrl": "/library/library_vibevoice_cube3d.json",
+        "cubePngUrl": "/library/library_vibevoice_cube3d.png",
+        "duration_s": 8.933333333333334,
         "engineId": "vibevoice",
-        "status": "unavailable",
-        "summary": "1.5B safetensors present but no verified runnable synth harness this pass.",
-        "synthesizedSpeech": false
+        "inv_hdr": 0.12424863643692383,
+        "sample_rate": 24000,
+        "status": "ok",
+        "summary": "VibeVoice 1.5B using the synthesized Alice reference. Eight measured layers from this recording.",
+        "synthesizedSpeech": true,
+        "wavUrl": "/library/library_vibevoice.wav"
       },
       "id": "lib-vibevoice",
       "kind": "LibraryClip",
@@ -494,10 +506,16 @@
     },
     {
       "body": {
+        "cubeJsonUrl": "/library/library_pocket_tts_cube3d.json",
+        "cubePngUrl": "/library/library_pocket_tts_cube3d.png",
+        "duration_s": 7.76,
         "engineId": "pocket_tts",
-        "status": "unavailable",
-        "summary": "pocket_tts not installed. Prior wrong-topic teaser not reused.",
-        "synthesizedSpeech": false
+        "inv_hdr": 0.19532605776190176,
+        "sample_rate": 24000,
+        "status": "ok",
+        "summary": "Pocket TTS using the Alba preset. Eight measured layers from this recording.",
+        "synthesizedSpeech": true,
+        "wavUrl": "/library/library_pocket_tts.wav"
       },
       "id": "lib-pocket",
       "kind": "LibraryClip",

@@ -79,8 +79,8 @@ const MODEL_FACE_IDS: Record<string, readonly string[]> = {
   kokoro_dayour: ["model", "cubes", "relations"],
   vibevoice: ["model", "cubes", "relations"],
   misaki: ["model", "relations"],
-  magpie: ["model"],
-  pocket_tts: ["model"],
+  magpie: ["model", "cubes", "relations"],
+  pocket_tts: ["model", "cubes", "relations"],
 };
 
 /** Provisional faces from the card document. viewport_get replaces these with reducer-owned values. */
@@ -96,7 +96,7 @@ export function facesForCard(card: ViewportCard): CardFace[] {
     const ids = MODEL_FACE_IDS[engineId] ?? ["model"];
     return ids.map((id) => MODEL_FACES.find((face) => face.id === id) as CardFace);
   }
-  if (card.kind === "ConnectorStatus") return [{ id: "connector", name: "Connector" }];
+  if (card.kind === "ConnectorStatus") return [{ id: "connector", name: "Front" }, { id: "details", name: "Details" }, { id: "tools", name: "Tools" }, { id: "pipeline", name: "Pipeline" }];
   if (card.kind === "VoiceProfile") return PROFILE_FACES.map((face) => ({ ...face }));
   return [
     { id: "summary", name: "Summary" },
@@ -366,7 +366,7 @@ function frontFace(card: ViewportCard): HTMLElement {
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   if (card.kind === "SpectrogramPanel") title.classList.add("spec-title");
-  if (card.kind !== "LibraryClip") face.append(row);
+  if (card.kind !== "LibraryClip" && card.kind !== "ConnectorStatus") face.append(row);
   face.append(title, bodyFor(card, card.kind, card.body));
   return face;
 }
@@ -412,8 +412,8 @@ function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
   const tabs = window.document.createElement("div");
   tabs.className = "back-tabs";
   tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", "Clip details");
-  const details = facesForCard(card).slice(1)
+  tabs.setAttribute("aria-label", card.title + " details");
+  const details = facesForCard(card).slice(card.kind === "ConnectorStatus" ? 0 : 1)
     .sort((a, b) => Number(b.id === "relations") - Number(a.id === "relations"));
   details.forEach((face, index) => {
     const tab = button(faceLabel(card, face));
@@ -427,6 +427,7 @@ function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
       if (!article) return;
       setArticleFaceState(article, { face_id: face.id });
       article.querySelector<HTMLButtonElement>(`.face[data-face-id="${face.id}"] [data-face-target="${face.id}"]`)?.focus({ preventScroll: true });
+      if (face.id === "connector") article.querySelector<HTMLButtonElement>("[data-plugin-open]")?.focus({preventScroll:true});
       requestFace?.(card.id, face.id);
     });
     tab.addEventListener("keydown", (event) => {
@@ -469,9 +470,123 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   face.append(kind, title);
-  if (card.kind === "LibraryClip") face.append(clipDetailTabs(card, definition.id));
+  if (card.kind === "LibraryClip" || card.kind === "ConnectorStatus") face.append(clipDetailTabs(card, definition.id));
   if (card.kind === "LibraryClip" && definition.id === "relations") face.append(clipFacts(card));
-  if (card.kind === "EngineStatus" && definition.id === "cubes") {
+  if (card.kind === "ConnectorStatus") {
+    const id = String(card.body.connectorId);
+    const pipeline = definition.id === "pipeline";
+    const group = document.createElement("div");
+    group.className = "plugin-control";
+    face.append(group);
+    const health = { name: "connector_health", arguments: { id } };
+    const run = button(pipeline ? "Run pipeline" : definition.id === "tools" ? "Run tool" : "Check configuration");
+    const result = document.createElement("pre");
+    result.setAttribute("role", "status");
+    result.tabIndex = 0;
+    const args = document.createElement("textarea");
+    args.spellcheck = false;
+    const tools = document.createElement("select");
+    tools.setAttribute("aria-label", "MCP tool");
+    const spec = document.createElement("details");
+    const label = document.createElement("summary");
+    label.textContent = "Input schema";
+    const schema = document.createElement("pre");
+    spec.append(label, schema);
+    if (definition.id === "details") {
+      group.append(paragraph(String(card.body.detail)), paragraph("Connector · " + id + " · " + String(card.body.mode)),
+        paragraph("Agent Plugins 1.0 · MCP tools · ACP sessions"));
+    } else if (pipeline) {
+      args.setAttribute("aria-label", "Ordered ACP steps as JSON");
+      args.rows = 5;
+      args.value = JSON.stringify([health, { name: "list_engines", arguments: {} }], null, 2);
+      group.append(paragraph("Run 1–16 MCP calls in order. The first failure stops the pipeline."), args);
+    } else {
+      args.setAttribute("aria-label", "Tool arguments as JSON");
+      args.rows = 3;
+      const description = paragraph("Loading tools…");
+      const preset = document.createElement("select");
+      preset.setAttribute("aria-label", "Sample engine and voice");
+      preset.hidden = true;
+      for (const [name, value] of [["Pocket TTS · Alba","pocket_tts/alba"], ["Magpie · Aria","magpie/aria"], ["VibeVoice · Alice","vibevoice/alice"]]) {
+        preset.append(new Option(name, value));
+      }
+      preset.onchange = () => {
+        try {
+          const sample = JSON.parse(args.value);
+          [sample.engine, sample.personaId] = preset.value.split("/");
+          sample.output = "sample-" + Date.now() + ".wav";
+          args.value = JSON.stringify(sample, null, 2);
+        } catch { result.textContent = "Fix the JSON before changing voices."; }
+      };
+      group.append(tools, preset, description, spec, args);
+      run.disabled = true;
+      void import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<Array<{name:string; description:string; inputSchema:unknown}>>("connector_statuses", {tools:true})
+      ).then((defs) => {
+        for (const def of defs) tools.append(new Option(def.name, def.name));
+        tools.value = health.name;
+        tools.onchange = () => {
+          const def = defs.find((item) => item.name === tools.value);
+          preset.hidden = tools.value !== "synth";
+          preset.selectedIndex = 0;
+          description.textContent = def?.description ?? "No tools available";
+          schema.textContent = JSON.stringify(def?.inputSchema, null, 2);
+          args.value = JSON.stringify(tools.value === health.name ? health.arguments :
+            tools.value === "synth" ? {engine:"pocket_tts", personaId:"alba", text:"Welcome to the studio.", output:"sample-" + Date.now() + ".wav"} :
+            tools.value === "draft_plan" && ["claude","gpt","gemini","copilot"].includes(id) ? {connector:id, request:{}} : {}, null, 2);
+          run.disabled = !def;
+          result.textContent = "";
+        };
+        tools.dispatchEvent(new Event("change"));
+      }).catch((error) => { description.textContent = String(error); });
+    }
+    const player = document.createElement("audio");
+    player.controls = true;
+    player.hidden = true;
+    player.style.width = "100%";
+    group.append(run, player, result);
+    run.onclick = async () => {
+      run.disabled = tools.disabled = args.disabled = true;
+      player.pause();
+      if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+      player.removeAttribute("src");
+      player.hidden = true;
+      result.textContent = "Running…";
+      try {
+        const input = pipeline ? JSON.parse(args.value) : definition.id === "tools"
+          ? { name: tools.value, arguments: JSON.parse(args.value) } : health;
+        const { invoke } = await import("@tauri-apps/api/core");
+        const turn = await invoke<{response:{result:{status:string; completedToolCalls:number; failedToolCalls:unknown[]}};
+          events:Array<{params:{update:{sessionUpdate:string; rawOutput?:unknown}}}>}>(
+          "connector_statuses", {acp:(pipeline ? "/pipeline " : "/tool ") + JSON.stringify(input)});
+        const updates = turn.events.map((note) => note.params.update).filter((u) => u.sessionUpdate === "tool_call_update");
+        result.textContent = JSON.stringify({ ...turn.response.result, outputs: updates.map((u) => u.rawOutput ?? u) }, null, 2);
+        for (const step of [...updates].reverse()) {
+          const output = step.rawOutput as {wavUrl?:string; synthesizedSpeech?:boolean} | undefined;
+          if (output?.synthesizedSpeech && output.wavUrl?.startsWith("/library/voice-samples/")) {
+            const { nativeLibraryBlob } = await import("./main");
+            const blob = await nativeLibraryBlob(output.wavUrl);
+            if (blob) {
+              player.src = URL.createObjectURL(blob);
+              player.hidden = false;
+            }
+            if (tools.value === "synth") {
+              const next = JSON.parse(args.value);
+              next.output = "sample-" + Date.now() + ".wav";
+              args.value = JSON.stringify(next, null, 2);
+            }
+            break;
+          }
+        }
+      } catch (error) {
+        result.textContent = "Could not run · " + String(error);
+      } finally {
+        run.disabled = tools.disabled = args.disabled = false;
+        result.focus({preventScroll:true});
+        result.scrollIntoView({block:"nearest"});
+      }
+    };
+  } else if (card.kind === "EngineStatus" && definition.id === "cubes") {
     face.append(engineBack(card));
   } else if (card.kind === "VoiceProfile" && definition.id === "persona") {
     face.append(voiceProfileBack(card));
@@ -715,10 +830,17 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     const personaId = String(body.personaId ?? "");
     wrap.append(renderVoiceEditor({ key: `persona:${personaId}`, label: card.title, personaId }));
   } else if (kind === "ConnectorStatus") {
-    wrap.append(pill(String(body.mode), ["mock", "configured", "token_present", "misconfigured"].includes(String(body.mode))));
-    wrap.append(paragraph(String(body.detail ?? "")));
-    if (body.authenticated === true) wrap.append(paragraph("Authenticated: yes"));
-    else wrap.append(paragraph("Authenticated: no"));
+    wrap.append(pill(String(body.mode), ["unconfigured", "configured", "token_present", "misconfigured"].includes(String(body.mode))));
+    const open = button("Details & tools");
+    open.dataset.pluginOpen = "true";
+    open.onclick = () => {
+      const article = open.closest<HTMLElement>(".card");
+      if (!article) return;
+      setArticleFaceState(article, {face_id:"details"});
+      article.querySelector<HTMLButtonElement>('[data-face-id="details"] [aria-selected="true"]')?.focus({preventScroll:true});
+      requestFace?.(card.id, "details");
+    };
+    wrap.append(open);
   }
   return wrap;
 }

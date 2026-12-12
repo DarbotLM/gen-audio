@@ -2019,6 +2019,9 @@ fn allowlisted_library_file(repo: &Path, web_path: &str) -> Option<PathBuf> {
         "/library/library_kokoro_onnx.synth.json" => {
             "apps/desktop/public/library/library_kokoro_onnx.synth.json"
         }
+        "/library/library_magpie_cube3d.json" => "apps/desktop/public/library/library_magpie_cube3d.json",
+        "/library/library_pocket_tts_cube3d.json" => "apps/desktop/public/library/library_pocket_tts_cube3d.json",
+        "/library/library_vibevoice_cube3d.json" => "apps/desktop/public/library/library_vibevoice_cube3d.json",
         "/library/library_kokoro_onnx_cube3d.json" => {
             "apps/desktop/public/library/library_kokoro_onnx_cube3d.json"
         }
@@ -2094,7 +2097,7 @@ mod tests {
             "{}",
             lonely.1
         );
-        assert!(err(json!({"mode": "compare", "tileId": "lib-magpie"}))
+        assert!(err(json!({"mode": "compare", "tileId": "lib-missing"}))
             .1
             .contains("not a library audio clip"));
         assert_eq!(

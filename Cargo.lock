@@ -1638,6 +1638,7 @@ dependencies = [
 name = "gen-audio-desktop"
 version = "0.9.6"
 dependencies = [
+ "gen-audio-acp",
  "gen-audio-connectors",
  "gen-audio-core",
  "gen-audio-mcp",

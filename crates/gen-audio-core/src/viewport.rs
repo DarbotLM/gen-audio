@@ -1007,7 +1007,7 @@ impl Viewport {
                     })
                     .collect()
             }
-            "connector" => vec![CONNECTOR_FACE],
+            "connector" => vec![CONNECTOR_FACE, FaceDef { id: "details", name: "Details" }, FaceDef { id: "tools", name: "Tools" }, FaceDef { id: "pipeline", name: "Pipeline" }],
             "voice_profile" => {
                 let persona = tile.strip_prefix("profile-").unwrap_or(tile);
                 PROFILE_FACES
@@ -1907,7 +1907,7 @@ fn connector_section(tile: &str, rows: &[Value]) -> Option<Value> {
 fn connector_mode_is_known(mode: &str) -> bool {
     matches!(
         mode,
-        "live" | "configured" | "local" | "mock" | "token_present" | "misconfigured"
+        "live" | "configured" | "local" | "unconfigured" | "token_present" | "misconfigured"
     )
 }
 
@@ -2622,9 +2622,9 @@ mod tests {
                 "view:lib-kokoro-onnx",
                 &["clip", "cube", "layers", "spectrogram", "relations"],
             ),
-            ("view:lib-magpie", &["clip", "relations"]),
-            ("view:lib-vibevoice", &["clip", "relations"]),
-            ("view:lib-pocket", &["clip", "relations"]),
+            ("view:lib-magpie", &["clip", "cube", "layers", "spectrogram", "relations"]),
+            ("view:lib-vibevoice", &["clip", "cube", "layers", "spectrogram", "relations"]),
+            ("view:lib-pocket", &["clip", "cube", "layers", "spectrogram", "relations"]),
             ("view:engine-kokoro", &["model", "cubes", "relations"]),
             ("view:engine-vibevoice", &["model", "cubes", "relations"]),
             (
@@ -2632,15 +2632,15 @@ mod tests {
                 &["model", "cubes", "relations"],
             ),
             ("view:engine-misaki", &["model", "relations"]),
-            ("view:engine-magpie", &["model"]),
-            ("view:engine-pocket", &["model"]),
-            ("view:conn-mcp", &["connector"]),
-            ("view:conn-acp", &["connector"]),
-            ("view:conn-harness", &["connector"]),
-            ("view:conn-copilot", &["connector"]),
-            ("view:conn-claude", &["connector"]),
-            ("view:conn-gpt", &["connector"]),
-            ("view:conn-gemini", &["connector"]),
+            ("view:engine-magpie", &["model", "cubes", "relations"]),
+            ("view:engine-pocket", &["model", "cubes", "relations"]),
+            ("view:conn-mcp", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-acp", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-harness", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-copilot", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-claude", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-gpt", &["connector", "details", "tools", "pipeline"]),
+            ("view:conn-gemini", &["connector", "details", "tools", "pipeline"]),
             ("view:profile-anton", &["profile", "persona", "relations"]),
             ("view:profile-alice", &["profile", "persona", "relations"]),
             (

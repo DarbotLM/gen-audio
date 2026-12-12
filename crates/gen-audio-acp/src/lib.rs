@@ -391,25 +391,6 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
         }
         IntentPlan::Tools(planned) => {
             let calls = planned;
-            let mut changed = false;
-            for call in &calls {
-                if call.name == "ui_set_sidepane" || call.name == "ui_generate" {
-                    if let Some(list) = call.arguments.get("agents").and_then(Value::as_array) {
-                        session.agents = list
-                            .iter()
-                            .filter_map(|value| value.as_str().map(str::to_string))
-                            .collect();
-                        changed = true;
-                    }
-                    if let Some(voice) = call.arguments.get("voice").and_then(Value::as_str) {
-                        session.voice = voice.to_string();
-                        changed = true;
-                    }
-                }
-            }
-            if changed {
-                agent.sessions.put(session_id.to_string(), session)?;
-            }
             let mut notes = Vec::new();
             let mut summary = String::new();
             let mut completed = 0usize;
@@ -446,17 +427,32 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                                 "jsonrpc": "2.0", "method": "session/update", "params": {
                                     "sessionId": session_id, "update": {
                                         "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                        "status": "failed", "content": [{"type": "text", "text": failed.last().unwrap()["error"]}]
+                                        "status": "failed", "content": [{"type":"content","content":{"type": "text", "text": failed.last().unwrap()["error"]}}]
                                     }
                                 }
                             }));
                         } else {
+                            let mut changed = false;
+                            if call.name == "ui_set_sidepane" || call.name == "ui_generate" {
+                                if let Some(list) = call.arguments.get("agents").and_then(Value::as_array) {
+                                    session.agents = list
+                                        .iter()
+                                        .filter_map(|value| value.as_str().map(str::to_string))
+                                        .collect();
+                                    changed = true;
+                                }
+                                if let Some(voice) = call.arguments.get("voice").and_then(Value::as_str) {
+                                    session.voice = voice.to_string();
+                                    changed = true;
+                                }
+                            }
+                            if changed { agent.sessions.put(session_id.to_string(), session.clone())?; }
                             completed += 1;
                             notes.push(json!({
                                 "jsonrpc": "2.0", "method": "session/update", "params": {
                                     "sessionId": session_id, "update": {
                                         "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                        "status": "completed", "content": [{"type": "text", "text": outcome.text}]
+                                        "status": "completed", "rawOutput": outcome.payload, "content": [{"type":"content","content":{"type": "text", "text": outcome.text}}]
                                     }
                                 }
                             }));
@@ -473,14 +469,14 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                             "jsonrpc": "2.0", "method": "session/update", "params": {
                                 "sessionId": session_id, "update": {
                                     "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                    "status": "failed", "content": [{"type": "text", "text": failed.last().unwrap()["error"]}]
+                                    "status": "failed", "content": [{"type":"content","content":{"type": "text", "text": failed.last().unwrap()["error"]}}]
                                 }
                             }
                         }));
                     }
                 }
+                if !failed.is_empty() { break; }
             }
-            summary.push_str(" synthesizedSpeech is false. This agent does not invent a podcast.");
             notes.push(json!({
                 "jsonrpc": "2.0", "method": "session/update", "params": {
                     "sessionId": session_id, "update": {
@@ -684,9 +680,29 @@ impl IntentPlugin for ProductIntent {
         "product"
     }
     fn supports(&self, prompt: &str) -> bool {
-        prompt.split_whitespace().any(is_verb)
+        prompt.trim_start().starts_with("/pipeline ") || prompt.trim_start().starts_with("/tool ") || prompt.split_whitespace().any(is_verb)
     }
     fn plan(&self, prompt: &str, session: &Session) -> Result<IntentPlan, String> {
+        let input = prompt.trim_start();
+        if let Some(raw) = input.strip_prefix("/pipeline ").or_else(|| input.strip_prefix("/tool ")) {
+            let value: Value = serde_json::from_str(raw).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let steps = if input.starts_with("/tool ") { vec![value] } else {
+                value.as_array().ok_or("Expected a pipeline array")?.clone()
+            };
+            if steps.is_empty() || steps.len() > 16 { return Err("Expected 1 to 16 steps".into()); }
+            let defs = gen_audio_mcp::tool_defs();
+            let mut calls = Vec::new();
+            for step in steps {
+                let name = step["name"].as_str().ok_or("Missing tool name")?;
+                let arguments = step.get("arguments").cloned().unwrap_or(json!({}));
+                if !arguments.is_object() || !defs.iter().any(|def| def["name"] == name) {
+                    return Err(format!("Unknown tool or invalid arguments for {name}"));
+                }
+                calls.push(ToolCall { name: name.to_string(), arguments });
+            }
+            if desktop_addr()?.is_none() { return Err("Launch the matching desktop first".into()); }
+            return Ok(IntentPlan::Tools(calls));
+        }
         let calls = product_plan(prompt, session);
         if calls.is_empty() {
             return Err(

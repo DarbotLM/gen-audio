@@ -165,7 +165,14 @@ try {
     $port = Get-FreeLoopbackPort
     $addr = "127.0.0.1:$port"
     Write-Step "mcp initialize handshake on $addr"
-    $proc = Start-Process -FilePath $sidecar.FullName -ArgumentList @('--http', $addr) -PassThru -WindowStyle Hidden
+    $descriptor = Join-Path ([IO.Path]::GetTempPath()) ("ga-build-" + [guid]::NewGuid().ToString('N') + '.addr')
+    $previousDescriptor = $env:GEN_AUDIO_MCP_ADDR_FILE
+    try {
+        $env:GEN_AUDIO_MCP_ADDR_FILE = $descriptor
+        $proc = Start-Process -FilePath $sidecar.FullName -ArgumentList @('--http', $addr) -PassThru -WindowStyle Hidden
+    } finally {
+        $env:GEN_AUDIO_MCP_ADDR_FILE = $previousDescriptor
+    }
     try {
         $healthy = $false
         foreach ($attempt in 1..40) {
@@ -194,7 +201,6 @@ try {
         Write-Step 'mcp handshake ok (2025-03-26, gen-audio)'
     } finally {
         if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction Stop }
-        $descriptor = $runtimeConfig.mcpAddressFile
         if (Test-Path -LiteralPath $descriptor) {
             $lines = [IO.File]::ReadAllLines($descriptor)
             if ($lines.Count -ge 2 -and $lines[1] -eq "$($proc.Id)") {
@@ -536,6 +542,22 @@ try {
         & (Join-Path $PSScriptRoot 'pack-windows-msix-nuget.ps1') @packArgs
     }
 
+    # The two sidecars share a desktop. Credentials stay in the runtime descriptor.
+    $pluginId = $conf.productName.ToLowerInvariant().Replace(' ', '-')
+    $pluginEnv = @{ GEN_AUDIO_REPO = $root }
+    $manifest = [ordered]@{
+        '$schema' = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
+        name = $pluginId
+        version = $conf.version
+        description = "Control the running $($conf.productName) desktop, inspect voice models and recordings, and run audio pipelines."
+        extensions = @{ 'labs.darbot.acp' = @{ command = './gen-audio-acp.exe'; env = $pluginEnv } }
+    }
+    $mcp = [ordered]@{
+        '$schema' = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'
+        mcpServers = @{ $pluginId = @{ type = 'stdio'; command = './gen-audio-mcp.exe'; args = @('--desktop'); env = $pluginEnv } }
+    }
+    [IO.File]::WriteAllText((Join-Path $releaseDir 'plugin.json'), ($manifest | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText((Join-Path $releaseDir 'mcp.json'), ($mcp | ConvertTo-Json -Depth 8))
     Write-Output "BUILD_OK mode=$Mode exe=$($exe.Path) size=$($exe.Length) sha256=$($exe.Sha256) state=$($exe.State) log=$buildLog"
 } catch {
     # Record the failure inside the transcript before it closes, then rethrow.

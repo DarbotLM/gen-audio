@@ -99,7 +99,7 @@
     {
       "id": "lib-misaki-kokoro",
       "engineId": "misaki_kokoro",
-      "title": "misaki\u2192kokoro",
+      "title": "misaki→kokoro",
       "status": "ok",
       "synthesizedSpeech": true,
       "sample_rate": 24000,
@@ -131,7 +131,7 @@
           }
         ]
       },
-      "summary": "Real misaki\u2192kokoro WAV (genaid_full_misaki_kokoro). Offline run: dayour/misaki G2P + dayour/kokoro torch outside this app; no in-app adapter. synthesizedSpeech true.",
+      "summary": "Real misaki→kokoro WAV (genaid_full_misaki_kokoro). Offline run: dayour/misaki G2P + dayour/kokoro torch outside this app; no in-app adapter. synthesizedSpeech true.",
       "provenance": {
         "engine": "dayour/misaki+kokoro(phoneme)",
         "generator": "genaid-podcast-compare scripts/synth_genaid_kokoro.py --mode misaki (offline run; dayour/misaki G2P + dayour/kokoro torch outside this app)",
@@ -219,28 +219,88 @@
       "summary": "Real VibeVoice-1.5B two-speaker podcast (Alice, Frank) on bitdot braille, 247.1 s @ 24 kHz mono, raw model output (no trim/EQ/normalize). synthesizedSpeech true. Inverse-HDR cube and 2D strip attached."
     },
     {
-      "synthesizedSpeech": false,
-      "reason": "GGUF present on box; magpie-tts.cpp not built; no SMAX runtime",
+      "synthesizedSpeech": true,
       "id": "lib-magpie",
       "engineId": "magpie",
       "title": "Magpie",
-      "status": "unavailable"
+      "status": "ok",
+      "sample_rate": 22050,
+      "duration_s": 9.102222222222222,
+      "bytes": 802922,
+      "wav": "artifacts/library/library_magpie.wav",
+      "wavUrl": "/library/library_magpie.wav",
+      "n_turns": 1,
+      "cube": {
+        "pngUrl": "/library/library_magpie_cube3d.png",
+        "jsonUrl": "/library/library_magpie_cube3d.json",
+        "inv_hdr": 0.1357716137481534,
+        "cube_revision": 5,
+        "duration_s": 9.102222222222222,
+        "cube_shape_f_t": [
+          102,
+          392
+        ],
+        "bin_seconds": 0.023219954648526078,
+        "cube_covers_s": 9.102222222222222,
+        "n_points": 5295,
+        "n_points_source": 100795
+      }
     },
     {
-      "synthesizedSpeech": false,
-      "reason": "weights on box but no verified runnable synth harness for this pass",
+      "synthesizedSpeech": true,
       "id": "lib-vibevoice",
       "engineId": "vibevoice",
       "title": "VibeVoice",
-      "status": "unavailable"
+      "status": "ok",
+      "sample_rate": 24000,
+      "duration_s": 8.933333333333334,
+      "bytes": 428844,
+      "wav": "artifacts/library/library_vibevoice.wav",
+      "wavUrl": "/library/library_vibevoice.wav",
+      "n_turns": 1,
+      "cube": {
+        "pngUrl": "/library/library_vibevoice_cube3d.png",
+        "jsonUrl": "/library/library_vibevoice_cube3d.json",
+        "inv_hdr": 0.12424863643692383,
+        "cube_revision": 5,
+        "duration_s": 8.933333333333334,
+        "cube_shape_f_t": [
+          102,
+          279
+        ],
+        "bin_seconds": 0.032,
+        "cube_covers_s": 8.928,
+        "n_points": 5153,
+        "n_points_source": 69156
+      }
     },
     {
-      "synthesizedSpeech": false,
-      "reason": "pocket_tts not installed; not faking prior wrong-topic teaser",
+      "synthesizedSpeech": true,
       "id": "lib-pocket",
       "engineId": "pocket_tts",
       "title": "Pocket TTS",
-      "status": "unavailable"
+      "status": "ok",
+      "sample_rate": 24000,
+      "duration_s": 7.76,
+      "bytes": 745066,
+      "wav": "artifacts/library/library_pocket_tts.wav",
+      "wavUrl": "/library/library_pocket_tts.wav",
+      "n_turns": 1,
+      "cube": {
+        "pngUrl": "/library/library_pocket_tts_cube3d.png",
+        "jsonUrl": "/library/library_pocket_tts_cube3d.json",
+        "inv_hdr": 0.19532605776190176,
+        "cube_revision": 5,
+        "duration_s": 7.76,
+        "cube_shape_f_t": [
+          102,
+          364
+        ],
+        "bin_seconds": 0.021333333333333333,
+        "cube_covers_s": 7.76,
+        "n_points": 5184,
+        "n_points_source": 88973
+      }
     }
   ],
   "topic": "gen-audio",

@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--engine",
         choices=tuple(spec.id for spec in synthesis_engines()),
         default="kokoro_onnx",
-        help="waveform engine; persona samples currently use Kokoro ONNX or Torch",
+        help="waveform engine; use a Kokoro persona, Pocket Alba, Magpie Aria, or VibeVoice Alice",
     )
     parser.add_argument("script", type=Path, nargs="?", help="UTF-8 script with Speaker N turns")
     parser.add_argument("--cast-map", type=Path, help="cast map JSON matching --engine")
@@ -133,7 +133,71 @@ def main(argv: list[str] | None = None) -> int:
         preset = resolve_media_preset(args.duration_preset) if args.duration_preset else None
         sample = None
         sample_controls = {}
-        if args.text is not None or args.persona is not None:
+        presets = {"vibevoice": "alice", "pocket_tts": "alba", "magpie": "aria"}
+        external = args.engine in presets and args.text is not None
+        if external:
+            import subprocess
+            import tempfile
+            import sys
+            import soundfile as sf
+
+            if args.script or args.cast_map or args.persona != presets[args.engine]:
+                raise ValueError(f"Use --persona {presets[args.engine]} and --text without a script or cast map")
+            if args.speed != 1 or args.delivery != "neutral" or args.energy or args.improve:
+                raise ValueError("Native voice samples require default delivery, speed and energy without improve")
+            if not 1 <= len(args.text.strip()) <= 500 or "\n" in args.text or "\r" in args.text:
+                raise ValueError("Use a single line of 1 to 500 characters")
+            workers = Path(os.environ["GEN_AUDIO_WORKER_ROOT"]).resolve(strict=True)
+            env = {k: v for k, v in os.environ.items() if k.upper() in {
+                "PATH", "TEMP", "TMP", "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+                "PROGRAMFILES", "PROGRAMDATA", "WINDIR", "COMSPEC", "GEN_AUDIO_MODEL_DIR",
+                "GEN_AUDIO_POCKET_PYTHON", "GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_MODEL_DIR"}}
+            env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="ga-native-") as temp:
+                wav = Path(temp) / "voice.wav"
+                if args.engine == "vibevoice":
+                    ref = REPO_ROOT / "apps/desktop/public/library/persona-samples/alice.wav"
+                    command = [os.environ["GEN_AUDIO_VIBEVOICE_PYTHON"], "-m", "gen_audio.model_workers",
+                               "--engine", "vibevoice", "--model-dir", env["GEN_AUDIO_VIBEVOICE_MODEL_DIR"],
+                               "--tokenizer", env["GEN_AUDIO_VIBEVOICE_TOKENIZER"], "--device", "cpu",
+                               "--text", "Speaker 1: " + args.text.strip(), "--voice-ref", str(ref),
+                               "--max-seconds", "45", "--max-new-tokens", "1024", "--timeout-seconds", "480",
+                               "--seed", "31", "--output", str(wav)]
+                else:
+                    # Isolate the installed workers' cast types from this CLI's version.
+                    command = [sys.executable, "-c", """
+from pathlib import Path
+import json, sys
+from gen_audio.cast import VoiceAssignment, CastMap, Turn
+from gen_audio.adapters import synthesize
+engine, voice, text, output = json.load(sys.stdin)
+cast = CastMap(engine, "en", 1.0, {"1": VoiceAssignment("1", voice.title(), voice, "en", 1.0)})
+synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
+"""]
+                request = [args.engine, "Aria" if args.engine == "magpie" else "alba", args.text, str(wav)]
+                try:
+                    result = subprocess.run(command, cwd=workers, env=env, timeout=510, capture_output=True,
+                                            input=json.dumps(request).encode("utf-8"))
+                except subprocess.TimeoutExpired as exc:
+                    raise RuntimeError(f"{args.engine} timed out") from exc
+                if result.returncode or not wav.is_file():
+                    detail = result.stderr.decode("utf-8", "replace")[-500:]
+                    if args.engine == "vibevoice" and result.stdout:
+                        report = json.loads(result.stdout)
+                        detail = " ".join(item["message"] for item in report.get("errors", [])) or detail
+                    raise RuntimeError(f"{args.engine} failed: {detail}")
+                info = sf.info(wav)
+                if info.frames < 1 or info.channels != 1:
+                    raise ValueError("Expected non-empty mono speech")
+                sample_rate, samples, subtype = info.samplerate, info.frames, info.subtype
+                with args.output.open("xb") as dest:
+                    dest.write(wav.read_bytes())
+            turn_count = 1
+            sample = {"engine": args.engine, "personaId": args.persona, "text": args.text}
+            manifest = {"engine": args.engine, "turns": 1, "sample_rate": sample_rate, "samples": samples,
+                        "seconds": samples / sample_rate, "improved": False}
+        elif args.text is not None or args.persona is not None:
             if args.script is not None or args.cast_map is not None or not args.persona or args.text is None:
                 raise ValueError("use --text and --persona together, without a script or cast map")
             plan = plan_persona_sample(
@@ -157,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("delivery, energy, and speed controls require --text and --persona")
             turns = read_script(args.script)
             cast = load_cast_map(args.cast_map)
-        if cast.engine != args.engine:
+        if not external and cast.engine != args.engine:
             raise ValueError(f"cast engine is {cast.engine!r}, not selected engine {args.engine!r}")
         model_path = voices_path = None
         if args.engine == "kokoro_onnx":
@@ -203,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest = result.manifest()
             sample_rate, samples = result.sample_rate, int(result.audio.size)
             turn_count = len(result.turns)
-        else:
+        elif not external:
             render = synthesize_and_clean if args.improve else synthesize
             receipt = render(
                 args.engine,
@@ -228,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
             inputs.update({"model": model_path, "voices": voices_path})
         if args.script is not None:
             inputs.update({"script": args.script, "cast_map": args.cast_map})
+        elif external:
+            if args.engine == "vibevoice":
+                inputs["voice_reference"] = ref
         else:
             inputs["persona_catalog"] = REPO_ROOT / "crates" / "gen-audio-core" / "src" / "catalog.rs"
             if sample and sample.get("castingConfig"):

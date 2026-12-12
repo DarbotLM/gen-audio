@@ -1,8 +1,7 @@
 //! Vendor and local connector surfaces.
 //!
 //! MCP, ACP, and the harness are local. Copilot, Claude, GPT, and Gemini
-//! stay in mock mode unless a credential is set AND `GEN_AUDIO_CONNECTOR_LIVE=1`.
-//! Mock completions do not call the network and are not model output.
+//! refuse requests unless a credential is set AND `GEN_AUDIO_CONNECTOR_LIVE=1`.
 
 #[cfg(test)]
 use std::cell::RefCell;
@@ -21,7 +20,7 @@ pub const CONNECTOR_IDS: &[&str] = &[
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
-    Mock,
+    Unconfigured,
     Live,
     Local,
     /// A live request is enabled, but liveness/authentication has not been probed.
@@ -279,7 +278,7 @@ impl Connector for CopilotConnector {
         vendor_health(
             "copilot",
             token_present(&["COPILOT_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"]),
-            "GitHub Models / optional Copilot Studio endpoint. Mock until GEN_AUDIO_CONNECTOR_LIVE=1.",
+            "GitHub Models / optional Copilot Studio endpoint. Enable with GEN_AUDIO_CONNECTOR_LIVE=1.",
         )
     }
     fn complete(&self, prompt: &str) -> Result<Completion, ConnectorError> {
@@ -294,7 +293,7 @@ impl Connector for CopilotConnector {
         check_prompt(prompt)?;
         let token = first_env(&["COPILOT_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"]);
         if !live_enabled() || token.is_none() {
-            return Ok(mock_completion("copilot", "github-models", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         }
         let token = token.unwrap();
         if let Ok(studio) = std::env::var("COPILOT_STUDIO_ENDPOINT") {
@@ -390,15 +389,15 @@ impl Connector for ClaudeConnector {
                 ));
             }
             if !live_enabled() {
-                return Ok(mock_completion("claude", "claude-code-cli", prompt));
+                return Err(ConnectorError::new(self.health().detail));
             }
             return run_claude_code(prompt);
         }
         let Some(key) = first_env(&["ANTHROPIC_API_KEY"]) else {
-            return Ok(mock_completion("claude", "claude-api", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         };
         if !live_enabled() {
-            return Ok(mock_completion("claude", "claude-api", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         }
         let model =
             std::env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-3-5-haiku-latest".into());
@@ -445,10 +444,10 @@ impl Connector for GptConnector {
         check_completion_limit(max_tokens)?;
         check_prompt(prompt)?;
         let Some(key) = first_env(&["OPENAI_API_KEY"]) else {
-            return Ok(mock_completion("gpt", "openai", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         };
         if !live_enabled() {
-            return Ok(mock_completion("gpt", "openai", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         }
         let model = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".into());
         check_model(&model)?;
@@ -495,10 +494,10 @@ impl Connector for GeminiConnector {
         check_prompt(prompt)?;
         let key = first_env(&["GEMINI_API_KEY", "GOOGLE_API_KEY"]);
         let Some(key) = key else {
-            return Ok(mock_completion("gemini", "gemini", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         };
         if !live_enabled() {
-            return Ok(mock_completion("gemini", "gemini", prompt));
+            return Err(ConnectorError::new(self.health().detail));
         }
         let model = std::env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.0-flash".into());
         check_model(&model)?;
@@ -647,14 +646,14 @@ fn executable_file(path: &std::path::Path) -> bool {
 
 fn vendor_health(id: &str, token: bool, detail: &str) -> HealthReport {
     let mode = if !token {
-        Mode::Mock
+        Mode::Unconfigured
     } else if live_enabled() {
         Mode::Configured
     } else {
         Mode::TokenPresent
     };
     let detail = if !token {
-        format!("{detail} Offline mock mode: no credential is configured.")
+        format!("{detail} Configure credentials and enable live calls.")
     } else if live_enabled() {
         format!("{detail} Live calls are enabled, but authentication is not verified until a completion succeeds.")
     } else {
@@ -669,17 +668,6 @@ fn vendor_health(id: &str, token: bool, detail: &str) -> HealthReport {
     }
 }
 
-fn mock_completion(id: &str, model: &str, prompt: &str) -> Completion {
-    Completion {
-        connector_id: id.into(),
-        text: format!(
-            "mock connector '{id}' did not invoke a provider and this text is not model output. Prompt length: {}.",
-            prompt.chars().count()
-        ),
-        mock: true,
-        model: model.into(),
-    }
-}
 
 // The process environment is one table. Tests that need a credential present
 // or absent install an overlay for this thread instead of `set_var`, so a
@@ -974,7 +962,7 @@ fn completion_text(provider: Provider, value: &Value) -> Result<String, Connecto
         && (value.get("mock") == Some(&json!(true)) || value.get("local") == Some(&json!(true)))
     {
         return Err(ConnectorError::new(
-            "drafting requires live provider text; mock/local output was not accepted",
+            "drafting requires live provider text; the response was rejected",
         ));
     }
     let text = match provider {

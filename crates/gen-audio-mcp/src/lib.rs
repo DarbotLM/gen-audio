@@ -192,6 +192,15 @@ pub fn handle(server: &Server, message: Value) -> Result<Option<Value>, String> 
         }
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({"tools": tool_defs()})),
+        "tools/call" if std::env::args().any(|arg| arg == "--desktop") => {
+            match (gen_audio_core::paths::read_mcp_addr(), params["name"].as_str()) {
+                (Some(addr), Some(name)) => http::tools_call_result(&addr, name,
+                    &params.get("arguments").cloned().unwrap_or(json!({})))
+                    .map_err(|message| ToolError::from((-32603, message))),
+                (None, _) => Err(ToolError::from((-32603, "Launch the matching desktop first".to_string()))),
+                _ => Err(ToolError::from((-32602, "Missing tool name".to_string()))),
+            }
+        }
         "tools/call" => call_tool(server, &params),
         _ => Err(ToolError::from((
             -32601,
@@ -252,9 +261,9 @@ fn initialize_result(params: &Value) -> Result<Value, (i32, String)> {
     }))
 }
 
-fn tool_defs() -> Vec<Value> {
+pub fn tool_defs() -> Vec<Value> {
     let mut tools = vec![
-        tool("synth", "Plan or run kokoro-onnx synthesis. Without model env vars this returns a refusal and writes no speech."),
+        tool("synth", "Render text to a fresh WAV using engine and personaId. Choose pocket_tts/alba, magpie/aria, vibevoice/alice or a Kokoro persona. Set output to a new filename ending in .wav. External engines require installed workers."),
         tool("improve", "Run the Python publish chain on a WAV already in the work directory."),
         tool("master_audio", "Create a separate independently verified podcast master from an issued mono 24 kHz PCM16 WAV (up to 600 seconds). Rust runs bounded, shell-free FFmpeg two-pass loudness normalization to -16 LUFS/-1.5 dBTP/LRA 4 and persists a WAV plus JSON report. This is audio processing, not speech synthesis."),
         tool("wingen.audio_mix", "Render a verified stereo float WAV from catalog audio_clip UIDs, hash-pinned files relative to the operator's GEN_AUDIO_INPUT_ROOT, or process-issued files. Supports WAV/MP3/FLAC/OGG/Opus/M4A/AAC and native resampling. Optional authored sequence has source slips, variable gaps, explicit voice overlap and speech/music-only sections. Applies gain, pan/balance, mute/solo and fades. Requires limiter:false, no loudness target, loops or ducking. Bounded synchronous execution; WAV/provenance artifacts only, not new speech or ga1 assets."),
@@ -711,7 +720,6 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                     "synthesizedSpeech": false,
                     "phase": "refused",
                     "reason": message,
-                    "mock": true,
                     "progress": progress
                 }))
             }
@@ -771,7 +779,7 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
             "ok": false,
             "synthesized": false,
             "reason": "repository root not found; no speech was invented",
-            "mock": true
+            "phase": "refused", "synthesizedSpeech": false
         })),
     }
 }

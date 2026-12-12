@@ -83,7 +83,7 @@ fn generate_with(
         || result.model.trim().eq_ignore_ascii_case("mock");
     if result.mock || local_or_mock_model || result.connector_id != request.connector.id() {
         return Err(
-            "Drafting requires a configured live provider; mock/local output was not accepted."
+            "Drafting requires a configured live provider; the response was rejected."
                 .into(),
         );
     }
@@ -129,7 +129,7 @@ pub fn definitions() -> Vec<Value> {
                 "properties":{"request":request,"connector":vendor}}
         }),
         json!({
-            "name":"draft_generate","description":"After explicit user review and confirmation, send the current draft_plan prompt to the selected configured live provider. Requires matching promptSha256 and confirmed=true. Rejects mocks and malformed dialogue; user must review before applying. Does not synthesize.",
+            "name":"draft_generate","description":"After explicit user review and confirmation, send the current draft_plan prompt to the selected configured live provider. Requires matching promptSha256 and confirmed=true. Rejects simulated or malformed dialogue; user must review before applying. Does not synthesize.",
             "annotations":{"readOnlyHint":false,"openWorldHint":true},
             "inputSchema":{"type":"object","additionalProperties":false,"required":["request","connector","promptSha256","confirmed"],
                 "properties":{"request":request,"connector":vendor,"promptSha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"confirmed":{"const":true}}}

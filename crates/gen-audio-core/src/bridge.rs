@@ -176,8 +176,10 @@ pub fn plan(
             planned.push("--engine".into());
             planned.push(engine.into());
             if args.get("text").is_some() || args.get("personaId").is_some() {
-                if !["kokoro_onnx", "kokoro_dayour"].contains(&engine) {
-                    return Err("persona samples require kokoro_onnx or kokoro_dayour".into());
+                match (engine, args["personaId"].as_str()) {
+                    ("kokoro_onnx" | "kokoro_dayour", _) | ("vibevoice", Some("alice"))
+                    | ("magpie", Some("aria")) | ("pocket_tts", Some("alba")) => {}
+                    _ => return Err("Choose a Kokoro persona, vibevoice/alice, magpie/aria or pocket_tts/alba".into()),
                 }
                 let text = req_string(args, "text")?;
                 let persona = req_string(args, "personaId")?;

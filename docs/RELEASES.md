@@ -1,5 +1,13 @@
 # Releases
 
+## v0.9.6
+
+- Removed the purple header toolbar and Clear viewport control (from SWE Studio); status sits at the viewport's lower edge.
+- Compact audio clip cards: title, playback and spectrogram on the front; status, semantic name and technical facts on a Tags face; Details tabs on every clip back face select faces through `ui_flip { face }`.
+- Wheel gestures anywhere on the slide surface advance one slide; nested scrollers keep their wheel.
+- Build fixes: the AgentVoice preview step now includes soundfile; MSIX/NuGet packing finds CEF 156's CREDITS.html under target\release\build.
+- Packages remain unsigned, as in 0.9.5. Verify downloads with SHA256SUMS.txt on the GitHub release.
+
 ## v0.9.5
 
 ### Source build dependency recovery

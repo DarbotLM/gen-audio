@@ -227,7 +227,7 @@ try {
 }
 
 $publisher = if ($certificate) { $certificate.Subject } else {
-    'CN=Darbot Labs, OID.2.25.311729368913984317654407730594956997722=1'
+    'CN=DarbotLabs, OID.2.25.311729368913984317654407730594956997722=1'
 }
 $escapeXml = { param($Text) [Security.SecurityElement]::Escape([string]$Text) }
 $manifest = @"
@@ -238,8 +238,8 @@ $manifest = @"
          IgnorableNamespaces="uap rescap">
   <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Darbot WinGEN</DisplayName>
-    <PublisherDisplayName>Darbot Labs</PublisherDisplayName>
+    <DisplayName>Gen-Audio</DisplayName>
+    <PublisherDisplayName>DarbotLabs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -250,7 +250,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Darbot WinGEN" Description="Darbot WinGEN desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="Gen-Audio" Description="Gen-Audio desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -294,9 +294,9 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Darbot WinGEN</title>
-    <authors>Darbot Labs</authors>
-    <description>$(& $escapeXml 'Darbot WinGEN desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
+    <title>Gen-Audio</title>
+    <authors>DarbotLabs</authors>
+    <description>$(& $escapeXml 'Gen-Audio desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
     <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -338,8 +338,8 @@ try {
     & $writeEntry $coreProps @"
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
-  <dc:creator>Darbot Labs</dc:creator>
-  <dc:description>Darbot WinGEN desktop</dc:description>
+  <dc:creator>DarbotLabs</dc:creator>
+  <dc:description>Gen-Audio desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>

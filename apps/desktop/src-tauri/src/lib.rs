@@ -483,7 +483,7 @@ pub fn run() {
             if mcp.handshake_ok {
                 register_login_autostart();
             }
-            let tooltip = format!("Darbot WinGEN MCP {} ({})", mcp.addr, mcp.mode);
+            let tooltip = format!("Gen-Audio MCP {} ({})", mcp.addr, mcp.mode);
             if let Ok(mut guard) = app.state::<Mutex<McpRuntime>>().lock() {
                 *guard = mcp;
             }
@@ -491,7 +491,7 @@ pub fn run() {
                 *guard = child;
             }
 
-            let show = MenuItem::with_id(app, "show", "Show Darbot WinGEN", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "Show Gen-Audio", true, None::<&str>)?;
             let status = MenuItem::with_id(app, "mcp", tooltip.clone(), false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &status, &quit])?;
@@ -519,7 +519,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while running Darbot WinGEN");
+        .expect("error while running Gen-Audio");
 
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {

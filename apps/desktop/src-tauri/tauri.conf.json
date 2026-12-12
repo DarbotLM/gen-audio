@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Darbot WinGEN",
+        "title": "Gen-Audio",
         "width": 1280,
         "height": 840,
         "resizable": true,
@@ -51,7 +51,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "startMenuFolder": "Darbot WinGEN",
+        "startMenuFolder": "Gen-Audio",
         "installerHooks": "windows/hooks.nsh"
       }
     }

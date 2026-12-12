@@ -398,15 +398,78 @@ function liveLabel(card: ViewportCard): string {
   return "Tile";
 }
 
+let requestFace: ((tileId: string, faceId: string) => void) | null = null;
+/** main.ts routes tab selections through ui_flip so the Rust reducer owns the face. */
+export function setFaceRequester(request: (tileId: string, faceId: string) => void): void { requestFace = request; }
+
+function faceLabel(card: ViewportCard, face: CardFace): string {
+  return card.kind === "LibraryClip" && face.id === "relations" ? "Tags" : face.name;
+}
+
+/** Back-face tabs for a clip: Tags first, then the technical faces. */
+function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
+  const tabs = window.document.createElement("div");
+  tabs.className = "back-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Clip details");
+  const details = facesForCard(card).slice(1)
+    .sort((a, b) => Number(b.id === "relations") - Number(a.id === "relations"));
+  details.forEach((face, index) => {
+    const tab = button(faceLabel(card, face));
+    tab.dataset.faceTarget = face.id;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(face.id === current));
+    tab.tabIndex = face.id === current ? 0 : -1;
+    tab.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const article = tab.closest<HTMLElement>(".card");
+      if (!article) return;
+      setArticleFaceState(article, { face_id: face.id });
+      article.querySelector<HTMLButtonElement>(`.face[data-face-id="${face.id}"] [data-face-target="${face.id}"]`)?.focus({ preventScroll: true });
+      requestFace?.(card.id, face.id);
+    });
+    tab.addEventListener("keydown", (event) => {
+      const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1
+        : event.key === "Home" ? 0 : event.key === "End" ? details.length - 1 : null;
+      if (next === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      (tabs.children[(next + details.length) % details.length] as HTMLButtonElement).click();
+    });
+    tabs.append(tab);
+  });
+  return tabs;
+}
+
+/** Status, semantic name and technical facts moved off the compact clip front. */
+function clipFacts(card: ViewportCard): HTMLElement {
+  const body = card.body;
+  const wrap = window.document.createElement("div");
+  wrap.className = "clip-facts";
+  const speech = body.synthesizedSpeech === true;
+  wrap.append(pill(speech ? "real synth" : String(body.status ?? "unavailable"), !speech));
+  const semantic = paragraph(typeof body.semanticName === "string" && body.semanticName ? body.semanticName : String(body.summary ?? ""));
+  semantic.className = "summary semantic-name";
+  wrap.append(semantic);
+  if (speech) {
+    const dur = typeof body.duration_s === "number" ? body.duration_s.toFixed(1) : "?";
+    wrap.append(paragraph(`Original: ${dur}s · ${String(body.sample_rate ?? "?")} Hz`));
+  }
+  if (typeof body.inv_hdr === "number") wrap.append(paragraph("Original inv-HDR " + body.inv_hdr.toFixed(3)));
+  return wrap;
+}
+
 function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
   const face = window.document.createElement("div");
   face.className = "face";
   const kind = window.document.createElement("div");
   kind.className = "kind";
-  kind.textContent = definition.name;
+  kind.textContent = faceLabel(card, definition);
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   face.append(kind, title);
+  if (card.kind === "LibraryClip") face.append(clipDetailTabs(card, definition.id));
+  if (card.kind === "LibraryClip" && definition.id === "relations") face.append(clipFacts(card));
   if (card.kind === "EngineStatus" && definition.id === "cubes") {
     face.append(engineBack(card));
   } else if (card.kind === "VoiceProfile" && definition.id === "persona") {
@@ -627,17 +690,11 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     }
     wrap.append(table);
   } else if (kind === "LibraryClip") {
+    // Compact front: title, playback and spectrogram. Status, semantic name and
+    // technical facts live on the Tags face (clipFacts).
     const speech = body.synthesizedSpeech === true;
-    const status = String(body.status ?? "unavailable");
-    wrap.append(pill(speech ? "real synth" : status, !speech));
-    const semantic = window.document.createElement("p");
-    semantic.className = "summary semantic-name";
-    semantic.textContent = typeof body.semanticName === "string" && body.semanticName ? body.semanticName : String(body.summary ?? "");
-    wrap.append(semantic);
     if (speech) {
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
-      const sr = String(body.sample_rate ?? "?");
-      wrap.append(paragraph("Original: " + (dur ? dur.toFixed(1) : "?") + "s · " + sr + " Hz"));
       wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
         wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .cube-thumb").forEach(element => { element.hidden = actor; });
       }));
@@ -645,17 +702,6 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
       const slot = window.document.createElement("div");
       slot.className = "spec-strip-slot";
       wrap.append(slot);
-      if (body.cubePngUrl) {
-        const img = window.document.createElement("img");
-        img.className = "cube-thumb";
-        img.alt = "Inverse-HDR cube layers";
-        img.src = String(body.cubePngUrl);
-        img.loading = "lazy";
-        wrap.append(img);
-      }
-      if (typeof body.inv_hdr === "number") {
-        wrap.append(paragraph("Original inv-HDR " + body.inv_hdr.toFixed(3)));
-      }
     } else {
       wrap.append(paragraph("No WAV — honest empty tile."));
       wrap.append(renderTransport(card.id, undefined));
@@ -1425,10 +1471,10 @@ function syncSidepane(layer?: string): void {
   toggle.textContent = hidden ? "Show Sidepane" : "Hide Sidepane";
 }
 
-/** Elements that keep their own wheel (cube zoom, range sliders, scrollable lists). */
+/** Nested controls keep their wheel; the slide surface always advances the deck. */
 function ownsWheel(target: EventTarget | null, deltaY: number): boolean {
   let node = target instanceof Element ? target : null;
-  while (node && !node.classList.contains("board")) {
+  while (node && !node.matches(".slide, .board, .viewport")) {
     if (node.matches("select, input[type='range'], textarea")) return true;
     if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
       const overflow = window.getComputedStyle(node).overflowY;
@@ -1457,7 +1503,7 @@ export function bindSlideScroll(board: HTMLElement): void {
     { passive: true },
   );
   const gesture = new WheelGesture();
-  board.addEventListener(
+  (board.closest<HTMLElement>(".viewport") ?? board).addEventListener(
     "wheel",
     (event) => {
       // The cube canvas zooms on wheel and calls preventDefault first.

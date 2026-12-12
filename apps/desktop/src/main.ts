@@ -58,6 +58,7 @@ import {
   fillCubeGlyph,
   fillModelCubes,
   bindSlideScroll,
+  setFaceRequester,
   goToSlide,
   goToSlideId,
   isSnapping,
@@ -258,6 +259,7 @@ const boardReady = new Promise<void>((resolve) => {
 });
 
 bindSlideScroll(board);
+setFaceRequester((tileId, face) => { void applyFlipTool(tileId, face).catch(() => undefined); });
 
 bindStudio(board, status, (next: StudioSelection) => {
   selection = next;
@@ -969,8 +971,8 @@ async function mcpCall(name: string, args: Record<string, unknown>): Promise<unk
   return payload;
 }
 
-async function applyFlipTool(tileId: string): Promise<unknown | null> {
-  const payload = await mcpCall("ui_flip", { tileId, next: true });
+async function applyFlipTool(tileId: string, face?: string): Promise<unknown | null> {
+  const payload = await mcpCall("ui_flip", face ? { tileId, face } : { tileId, next: true });
   const body = toolBody(payload);
   if (
     body?.op === "flip" &&

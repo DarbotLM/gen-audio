@@ -494,6 +494,16 @@ pub fn run_plan(plan: &PythonPlan) -> Result<Value, String> {
     if let Some(speech) = &plan.speech {
         match speech_evidence(speech, output.status.success()) {
             Ok(evidence) => {
+                let cube_path = speech.wav.with_extension("cube.json");
+                let raw = std::fs::read(&cube_path).map_err(|err| format!("Missing synthesis cube: {err}"))?;
+                let cube: Value = serde_json::from_slice(&raw).map_err(|err| err.to_string())?;
+                let digest = crate::asset::sha256_hex(&std::fs::read(&speech.wav).map_err(|e| e.to_string())?);
+                crate::library_store::verify_full_cube(&cube, &digest,
+                    evidence["sampleRate"].as_u64().unwrap_or_default(),
+                    evidence["frames"].as_u64().unwrap_or_default())?;
+                result["cubeSha256"] = json!(crate::asset::sha256_hex(&raw));
+                result["cubeCoversS"] = cube["cube_covers_s"].clone();
+                result["cubeLayers"] = cube["full_grid"]["layers"].clone();
                 result["synthesizedSpeech"] = json!(true);
                 result["speechEvidence"] = evidence;
             }

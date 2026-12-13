@@ -752,6 +752,26 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                     if !folder.starts_with(&root) {
                         return Err((-32603, "voice sample folder escaped the library".into()));
                     }
+                    let cube = std::fs::read(output.wav.with_extension("cube.json"))
+                        .map_err(|err| (-32603, err.to_string()))?;
+                    let cube_hash = gen_audio_core::asset::sha256_hex(&cube);
+                    if ran["cubeSha256"] != cube_hash {
+                        return Err((-32603, "Synthesis cube changed during publication".into()));
+                    }
+                    let cube_name = format!("{cube_hash}.cube.json");
+                    let cube_dest = folder.join(&cube_name);
+                    match std::fs::OpenOptions::new().write(true).create_new(true).open(&cube_dest) {
+                        Ok(mut file) => std::io::Write::write_all(&mut file, &cube)
+                            .map_err(|err| (-32603, err.to_string()))?,
+                        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                            if !cube_dest.symlink_metadata().is_ok_and(|meta| meta.is_file())
+                                || std::fs::read(&cube_dest).ok().as_ref() != Some(&cube) {
+                                return Err((-32603, "Unexpected existing sample cube".into()));
+                            }
+                        }
+                        Err(err) => return Err((-32603, err.to_string())),
+                    }
+                    ran["cubeJsonUrl"] = json!(format!("/library/voice-samples/{cube_name}"));
                     let destination = folder.join(format!("{digest}.wav"));
                     match std::fs::OpenOptions::new().write(true).create_new(true).open(&destination) {
                         Ok(mut file) => std::io::Write::write_all(&mut file, &bytes)

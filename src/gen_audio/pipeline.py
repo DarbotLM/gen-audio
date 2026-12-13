@@ -15,7 +15,8 @@ import numpy as np
 from gen_audio.asr_wer import AsrError, recognizer_name, transcribe, word_error_rate
 from gen_audio.assets import asset_object, sha256_file
 from gen_audio.audio_io import read_wav, write_wav
-from gen_audio.cube_layers import library_cube, write_cube_png
+from gen_audio.cube_layers import write_cube_png
+from gen_audio.full_cube import full_cube
 from gen_audio.cube_revision import bandwidth_95, measure
 from gen_audio.identity import ms_from_frames, round_half_up
 from gen_audio.improve import improve, measure_audio_quality
@@ -321,7 +322,7 @@ def cube_document(
     rate = int(sample_rate)
     if values.size == 0 or rate <= 0:
         raise ValueError("audio is too short for a cube")
-    doc, cloud = library_cube(
+    doc, cloud = full_cube(
         values,
         rate,
         stem="pipeline",
@@ -329,7 +330,9 @@ def cube_document(
         source_sha256=source_sha256,
     )
     document = {key: value for key, value in doc.items() if key not in _LIBRARY_STEM_KEYS}
-    document["duration_s"] = float(duration_s)
+    if abs(float(duration_s) - values.size / rate) > 1 / rate:
+        raise ValueError("Cube duration differs from its WAV")
+    document["duration_s"] = values.size / rate
     document["bw95_hz"] = measure(values, rate).bw95_hz
     document["source_sha256"] = source_sha256
     document["derived_from"] = list(derived_from)

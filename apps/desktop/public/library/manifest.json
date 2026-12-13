@@ -688,14 +688,14 @@
         "cube_revision": 5,
         "duration_s": 247.06666666666666,
         "cube_shape_f_t": [
-          102,
-          386
+          103,
+          400
         ],
-        "bin_seconds": 0.64,
-        "cube_covers_s": 247.04,
-        "n_points": 6167,
-        "n_points_source": 99103,
-        "note": "Inverse-HDR cube rev 5 over the full 247.067 s WAV (stft 1024/1024 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.64 s).",
+        "bin_seconds": 0.6186666666666667,
+        "cube_covers_s": 247.06666666666666,
+        "n_points": 6199,
+        "n_points_source": 109160,
+        "note": "Eight layers over all 23,163 frames, including partial blocks. Hann 1024, hop 256, downsample 5 × 58.",
         "compare": [
           {
             "layer_method": "pipeline_r2",
@@ -792,13 +792,13 @@
         "cube_revision": 5,
         "duration_s": 8.933333333333334,
         "cube_shape_f_t": [
-          102,
-          279
+          103,
+          280
         ],
         "bin_seconds": 0.032,
-        "cube_covers_s": 8.928,
-        "n_points": 5153,
-        "n_points_source": 69156
+        "cube_covers_s": 8.933333333333334,
+        "n_points": 5156,
+        "n_points_source": 69567
       }
     },
     {

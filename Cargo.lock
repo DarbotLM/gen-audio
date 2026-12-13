@@ -1627,6 +1627,8 @@ dependencies = [
 name = "gen-audio-core"
 version = "0.9.6"
 dependencies = [
+ "base64 0.22.1",
+ "flate2",
  "jsonschema",
  "serde",
  "serde_json",

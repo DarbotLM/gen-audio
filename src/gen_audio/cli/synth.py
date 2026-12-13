@@ -11,6 +11,8 @@ from pathlib import Path
 
 from gen_audio.adapters import EngineRefusal, synthesize, synthesize_and_clean
 from gen_audio.artifacts import publish_copy
+from gen_audio.assets import asset_object, sha256_file
+from gen_audio.pipeline import cube_document
 from gen_audio.audio_io import read_wav, write_wav
 from gen_audio.cast import load_cast_map, read_script
 from gen_audio.media_presets import resolve as resolve_media_preset
@@ -314,7 +316,19 @@ synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
                 "errorSeconds": actual_seconds - target_seconds,
                 "speechAltered": False,
             }
-        manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        # Analyze the final encoded WAV so the cube follows any trimming and quantization.
+        measured, hz = read_wav(args.output)
+        clip = asset_object(args.output, kind="wav", derived_from=[], engine=args.engine,
+                            sample_rate=hz, n_frames=len(measured))
+        cube_path = args.output.with_suffix(".cube.json")
+        cube = cube_document(measured, hz, duration_s=len(measured) / hz, engine=args.engine,
+                             derived_from=[clip["uid"]], source_sha256=clip["sha256"])
+        with cube_path.open("x", encoding="utf-8") as handle:
+            json.dump(cube, handle, allow_nan=False, separators=(",", ":"))
+        payload["cube"] = {"name": cube_path.name, "sha256": sha256_file(cube_path),
+                           "source_sha256": clip["sha256"], "covers_s": cube["cube_covers_s"]}
+        manifest_path.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        publish_copy(cube_path, args.artifact_dir)
         durable_wav = publish_copy(args.output, args.artifact_dir)
         durable_manifest = publish_copy(manifest_path, args.artifact_dir)
     except (EngineRefusal, OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:

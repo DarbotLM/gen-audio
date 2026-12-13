@@ -353,6 +353,15 @@ class KokoroOnnxSynthesizer:
                 "continuous kokoro-onnx synthesis requires the DarbotLM 0.6.1 runtime"
             )
         kwargs.pop("continuous")
+        # Older ONNX builds only accept the basic create() controls.
+        import inspect
+        parameters = inspect.signature(self._kokoro.create).parameters
+        if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in parameters.values()):
+            for key, default in (("sentence_pause", DEFAULT_SENTENCE_PAUSE_S), ("clause_pause", DEFAULT_CLAUSE_PAUSE_S)):
+                if key not in parameters:
+                    if kwargs[key] != default:
+                        raise RuntimeError(f"Custom {key} requires a Kokoro runtime with pause controls")
+                    kwargs.pop(key)
         audio, rate = self._kokoro.create(spoken, **kwargs)
         return audio, rate, []
 

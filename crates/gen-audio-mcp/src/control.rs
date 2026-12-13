@@ -1412,7 +1412,7 @@ fn complete_generate(
         refuse_running(&job, &voice, reason);
         return;
     }
-    let imported = match library_store::import_pipeline(&work, &manifest) {
+    let imported = match library_store::import_generated(&work, &manifest) {
         Ok(imported) => imported,
         Err(err) => {
             refuse_running(&job, &voice, &err);

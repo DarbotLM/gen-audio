@@ -1375,6 +1375,17 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   viewThrough.textContent = "Head on";
   viewThrough.title = "View time and layer height straight from the front";
 
+  const fromStart = window.document.createElement("button");
+  fromStart.type = "button";
+  fromStart.id = "cube-view-start";
+  fromStart.textContent = "From start";
+  fromStart.title = "Follow playback looking toward the end. Wheel or +/− to move through the layers.";
+  const fromEnd = window.document.createElement("button");
+  fromEnd.type = "button";
+  fromEnd.id = "cube-view-end";
+  fromEnd.textContent = "From end";
+  fromEnd.title = "Follow playback looking toward the start. Wheel or +/− to move through the layers.";
+
   const rotated = window.document.createElement("button");
   rotated.type = "button";
   rotated.id = "cube-view-rotated";
@@ -1407,7 +1418,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   zoomOut.setAttribute("aria-label", "Zoom out");
   zoomOut.title = "Zoom out";
 
-  picker.append(fit, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
+  picker.append(fit, fromStart, fromEnd, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
   const videoHeader = video.querySelector<HTMLElement>(".video-header-controls")!;
   for (const control of picker.children) {
     const copy = control.cloneNode(true) as HTMLButtonElement;

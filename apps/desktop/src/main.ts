@@ -651,11 +651,9 @@ function bindCubeCanvas(): void {
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
   document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
-  document.querySelector("#cube-view-above")?.addEventListener("click", () => setCubeCameraPreset("above"));
-  document.querySelector("#cube-view-through")?.addEventListener("click", () => setCubeCameraPreset("through"));
-  document.querySelector("#cube-view-rotated")?.addEventListener("click", () => setCubeCameraPreset("rotated"));
-  document.querySelector("#cube-view-exploded")?.addEventListener("click", () => setCubeCameraPreset("exploded"));
-  document.querySelector("#cube-view-below")?.addEventListener("click", () => setCubeCameraPreset("below"));
+  for (const preset of ["start", "end", "above", "through", "rotated", "exploded", "below"] as const) {
+    document.querySelector("#cube-view-" + preset)?.addEventListener("click", () => setCubeCameraPreset(preset));
+  }
   document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));
   document.querySelector("#cube-zoom-out")?.addEventListener("click", () => zoomCube(0.74));
   bindCube(canvas, document.querySelector<HTMLCanvasElement>("#cube-labels"));

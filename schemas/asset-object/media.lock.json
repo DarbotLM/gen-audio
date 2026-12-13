@@ -1,8 +1,8 @@
 {
   "cubes": {
     "bitdot_braille_vibevoice_cube3d.png": {
-      "bytes": 134403,
-      "sha256": "2f15c00ca8aa59dd8f2550034c103e8b5659e5888adf6b7f627b1c1bf781f458"
+      "bytes": 1057779,
+      "sha256": "4c55459e131cda3e859fc4f8624f5165f623560784866034d71f85d03e7a57bf"
     },
     "bitdot_braille_vibevoice_pipeline_r2_cube3d.png": {
       "bytes": 913243,
@@ -17,8 +17,8 @@
       "sha256": "9904b469d579800dd0a18923f70b2cbd4e34949ed984edc7fa857844ed88c07c"
     },
     "library_bitdot_braille_vibevoice_cube3d.json": {
-      "bytes": 574334,
-      "sha256": "034817ae50df133271247d9435b9b06fc8bb122dabec867808406b90299656df"
+      "bytes": 1169640,
+      "sha256": "e4882c77e955e595e70dd5abc2191112cb59bfa56a3add41f7a6ea1a32919371"
     },
     "library_bitdot_braille_vibevoice_pipeline_r2_cube3d.json": {
       "bytes": 294003,
@@ -73,12 +73,12 @@
       "sha256": "997632a94b736f4d541cd7861f99378cf20290601251a7d5f7e41b111322cab4"
     },
     "library_vibevoice_cube3d.json": {
-      "bytes": 439829,
-      "sha256": "6302a6924fa7939390fc9093cac7b47c259000731de59d562f782b93c701a9ae"
+      "bytes": 775114,
+      "sha256": "381581a9054fb9ab98dfbeeff580a841c4851e92bceab01a2768573268fdc943"
     },
     "library_vibevoice_cube3d.png": {
-      "bytes": 957938,
-      "sha256": "bb2ae0ead7b10f96d13229fbf077971f15874916e7f94ff8aab294afedf7a9db"
+      "bytes": 954497,
+      "sha256": "15edb6156d3bb1548be87bc7bc334f3c4563ea626106ced61b040ef67b818de3"
     }
   },
   "media": {

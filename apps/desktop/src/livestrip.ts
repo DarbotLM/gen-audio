@@ -7,6 +7,7 @@
 // "beyond". Clips without data say so; nothing is drawn in their place.
 
 import { createTileCube } from "./tile-cube";
+import { waveformSpectrum } from "./video-spectrum";
 import { formatClock } from "./cubeview";
 import { getClipAudio } from "./playback";
 import { copyUidButton, glyphMark } from "./glyph";
@@ -14,6 +15,40 @@ import type { AssetEnvelope, LibraryCatalog } from "./library-assets";
 import { mediaUrl } from "./library-assets";
 
 const STRIP_HEIGHT = 48;
+
+/** Saved WAVs can predate the bundled spectrogram catalog. Measure the verified blob. */
+export async function decorateSavedTile(tile: HTMLElement, wav: Blob): Promise<void> {
+  const slot = tile.querySelector<HTMLElement>(".spec-strip-slot");
+  const audio = getClipAudio(tile.dataset.id!);
+  if (!slot || !audio) return;
+  slot.className = "spec-strip";
+  const canvas = document.createElement("canvas");
+  canvas.className = "spec-strip-canvas";
+  canvas.style.transform = "scaleY(-1)";
+  slot.append(canvas);
+  if (tile.dataset.cubeJson) {
+    slot.append(createTileCube({url: tile.dataset.cubeJson, audio: () => audio, overlay: true}).root);
+  }
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    if (!slot.isConnected) return;
+    const stamp = formatClock(audio.currentTime, true);
+    if (slot.dataset.playhead !== stamp) slot.dataset.playhead = stamp;
+    if (!audio.paused && !audio.ended) frame = requestAnimationFrame(update);
+  };
+  for (const name of ["play", "pause", "seeked", "ended", "timeupdate"]) {
+    audio.addEventListener(name, () => { if (!frame) update(); });
+  }
+  update();
+  const bytes = await wav.arrayBuffer();
+  if (!slot.isConnected) return;
+  const texture = await waveformSpectrum(bytes, new AbortController().signal);
+  canvas.width = texture.width;
+  canvas.height = texture.height;
+  canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+  slot.dataset.state = "ready";
+}
 
 function intField(asset: AssetEnvelope, key: string): number {
   const value = asset.fields[key];

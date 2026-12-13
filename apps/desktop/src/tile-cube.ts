@@ -1,4 +1,6 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
+import { tileCamera } from "./tile-camera";
+import { waveformSpectrum } from "./video-spectrum";
 import { formatClock, LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
 
 interface TileCubeOptions {
@@ -6,6 +8,8 @@ interface TileCubeOptions {
   audio: () => HTMLAudioElement | null | undefined;
   uid?: string;
   overlay?: boolean;
+  interactive?: boolean;
+  spectrumWav?: string;
   unavailable?: string;
   open?: () => void;
 }
@@ -13,6 +17,19 @@ export interface TileCube { root: HTMLElement; start(): void; }
 const views = new Set<{ root: HTMLElement; dispose: () => void }>();
 let openLibraryCube: (url: string, id: string) => void = () => {};
 export function setTileCubeOpener(open: typeof openLibraryCube): void { openLibraryCube = open; }
+let savedMedia: ((path: string) => Promise<Blob | null>) | undefined;
+export function setSavedCubeLoader(loader: typeof savedMedia): void { savedMedia = loader; }
+async function readTileCube(url: string, signal: AbortSignal) {
+  if (url.startsWith("/library/generated/") && savedMedia) {
+    const blob = await savedMedia(url);
+    signal.throwIfAborted();
+    if (!blob) throw new Error("Saved cube unavailable");
+    return JSON.parse(await blob.text());
+  }
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`cube JSON ${response.status}`);
+  return response.json();
+}
 export function releaseDetachedTileCubes(): void {
   for (const view of [...views]) if (!view.root.isConnected) view.dispose();
 }
@@ -43,6 +60,19 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   let loaded: Promise<void> | undefined;
   let meta: CubeMeta | null = null;
   const cloud = document.createElement("canvas");
+  let floor: HTMLCanvasElement | undefined;
+  const camera = options.interactive ? tileCamera(canvas, () => {
+    cloud.width = 0;
+    for (const button of legend.querySelectorAll<HTMLButtonElement>("button")) {
+      button.setAttribute("aria-pressed", String(!camera?.hidden.has(button.value)));
+    }
+    kick();
+  }, lifetime.signal) : undefined;
+  if (camera) {
+    root.classList.add("av-interactive");
+    root.prepend(camera.bar);
+    label.title = canvas.title;
+  }
   const scrub = options.overlay ? options.audio()?.closest(".transport")?.querySelector<HTMLInputElement>("input[type=range]") : null;
   const seconds = () => {
     const now = options.audio()?.currentTime ?? 0; return Number.isFinite(now) ? now : 0;
@@ -61,13 +91,15 @@ export function createTileCube(options: TileCubeOptions): TileCube {
       const stamp = formatClock(now, true);
       if (root.dataset.playhead !== stamp) root.dataset.playhead = stamp;
     }
-    const head = playheadAt(meta, now);
-    const slice = head?.x ?? (coversS > 0 ? Math.min(1, now / coversS) : 0);
-    const position = Math.min(1, now / (meta.durationS || coversS || 1));
+    const length = options.audio()?.duration;
+    const position = Math.min(1, now / (camera && length && Number.isFinite(length) ? length : meta.durationS || coversS || 1));
+    const head = playheadAt(meta, camera && meta.durationS ? position * meta.durationS : now);
+    const slice = head?.x ?? position;
     if (scrub && !scrub.matches(":active")) scrub.value = String(Math.round(position * 1000));
     const depthX = width * 0.16, depthY = height * 0.2;
     const spanX = width - depthX - 12 * ratio, spanY = height - depthY - 10 * ratio;
-    const project = (t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY];
+    const project = camera?.projection(width, height) ??
+      ((t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY]);
     const near = timeBins > 0 ? 0.55 / (timeBins - 1 || 1) : 0.01;
     const dot = Math.max(1.5, 1.6 * ratio);
 
@@ -92,7 +124,37 @@ export function createTileCube(options: TileCubeOptions): TileCube {
           ink.beginPath(); ink.moveTo(x, y); ink.lineTo(x + depthX, y - depthY); ink.stroke();
         }
       }
+      if (camera) {
+        if (floor) {
+          ink.save();
+          ink.globalAlpha = .40;
+          ink.translate(0, height);
+          ink.scale(1, -1);
+          ink.drawImage(floor, 0, 0, width, height);
+          ink.restore();
+          const [x,y] = project(0,0,0);
+          const a = project(1,0,0), b = project(0,1,0);
+          ink.save();
+          ink.globalAlpha = .85;
+          ink.transform(a[0]-x, a[1]-y, b[0]-x, b[1]-y, x, y);
+          ink.drawImage(floor, 0, 0, 1, 1);
+          ink.restore();
+        }
+        ink.strokeStyle = "rgba(184,219,255,.40)";
+        ink.lineWidth = .8 * ratio;
+        ink.beginPath();
+        for (const t of [0,1]) for (const f of [0,1]) for (const z of [0,1]) {
+          const [x,y] = project(t,f,z);
+          for (const end of [!t && project(1,f,z), !f && project(t,1,z), !z && project(t,f,1)]) {
+            if (end) { ink.moveTo(x,y); ink.lineTo(end[0],end[1]); }
+          }
+        }
+        ink.stroke();
+        const depths = new Map(points.map(p => [p, project(p.t,p.f,p.z)[2]]));
+        points.sort((a,b) => depths.get(b)! - depths.get(a)!);
+      }
       for (const point of points) {
+        if (camera?.hidden.has(point.layer)) continue;
         const [x, y] = project(point.t, point.f, point.z);
         const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
         const alpha = (options.overlay ? 0.38 : 0.25) + 0.55 * point.v;
@@ -110,9 +172,13 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         if (index) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       });
       ctx.closePath();
-      ctx.globalAlpha = 0.14; ctx.fillStyle = tint; ctx.fill();
+      ctx.globalAlpha = camera ? .23 : .14; ctx.fillStyle = tint; ctx.fill();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = tint;
-      ctx.lineWidth = Math.max(1, ratio); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(1, ratio * (camera ? 1.6 : 1)); ctx.stroke(); ctx.globalAlpha = 1;
+      if (camera && floor) {
+        ctx.fillStyle = "#a1fffcaa";
+        ctx.fillRect(Math.round(position * (width - ratio)), 0, ratio, height);
+      }
       if (options.overlay) {
         const inset = (scrub ? (canvas.clientWidth - scrub.clientWidth) / 2 + 8 : 0) * ratio;
         const x = inset + position * (width - 2 * inset);
@@ -120,7 +186,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         ctx.fillRect(Math.round(x) - ratio * 0.7, 0, 1.4 * ratio, height);
       }
       for (const point of points) {
-        if (Math.abs(point.t - slice) > near) continue;
+        if (camera?.hidden.has(point.layer) || Math.abs(point.t - slice) > near) continue;
         const [x, y] = project(point.t, point.f, point.z);
         const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
         ctx.fillStyle = `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
@@ -136,9 +202,23 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     if (visible && root.isConnected && audio && !audio.paused && !audio.ended) frame = requestAnimationFrame(loop);
   };
   const kick = () => { if (visible && !frame) frame = requestAnimationFrame(loop); };
+  async function measureFloor(wav: string) {
+    const response = await fetch(wav, { signal: lifetime.signal });
+    if (!response.ok) throw new Error("Casting audio unavailable");
+    const texture = await waveformSpectrum(await response.arrayBuffer(), lifetime.signal);
+    floor = document.createElement("canvas");
+    floor.width = texture.width; floor.height = texture.height;
+    floor.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+    cloud.width = 0;
+    kick();
+  }
   const load = () => {
-    loaded ??= fetch(url, { signal: lifetime.signal })
-      .then(response => response.ok ? response.json() : Promise.reject(new Error(`cube JSON ${response.status}`)))
+    if (!loaded && options.spectrumWav) {
+      void measureFloor(options.spectrumWav).catch(error => {
+        if (!lifetime.signal.aborted) console.warn("Casting spectrogram unavailable", error);
+      });
+    }
+    loaded ??= readTileCube(url, lifetime.signal)
       .then(data => {
         if (lifetime.signal.aborted) return;
         const parsed = parseCubeDoc(url, data);
@@ -149,7 +229,28 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         root.dataset.state = "ready"; root.dataset.layers = parsed.names.join(" ");
         root.dataset.points = String(points.length); root.dataset.revision = String(parsed.meta.revision ?? "");
         if (!options.overlay) for (const [id, title] of ACOUSTIC_LAYERS.filter(([id]) => parsed.names.includes(id))) {
-          const item = document.createElement("li"); item.dataset.layer = id; item.textContent = title; legend.append(item);
+          const item = document.createElement("li");
+          item.dataset.layer = id;
+          if (camera) {
+            const button = document.createElement("button");
+            button.type = "button"; button.value = id; button.textContent = title;
+            button.setAttribute("aria-pressed", "true");
+            button.title = "Toggle " + title + " · Shift + click to isolate";
+            button.onclick = event => {
+              event.stopPropagation();
+              if (event.shiftKey) {
+                camera.hidden.clear();
+                for (const name of parsed.names) if (name !== id) camera.hidden.add(name);
+              } else if (!camera.hidden.delete(id)) camera.hidden.add(id);
+              for (const control of legend.querySelectorAll<HTMLButtonElement>("button")) {
+                control.setAttribute("aria-pressed", String(!camera.hidden.has(control.value)));
+              }
+              cloud.width = 0;
+              kick();
+            };
+            item.append(button);
+          } else item.textContent = title;
+          legend.append(item);
         }
         label.textContent = `Inverse-HDR cube rev ${parsed.meta.revision ?? "?"} · ${parsed.names.length} measured layers · inv_hdr ${parsed.meta.invHdr?.toFixed(4) ?? "?"} · ${points.length} points · ${parsed.meta.freqBins}×${parsed.meta.timeBins} bins · source audio clock`;
         label.title = label.textContent; canvas.setAttribute("aria-label", label.textContent); draw();

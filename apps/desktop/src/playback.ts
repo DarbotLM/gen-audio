@@ -171,6 +171,7 @@ export function renderTransport(
   if (options.label) audio.dataset.clipTitle = options.label;
   if (wavUrl) audio.src = wavUrl;
   registerPlayer(clipId, audio);
+  bindTransportClock(clipId, audio);
 
   const toggle = document.createElement("button");
   toggle.type = "button";
@@ -427,38 +428,36 @@ export function bindFloatingPlayback(): void {
     const fraction = Number(ui.scrub.value) / 1000;
     void seekTo(activeId, audio, fraction * duration).catch((error: unknown) => surfaceUiError(error, "seek"));
   });
-  for (const [clipId, audio] of players) {
-    audio.addEventListener("play", () => {
-      activeId = clipId;
-      setPlayingChrome(true);
-      syncFloater(clipId);
-      startLiveCubeClock(cubeFraction);
-    });
-    audio.addEventListener("pause", () => {
+}
+
+// AgentVoice and saved clips mount asynchronously, after the floating UI binds.
+// Bind once per transport, including when its editor later swaps the source.
+function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
+  audio.addEventListener("play", () => {
+    if (player(clipId) !== audio || audio.paused) return;
+    activeId = clipId;
+    setPlayingChrome(true);
+    syncFloater(clipId);
+    startLiveCubeClock(cubeFraction);
+  });
+  const stop = () => {
+    if (player(clipId) === audio) {
       if (activeId === clipId) syncFloater(clipId);
       syncCubeToClip(clipId);
-      if (!anyPlaying()) {
-        setPlayingChrome(false);
-        stopLiveCubeClock();
-      }
-    });
-    audio.addEventListener("ended", () => {
-      syncCubeToClip(clipId);
-      if (!anyPlaying()) {
-        setPlayingChrome(false);
-        stopLiveCubeClock();
-      }
-    });
-    audio.addEventListener("timeupdate", () => {
-      if (activeId === clipId) {
-        syncFloater(clipId);
-        const duration = audio.duration;
-        // Only a playing clip drives the cube here; a paused seek already set it.
-        if (!audio.paused && drivesCube(clipId)) {
-          const fraction = cubeFractionAt(audio.currentTime, duration);
-          if (fraction !== null) setCubeScrub(fraction, { silent: true });
-        }
-      }
-    });
-  }
+    }
+    if (!anyPlaying()) {
+      setPlayingChrome(false);
+      stopLiveCubeClock();
+    }
+  };
+  audio.addEventListener("pause", stop);
+  audio.addEventListener("ended", stop);
+  audio.addEventListener("timeupdate", () => {
+    if (activeId !== clipId || player(clipId) !== audio) return;
+    syncFloater(clipId);
+    if (!audio.paused && drivesCube(clipId)) {
+      const fraction = cubeFractionAt(audio.currentTime, audio.duration);
+      if (fraction !== null) setCubeScrub(fraction, { silent: true });
+    }
+  });
 }

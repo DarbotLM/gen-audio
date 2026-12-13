@@ -286,22 +286,9 @@ export function renderBoard(
       if (span > 1) article.dataset.span = String(span);
       article.setAttribute("aria-label", `${card.kind}: ${card.title}`);
 
-      const flip = window.document.createElement("div");
-      flip.className = "flip";
-      const faces = facesForCard(card);
-      flip.append(...faces.map((face, index) => cardFace(card, face, index)));
-      article.append(flip);
-      const glyph = flipGlyph(card.uid, () => {
+      mountFaces(article, card, () => {
         article.querySelectorAll(":scope > .profile-status").forEach((node) => node.remove());
         options.onFlip?.(card.id);
-      });
-      if (glyph) article.append(glyph);
-      setArticleFaceState(article, {
-        face_id: faces[0]?.id ?? "",
-        face_index: 0,
-        face_count: faces.length,
-        ids: faces.map((face) => face.id),
-        names: faces.map((face) => face.name),
       });
       section.append(article);
       globalIndex += 1;
@@ -334,6 +321,31 @@ export function renderBoard(
   buildSlideDots(total);
   syncSlideChrome(0, total);
   board.scrollTop = 0;
+}
+
+function mountFaces(article: HTMLElement, card: ViewportCard, onFlip: () => void): void {
+  const flip = document.createElement("div");
+  flip.className = "flip";
+  const faces = facesForCard(card);
+  flip.append(...faces.map((face, index) => cardFace(card, face, index)));
+  article.append(flip);
+  const glyph = flipGlyph(card.uid, onFlip);
+  if (glyph) article.append(glyph);
+  setArticleFaceState(article, {
+    face_index: 0, face_count: faces.length,
+    ids: faces.map(face => face.id), names: faces.map(face => face.name),
+  });
+}
+
+/** Runtime clips have asset identities but no card in the initial viewport. */
+export function mountSavedClip(article: HTMLElement, card: ViewportCard): void {
+  article.replaceChildren();
+  article.dataset.saved = "true";
+  article.dataset.faceName = card.title;
+  article.setAttribute("aria-label", "Saved recording: " + card.title);
+  mountFaces(article, card, () => {
+    setArticleFaceState(article, { face_id: article.dataset.faceId === "clip" ? "relations" : "clip" });
+  });
 }
 
 function cardFace(card: ViewportCard, definition: CardFace, index: number): HTMLElement {
@@ -422,7 +434,7 @@ function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
       setArticleFaceState(article, { face_id: face.id });
       article.querySelector<HTMLButtonElement>(`.face[data-face-id="${face.id}"] [data-face-target="${face.id}"]`)?.focus({ preventScroll: true });
       if (face.id === "connector") article.querySelector<HTMLButtonElement>("[data-plugin-open]")?.focus({preventScroll:true});
-      requestFace?.(card.id, face.id);
+      if (!article.dataset.saved) requestFace?.(card.id, face.id);
     });
     tab.addEventListener("keydown", (event) => {
       const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1
@@ -449,8 +461,12 @@ function clipFacts(card: ViewportCard): HTMLElement {
   wrap.append(semantic);
   if (speech) {
     const recording = paragraph([
+      body.engineId,
       typeof body.duration_s === "number" && body.duration_s.toFixed(3) + " s",
       typeof body.sample_rate === "number" && body.sample_rate.toLocaleString() + " Hz",
+      body.channels === 1 ? "Mono" : body.channels === 2 ? "Stereo" : body.channels && body.channels + " channels",
+      typeof body.wavBytes === "number" && (body.wavBytes / 1048576).toFixed(2) + " MiB",
+      typeof body.savedAt === "number" && new Date(body.savedAt).toLocaleString(),
     ].filter(Boolean).join(" · "));
     recording.dataset.recording = "";
     wrap.append(recording);
@@ -593,12 +609,15 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
   } else if (card.kind === "LibraryClip" && (definition.id === "cube" || definition.id === "layers")) {
     face.append(renderTileCube(typeof card.body.cubeJsonUrl === "string" ? card.body.cubeJsonUrl : undefined,
       () => { const audio = getClipAudio(card.id); return audio?.dataset.clipId === card.id ? audio : undefined; }, card.id));
+  } else if (card.kind === "LibraryClip" && definition.id === "relations" && card.body.saved) {
+    const hash = card.body.wavSha256;
+    if (typeof hash === "string") face.append(paragraph("SHA-256 " + hash));
   } else if (card.kind === "LibraryClip" && definition.id === "spectrogram") {
     face.append(paragraph("The Clip face's strip follows this tile's audio clock."));
   } else {
     face.append(adaptiveFace(card));
   }
-  if (card.kind === "LibraryClip" && definition.id === "relations") face.append(renameBlock(card));
+  if (card.kind === "LibraryClip" && definition.id === "relations" && !card.body.saved) face.append(renameBlock(card));
   return face;
 }
 
@@ -812,7 +831,12 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     if (speech) {
       wrap.className = "clip-playback";
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
-      wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
+      if (body.saved && typeof body.wavUrl === "string") {
+        const tracks = document.createElement("section");
+        tracks.className = "clip-actor-tracks";
+        tracks.append(renderTransport(card.id, body.wavUrl, dur, { label: card.title }));
+        wrap.append(tracks);
+      } else wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
         wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .spec-strip, .cube-thumb").forEach(element => { element.hidden = actor; });
       }));
       // Filled from /library/assets.json once it loads (spectrogram strip + clip glyph).

@@ -46,9 +46,9 @@ import {
 import { projectSemanticCube } from "./semantic-cube";
 import { bindSemanticCubePanel } from "./semantic-cube-panel";
 import { loadLibraryCatalog, mediaUrl, sourceSha256, type LibraryCatalog } from "./library-assets";
-import { decorateLibraryTiles } from "./livestrip";
+import { decorateLibraryTiles, decorateSavedTile } from "./livestrip";
 import { releaseDetachedActorTracks, setActorTrackLoader } from "./clip-tracks";
-import { releaseDetachedTileCubes, setTileCubeOpener } from "./tile-cube";
+import { releaseDetachedTileCubes, setTileCubeOpener, setSavedCubeLoader } from "./tile-cube";
 import { fillAgentVoiceSlides, flipAgentVoiceTile, loadAgentVoiceCatalog } from "./agentvoice";
 import { profilePreview, type ProfilePreview, type VoiceSelection } from "./profiles";
 import {
@@ -65,6 +65,7 @@ import {
   moveFocus,
   moveSlide,
   renderBoard,
+  mountSavedClip,
   setCardFace,
   setCardFlip,
   showRejected,
@@ -402,7 +403,7 @@ function syncCubeChrome(): void {
   const play = document.querySelector<HTMLButtonElement>("#cube-play");
   if (play) {
     const tile = cubeClipId ? board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(cubeClipId)}"]`) : null;
-    play.disabled = isSemanticCube() || !(tile?.dataset.wavUrl || savedVideoClips.get(cubeClipId)?.wav);
+    play.disabled = isSemanticCube() || !(tile?.dataset.wavUrl || savedVideoClips.get(cubeClipId)?.wav || getClipAudio(cubeClipId)?.src);
     play.textContent = cubeClipId && isClipPlaying(cubeClipId) ? "Pause" : "Play";
   }
 }
@@ -424,7 +425,7 @@ function refreshCubeFloor(clipId: string, seq: number): void {
   cubeFloorRequest?.abort();
   const request = new AbortController();
   cubeFloorRequest = request;
-  const tile = board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
+  const tile = board.querySelector<HTMLElement>(`:is(.card,.av-back-panel)[data-id="${CSS.escape(clipId)}"]`);
   const path = savedVideoClips.get(clipId)?.wav ?? tile?.dataset.wavUrl;
   const uid = clipUid(clipId);
   const spec = uid && libraryCatalog?.derivedFrom(uid, "spectrogram_2d");
@@ -1121,7 +1122,7 @@ function setDerived(parentUid: string, role: string, honesty: string): void {
   if (node) node.textContent = `${role}: ${honesty}`;
 }
 
-export async function mediaBlob(urlPath: string, expected?: { wavBytes?: number; wavSha256?: string }): Promise<string | null> {
+async function verifiedMediaBlob(urlPath: string, expected?: { wavBytes?: number; wavSha256?: string }): Promise<Blob | null> {
   const origin = await mcpReady;
   if (!mcpToken) {
     mcpFailures.note("library_media", "owned_listener");
@@ -1136,6 +1137,11 @@ export async function mediaBlob(urlPath: string, expected?: { wavBytes?: number;
     const actual = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
     if (actual !== expected.wavSha256.toLowerCase()) throw new Error("The saved WAV does not match its catalog hash.");
   }
+  return blob;
+}
+
+export async function mediaBlob(urlPath: string): Promise<string | null> {
+  const blob = await verifiedMediaBlob(urlPath);
   return blob ? URL.createObjectURL(blob) : null;
 }
 
@@ -1198,6 +1204,7 @@ async function nativeLibraryBlob(path: string): Promise<Blob | null> {
 
 if ("__TAURI_INTERNALS__" in window) {
   setActorTrackLoader(nativeLibraryBlob);
+  setSavedCubeLoader(nativeLibraryBlob);
   setVoiceFetch(async path => {
     // CEF's embedded asset protocol does not serve HTTP byte ranges.
     if (!path.startsWith("/library/voice-samples/")) return fetch(path);
@@ -1318,7 +1325,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
     facts.engineId ??= prior.engineId;
   }
   const display = (asset.display && typeof asset.display === "object" ? asset.display : {}) as Record<string, unknown>;
-  const title = String(display.title ?? "Generated clip");
+  const title = prior?.title ?? String(display.title ?? "Generated clip");
   let tile = libraryTile(uid) ?? libraryTile(legacy);
   if (!tile) {
     tile = document.createElement("article");
@@ -1337,16 +1344,27 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   tile.dataset.uid = uid;
   tile.dataset.kind = "LibraryClip";
   const wavPath = typeof args.wavUrl === "string" ? args.wavUrl : "";
-  if (wavPath && !tile.querySelector("audio")) {
-    const blob = await mediaBlob(wavPath, facts);
-    if (blob) {
-      tile.dataset.wavUrl = blob;
-      tile.dataset.hasWav = "1";
-      tile.append(renderTransport(legacy, blob, facts.duration, { label: title }));
-    }
-  }
   if (typeof args.cubeUrl === "string" && args.cubeUrl.startsWith("/library/generated/")) {
     tile.dataset.cubeJson = args.cubeUrl;
+  }
+  if (wavPath && !tile.querySelector("audio")) {
+    const recording = await verifiedMediaBlob(wavPath, facts);
+    if (recording) {
+      const blob = URL.createObjectURL(recording);
+      tile.dataset.wavUrl = blob;
+      tile.dataset.hasWav = "1";
+      const honesty = asset.honesty as Record<string, unknown> | undefined;
+      if (honesty?.synthesized_speech === true || resolved.synthesizedSpeech === true) {
+        mountSavedClip(tile, { id: legacy, uid, kind: "LibraryClip", title, body: {
+          ...facts, saved: true, savedAt: prior?.savedAt, synthesizedSpeech: true,
+          wavUrl: blob, cubeJsonUrl: tile.dataset.cubeJson,
+          duration_s: facts.duration, sample_rate: facts.sampleRateHz,
+        }});
+        reportAsync(decorateSavedTile(tile, recording), "saved spectrogram");
+      } else {
+        tile.append(renderTransport(legacy, blob, facts.duration, { label: title }));
+      }
+    }
   }
   setDerived(uid, "spectrogram", honestyOf(args.spectrogram) || "pending");
   setDerived(uid, "cube", honestyOf(args.cube) || "pending");

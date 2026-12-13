@@ -2,6 +2,34 @@
 
 The display has nine surfaces. Layer 0 is the WAV spectrogram. Layers 1–8 are synchronized descriptors, each answering a different question about the same recording. Decode a compact audio payload to regenerate samples for playback. Eight descriptor values alone cannot identify a waveform. For example, reversing the polarity of every sample changes the waveform while leaving magnitude spectra, RMS levels, and periodicity estimates unchanged.
 
+## Rotate an AgentVoice cube
+
+Flip a card on **AgentVoice**. **Casting · 8** opens the eight layers measured from that voice’s packaged synthetic casting sample. Play or seek on either face of the card. Both faces share the editor’s player. A translucent plane follows the current time through the cube and a line tracks it over the spectrogram. The lower-left clock shows elapsed playback time.
+
+The cube measures the original casting WAV. The time slice follows the fraction played when edits change the duration. Changing EQ or loading another recording into the editor does not remeasure the casting sample.
+
+Drag to orbit, Shift-drag to pan and use the wheel over the plot to zoom. With the plot focused, the arrow keys rotate, Shift and arrows pan, plus and minus zoom, and Home resets the view. Choose **Top down**, **Head on**, **Rotated** or **Exploded** from the camera menu. **Fit** resets the camera. Select a layer to hide or restore it, Shift-click to isolate one, or choose **All** to restore every layer.
+
+**Source** retains the imported cube and speaker appearances. Some archives have four measured layers and a spectrogram reconstruction for playback. The casting sample and archived source are different recordings. Rebuild the packaged casting data with `python scripts/agentvoice_cubes.py` after changing sample WAVs and their manifest.
+
+## Full recording grids
+
+Gen-Audio’s Python synthesis command writes `<stem>.cube.json` beside its WAV. The podcast pipeline writes `cube.json` and `cube.png` for the final fitted WAV. The desktop checks source identity, duration, layer order, dimensions, decoded byte length and the grid digest before accepting a new generation. Earlier library files can still be opened.
+
+The `full_grid` object stores all eight decimated matrices in layer, frequency, time order. Decode `data` from Base64, decompress with zlib and read little-endian 32-bit floats using `shape`. Its SHA-256 covers the decompressed bytes. The decimator averages partial edge blocks over their actual cells, preserving the final time frame and highest frequency bin. The separate `points_preview` keeps drawing costs bounded. `n_points_source` counts measured points passing the layer thresholds before preview selection.
+
+## Check saved recordings
+
+Open a saved recording in Studio to load its tile on **Audio**. The tile measures its spectrogram from the WAV. If the recording has a matching cube, the tile also draws the eight layers. Flip the tile to read recording details under **Tags**.
+
+For older libraries, run the following from the repository root with the Gen-Audio Python dependencies installed. Supply the folder containing `catalog.json` and `generated`.
+
+```sh
+python scripts/backfill_saved_cubes.py "<library>"
+```
+
+The default check reads the catalog and saved WAVs, reports missing cubes and checks existing cubes for a matching source hash and eight layers. Add `--write` to create missing `cube.json` files alongside verified recordings. Publishing uses a hard link on the same filesystem. Existing cubes, WAVs and captions stay in place. Restart Gen-Audio to refresh the library. Review mismatches before changing any existing files.
+
 ## Inspect a Recording
 
 1. Open a clip with cube data in **Cube** or choose **3D Cube** in **Video**. Layer 0 puts the 2D spectrogram behind the cube and on its floor. Play or scrub to move the vertical slice through the available acoustic layers.

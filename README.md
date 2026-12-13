@@ -43,6 +43,8 @@ both a decodable audio stream and its quantized descriptor track.
 
 ## Studio Playback
 
+For the interactive **AgentVoice** backs, see [Rotate an AgentVoice cube](docs/EIGHT_LAYER_AUDIO.md#rotate-an-agentvoice-cube). Each card shares one playback clock between its front editor and casting cube. Switch to **Source** for archived appearances.
+
 Open **Studio** (`slide:studio`) next to **Cube** in the desktop build from this checkout.
 
 1. Choose **Built-in** or **Saved** in **Library**, then select a title in **Clip catalog**. The footer searches all clip titles, even when the catalog is filtered. **Now playing** and the title and length tooltips show the engine, duration, sample rate, channels and WAV size when available. A dash means the length is unknown.

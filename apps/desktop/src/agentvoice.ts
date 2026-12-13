@@ -15,7 +15,8 @@ import { createTileCube, type TileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, glyphMark } from "./glyph";
 import { mediaUrl, type AssetEnvelope } from "./library-assets";
 import { emptyStrip, spectrogramStrip } from "./livestrip";
-import { playClip, renderTransport, seekClip } from "./playback";
+import { pauseClip, playClip, renderTransport, seekClip } from "./playback";
+import { formatClock } from "./cubeview";
 import { setTileFaceState } from "./render";
 import { renderVoiceEditor } from "./voice-editor";
 
@@ -23,6 +24,7 @@ export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
 const APPEARANCE_PAGE = 6;
 declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean; bitdot?: boolean }>;
+declare const __AGENTVOICE_CUBES__: Record<string, { url: string; cube: string; uid: string; duration: number }>;
 declare const __AGENTVOICE_PROFILES__: Record<string, {
   url: string; direction: string; text: string; engine: string; voice: string; duration: number;
 }>;
@@ -203,11 +205,41 @@ function timeline(model: AgentVoiceModel): HTMLElement {
   return bar;
 }
 
+/** Mirror the existing media element. Moving or cloning the element would restart playback. */
+function backTransport(audio: HTMLAudioElement, label: string, hint: number) {
+  const key = audio.dataset.clipId!;
+  const row = el("div", "transport");
+  const toggle = el("button", "", "Play");
+  const time = el("span", "transport-time");
+  const scrub = el("input", "");
+  scrub.type = "range"; scrub.min = "0"; scrub.max = "1000"; scrub.value = "0";
+  scrub.setAttribute("aria-label", "Scrub " + label);
+  const duration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : hint;
+  const sync = () => {
+    toggle.textContent = audio.paused ? "Play" : "Pause";
+    toggle.disabled = scrub.disabled = !audio.src || !!audio.error;
+    time.textContent = formatClock(audio.currentTime, true) + " / " + formatClock(duration(), true);
+    if (!scrub.matches(":active")) scrub.value = String(1000 * audio.currentTime / (duration() || 1));
+  };
+  toggle.onclick = event => {
+    event.stopPropagation();
+    if (audio.paused) void playClip(key, "user");
+    else pauseClip(key);
+  };
+  scrub.oninput = () => { void seekClip(key, duration() * scrub.valueAsNumber / 1000); };
+  for (const name of ["loadedmetadata","durationchange","timeupdate","play","pause","seeked","ended","error"]) {
+    audio.addEventListener(name, sync);
+  }
+  sync();
+  row.append(toggle, time, scrub);
+  return row;
+}
+
 /** The voice's cube drawn from its own cube JSON, with the time slice on this tile's audio clock. */
 function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: string, options: AgentVoiceOptions): TileCube {
   const url = model.cube ? mediaUrl(model.cube, "cube_json") : null;
   return createTileCube({
-    url: model.cube && model.clip ? url : null, uid: model.cube?.uid, audio: () => audio,
+    url: model.cube && model.clip ? url : null, uid: model.cube?.uid, audio: () => audio, interactive: true,
     unavailable: `No cube \u2014 ${model.status === "ok" ? "no cube was computed for this voice." : "this voice has no WAV."}`,
     open: url ? () => options.openCube?.(id, url, model.clip?.uid ?? "", model.alias) : undefined,
   });
@@ -297,11 +329,12 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
   const profile = typeof __AGENTVOICE_PROFILES__ === "undefined" ? undefined : __AGENTVOICE_PROFILES__[model.alias];
-  front.append(renderVoiceEditor({
+  const editor = renderVoiceEditor({
     key: `agentvoice:${model.set}:${model.alias}`, label: model.alias, personaId: model.alias,
     sample: profile ? { url: profile.url, label: model.alias, kind: "synthesized", text: profile.text, engine: profile.engine, voice: profile.voice }
       : media ? { url: media.url, label: model.alias, kind: media.preview ? "reconstructed" : "recorded" } : undefined,
-  }));
+  });
+  front.append(editor);
   const archive = el("details", "av-archive");
   archive.append(el("summary", "", "Source recording + analysis"), badge);
   row.append(el("span", "live-mark", profile ? "Voice profile" : "Casting sample"));
@@ -345,13 +378,50 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
 
   const back = el("div", "face back");
   back.dataset.faceId = "cube";
-  back.append(el("div", "kind", `Source recording \u00b7 ${model.alias}`));
-  const cube = miniCube(model, audio, id, options);
-  back.append(cube.root, appearanceList(model, id));
+  const header = el("div", "av-back-header");
+  header.append(el("strong", "", model.alias));
+  const source = el("div", "av-back-panel");
+  const originalCube = miniCube(model, audio, id, options);
+  source.append(originalCube.root);
+  if (audio) source.append(backTransport(audio, model.alias + " source", model.totalS));
+  source.append(appearanceList(model, id));
+  let cube = originalCube;
+  const sample = typeof __AGENTVOICE_CUBES__ === "undefined" ? undefined : __AGENTVOICE_CUBES__[model.alias];
+  back.append(header, source);
+  if (sample) {
+    const casting = el("div", "av-back-panel");
+    const track = editor.querySelector("audio")!;
+    const key = track.dataset.clipId!;
+    const player = backTransport(track, model.alias + " casting", sample.duration);
+    const castingCube = createTileCube({
+      url: sample.cube, audio: () => track, interactive: true, spectrumWav: sample.url,
+      open: () => options.openCube?.(key, sample.cube, sample.uid, model.alias + " casting sample"),
+    });
+    casting.dataset.id = key;
+    casting.dataset.wavUrl = sample.url;
+    casting.append(castingCube.root, player);
+    back.append(casting);
+    const castButton = el("button", "", "Casting · 8");
+    const sourceButton = el("button", "", "Source");
+    castButton.title = "Casting sample analysis · time slice follows editor playback, scaled to its duration";
+    sourceButton.title = "Archived source analysis and appearances";
+    header.append(castButton, sourceButton);
+    function switchPanel(original: boolean) {
+      source.hidden = !original;
+      casting.hidden = original;
+      castButton.setAttribute("aria-pressed", String(!original));
+      sourceButton.setAttribute("aria-pressed", String(original));
+      cube = original ? originalCube : castingCube;
+      if (article.dataset.faceIndex === "1") cube.start();
+    }
+    castButton.onclick = event => { event.stopPropagation(); if (audio) pauseClip(id); switchPanel(false); };
+    sourceButton.onclick = event => { event.stopPropagation(); pauseClip(key); switchPanel(true); };
+    switchPanel(false);
+  }
   flip.append(front, back);
   article.append(flip);
 
-  const faces = { ids: ["voice", "cube"], names: ["Voice", "Source cube + appearances"] };
+  const faces = { ids: ["voice", "cube"], names: ["Voice", "Interactive cube and appearances"] };
   const glyph = model.clip
     ? flipGlyph(model.clip.uid, () => {
         const next = article.dataset.faceIndex === "1" ? 0 : 1;
@@ -359,7 +429,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
         setTileFaceState(article, { face_index: next, ...faces });
       })
     : null;
-  const button = el("button", "av-flip", "Source cube + appearances");
+  const button = el("button", "av-flip", "Interactive cube");
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();

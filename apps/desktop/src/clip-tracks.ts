@@ -9,7 +9,7 @@ interface ActorTrack {
   duration: number;
   bytes: number;
 }
-interface ClipTracks { tracks: ActorTrack[]; reason?: string; }
+interface ClipTracks { tracks: ActorTrack[]; reason?: string; transcriptSha256?: string; }
 let manifest: Promise<Record<string, ClipTracks>> | undefined;
 let loadTrack: (path: string) => Promise<Blob | null> = async () => {
   throw new Error("Actor recordings require the installed desktop audio listener.");
@@ -27,14 +27,19 @@ async function catalog(): Promise<Record<string, ClipTracks>> {
     if (!response.ok) throw new Error("Actor track catalog unavailable.");
     const data = await response.json();
     if (data.schemaVersion !== 1 || !data.clips || typeof data.clips !== "object") throw new Error("Invalid actor track catalog.");
-    for (const clip of Object.values(data.clips) as ClipTracks[]) {
-      if (!Array.isArray(clip.tracks)) throw new Error("Invalid actor track list.");
+    for (const [clipId, clip] of Object.entries(data.clips as Record<string, ClipTracks>)) {
+      if (!/^[a-z0-9_-]+$/.test(clipId) || !Array.isArray(clip.tracks)) throw new Error("Invalid actor track list.");
+      const transcript = clip.transcriptSha256 ?? "";
+      if (clip.tracks.length && !/^[a-f0-9]{64}$/.test(transcript)) throw new Error("Missing actor transcript digest.");
       const ids = new Set<string>();
       for (const track of clip.tracks) {
         if (!/^[a-z][a-z0-9_]*$/.test(track.actorId) || ids.has(track.actorId) ||
             typeof track.label !== "string" || !track.label || track.label.length > 80 ||
             typeof track.voice !== "string" || !/^[a-f0-9]{64}$/.test(track.sha256) ||
-            !/^\/library\/voice-samples\/actor-tracks\/[a-z0-9_-]+\/[a-z0-9_-]+\.wav$/.test(track.url) ||
+            typeof track.url !== "string" ||
+            !track.url.startsWith(`/library/voice-samples/actor-tracks/${clipId}/${track.actorId}-`) ||
+            !/^\/library\/voice-samples\/actor-tracks\/[a-z0-9_-]+\/[a-z0-9_]+-[a-f0-9]{12}-[a-f0-9]{12}\.wav$/.test(track.url) ||
+            !track.url.endsWith(`-${transcript.slice(0, 12)}.wav`) ||
             !Number.isFinite(track.duration) || track.duration <= 0 || track.duration > 7200 ||
             !Number.isSafeInteger(track.bytes) || track.bytes <= 44 || track.bytes > 64 * 1024 * 1024) {
           throw new Error("Invalid actor recording.");
@@ -56,7 +61,7 @@ export function renderClipTracks(
   picker.append(new Option("Original recording", "")); picker.disabled = true; label.append(picker);
   const status = document.createElement("p"); status.className = "ve-help"; status.setAttribute("role", "status");
   const transport = document.createElement("div");
-  const original = renderTransport(clipId, originalUrl, originalDuration);
+  const original = renderTransport(clipId, originalUrl, originalDuration, { label: title });
   transport.append(original);
   root.append(label, transport, status);
   let tracks: ActorTrack[] = [], sequence = 0, blobUrl = "", installedActor = "", installedClip = clipId;

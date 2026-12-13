@@ -342,7 +342,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   if (profile) {
     article.dataset.voiceProfile = profile.voice;
     archive.append(el("p", "av-summary", profile.direction),
-      renderTransport("profile-" + id, profile.url, profile.duration),
+      renderTransport("profile-" + id, profile.url, profile.duration, { label: model.alias + " profile", queue: "profile" }),
       el("p", "av-profile-script", profile.text), el("p", "av-hint", profile.engine + " · " + profile.voice));
   }
   if (model.clip) {
@@ -358,7 +358,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   archive.append(el("p", "av-summary", summaryLine(model)), timeline(model));
   let audio: HTMLAudioElement | null = null;
   if (model.clip) {
-    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s));
+    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s), { label: model.alias + " source", queue: "source" });
     audio = transport.querySelector("audio");
     if (audio) audio.preload = "none";
     audio?.addEventListener("error", () => {

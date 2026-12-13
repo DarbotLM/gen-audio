@@ -82,13 +82,25 @@
       </section>
     </div>
     
-    <div id="floating-playback" class="floating-playback" hidden aria-label="Now playing transport">
-      <button type="button" id="fp-playpause" class="fp-btn" aria-label="Play or pause">Pause</button>
+    <div id="floating-playback" class="floating-playback" role="group" hidden aria-label="Now playing">
+      <button type="button" class="fp-btn" id="fp-shuffle" title="Shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3" /></svg></button>
+      <button type="button" class="fp-btn" id="fp-previous" title="Previous track" aria-label="Previous track"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7Z" /></svg></button>
+      <button type="button" class="fp-btn" id="fp-playpause" title="Play" aria-label="Play"><svg class="solid play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg><svg class="solid pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg></button>
+      <button type="button" class="fp-btn" id="fp-stop" title="Stop" aria-label="Stop"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg></button>
+      <button type="button" class="fp-btn" id="fp-next" title="Next track" aria-label="Next track"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7Z" /></svg></button>
+      <button type="button" class="fp-btn" id="fp-repeat" title="Repeat off" aria-label="Repeat off" aria-pressed="false"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 2l3 3-3 3M19 5H8a5 5 0 0 0-5 5v2m5 10-3-3 3-3m-3 3h11a5 5 0 0 0 5-5v-2" /></svg><span aria-hidden="true">1</span></button>
       <div class="fp-meta">
         <span id="fp-title" class="fp-title">Library clip</span>
-        <input id="fp-scrub" class="fp-scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub playback" />
         <span id="fp-time" class="fp-time">0:00 / 0:00</span>
+        <input id="fp-scrub" class="fp-scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub playback" />
       </div>
+      <select id="fp-rate" aria-label="Playback speed" title="Playback speed">
+        <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <button type="button" class="fp-btn" id="fp-mute" title="Mute" aria-label="Mute" aria-pressed="false"><svg class="sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12" /></svg><svg class="silent" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" /></svg></button>
+      <input id="fp-volume" type="range" min="0" max="100" value="100" aria-label="Volume" title="Volume" />
+      <button type="button" class="fp-btn" id="fp-close" title="Stop and close player" aria-label="Stop and close player"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
     </div>
     <footer class="foot">
       PageUp/Down advance slides. Arrow Left/Right move cards. Voice EQ measures recorded samples; save variations on this device or export WAV. Agent Voice Model selects a speech model.

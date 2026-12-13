@@ -1,4 +1,5 @@
 import { clipDrivesCube } from "./clock-bind";
+import { PlaybackOrder } from "./playback-order";
 import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from "./cubeview";
 import { surfaceUiError, type PlayOrigin } from "./play-control";
 import { Seeker, type MediaLike, type SeekResult } from "./seek";
@@ -41,7 +42,7 @@ export function setSeeker(next: Seeker): void {
 /** Seek an element and keep the cube and floater on the clock it actually reached. */
 async function seekTo(clipId: string, audio: HTMLAudioElement, seconds: number): Promise<SeekResult> {
   try {
-    activeId = clipId;
+    if (!anyPlaying() || !audio.paused) activeId = clipId;
     // One cached blob URL per clip (seek.ts); the clip id keys it.
     const outcome = await seeker.seek(audio as unknown as MediaLike, seconds, clipId);
     if (outcome.status !== "superseded" && drivesCube(clipId)) {
@@ -49,7 +50,7 @@ async function seekTo(clipId: string, audio: HTMLAudioElement, seconds: number):
       const fraction = cubeFractionAt(outcome.ok ? outcome.actual : audio.currentTime, audio.duration);
       if (fraction !== null) setCubeScrub(fraction, { silent: true });
     }
-    syncFloater(clipId);
+    if (activeId === clipId) syncFloater(clipId);
     return outcome;
   } catch (error) {
     surfaceUiError(error, "seek");
@@ -80,6 +81,10 @@ export function releaseDetachedTransports(): string[] {
     if (audio.isConnected !== false) continue;
     if (!audio.paused) audio.pause();
     players.delete(clipId);
+    if (activeId === clipId) {
+      activeId = null;
+      setPlayingChrome(false);
+    }
     playerSources.delete(clipId);
     seeker.release(clipId);
     released.push(clipId);
@@ -154,14 +159,14 @@ export function renderTransport(
   clipId: string,
   wavUrl: string | undefined,
   durationHint?: number,
-  options: { reportUserPlay?: boolean; label?: string } = {},
+  options: { reportUserPlay?: boolean; label?: string; queue?: string } = {},
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "transport";
   wrap.dataset.clipId = clipId;
   const audio = document.createElement("audio");
-  // Reserve 1.5 dB for reconstructed inter-sample peaks on the output device.
-  audio.volume = 10 ** (-1.5 / 20);
+  audio.dataset.queue = options.queue ?? "library";
+  applyOutput(audio);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
   // CEF can report an infinite duration until a WAV finishes buffering.
@@ -271,6 +276,7 @@ export async function playClip(clipId: string, origin: PlayOrigin = "auto"): Pro
   }
   try {
     activeId = clipId;
+    applyOutput(audio);
     setPlayingChrome(true);
     await audio.play();
     syncFloater(clipId);
@@ -381,24 +387,59 @@ function floater(): {
   return { root, btn, title, scrub, time };
 }
 
+const order = new PlaybackOrder();
+let level = 100, muted = false, speed = 1;
+
+function applyOutput(audio: HTMLAudioElement): void {
+  // Reserve 1.5 dB for reconstructed inter-sample peaks on the output device.
+  audio.volume = (level / 100) * 10 ** (-1.5 / 20);
+  audio.muted = muted;
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
+}
+
+function queueFor(audio: HTMLAudioElement): string[] {
+  const slide = audio.closest(".slide");
+  if (!slide) return [audio.dataset.clipId!];
+  const ids: string[] = [];
+  for (const item of slide.querySelectorAll<HTMLAudioElement>("audio[data-clip-id]")) {
+    const id = item.dataset.clipId!;
+    if (players.get(id) === item && item.dataset.queue === audio.dataset.queue &&
+        item.src && !item.error && !item.closest(".card[hidden], .transport[hidden]")) ids.push(id);
+  }
+  return ids;
+}
+
+function describe(button: HTMLButtonElement, label: string): void {
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
 function syncFloater(clipId: string): void {
   const audio = player(clipId);
   const ui = floater();
-  if (!audio || !ui) return;
-  const tile = document.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
-  ui.title.textContent = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
+  if (!audio || !ui || clipId !== activeId) return;
+  const tile = audio.closest(".card");
+  const label = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
+  ui.title.textContent = ui.title.title = label;
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration) || 0;
   const cur = audio.currentTime || 0;
   ui.time.textContent = `${formatTime(cur)} / ${formatTime(duration)}`;
-  ui.scrub.value = duration > 0 ? String(Math.round((cur / duration) * 1000)) : "0";
-  ui.btn.textContent = audio.paused ? "Play" : "Pause";
+  ui.scrub.setAttribute("aria-valuetext", ui.time.textContent);
+  if (!ui.scrub.matches(":active")) ui.scrub.value = duration > 0 ? String(Math.round(cur / duration * 1000)) : "0";
+  ui.btn.dataset.playing = String(!audio.paused);
+  describe(ui.btn, audio.paused ? "Play" : "Pause");
+  const ids = queueFor(audio);
+  for (const btn of ui.root.querySelectorAll<HTMLButtonElement>("#fp-next, #fp-previous")) {
+    btn.disabled = ids.length < 2 || !ids.includes(audio.dataset.clipId!);
+  }
 }
 
 function setPlayingChrome(on: boolean): void {
   document.querySelector(".viewport")?.classList.toggle("is-playing", on);
   const ui = floater();
   if (!ui) return;
-  ui.root.hidden = !on;
+  if (on || !activeId) ui.root.hidden = !on;
 }
 
 function anyPlaying(): boolean {
@@ -408,26 +449,77 @@ function anyPlaying(): boolean {
   return false;
 }
 
+function advance(action: "previous" | "next" | "ended"): void {
+  const audio = activeId && player(activeId);
+  if (!audio) return;
+  const id = order.target(queueFor(audio), audio.dataset.clipId!, action);
+  const target = id && players.get(id);
+  if (!id || !target) return;
+  target.currentTime = 0;
+  void playClip(id, action === "ended" ? "auto" : "user").catch(error => surfaceUiError(error, "play"));
+}
+
 export function bindFloatingPlayback(): void {
   const ui = floater();
   if (!ui || ui.root.dataset.bound === "1") return;
   ui.root.dataset.bound = "1";
-  ui.btn.addEventListener("click", () => {
+  const button = (id: string) => ui.root.querySelector<HTMLButtonElement>("#fp-" + id)!;
+  const volume = ui.root.querySelector<HTMLInputElement>("#fp-volume")!;
+  const rate = ui.root.querySelector<HTMLSelectElement>("#fp-rate")!;
+  const mute = button("mute"), shuffle = button("shuffle"), repeat = button("repeat");
+  const output = () => {
+    const audio = activeId && player(activeId);
+    if (audio) applyOutput(audio);
+    volume.value = String(level);
+    volume.title = "Volume " + level + "%";
+    mute.setAttribute("aria-pressed", String(muted || level === 0));
+    describe(mute, muted || level === 0 ? "Unmute" : "Mute");
+  };
+  volume.oninput = () => { level = volume.valueAsNumber; muted = false; output(); };
+  mute.onclick = () => {
+    if (!level) { level = 50; muted = false; }
+    else muted = !muted;
+    output();
+  };
+  rate.onchange = () => { speed = Number(rate.value); output(); };
+  shuffle.onclick = () => {
+    order.toggleShuffle();
+    shuffle.setAttribute("aria-pressed", String(order.shuffle));
+  };
+  repeat.onclick = () => {
+    order.cycleRepeat();
+    repeat.dataset.mode = order.repeat;
+    repeat.setAttribute("aria-pressed", String(order.repeat !== "off"));
+    describe(repeat, "Repeat " + order.repeat);
+  };
+  button("previous").onclick = () => advance("previous");
+  button("next").onclick = () => advance("next");
+  const stop = () => {
     if (!activeId) return;
     const audio = player(activeId);
     if (!audio) return;
-    if (audio.paused) void playClip(activeId, "resume").catch((error: unknown) => surfaceUiError(error, "play"));
+    pauseClip(activeId);
+    audio.currentTime = 0;
+    syncCubeToClip(activeId);
+    syncFloater(activeId);
+  };
+  button("stop").onclick = stop;
+  button("close").onclick = () => { stop(); ui.root.hidden = true; };
+  ui.btn.onclick = () => {
+    if (!activeId) return;
+    const audio = player(activeId);
+    if (!audio) return;
+    if (audio.paused) void playClip(activeId, "resume").catch(error => surfaceUiError(error, "play"));
     else pauseClip(activeId);
-  });
-  ui.scrub.addEventListener("input", () => {
+  };
+  ui.scrub.oninput = () => {
     if (!activeId) return;
     const audio = player(activeId);
     if (!audio) return;
     const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration);
     if (!Number.isFinite(duration) || duration <= 0) return;
-    const fraction = Number(ui.scrub.value) / 1000;
-    void seekTo(activeId, audio, fraction * duration).catch((error: unknown) => surfaceUiError(error, "seek"));
-  });
+    void seekTo(activeId, audio, ui.scrub.valueAsNumber / 1000 * duration).catch(error => surfaceUiError(error, "seek"));
+  };
 }
 
 // AgentVoice and saved clips mount asynchronously, after the floating UI binds.
@@ -451,7 +543,10 @@ function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
     }
   };
   audio.addEventListener("pause", stop);
-  audio.addEventListener("ended", stop);
+  audio.addEventListener("ended", () => {
+    stop();
+    if (audio.ended && activeId === clipId && player(clipId) === audio) advance("ended");
+  });
   audio.addEventListener("timeupdate", () => {
     if (activeId !== clipId || player(clipId) !== audio) return;
     syncFloater(clipId);

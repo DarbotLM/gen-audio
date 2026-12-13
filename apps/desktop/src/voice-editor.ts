@@ -279,7 +279,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   }
   const clipId = `voice-edit-${++nextViewId}`;
   const transport = renderTransport(clipId, undefined, undefined, {
-    reportUserPlay: false, label: `${session.options.label} voice variation`,
+    reportUserPlay: false, label: `${session.options.label} voice variation`, queue: "editor",
   });
   const audio = transport.querySelector("audio")!;
   const sourceKind = heading.querySelector<HTMLElement>(".ve-source-kind")!;

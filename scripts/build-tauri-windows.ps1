@@ -55,11 +55,10 @@ $previousCargoOffline = $env:CARGO_NET_OFFLINE
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
-# The CLI is installed by npm ci from the exact devDependency in apps/desktop.
 $TauriCli = 'tauri'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib\runtime-config.ps1')
-$runtimeConfig = Read-GenAudioRuntimeConfig -RepoRoot $root
+$null = Read-GenAudioRuntimeConfig -RepoRoot $root
 $desktop = Join-Path $root 'apps\desktop'
 $srcTauri = Join-Path $desktop 'src-tauri'
 $releaseDir = Join-Path $root 'target\release'
@@ -114,15 +113,13 @@ try {
     }
     Import-VsDevEnv
 
-    # Preflight: every file tauri.conf.json points at must exist before cargo
-    # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
     if ($Version) { $Uprev = [switch]$true }
     $cargoToml = Join-Path $root 'Cargo.toml'
     $cargoLock = Join-Path $root 'Cargo.lock'
     $baseVersion = if ($Version) { $Version } else { [string]$conf.version }
-    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Minimum supported desktop version is 1.0.4. Bring the changes forward before building." }
-    if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "tauri.conf.json version '$baseVersion' is not major.minor.patch; pass -Version" }
+    if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$baseVersion'. Expected major.minor.patch." }
+    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Desktop version $baseVersion is below the minimum 1.0.4." }
     $jsonVersion = '(?m)^(\s*"version"\s*:\s*")([^"]*)(")'
     $workspaceVersionPattern = '(?ms)(^\[workspace\.package\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'
     $versionFiles = @(
@@ -157,7 +154,7 @@ try {
             continue
         }
         if (-not $Uprev) {
-            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion. Run the build with -Uprev."
+            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion."
         }
         # Replace from the last match back, so earlier offsets stay valid.
         foreach ($match in @($found | Sort-Object Index -Descending)) {
@@ -211,7 +208,7 @@ try {
             if ($foreign.Count -gt 0) {
                 $foreign | ForEach-Object { Write-Output $_ }
                 [IO.File]::WriteAllText($cargoLock, $lockBefore, (New-Object Text.UTF8Encoding($false)))
-                throw "cargo update --workspace --offline changed $($foreign.Count) Cargo.lock entries outside the workspace crates; Cargo.lock was restored. Fix the lock by hand, then rebuild."
+                throw "Workspace update changed $($foreign.Count) external dependencies. Cargo.lock was restored."
             }
             $left = @([regex]::Matches($lockAfter, $stalePattern) | Where-Object { $_.Groups[2].Value -cne $workspaceVersion })
             if ($left.Count -gt 0) { throw "Cargo.lock still has workspace entries other than $workspaceVersion after cargo update --workspace --offline" }
@@ -228,7 +225,6 @@ try {
     }
 
     # The desktop embeds apps/desktop/public/library through frontendDist.
-    # A checkout without hydrated Git LFS objects contains pointer files instead of audio.
     if ($WavSource) {
         Write-Step "stage library WAVs from $WavSource (locked sha256 only)"
         Import-LibraryWav -Root $root -From $WavSource | ForEach-Object { Write-Output $_ }
@@ -239,8 +235,8 @@ try {
         if ($AllowMissingLibraryWavs) {
             Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
-            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. Run git lfs pull to hydrate the locked files. " +
-                "Alternatively, pass -WavSource <folder with verified copies>.")
+            $wavInput = if ($WavSource) { '-WavSource' } else { 'Git LFS' }
+            throw "$($wavProblems.Count) library WAV(s) missing or inconsistent with media.lock.json (source: $wavInput)."
         }
     } else {
         Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
@@ -257,10 +253,6 @@ try {
         $dotnetRestoreArgs += '--no-restore'
     }
 
-    # Sidecar freshness is cargo's fingerprint verdict plus a content hash, never
-    # the file mtime: a no-op rebuild does not rewrite gen-audio-mcp.exe, so the
-    # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
-    # clean of the two crates to get past it).
     Write-Step 'build gen-audio-mcp sidecar'
     $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs $cargoBuildArgs
     $sidecar = Get-Item -LiteralPath $artifact.Executable
@@ -393,7 +385,6 @@ try {
     $staged = Join-Path $binDir "gen-audio-mcp-$triple.exe"
     $stagedAcp = Join-Path $binDir "gen-audio-acp-$triple.exe"
     $stagedWingen = Join-Path $binDir "wingen.audio-$triple.exe"
-    # Verify each fresh copy before replacing the destination, then verify the installed bytes.
     foreach ($binary in @(
         @{ Source = $sidecar.FullName; Target = $staged; Hash = $sidecarHash }
         @{ Source = $acp.FullName; Target = $stagedAcp; Hash = $acpHash }
@@ -461,10 +452,6 @@ try {
         Remove-Item Env:VITE_GEN_AUDIO_FIXTURES
     }
 
-    # Outputs are judged by content, never mtime: a no-op rebuild leaves an
-    # up-to-date gen-audio.exe with its old mtime, which the old mtime check
-    # called stale. Fingerprint them before the build, compare after.
-    # Installers are this build's version (tauri.conf.json), not the newest file.
     $installerGlob = @{ nsis = "*_$($conf.version)_*-setup.exe"; msi = "*_$($conf.version)_*.msi" }
     $indexPath = Join-Path $desktop 'dist\index.html'
     $exePath = Join-Path $releaseDir 'gen-audio.exe'
@@ -527,7 +514,7 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $desktop 'dist') $ref) -PathType Leaf)) { throw "dist/index.html references /$ref, which is not in dist" }
     }
     foreach ($marker in "<title>$($conf.productName)</title>", 'id="layer-switch"', 'id="board"') {
-        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the $($conf.productName) desktop UI" }
+        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html is missing '$marker' for $($conf.productName)." }
     }
     if ($html -match '/src/main\.ts') { throw 'dist/index.html references /src/main.ts; that is the Vite dev page, not a production build' }
     # Release ships the Library deck only: no dev fixture assets, no example deck chunk.
@@ -590,13 +577,6 @@ try {
         }
     }
     Write-Step "no dev cfg in gen-audio-desktop build-script output ($($outputs.Count) checked)"
-    # Fingerprint gate: the desktop lib unit this exe was linked against.
-    # The matched bin unit's fingerprint JSON lists each dependency as
-    # [pkg, crate, public, u64]; a lib unit's fingerprint file holds that u64
-    # as 16 hex digits, little-endian. A lib unit left by an earlier build of
-    # another commit (other dependencies, version or features) keeps its own
-    # hash in target\; it is listed and ignored, never counted as this build.
-    # Exactly one lib unit must carry the fingerprint the bin links.
     $libUnits = @($units | Where-Object { @($_.FingerprintFiles | Where-Object { $_ -eq 'lib-gen_audio_desktop_lib' }).Count -gt 0 })
     $binUnit = $binMatches[0].Unit
     $binJsonName = @($binUnit.FingerprintFiles | Where-Object { $_ -match '^bin-gen[-_]audio[-_]desktop\.json$' })
@@ -607,7 +587,7 @@ try {
     $linked = ([BitConverter]::GetBytes([UInt64]::Parse($libDep[0].Groups[1].Value)) | ForEach-Object { $_.ToString('x2') }) -join ''
     $fingerprints = @($libUnits | Where-Object {
             $libFile = Join-Path $_.Fingerprint 'lib-gen_audio_desktop_lib'
-            (Test-Path -LiteralPath $libFile -PathType Leaf) -and ((Get-Content -Raw -LiteralPath $libFile).Trim() -eq $linked)
+            (Test-Path -LiteralPath $libFile -PathType Leaf) -and ([IO.File]::ReadAllText($libFile).Trim() -eq $linked)
         })
     $staleLibs = @($libUnits | Where-Object { $fingerprints -notcontains $_ })
     Write-Step "gen-audio-desktop lib fingerprints: $($libUnits.Count) ($layout layout: $(($libUnits | ForEach-Object { $_.Hash }) -join ', ')); bin links $linked in $(($fingerprints | ForEach-Object { $_.Hash }) -join ', ')$(if ($staleLibs.Count) { "; ignoring stale unit(s) $(($staleLibs | ForEach-Object { $_.Hash }) -join ', ')" })"

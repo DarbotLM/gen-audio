@@ -667,7 +667,7 @@ function Install-DarbotSpeechWheelSet {
     # exit 1 even when the active account can download the wheels.
     & $gh auth status --hostname github.com --active *> $null
     if ($LASTEXITCODE -ne 0) {
-        throw 'GitHub CLI is not authenticated for github.com. Run gh auth login before bootstrapping Gen-Audio.'
+        throw 'GitHub CLI is not authenticated for github.com.'
     }
     foreach ($target in $targets) {
         $destination = Join-Path $wheelRoot $target.Name
@@ -915,7 +915,7 @@ function Install-SpeechSourceSet {
     Initialize-PackageNetwork
     $speech = Initialize-SpeechSourceCheckout
     $python = Join-Path $RepoRoot '.venv\Scripts\python.exe'
-    if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Run -Step Build first: $python is missing." }
+    if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Missing Python executable: $python" }
     # kokoro-onnx runs in an isolated Python 3.15.2 environment with DarbotLM/fonnx cp315 wheels.
     $uv = Get-Tool @('uv.exe')
     $onnxPython = Join-Path $RepoRoot '.venv-kokoro-onnx\Scripts\python.exe'
@@ -1401,7 +1401,7 @@ function Test-Framework {
         $cargoTest = 'cargo test --locked --workspace'
         if (@($sidecars | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count -gt 0) {
             $cargoTest += ' --exclude gen-audio-desktop'
-            Add-BestEffortWarning 'The desktop crate tests were skipped because the externalBin sidecars are not staged; run scripts\build-tauri-windows.ps1 first.'
+            Add-BestEffortWarning 'The desktop crate tests were skipped because the externalBin sidecars are not staged.'
         }
         Invoke-External $powershell ($shellArguments + ('. (Join-Path (Get-Location) ''scripts\lib\devenv.ps1''); Import-VsDevEnv; ' + $cargoTest + '; exit $LASTEXITCODE')) $RepoRoot
         Invoke-External $npm @('test') $desktop

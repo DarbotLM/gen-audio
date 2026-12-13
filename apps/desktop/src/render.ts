@@ -529,7 +529,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
     if (definition.id === "details") {
       group.append(paragraph(String(card.body.detail)), paragraph("Connector · " + id + " · " + String(card.body.mode)),
         paragraph(vendor ? "Preview a draft locally in Tools. Sending it requires a reviewed prompt and explicit confirmation." :
-          id === "harness" ? "Inspect the sample script and check its speaker mapping before synthesis." :
+          id === "harness" ? "Check the script and its speaker assignments before synthesis." :
           id === "acp" ? "Inspect the viewport or run a sequence of tools in one ACP session." :
           "Inspect local engines, generate audio and access the MCP tool catalog."));
     } else {
@@ -566,7 +566,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         invoke<Array<{name:string; description:string; inputSchema:{required?:string[];properties?:Record<string,{type?:string;default?:unknown;enum?:unknown[]}>}}>>("connector_statuses", {tools:true})
       ).then((defs) => {
         const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate"] :
-          id === "harness" ? ["script_analyze", "fixture_tone", "improve"] :
+          id === "harness" ? ["script_analyze", "synth", "improve"] :
           id === "acp" ? ["ui_navigate", "ui_playback", "ui_cube"] : ["synth", "model_status", "library_list"])];
         for (const title of ["Suggested for " + card.title, "All other tools"]) {
           const section = document.createElement("optgroup");

@@ -44,7 +44,7 @@ if (Test-Path -LiteralPath (Join-Path `$root '.git')) {
     } else {
       git -C `$root switch -c '$GitRef' --track 'origin/$GitRef'
     }
-    if (`$LASTEXITCODE -ne 0) { throw "git switch $GitRef failed; preserve local work and resolve the checkout before deployment" }
+    if (`$LASTEXITCODE -ne 0) { throw "git switch $GitRef failed (exit `$LASTEXITCODE)." }
   }
   git -C `$root pull --ff-only
   if (`$LASTEXITCODE -ne 0) { throw 'git pull --ff-only failed' }
@@ -64,7 +64,7 @@ if (Test-Path -LiteralPath (Join-Path `$powerRoot '.git')) {
   git -C `$powerRoot fetch origin --prune
   if (`$LASTEXITCODE -ne 0) { throw 'PowerTorch fetch failed' }
   git -C `$powerRoot pull --ff-only origin main
-  if (`$LASTEXITCODE -ne 0) { throw 'PowerTorch has local work or diverged history; preserve and merge it before deployment' }
+  if (`$LASTEXITCODE -ne 0) { throw "PowerTorch git pull --ff-only origin main failed (exit `$LASTEXITCODE)." }
 } else {
   New-Item -ItemType Directory -Path (Split-Path -Parent `$powerRoot) -Force | Out-Null
   git clone https://github.com/DarbotLM/PowerTorch.git `$powerRoot

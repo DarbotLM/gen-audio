@@ -262,9 +262,48 @@ const boardReady = new Promise<void>((resolve) => {
 bindSlideScroll(board);
 setFaceRequester((tileId, face) => { void applyFlipTool(tileId, face).catch(() => undefined); });
 
-bindStudio(board, status, (next: StudioSelection) => {
+let modelRevision = 0;
+const worker = document.querySelector<HTMLButtonElement>("#model-worker")!;
+const receipt = document.querySelector<HTMLElement>("#loaded-model-id")!;
+bindStudio(board, status, async function updateSelection(next: StudioSelection, action?: string) {
+  const changed = !!action || !modelRevision || next.voice !== selection.voice || receipt.textContent === next.voice;
   selection = next;
   if (paintProfile()) status.textContent = activePreview.caption;
+  if (!changed) return;
+  const revision = ++modelRevision;
+  const engine = next.voice;
+  const resident = engine === "vibevoice" || engine === "personaplex";
+  worker.hidden = !resident;
+  worker.textContent = "Check worker";
+  worker.disabled = true;
+  const command = action ?? (resident ? "model_status" : "list_engines");
+  if (revision !== modelRevision) return;
+  worker.disabled = true;
+  receipt.textContent = command === "model_load" ? "Loading worker…" : command === "model_unload" ? "Unloading worker…" : "Checking runtime…";
+  try {
+    const result = toolBody(await mcpCall(command, resident ? { engine } : {}));
+    if (revision !== modelRevision) return;
+    if (!resident) {
+      const row = (result?.engines as Array<{id: string; status: string}> | undefined)?.find(item => item.id === engine);
+      receipt.textContent = !row ? "Runtime status unavailable" : row.status === "library" ? "Pronunciation library" :
+        row.status === "external" ? "External engine · runs on request" : row.status === "implemented" ? "Local adapter · runs on request" : row.status;
+      return;
+    }
+    if (!result || result.engine !== engine || typeof result.loaded !== "boolean" || result.ok === false)
+      throw new Error("Worker unavailable");
+    const exec = result.execution as {backend?: string; precision?: string; hardware?: {name?: string}; torch_device?: string} | undefined;
+    const details = [exec?.backend, exec?.precision, exec?.hardware?.name ?? exec?.torch_device].filter(value => typeof value === "string").join(" · ");
+    receipt.textContent = result.loaded ? "Loaded" + (details ? " · " + details : "") : "Worker connected · " + String(result.phase ?? "unloaded");
+    worker.textContent = result.loaded ? "Unload model" : "Load model";
+    worker.onclick = () => { void updateSelection(selection, result.loaded ? "model_unload" : "model_load"); };
+  } catch {
+    if (revision !== modelRevision) return;
+    receipt.textContent = resident ? "Worker unavailable · check local service" : "Runtime status unavailable";
+    worker.textContent = "Retry";
+    worker.onclick = () => { void updateSelection(selection, "model_status"); };
+  } finally {
+    if (revision === modelRevision) worker.disabled = false;
+  }
 });
 
 function show(documentIn: unknown): void {
@@ -971,7 +1010,7 @@ function toolBody(payload: unknown): Record<string, unknown> | null {
 
 function showRun(voice: string, phase: string, detail: string, speech: boolean): void {
   const safePhase = speech && phase === "ok" ? "ok" : phase === "ok" ? "refused" : phase;
-  board.querySelectorAll<HTMLElement>(`.card[data-engine-id="${CSS.escape(voice)}"]`).forEach((tile) => {
+  board.querySelectorAll<HTMLElement>(`.engine-source[data-engine-id="${CSS.escape(voice)}"]`).forEach((tile) => {
     tile.dataset.run = safePhase;
     let node = tile.querySelector<HTMLElement>(".run-state");
     if (!node) {

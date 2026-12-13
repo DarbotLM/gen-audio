@@ -17,10 +17,11 @@
     <a class="skip" href="#board">Skip to cards</a>
     <div class="studio">
       <aside id="podcast-sidepane" class="sidepane" aria-label="Podcast setup">
-        <section id="model-drop" class="model-drop" aria-label="Loaded voice model">
-          <p class="pane-kicker">Loaded voice model</p>
+        <section id="model-drop" class="model-drop" aria-label="Selected voice model">
+          <p class="pane-kicker">Selected voice model</p>
           <p id="loaded-model" class="loaded-model">Drop an engine card here</p>
-          <p id="loaded-model-id" class="loaded-id"></p>
+          <p id="loaded-model-id" class="loaded-id" role="status"></p>
+          <button type="button" id="model-worker" hidden>Check worker</button>
         </section>
         <section class="side-controls" aria-label="Podcast selectors">
           <div class="field">

@@ -1333,14 +1333,26 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const viewAbove = window.document.createElement("button");
   viewAbove.type = "button";
   viewAbove.id = "cube-view-above";
-  viewAbove.textContent = "Above";
-  viewAbove.title = "Look straight down from above all 8 layers";
+  viewAbove.textContent = "Top down";
+  viewAbove.title = "Look straight down at time and frequency";
 
   const viewThrough = window.document.createElement("button");
   viewThrough.type = "button";
   viewThrough.id = "cube-view-through";
-  viewThrough.textContent = "Through";
-  viewThrough.title = "Edge-on cross-section through all 8 layers to compare vertical signal relief";
+  viewThrough.textContent = "Head on";
+  viewThrough.title = "View time and layer height straight from the front";
+
+  const rotated = window.document.createElement("button");
+  rotated.type = "button";
+  rotated.id = "cube-view-rotated";
+  rotated.textContent = "Rotated";
+  rotated.title = "View the spectrogram floor and layers from the opposite corner";
+
+  const exploded = window.document.createElement("button");
+  exploded.type = "button";
+  exploded.id = "cube-view-exploded";
+  exploded.textContent = "Exploded";
+  exploded.title = "Separate the layer planes for inspection. Fit restores normal spacing.";
 
   const viewBelow = window.document.createElement("button");
   viewBelow.type = "button";
@@ -1362,7 +1374,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   zoomOut.setAttribute("aria-label", "Zoom out");
   zoomOut.title = "Zoom out";
 
-  picker.append(fit, viewAbove, viewThrough, viewBelow, zoomIn, zoomOut);
+  picker.append(fit, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
   picker.append(cubeGlyph, select, play, compareToggle, layersToggle);
 
   const badge = window.document.createElement("p");

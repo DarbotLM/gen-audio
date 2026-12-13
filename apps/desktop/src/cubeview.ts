@@ -28,7 +28,7 @@ export interface CubePoint {
 
 export type BlendMode = "normal" | "add" | "multiply";
 export type ScaleMode = "linear" | "log" | "variance";
-export type CameraPreset = "iso" | "above" | "through" | "below";
+export type CameraPreset = "iso" | "above" | "through" | "below" | "rotated" | "exploded";
 
 export interface LayerParams {
   id: string;
@@ -97,6 +97,7 @@ const ACOUSTIC_LAYER_IDS: readonly string[] = ACOUSTIC_LAYERS.map(([id]) => id);
 
 /** Box half-extents: time is the long axis (like the reference), freq is depth, layers are height. */
 const BOX: [number, number, number] = [1.5, 0.85, 1.05];
+const EXPLODED_BOX: [number, number, number] = [2.65, 1.7, 0.74];
 const CAMERA = 4.6;
 const SCALE = 2.1;
 const LIFT = 0.1;
@@ -132,7 +133,7 @@ interface GlCache {
   gridCount: number;
   headBuffer: WebGLBuffer | null;
   flatGrid?: { buffer: WebGLBuffer; count: number };
-  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | null };
+  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | HTMLImageElement | null };
 }
 
 /**
@@ -187,9 +188,14 @@ const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
 let videoFlat = false;
 let videoSpectrum: SpectrumTexture | null = null;
+let cubeSpectrum: SpectrumTexture | HTMLImageElement | null = null;
+let cubeSpectrumSeconds = 0;
 
 /** Paint once per binding, independent of camera transforms and WebGL redraws. */
-export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | null, coverage = 1): void {
+export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | null, coverage = 1, imageSeconds = 0): void {
+  cubeSpectrum = texture;
+  cubeSpectrumSeconds = texture && "duration" in texture ? texture.duration : imageSeconds;
+  if (texture) draw();
   const backdrop = document.querySelector<HTMLElement>(".cube-spectrum");
   const canvas = backdrop?.querySelector("canvas");
   if (!backdrop || !canvas) return;
@@ -214,33 +220,33 @@ export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | nu
 }
 
 export function fitCube(): void {
-  state.yaw = -0.45;
-  state.pitch = -0.55;
-  state.zoom = 1;
-  state.panX = 0;
-  state.panY = 0;
-  draw();
+  setCubeCameraPreset("iso");
 }
 
 export function setCubeCameraPreset(preset: CameraPreset): void {
+  state.exploded = preset === "exploded";
+  state.orthographic = state.exploded || preset === "above" || preset === "through";
+  state.zoom = 1;
   state.panX = 0;
   state.panY = 0;
   if (preset === "above") {
     state.yaw = 0;
-    state.pitch = -1.52;
-    state.zoom = 1.15;
+    state.pitch = -Math.PI / 2;
   } else if (preset === "below") {
     state.yaw = -0.25;
     state.pitch = 1.15;
-    state.zoom = 1.1;
   } else if (preset === "through") {
     state.yaw = 0;
     state.pitch = 0;
-    state.zoom = 1.25;
+  } else if (preset === "rotated") {
+    state.yaw = Math.PI / 4;
+    state.pitch = -0.72;
+  } else if (preset === "exploded") {
+    state.yaw = -0.25;
+    state.pitch = -0.17;
   } else {
     state.yaw = -0.45;
     state.pitch = -0.55;
-    state.zoom = 1;
   }
   draw();
 }
@@ -322,6 +328,8 @@ const state = {
   semanticCaption: "",
   layerIds: [] as string[],
   layers: new Map<string, LayerParams>(),
+  exploded: false,
+  orthographic: false,
   yaw: -0.45,
   pitch: -0.55,
   zoom: 1,
@@ -360,8 +368,8 @@ function ensureLayer(id: string, order: number): LayerParams {
  * through edge-on, positive pitch looks from below (+1.55). Draw order reverses
  * automatically when viewing from underneath.
  */
-const PITCH_MIN = -1.55;
-const PITCH_MAX = 1.55;
+const PITCH_MIN = -Math.PI / 2;
+const PITCH_MAX = Math.PI / 2;
 function clampPitch(pitch: number): number {
   return Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch));
 }
@@ -1281,14 +1289,15 @@ function projectedUnit(view: CubeView, x: number, y: number, z: number): [number
   const sy = Math.sin(cameraFor(view).yaw);
   const cx = Math.cos(cameraFor(view).pitch);
   const sx = Math.sin(cameraFor(view).pitch);
-  x *= BOX[0];
-  y *= BOX[1];
-  z *= BOX[2];
+  const box = view.id !== "video" && state.exploded ? EXPLODED_BOX : BOX;
+  x *= box[0];
+  y *= box[1];
+  z *= box[2];
   const x1 = x * cy - z * sy;
   const z1 = x * sy + z * cy;
   const y2 = y * cx - z1 * sx;
   const z2 = y * sx + z1 * cx;
-  const w = Math.max(0.2, CAMERA + z2);
+  const w = view.id !== "video" && state.orthographic ? CAMERA : Math.max(0.2, CAMERA + z2);
   const a = aspect(view);
   return [(x1 * SCALE) / (w * Math.max(1, a)), (y2 * SCALE * Math.min(1, a)) / w];
 }
@@ -1319,6 +1328,7 @@ const SHARED_VS = `
   uniform float u_scale;
   uniform float u_lift;
   uniform float u_flat;
+  uniform bool u_ortho;
   vec4 place(vec3 a) {
     if (u_flat > 0.5) return vec4(a.x * 0.96, a.z * 0.90, 0.0, 1.0);
     vec3 p = a * u_box;
@@ -1330,7 +1340,7 @@ const SHARED_VS = `
     float z1 = p.x * sy + p.z * cy;
     float y2 = p.y * cx - z1 * sx;
     float z2 = p.y * sx + z1 * cx;
-    float w = max(u_camera + z2, 0.2);
+    float w = u_ortho ? u_camera : max(u_camera + z2, 0.2);
     float px = x1 * u_zoom * u_scale;
     float py = y2 * u_zoom * u_scale;
     if (u_aspect > 1.0) px = px / u_aspect; else py = py * u_aspect;
@@ -1511,7 +1521,9 @@ function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProg
   gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow(view));
   gl.uniform2f(gl.getUniformLocation(program, "u_pan"), cam.panX ?? 0, cam.panY ?? 0);
   gl.uniform1f(gl.getUniformLocation(program, "u_aspect"), aspect(view));
-  gl.uniform3f(gl.getUniformLocation(program, "u_box"), BOX[0], BOX[1], BOX[2]);
+  const box = view.id !== "video" && state.exploded ? EXPLODED_BOX : BOX;
+  gl.uniform3f(gl.getUniformLocation(program, "u_box"), box[0], box[1], box[2]);
+  gl.uniform1i(gl.getUniformLocation(program, "u_ortho"), view.id !== "video" && state.orthographic ? 1 : 0);
   gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
   gl.uniform1f(gl.getUniformLocation(program, "u_scale"), SCALE);
   gl.uniform1f(gl.getUniformLocation(program, "u_lift"), LIFT);
@@ -1536,8 +1548,12 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
 }
 
 function drawSpectrum(view: CubeView, cache: GlCache): void {
-  const spectrum = view.id === "video" && videoLayers.has("spectrum") ? videoSpectrum : null;
+  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoSpectrum : null)
+    : state.semantic ? null : cubeSpectrum;
   if (!spectrum) return;
+  const image = spectrum instanceof HTMLImageElement;
+  const seconds = image ? cubeSpectrumSeconds : spectrum.duration;
+  if (!(seconds > 0)) return;
   const { gl } = cache;
   if (!cache.spectrum) {
     const buffer = gl.createBuffer();
@@ -1549,7 +1565,7 @@ function drawSpectrum(view: CubeView, cache: GlCache): void {
       ${SHARED_VS}
       void main() {
         v_uv = a_vertex.zw;
-        gl_Position = place(vec3(a_vertex.x, -1.04, a_vertex.y));
+        gl_Position = place(vec3(a_vertex.x, ${view.id === "video" ? "-1.04" : "-1.0"}, a_vertex.y));
       }
     `, `
       precision mediump float;
@@ -1567,22 +1583,36 @@ function drawSpectrum(view: CubeView, cache: GlCache): void {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   if (cache.spectrum.data !== spectrum) {
-    const { width, height, rgba } = spectrum;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    if (image) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, spectrum);
+    } else {
+      const { width, height, rgba } = spectrum;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     cache.spectrum.data = spectrum;
   }
-  const coverage = view.meta?.coversS ?? spectrum.duration;
-  const end = Math.min(1, coverage / spectrum.duration);
+  // Shared seconds in Compare, individual cube coverage otherwise. Never extend data past the WAV.
+  const axes = view.id === "video" ? null : state.compare?.axes;
+  const coverage = axes?.timeMaxS || view.meta?.coversS || seconds;
+  const end = Math.min(1, coverage / seconds);
+  const right = view.id === "video" ? 1 : 2 * Math.min(1, seconds / coverage) - 1;
+  // PNG rows run high to low, measured FFT rows low to high.
+  const low = image ? 1 : 0;
+  const high = 1 - low;
   gl.useProgram(program);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   setShared(view, gl, program);
   gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
-  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), view.id === "video" && videoFlat ? 1 : 0.72);
+  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), view.id === "video" ? (videoFlat ? 1 : 0.72) : 0.95);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, end, 0, -1, 1, 0, 1, 1, 1, end, 1]), gl.STREAM_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1, 0, low, right, -1, end, low,
+    -1,  1, 0, high, right, 1, end, high,
+  ]), gl.STREAM_DRAW);
   const vertex = gl.getAttribLocation(program, "a_vertex");
   gl.enableVertexAttribArray(vertex);
   gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 0, 0);
@@ -1699,7 +1729,8 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     gl.uniform1f(gl.getUniformLocation(points, "u_v_max"), st ? st.max : 1.0);
     gl.uniform1f(gl.getUniformLocation(points, "u_v_mean"), st ? st.mean : 0.5);
     gl.uniform1f(gl.getUniformLocation(points, "u_v_std"), st ? st.std : 0.25);
-    gl.uniform1f(gl.getUniformLocation(points, "u_relief"), state.semantic ? 0.0 : layer.relief);
+    const relief = view.id !== "video" && state.exploded ? 0.25 : 1;
+    gl.uniform1f(gl.getUniformLocation(points, "u_relief"), state.semantic ? 0.0 : layer.relief * relief);
     gl.uniform1f(gl.getUniformLocation(points, "u_overlay"), !state.semantic && layer.overlay ? 1.0 : 0.0);
     gl.uniform1f(gl.getUniformLocation(points, "u_spread_1d"), !state.semantic && st && st.fSpan < 0.06 ? 1.0 : 0.0);
     // Premultiplied output: normal = over, add = additive, multiply = darken toward color.
@@ -1819,6 +1850,8 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
   const font = Math.round(Math.max(10, Math.min(15, labels.height / ratio / 48)) * ratio);
   ctx.font = `${font}px "Segoe UI", system-ui, sans-serif`;
   ctx.textBaseline = "middle";
+  ctx.shadowColor = "#050812";
+  ctx.shadowBlur = 3 * ratio;
   const ink = "rgba(200, 212, 230, 0.92)";
   ctx.fillStyle = ink;
   const text = (value: string, p: { px: number; py: number } | null, dx = 0, dy = 0, align: CanvasTextAlign = "center") => {
@@ -1831,20 +1864,23 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     ctx.fillText(value, x, y);
   };
   const axes = view.id === "video" ? null : state.compare?.axes ?? null;
+  const edgeOn = state.orthographic && Math.abs(Math.sin(state.pitch)) < 0.22 && Math.abs(Math.sin(state.yaw)) < 0.35;
   if (state.semantic) {
     const doc = state.semantic;
     for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
       text(axisValue(doc.axes.x, fraction), project3(fraction * 2 - 1, -1, -1), 0, 14);
-      text(axisValue(doc.axes.y, fraction), project3(1, -1, fraction * 2 - 1), 14, 8, "left");
+      if (!edgeOn) text(axisValue(doc.axes.y, fraction), project3(1, -1, fraction * 2 - 1), 14, 8, "left");
     }
     text(`${doc.axes.x.label} (${doc.axes.x.unit})`, project3(0, -1, -1.28), 0, 26);
-    text(`${doc.axes.y.label} (${doc.axes.y.unit})`, project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) text(`${doc.axes.y.label} (${doc.axes.y.unit})`, project3(1.3, -1, 0), 20, 18, "left");
   } else if (axes) {
     // Compare: shared axes in seconds and kHz, identical on both cubes.
     for (const s of secondTicks(axes.timeMaxS)) text(formatClock(s), project3((s / axes.timeMaxS) * 2 - 1, -1, -1), 0, 14);
     text("time (s, shared)", project3(0, -1, -1.28), 0, 26);
-    for (const hz of hzTicks(axes.freqMaxHz)) text(`${hz / 1000}k`, project3(1, -1, (hz / axes.freqMaxHz) * 2 - 1), 14, 8, "left");
-    text("Hz", project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) {
+      for (const hz of hzTicks(axes.freqMaxHz)) text(`${hz / 1000}k`, project3(1, -1, (hz / axes.freqMaxHz) * 2 - 1), 14, 8, "left");
+      text("Hz", project3(1.3, -1, 0), 20, 18, "left");
+    }
   } else {
     const tStep = tickStep(meta.timeBins, 50);
     for (let b = 0; meta.timeBins > 1 && b <= meta.timeBins - 1; b += tStep) {
@@ -1852,19 +1888,32 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     }
     text("time bin", project3(0, -1, -1.28), 0, 26);
     const fStep = tickStep(meta.freqBins, 20);
-    for (let b = 0; meta.freqBins > 1 && b <= meta.freqBins - 1; b += fStep) {
+    for (let b = 0; !edgeOn && meta.freqBins > 1 && b <= meta.freqBins - 1; b += fStep) {
       text(String(b), project3(1, -1, (b / (meta.freqBins - 1)) * 2 - 1), 14, 8, "left");
     }
-    text("freq bin", project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) text("freq bin", project3(1.3, -1, 0), 20, 18, "left");
   }
   const labelPlanes = state.semantic ? state.semantic.layers.map(layer => ({ id: layer.id, label: layer.label, position: layer.position })) : acousticPlanes(view);
-  labelPlanes.forEach(layer => {
-    ctx.fillStyle = layerCss(layer.id);
-    text(layer.label, project3(1, planeY(layer.position), 1), 10, 0, "left");
-  });
-  // Axis title sits above the back-left vertical edge, clear of the layer-matrix overlay (top-right).
-  ctx.fillStyle = ink;
-  text(state.semantic ? "metric layer" : "layer (+value)", project3(-1, 1, 1), 0, -14, "left");
+  // Follow the outer edge during orbit so the names stay outside the point cloud.
+  if (!state.orthographic || Math.abs(Math.cos(state.pitch)) >= 0.12) {
+    let edgeX = 1;
+    let edgeZ = 1;
+    let right = -Infinity;
+    for (const x of [-1, 1]) for (const z of [1, -1]) {
+      const corner = project3(x, 0, z);
+      if (corner && corner.px > right) {
+        right = corner.px;
+        edgeX = x;
+        edgeZ = z;
+      }
+    }
+    for (const layer of labelPlanes) {
+      ctx.fillStyle = layerCss(layer.id);
+      text(layer.label, project3(edgeX, planeY(layer.position), edgeZ), 10, 0, "left");
+    }
+    ctx.fillStyle = ink;
+    text(state.semantic ? "metric layer" : "layer (+value)", project3(-edgeX, 1, -edgeZ), -8, 8, "right");
+  }
   ctx.fillStyle = "rgba(41, 211, 255, 0.95)";
   if (state.semantic) {
     text(axisValue(state.semantic.axes.x, state.scrub), project3(state.scrub * 2 - 1, 1, -1), 0, -12);

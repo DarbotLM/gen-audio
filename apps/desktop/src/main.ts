@@ -439,7 +439,7 @@ function refreshCubeFloor(clipId: string, seq: number): void {
         if (request.signal.aborted || seq !== cubeBindSeq || !boundCubeUrl() || isSemanticCube()) return;
         const coverage = Number(spec.fields.covers_ms) / Number(spec.fields.duration_ms);
         if (coverage > 0 && Number.isFinite(coverage)) {
-          setCubeSpectrum(image, Math.min(1, coverage));
+          setCubeSpectrum(image, Math.min(1, coverage), Number(spec.fields.covers_ms) / 1000);
           return;
         }
       } catch (error) {
@@ -652,6 +652,8 @@ function bindCubeCanvas(): void {
   document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
   document.querySelector("#cube-view-above")?.addEventListener("click", () => setCubeCameraPreset("above"));
   document.querySelector("#cube-view-through")?.addEventListener("click", () => setCubeCameraPreset("through"));
+  document.querySelector("#cube-view-rotated")?.addEventListener("click", () => setCubeCameraPreset("rotated"));
+  document.querySelector("#cube-view-exploded")?.addEventListener("click", () => setCubeCameraPreset("exploded"));
   document.querySelector("#cube-view-below")?.addEventListener("click", () => setCubeCameraPreset("below"));
   document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));
   document.querySelector("#cube-zoom-out")?.addEventListener("click", () => zoomCube(0.74));

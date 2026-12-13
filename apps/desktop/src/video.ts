@@ -2,7 +2,7 @@ import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import {
   bindVideoCube, formatClock, setCubeCameraPreset, setCubeSpectrum, setVideoCube, setVideoCubeTime,
   setVideoLayer, setVideoProjection, setVideoSpectrum, unbindVideoCube, videoAvailableLayers, zoomCube,
-  type CameraPreset,
+  captionAxes, draw as drawCube, type CameraPreset, type CaptionCard,
 } from "./cubeview";
 import { waveformSpectrum } from "./video-spectrum";
 import { createTileCube } from "./tile-cube";
@@ -92,7 +92,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     properties: captionProperties, required: Object.keys(captionProperties), additionalProperties: false,
   }, null, 2);
   // Each card contains [start ms, end ms, spoken word] tuples for this recording.
-  type Card = [number, number, string][];
+  type Card = CaptionCard;
   let cards: Card[] = [];
   let displayed: Card | undefined;
   let inspecting: HTMLElement | null = null;
@@ -104,10 +104,54 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let clips: VideoClip[] = [];
   type Track = { cards: Card[]; review?: Review };
   const tracks = new Map<string, { wav: string; ready: Promise<Track | null>; cards: Card[] }>();
-  // The slider owns the only playhead. Caption marks never intercept drags.
+  // Each stamp owns the interval up to the next cue. Leave the slider free for fine scrubbing.
   const timelines = new Map<HTMLInputElement, { row: HTMLElement; data: Card[]; duration: number; index: number }>();
-  for (const event of ["caption-timelines", "timeupdate", "seeked", "loadedmetadata", "durationchange"]) {
+  const preview = document.createElement("span");
+  preview.className = "cc-preview";
+  preview.popover = "manual";
+  for (const event of ["pointerover", "pointerout", "focusin", "focusout", "keydown", "click",
+    "caption-timelines", "timeupdate", "seeked", "loadedmetadata", "durationchange"]) {
     document.addEventListener(event, e => {
+      if (e instanceof MouseEvent || e instanceof FocusEvent || e instanceof KeyboardEvent) {
+        const mark = e.target instanceof HTMLButtonElement && e.target.dataset.ccIndex !== undefined ? e.target : null;
+        if (e instanceof KeyboardEvent && e.key === "Escape" && preview.isConnected) preview.hidePopover();
+        if (!mark) return;
+        const row = mark.parentElement!;
+        const input = row.nextElementSibling as HTMLInputElement;
+        const timeline = timelines.get(input);
+        const index = Number(mark.dataset.ccIndex);
+        const cue = timeline?.data[index];
+        if (!timeline || !cue) return;
+        if (e instanceof KeyboardEvent) {
+          const next = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 :
+            e.key === "Home" ? 0 : e.key === "End" ? timeline.data.length - 1 : null;
+          if (next !== null) {
+            e.preventDefault();
+            e.stopPropagation();
+            const target = row.children[next] as HTMLButtonElement | undefined;
+            if (next < timeline.data.length && target) {
+              mark.tabIndex = -1;
+              target.tabIndex = 0;
+              target.focus({ preventScroll: true });
+            }
+          }
+        } else if (event === "click") {
+          e.stopPropagation();
+          if (preview.isConnected) preview.hidePopover();
+          void seekClipOutcome(input.dataset.captionClip!, cue[0][0] / 1000);
+        } else if (event === "pointerout" || event === "focusout") {
+          if (preview.isConnected) preview.hidePopover();
+        } else {
+          const rect = mark.getBoundingClientRect();
+          preview.textContent = mark.getAttribute("aria-label");
+          if (preview.parentElement !== row) row.append(preview);
+          preview.showPopover();
+          preview.style.left = Math.max(6, Math.min(rect.left - 12, innerWidth - preview.offsetWidth - 6)) + "px";
+          preview.style.top = (rect.top > preview.offsetHeight + 8 ? rect.top - preview.offsetHeight - 6 :
+            rect.bottom + 6) + "px";
+        }
+        return;
+      }
       const audio = e.target instanceof HTMLAudioElement ? e.target : null;
       if (audio && !audio.dataset.clipId) return;
       if (!audio) {
@@ -122,7 +166,14 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
           clips.find(clip => clip.id === id)?.duration ?? 0;
         const data = tracks.get(id)?.cards;
         let timeline = timelines.get(input);
-        if (!data?.length || !duration || data.at(-1)!.at(-1)![1] > Math.ceil(duration * 1000) + 1) {
+        const valid = data?.length && duration && data.at(-1)!.at(-1)![1] <= Math.ceil(duration * 1000) + 1;
+        const axis = input === seek ? "video" : input.id === "cube-scrub" ? "cube" : null;
+        if (axis && captionAxes[axis] !== (valid ? data : undefined)) {
+          captionAxes[axis] = valid ? data : undefined;
+          if (axis === "cube") drawCube();
+          else setVideoCubeTime(media?.currentTime ?? 0);
+        }
+        if (!valid || !data) {
           if (timeline) {
             timeline.row.parentElement!.replaceWith(input);
             timelines.delete(input);
@@ -135,28 +186,48 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
             const wrap = document.createElement("span");
             wrap.className = "cc-timeline";
             row.className = "cc-stamps";
-            row.setAttribute("aria-hidden", "true");
+            row.setAttribute("role", "group");
+            row.setAttribute("aria-label", "Caption cards. Use left or right to browse, Enter to seek.");
             input.before(wrap);
             wrap.append(row, input);
           }
           const marks = document.createDocumentFragment();
-          for (const card of data) {
-            const mark = document.createElement("i");
-            mark.style.left = (card[0][0] / (duration * 10)) + "%";
+          for (const [i, card] of data.entries()) {
+            const mark = document.createElement("button");
+            mark.type = "button";
+            mark.tabIndex = i === 0 ? 0 : -1;
+            mark.dataset.ccIndex = String(i);
+            const start = card[0][0];
+            const end = data[i + 1]?.[0][0] ?? duration * 1000;
+            mark.style.left = start / (duration * 10) + "%";
+            mark.style.width = (end - start) / (duration * 10) + "%";
+            const words = [];
+            for (const word of card) words.push(word[2]);
+            const text = words.join(" ");
+            mark.setAttribute("aria-label", `${i + 1} of ${data.length}  ·  ${formatClock(start / 1000, true)}\n${text}`);
+            mark.dataset.preview = Array.from(text).slice(0, captionProperties.preview.maxLength).join("");
             marks.append(mark);
           }
-          row.style.setProperty("--cc-count", String(data.length));
           row.replaceChildren(marks);
           timeline = { row, data, duration, index: -1 };
           timelines.set(input, timeline);
         }
         const now = Math.round((media?.currentTime ?? 0) * 1000);
-        let index = timeline.index;
-        while (index >= 0 && data[index][0][0] > now) index--;
+        let index = Math.max(0, timeline.index);
+        while (index > 0 && data[index][0][0] > now) index--;
         while (index + 1 < data.length && data[index + 1][0][0] <= now) index++;
         if (timeline.index !== index) {
-          timeline.row.children[timeline.index]?.classList.remove("current");
-          timeline.row.children[index]?.classList.add("current");
+          const old = timeline.row.children[timeline.index] as HTMLButtonElement | undefined;
+          if (old) {
+            old.removeAttribute("aria-current");
+          }
+          const selected = timeline.row.children[index] as HTMLButtonElement;
+          selected.setAttribute("aria-current", "true");
+          if (!timeline.row.contains(document.activeElement)) {
+            const tab = timeline.row.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+            if (tab) tab.tabIndex = -1;
+            selected.tabIndex = 0;
+          }
           timeline.index = index;
         }
       }
@@ -304,8 +375,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       let low = 0, high = cards.length;
       while (low + 1 < high) {
         const mid = (low + high) >>> 1;
-        const prior = cards[mid - 1];
-        const change = Math.max(prior[prior.length - 1][1], cards[mid][0][0] - 180);
+        const change = cards[mid][0][0];
         if (ms < change) high = mid;
         else low = mid;
       }
@@ -832,6 +902,9 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   return {
     update,
     dispose() {
+      preview.remove();
+      delete captionAxes.cube;
+      delete captionAxes.video;
       visibility.disconnect();
       events.abort();
       selection?.abort();

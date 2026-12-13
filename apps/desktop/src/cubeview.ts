@@ -66,6 +66,9 @@ export const LAYER_COLORS: Record<string, [number, number, number]> = {
   volume: [0.83, 0.91, 0.39],
 };
 
+export type CaptionCard = [number, number, string][];
+export const captionAxes: { cube?: CaptionCard[]; video?: CaptionCard[] } = {};
+
 export interface CubeMeta {
   url: string;
   name: string;
@@ -134,6 +137,11 @@ interface GlCache {
   headBuffer: WebGLBuffer | null;
   flatGrid?: { buffer: WebGLBuffer; count: number };
   spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | HTMLImageElement | null };
+  opening?: {
+    track: CaptionCard[]; texture: WebGLTexture;
+    words: { start: number; end: number; left: number; width: number; row: number }[];
+    rows: number;
+  };
 }
 
 /**
@@ -1579,65 +1587,141 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.disableVertexAttribArray(col);
 }
 
-function drawSpectrum(view: CubeView, cache: GlCache): void {
+function drawSpectrum(view: CubeView, cache: GlCache, opening?: CaptionCard[]): void {
   const flat = view.id === "video" && videoFlat;
   const videoTexture = flat ? videoSpectrum : videoFloor ?? videoSpectrum;
   const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoTexture : null)
     : state.semantic ? null : cubeSpectrum;
-  if (!spectrum) return;
   const image = spectrum instanceof HTMLImageElement;
-  const seconds = image ? (view.id === "video" ? videoFloorSeconds : cubeSpectrumSeconds) : spectrum.duration;
-  if (!(seconds > 0)) return;
+  const seconds = opening ? 1 : image ? (view.id === "video" ? videoFloorSeconds : cubeSpectrumSeconds) : spectrum?.duration;
+  if (!seconds || seconds <= 0) return;
   const { gl } = cache;
+  const newTexture = opening ? !cache.opening : !cache.spectrum?.data;
   if (!cache.spectrum) {
     const buffer = gl.createBuffer();
     const texture = gl.createTexture();
     if (!buffer || !texture) return;
     const program = link(gl, `
       attribute vec4 a_vertex;
+      uniform bool u_card;
       varying vec2 v_uv;
       ${SHARED_VS}
       void main() {
         v_uv = a_vertex.zw;
-        gl_Position = place(vec3(a_vertex.x, -1.0, a_vertex.y));
+        gl_Position = place(u_card ? vec3(-1.0, a_vertex.y, a_vertex.x) : vec3(a_vertex.x, -1.0, a_vertex.y));
       }
     `, `
       precision mediump float;
       uniform sampler2D u_map;
       uniform float u_intensity;
+      uniform bool u_card;
+      uniform vec3 u_read;
       varying vec2 v_uv;
       void main() {
-        vec3 color = texture2D(u_map, v_uv).rgb;
-        gl_FragColor = vec4(color * u_intensity, 1.0);
+        vec2 uv = v_uv;
+        if (u_card && !gl_FrontFacing) uv.x = 1.0 - uv.x;
+        vec4 texel = texture2D(u_map, uv);
+        if (u_card) {
+          bool spoken = uv.y < u_read.y || (uv.y < u_read.z && uv.x < u_read.x);
+          if (spoken && texel.r > 0.5) texel.rgb *= vec3(0.25, 1.0, 0.55);
+          gl_FragColor = vec4(texel.rgb * texel.a, texel.a) * u_intensity;
+        } else {
+          gl_FragColor = vec4(texel.rgb * u_intensity, 1.0);
+        }
       }
     `);
     cache.spectrum = { buffer, texture, program, data: null };
   }
   const { buffer, texture, program } = cache.spectrum;
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  if (cache.spectrum.data !== spectrum) {
+  gl.useProgram(program);
+  gl.uniform1i(gl.getUniformLocation(program, "u_card"), opening ? 1 : 0);
+  if (opening) {
+    // Cache one sheet per recording. Only the word boundary changes during playback.
+    if (cache.opening?.track !== opening) {
+      const sheet = document.createElement("canvas");
+      sheet.width = 1024;
+      sheet.height = 832;
+      const ctx = sheet.getContext("2d");
+      const ink = cache.opening?.texture ?? gl.createTexture();
+      if (!ctx || !ink) return;
+      const first: CaptionCard = [];
+      for (const card of opening) {
+        first.push(...card.slice(0, 8 - first.length));
+        if (first.length === 8) break;
+      }
+      const rows = Math.ceil(first.length / 2);
+      ctx.fillStyle = "rgba(4, 17, 34, .34)";
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+      ctx.strokeStyle = "rgba(121, 234, 222, .68)";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(3, 3, sheet.width - 6, sheet.height - 6);
+      ctx.font = '800 128px "Segoe UI", sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 255, 255, .90)";
+      ctx.shadowColor = "#041022";
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "rgba(2, 9, 22, .84)";
+      ctx.lineWidth = 9;
+      ctx.lineJoin = "round";
+      const words: NonNullable<GlCache["opening"]>["words"] = [];
+      const gap = ctx.measureText(" ").width;
+      for (let row = 0; row < rows; row++) {
+        const pair = first.slice(row * 2, row * 2 + 2);
+        let total = -gap;
+        for (const [, , word] of pair) total += ctx.measureText(word).width + gap;
+        const scale = Math.min(1, sheet.width * .89 / total);
+        let x = (sheet.width - total * scale) / 2;
+        const y = sheet.height * (row + .5) / rows;
+        for (const [start, end, word] of pair) {
+          const width = ctx.measureText(word).width * scale;
+          ctx.strokeText(word, x, y, width);
+          ctx.fillText(word, x, y, width);
+          words.push({ start, end, row, left: x / sheet.width, width: width / sheet.width });
+          x += width + gap * scale;
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, ink);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+      cache.opening = { track: opening, texture: ink, words, rows };
+    }
+    const { texture: ink, rows, words } = cache.opening;
+    gl.bindTexture(gl.TEXTURE_2D, ink);
+    const ms = 1000 * (view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0));
+    let cursor = words[0];
+    for (const word of words) {
+      if (ms < word.start) break;
+      cursor = word;
+    }
+    const fill = Math.max(0, Math.min(1, (ms - cursor.start) / (cursor.end - cursor.start)));
+    gl.uniform3f(gl.getUniformLocation(program, "u_read"), cursor.left + cursor.width * fill,
+      cursor.row / rows, (cursor.row + 1) / rows);
+  } else if (spectrum) {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  } else return;
+  if (!opening && spectrum && cache.spectrum.data !== spectrum) {
     if (image) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, spectrum);
     } else {
       const { width, height, rgba } = spectrum;
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
     }
+    cache.spectrum.data = spectrum;
+  }
+  if (newTexture) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    cache.spectrum.data = spectrum;
   }
   // Shared seconds in Compare, individual cube coverage otherwise. Never extend data past the WAV.
   const axes = view.id === "video" ? null : state.compare?.axes;
-  const coverage = flat ? seconds : axes?.timeMaxS || view.meta?.coversS || seconds;
+  const coverage = flat || opening ? seconds : axes?.timeMaxS || view.meta?.coversS || seconds;
   const end = Math.min(1, coverage / seconds);
   const right = 2 * Math.min(1, seconds / coverage) - 1;
   // PNG rows run high to low, measured FFT rows low to high.
-  const low = image ? 1 : 0;
+  const low = opening || image ? 1 : 0;
   const high = 1 - low;
-  gl.useProgram(program);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   setShared(view, gl, program);
   gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
@@ -1674,7 +1758,7 @@ function drawVideoFlatGrid(view: CubeView, cache: GlCache): void {
 }
 
 /** Draw every bound view from the same clock (state.scrub), so Compare's two slices never drift. */
-function draw(): void {
+export function draw(): void {
   const heads = getComparePlayheads();
   drawView(primary, heads?.[0] ?? null);
   if (state.compare) drawView(compareView, heads?.[1] ?? null);
@@ -1777,6 +1861,10 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   }
   gl.disableVertexAttribArray(loc);
   if (view.id === "video" && videoFlat) drawLines(view, cache, cache.headBuffer, headLines.length / 7);
+  else {
+    const opening = view.id === "video" ? captionAxes.video : state.semantic ? undefined : captionAxes.cube;
+    if (opening?.length && view.meta) drawSpectrum(view, cache, opening);
+  }
 }
 
 function pushSeg(out: number[], a: number[], b: number[], rgba: number[]): void {
@@ -1962,6 +2050,109 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     const head = video ? playheadAt(meta, videoSeconds) : getCubePlayhead();
     if (head) text(`bin ${head.bin}`, project3(head.x * 2 - 1, 1, -1), 0, -12);
   }
+
+  // Pin cues to the same floor edge and time transform as the slice, including shared axes.
+  const cards = video ? captionAxes.video : captionAxes.cube;
+  if (semantic || !cards?.length) return;
+  const ms = Math.round(1000 * (video ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0)));
+  const colors = ["#4dddec", "#b89bff", "#ffc15b", "#59ed9f"];
+  ctx.save();
+  ctx.shadowBlur = 0;
+  let anchor = null;
+  let active = 0;
+  for (let i = 0; i < cards.length; i++) {
+    const start = cards[i][0][0] / 1000;
+    const head = playheadAt(meta, start);
+    if (!head || head.beyond) break;
+    const span = axes?.timeMaxS ?? (video ? meta.coversS : null);
+    const x = span ? start / span : head.x;
+    const point = project3(x * 2 - 1, -1, -1);
+    if (!point) continue;
+    const current = (i === 0 || cards[i][0][0] <= ms) &&
+      (i === cards.length - 1 || cards[i + 1][0][0] > ms);
+    if (current) {
+      anchor = point;
+      active = i;
+    }
+    const step = (current ? 3 : 2) * ratio;
+    ctx.globalAlpha = current ? 1 : .72;
+    for (let dot = 0; dot < 8; dot++) {
+      ctx.fillStyle = colors[dot >> 1];
+      ctx.fillRect(Math.round(point.px - step / 2), Math.round(point.py - (8 - dot) * step), step, step - ratio);
+    }
+  }
+  ctx.restore();
+  // In the end-on view the opening words are already on the rear plane.
+  if (active === 0 && Math.sin(camera.yaw) * Math.cos(camera.pitch) < -.8 && cards[0].length <= 8) return;
+  if (!anchor || labels.width < 150 * ratio || labels.height < 110 * ratio ||
+      anchor.px < 0 || anchor.px > labels.width || anchor.py < 0 || anchor.py > labels.height) return;
+
+  // Only expand the current card so long recordings and steep camera angles stay legible.
+  ctx.save();
+  ctx.shadowBlur = 0;
+  const card = cards[active];
+  const maxWidth = Math.min(244 * ratio, labels.width - 32 * ratio);
+  ctx.font = `600 ${13 * ratio}px "Segoe UI", sans-serif`;
+  const lines = [""];
+  for (const [, , word] of card) {
+    const last = lines.length - 1;
+    const line = lines[last] ? lines[last] + " " + word : word;
+    if (lines[last] && ctx.measureText(line).width > maxWidth) lines.push(word);
+    else lines[last] = line;
+  }
+  if (lines.length > 3) {
+    lines.length = 3;
+    lines[2] += "…";
+  }
+  let width = 128 * ratio;
+  for (const line of lines) width = Math.max(width, Math.min(maxWidth, ctx.measureText(line).width));
+  const height = (28 + 17 * lines.length) * ratio;
+  // Keep the card on the open side of the projected ticks, even when the axis slopes backwards.
+  const first = project3(-1, -1, -1)!;
+  const last = project3(1, -1, -1)!;
+  const dx = last.px - first.px;
+  const dy = last.py - first.py;
+  const box = width + 20 * ratio;
+  const limit = labels.height - height - (video ? 8 : 36) * ratio;
+  const below = anchor.py + 30 * ratio <= limit;
+  const top = Math.max(6 * ratio, below ? anchor.py + 30 * ratio : limit);
+  const side = Math.abs(dy) < .12 * Math.abs(dx) ? 0 : -Math.sign(dx * dy);
+  let left = anchor.px - box / 2 + side * (box / 2 + 12 * ratio);
+  if (!below) {
+    // Near the footer, clear the end of the axis instead of covering the last bins.
+    const right = Math.max(first.px, last.px) + 40 * ratio;
+    const west = Math.min(first.px, last.px) - 40 * ratio - box;
+    if (anchor.px >= (first.px + last.px) / 2 && right + box < labels.width) left = right;
+    else if (west > 0) left = west;
+    else if (right + box < labels.width) left = right;
+  }
+  left = Math.max(6 * ratio, Math.min(left, labels.width - box - 6 * ratio));
+  ctx.strokeStyle = "#83ecc7bc";
+  ctx.lineWidth = ratio;
+  ctx.beginPath();
+  ctx.moveTo(anchor.px, anchor.py);
+  if (anchor.py >= top && (anchor.px < left || anchor.px > left + box)) {
+    ctx.lineTo(anchor.px < left ? left : left + box, Math.max(top + 8 * ratio, Math.min(top + height - 8 * ratio, anchor.py)));
+  } else {
+    ctx.lineTo(Math.max(left + 8 * ratio, Math.min(left + box - 8 * ratio, anchor.px)), top);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#071824ed";
+  ctx.beginPath();
+  ctx.roundRect(left, top, box, height, 8 * ratio);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f1f6ff";
+  for (const [line, value] of lines.entries()) {
+    ctx.fillText(value, left + 10 * ratio, top + (30 + 17 * line) * ratio, width);
+  }
+  ctx.font = `600 ${11 * ratio}px "Segoe UI", sans-serif`;
+  ctx.fillStyle = "#82ebc2";
+  ctx.fillText(formatClock(card[0][0] / 1000, true), left + 10 * ratio, top + 12 * ratio);
+  ctx.textAlign = "right";
+  ctx.fillText(`${active + 1} of ${cards.length}`, left + width + 10 * ratio, top + 12 * ratio);
+  ctx.restore();
 }
 
 /** WebGL missing or shaders failed: show the matplotlib PNG as a labeled static image. */

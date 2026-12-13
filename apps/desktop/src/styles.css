@@ -766,11 +766,23 @@ body:not(.cube-active, .studio-active, .video-active) .floating-playback:not([hi
 }
 .cc-stamps {
   display: block; position: relative; margin: 0 8px;
-  height: calc(8 * var(--cc-step)); pointer-events: none;
+  height: calc(8 * var(--cc-step));
 }
-.cc-stamps i {
-  position: absolute; top: 0; transform: translateX(-50%);
-  width: clamp(1px, calc(64% / var(--cc-count)), var(--cc-step));
+.cc-timeline .cc-stamps button {
+  all: unset; position: absolute; top: 0; height: 100%; min-width: 1px;
+  cursor: pointer; container-type: inline-size; border-radius: 3px;
+}
+.cc-stamps button::after {
+  content: attr(data-preview); display: block; margin: 0 4px 0 6px;
+  font: 500 10px/1.4 "Segoe UI", sans-serif; color: #e2e7f1; text-align: left;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+@container (width < 36px) {
+  .cc-stamps button::after { display: none; }
+}
+.cc-stamps button::before {
+  content: ""; position: absolute; top: 0; left: 0; pointer-events: none;
+  width: clamp(1px, 44%, var(--cc-step));
   height: calc(var(--cc-step) - 1px); opacity: .76;
   background: #4dddec;
   box-shadow: 0 var(--cc-step) #4dddec,
@@ -778,10 +790,24 @@ body:not(.cube-active, .studio-active, .video-active) .floating-playback:not([hi
     0 calc(4 * var(--cc-step)) #ffc15b, 0 calc(5 * var(--cc-step)) #ffc15b,
     0 calc(6 * var(--cc-step)) #59ed9f, 0 calc(7 * var(--cc-step)) #59ed9f;
 }
-.cc-stamps i.current {
+.cc-timeline .cc-stamps button:is(:hover, :focus-visible, [aria-current]) {
+  background: #022824ba;
+  box-shadow: inset 0 0 0 1px #78edbf63;
+}
+.cc-timeline .cc-stamps button:focus-visible { outline: 2px solid #fff; z-index: 2; }
+.cc-stamps button:is(:hover, :focus-visible, [aria-current])::after { color: #87f3bd; }
+.cc-stamps button:is(:hover, :focus-visible, [aria-current])::before {
   opacity: 1; z-index: 1; width: calc(var(--cc-step) + 1px);
   filter: brightness(1.2) drop-shadow(0 0 2px #84eaff99);
 }
+.cc-preview {
+  position: fixed; inset: auto; margin: 0; padding: 8px 12px;
+  width: max-content; max-width: min(19rem, 100vw - 40px); max-height: 36vh;
+  border: 1px solid #70efbc99; border-radius: 9px; background: #071824f7;
+  box-shadow: 0 6px 18px #02071282; color: #f3f7ff; pointer-events: none;
+  white-space: pre-line; overflow-wrap: anywhere; font: 550 14px/1.4 "Segoe UI", sans-serif;
+}
+.cc-preview::first-line { color: #82ebc2; font-size: 11px; font-variant-numeric: tabular-nums; }
 .cc-timeline input[type="range"] { margin: 0; }
 .clip-playback .cc-timeline, .fp-meta .cc-timeline { --cc-step: 2px; }
 .video-layout:has(.cc-timeline) { grid-template-rows: minmax(0, 1fr) auto auto auto; }

@@ -237,8 +237,7 @@ try {
         if ($AllowMissingLibraryWavs) {
             Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
-            throw ("$($wavProblems.Count) library WAV(s) missing or not the media.lock.json bytes. Run git lfs pull to hydrate the locked files. " +
-                "Alternatively, pass -WavSource <folder with verified copies>.")
+            throw "$($wavProblems.Count) library WAV(s) missing or inconsistent with media.lock.json."
         }
     } else {
         Write-Step 'library WAVs match media.lock.json (sha256, bytes)'

@@ -125,7 +125,7 @@ $binaries = @(
     foreach ($spec in $payloadSpecs) {
         $path = Join-Path $releaseDir $spec.Name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "$path is missing; run scripts\build-tauri-windows.ps1 -Mode Full first"
+            throw "Missing package input: $path"
         }
         $item = Get-Item -LiteralPath $path
         $hash = Get-Sha256 -LiteralPath $item.FullName

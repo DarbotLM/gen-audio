@@ -152,7 +152,32 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 .ve-help { color: var(--cp-text-muted); font-size: 0.75rem; line-height: 1.5; }
 .ve-dialog .voice-editor { padding: 12px; gap: 8px; }
 .ve-dialog .ve-heading { font-size: 0.85rem; }
-.ve-dialog .ve-spectrum { height: 160px; flex-basis: 160px; }
+.ve-dialog .ve-heading { flex-wrap: wrap; }
+.ve-dialog .ve-heading .av-camera { display: flex; align-items: center; gap: 4px; }
+.ve-dialog .ve-heading .av-camera select { padding: 4px 9px; }
+.ve-cube-stage {
+  position: relative; isolation: isolate; display: grid; gap: 14px; padding: 116px 10px 10px;
+  border: 1px solid #254661; border-radius: 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 44%, #10334a, #060f1e 72%);
+  color: #edf7ff; text-shadow: 0 1px 4px #000, 0 0 6px #000;
+}
+.ve-dialog .ve-cube-stage .ve-spectrum {
+  max-height: none;
+  background: transparent;
+  position: absolute; inset: 0; height: 100%; width: 100%; cursor: grab; touch-action: none;
+}
+.ve-cube-stage .ve-spectrum:active { cursor: grabbing; }
+.ve-cube-stage :is(.ve-slice,.ve-cube-key) {
+  position: absolute; top: 10px; left: 12px; color: #acfcec; pointer-events: none;
+  font: 600 12px/1.4 Consolas, monospace;
+}
+.ve-cube-stage .ve-cube-key { left: auto; right: 12px; color: #bcd7ec; white-space: pre; }
+.ve-cube-stage :is(.ve-bands,.ve-knobs) { position: relative; pointer-events: none; }
+.ve-cube-stage :is(input,.ve-dial) { pointer-events: auto; }
+.ve-cube-stage :is(.ve-band > span,.ve-band > output,.ve-knob > span:first-child,.ve-knob > output) {
+  background: #020a15bf; padding: 1px 5px; border-radius: 6px; font-variant-numeric: tabular-nums;
+}
+.ve-cube-stage .ve-level { font: 11px/1.4 Consolas, monospace; white-space: nowrap; }
 .ve-dialog .ve-band, .ve-dialog .ve-band output { font-size: 0.75rem; }
 .ve-dialog .ve-band input { height: 100px; }
 .ve-dialog .ve-dial { width: 44px; height: 44px; }
@@ -171,6 +196,7 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 .ve-dialog .ve-synthesis select { margin-right: 8px; }
 @media (max-width: 600px) {
   .ve-dialog { padding: 12px; }
-  .ve-dialog .ve-spectrum { height: 120px; flex-basis: 120px; }
+  .ve-cube-stage .ve-cube-key { top: 30px; right: auto; left: 12px; }
+  .ve-cube-stage .ve-level { font-size: 9px; padding-inline: 0; white-space: normal; text-align: center; }
   .ve-dialog .ve-save > input, .ve-dialog .ve-save > select { width: 100%; }
 }

@@ -651,7 +651,7 @@ function bindCubeCanvas(): void {
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
   document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
-  for (const preset of ["start", "end", "above", "through", "rotated", "exploded", "below"] as const) {
+  for (const preset of ["start", "end", "above", "through", "rotated", "exploded", "below", "cards", "words"] as const) {
     document.querySelector("#cube-view-" + preset)?.addEventListener("click", () => setCubeCameraPreset(preset));
   }
   document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));
@@ -1219,6 +1219,18 @@ if ("__TAURI_INTERNALS__" in window) {
     return fetch(`${origin}${path}`, { headers: { authorization: `Bearer ${mcpToken}` }, credentials: "omit", redirect: "error" });
   });
   setVoiceSynthesizer(async request => {
+    const key = request.plugin ? "plugin-voice.v1." + request.plugin : "";
+    if (key && !request.regenerate) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(key) ?? "null");
+        if (cached?.text === request.text && /^\/library\/voice-samples\/[a-zA-Z0-9_.-]+\.wav$/.test(cached.url)) {
+          const blob = await nativeLibraryBlob(cached.url);
+          if (blob && blob.size > 44) return { blob, info: {
+            label: request.personaId, kind: "synthesized", text: request.text, engine: request.engine,
+          } };
+        }
+      } catch { /* Rebuild a missing or stale local sample. */ }
+    }
     const payload = await mcpCall("synth", {
       engine: request.engine, text: request.text, personaId: request.personaId,
       delivery: request.delivery, energy: request.energy,
@@ -1230,6 +1242,10 @@ if ("__TAURI_INTERNALS__" in window) {
     }
     const blob = await nativeLibraryBlob(body.wavUrl);
     if (!blob) throw new Error("The engine produced a sample but its recorded audio could not be loaded");
+    if (key) {
+      try { localStorage.setItem(key, JSON.stringify({ text: request.text, url: body.wavUrl })); }
+      catch { /* This playback still works without a persistent cache. */ }
+    }
     const sample = body.voiceSample as { voice?: string; identityNote?: string } | undefined;
     return { blob, info: { label: request.personaId, kind: "synthesized", text: request.text,
       engine: request.engine, voice: sample?.voice, delivery: request.delivery, sha256: String(body.sha256),
@@ -1247,6 +1263,14 @@ function bindVideoPanel(): void {
   const section = board.querySelector<HTMLElement>('[data-slide="video"]');
   if (!section) return;
   videoPanel = bindVideo(section, {
+    transcribe: async clip => {
+      const payload = await mcpCall("script_analyze", { bitnetClipId: clip.id });
+      const body = toolBody(payload);
+      if (body?.clipId !== clip.id || typeof body.transcript !== "string" || !body.transcript.trim()) {
+        throw new Error(String(body?.reason ?? body?.error ?? (payload as { error?: {message?: string} })?.error?.message ?? "BitNet Voice returned no transcript."));
+      }
+      return body.transcript;
+    },
     loadSaved: nativeLibraryBlob,
     reportPlay: (clip) => {
       if (status.dataset.control !== "disconnected") status.textContent = `Playing ${clip.title}`;

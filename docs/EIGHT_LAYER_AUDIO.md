@@ -2,6 +2,19 @@
 
 The display has nine surfaces. Layer 0 is the WAV spectrogram. Layers 1–8 are synchronized descriptors, each answering a different question about the same recording. Decode a compact audio payload to regenerate samples for playback. Eight descriptor values alone cannot identify a waveform. For example, reversing the polarity of every sample changes the waveform while leaving magnitude spectra, RMS levels, and periodicity estimates unchanged.
 
+## Check a voice and follow its captions
+
+1. Open **AgentVoice → Open studio**. The expanded equalizer plots eight frequency bands across 64 time slices behind the controls. Hollow markers show the source. Filled markers show the playback version. Play or seek to move the slice and read the levels under the sliders. Compare the original before saving a variation. This FFT view measures signal levels in dBFS. The casting cube on the card back uses the eight acoustic descriptors described below.
+2. On **Video**, select **Cards** for groups of up to eight words or **3D Words** for individual shapes. **From start** and **From end** let you read along the time axis. The colored stamps on the timeline mark caption starts. The green fill tracks playback.
+3. Open **Studio → Closed captions → BitNet → Check with BitNet Voice** for a fresh local transcript. The desktop uses the separately installed VibeVoice-ASR-BitNet runtime. Set `GEN_AUDIO_BITNET_HOME` to its installation directory if you use a custom location. The decoder processes short sections of up to ten seconds. The edit count compares the result with the existing captions and leaves their timings intact. Grading recognition requires an independent reference transcript. Translation requires a separate target-language reference.
+4. Close the main window during playback to keep the compact player onscreen. Use **Restore** to return to the workspace at the same position.
+
+## Hear a plugin briefing and run a local check
+
+Open **Plugins** to generate spoken summaries locally using Kokoro. Each card reports the plugin's purpose and setup state. **Regen** checks the current state and renders the briefing again. A working briefing for a provider can still report that the provider needs credentials.
+
+Open **ACP → Details & tools → Pipeline**. Review the steps and choose **Run pipeline**. The default sequence checks connector health and reads the viewport. A successful run reports two completed steps. Use **Tools** for individual requests and **Front** to return to playback. The MCP card is on **Pipeline**.
+
 ## Rotate an AgentVoice cube
 
 Flip a card on **AgentVoice**. **Casting · 8** opens the eight layers measured from that voice’s packaged synthetic casting sample. Play or seek on either face of the card. Both faces share the editor’s player. A translucent plane follows the current time through the cube and a line tracks it over the spectrogram. The lower-left clock shows elapsed playback time.

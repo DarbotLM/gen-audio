@@ -562,19 +562,19 @@ pub fn speech_evidence(speech: &SpeechOutput, exited_ok: bool) -> Result<Value, 
     }))
 }
 
-struct WavHeader {
+pub struct WavHeader {
     bytes: u64,
-    sample_rate: u32,
-    channels: u16,
-    frames: u64,
-    audio_format: u16,
-    bits: u16,
-    block_align: u16,
-    data_offset: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub frames: u64,
+    pub audio_format: u16,
+    pub bits: u16,
+    pub block_align: u16,
+    pub data_offset: u64,
     data_size: u64,
 }
 
-fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
+pub fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =
@@ -675,7 +675,7 @@ fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     })
 }
 
-fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
+pub fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =

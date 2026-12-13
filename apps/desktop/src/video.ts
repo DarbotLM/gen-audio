@@ -28,6 +28,7 @@ export interface VideoClip {
 }
 
 interface VideoActions {
+  transcribe: (clip: VideoClip) => Promise<string>;
   loadAudio: (clip: VideoClip) => Promise<void>;
   loadSaved: (path: string) => Promise<Blob | null>;
   reportPlay: (clip: VideoClip) => void;
@@ -76,7 +77,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     source: { type: "string", minLength: 1, maxLength: 120 },
     spellChecked: { type: "boolean" },
     words: {
-      type: "array", minItems: 1, maxItems: 128,
+      type: "array", minItems: 1, maxItems: 8,
       description: "Ordered word intervals in milliseconds from the clip start. Intervals cannot overlap.",
       items: {
         type: "array", minItems: 3, maxItems: 3, items: false, prefixItems: [
@@ -234,6 +235,41 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     }, { capture: true, signal: events.signal });
   }
   let current: VideoClip | undefined;
+  const check = desk.querySelector<HTMLButtonElement>(".st-bitnet button")!;
+  const result = desk.querySelector<HTMLElement>(".st-bitnet pre")!;
+  check.addEventListener("click", async event => {
+    event.stopPropagation();
+    const clip = current;
+    const selected = selection;
+    if (!clip || check.disabled) return;
+    check.disabled = true;
+    result.textContent = "Listening locally to " + clip.title + "…";
+    try {
+      const transcript = await actions.transcribe(clip);
+      if (selected !== selection || events.signal.aborted) return;
+      const reference = cards.flat().map(word => word[2]).join(" ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      const detected = transcript.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      let summary = "No timed captions to compare.";
+      if (reference.length && reference.length * detected.length <= 8_000_000) {
+        const costs = Array.from({ length: detected.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= reference.length; i++) {
+          let prev = costs[0];
+          costs[0] = i;
+          for (let j = 1; j <= detected.length; j++) {
+            const above = costs[j];
+            costs[j] = Math.min(above + 1, costs[j - 1] + 1, prev + Number(reference[i - 1] !== detected[j - 1]));
+            prev = above;
+          }
+        }
+        const edits = costs[detected.length];
+        summary = edits + " edits across " + reference.length + " caption words · " +
+          (100 * edits / reference.length).toFixed(1) + "% difference. This compares transcripts. Accuracy requires a verified script.";
+      } else if (reference.length) summary = "Transcript exceeds the interactive comparison limit.";
+      result.textContent = clip.title + "\n" + summary + "\n\n" + transcript;
+    } catch (error) {
+      if (selected === selection) result.textContent = String(error);
+    } finally { check.disabled = false; }
+  }, { signal: events.signal });
   let selection: AbortController | undefined;
   let frame = 0;
   let lastTime = -1;
@@ -516,6 +552,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     const { signal } = selection;
     cards = [];
     review = undefined;
+    result.textContent = "Compare a fresh local transcript with " + clip.title + " captions.";
     displayed = undefined;
     captionList.replaceChildren();
     captionCount.hidden = true;
@@ -736,8 +773,9 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
           return { cards: [] as Card[], review: undefined };
         }
         if (!Array.isArray(data) || data.length > captionProperties.cardCount.maximum) throw new Error("Invalid caption list");
+        const pages: Card[] = [];
         for (const card of data) {
-          if (!Array.isArray(card) || !card.length || card.length > captionProperties.words.maxItems) throw new Error("Invalid caption");
+          if (!Array.isArray(card) || !card.length || card.length > 128) throw new Error("Invalid caption");
           for (const tuple of card) {
             if (!Array.isArray(tuple) || tuple.length !== 3) throw new Error("Invalid caption tuple");
             const [start, end, word] = tuple;
@@ -745,8 +783,13 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
               typeof word !== "string" || !word.trim() || word.length > 256) throw new Error("Invalid caption timing");
             previous = end;
           }
+          // Preserve the authored breaks. Paginate longer cues once for every view.
+          for (let i = 0; i < card.length; i += captionProperties.words.maxItems) {
+            pages.push(card.slice(i, i + captionProperties.words.maxItems) as Card);
+          }
+          if (pages.length > captionProperties.cardCount.maximum) throw new Error("Too many caption cards");
         }
-        return { cards: data as Card[], review: record?.captionReview as Review | undefined };
+        return { cards: pages, review: record?.captionReview as Review | undefined };
       }).catch(() => null);
       const entry = { wav: clip.wav, ready, cards: [] as Card[] };
       tracks.set(clip.id, entry);

@@ -1,3 +1,5 @@
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
 import { clipDrivesCube } from "./clock-bind";
 import { PlaybackOrder } from "./playback-order";
 import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from "./cubeview";
@@ -80,6 +82,7 @@ export function releaseDetachedTransports(): string[] {
   for (const [clipId, audio] of players) {
     if (audio.isConnected !== false) continue;
     if (!audio.paused) audio.pause();
+    if (audio.dataset.queue === "plugins" && audio.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
     players.delete(clipId);
     if (activeId === clipId) {
       activeId = null;
@@ -501,7 +504,7 @@ function setPlayingChrome(on: boolean): void {
   document.querySelector(".viewport")?.classList.toggle("is-playing", on);
   const ui = floater();
   if (!ui) return;
-  if (!activeId) {
+  if (!activeId && !document.body.hasAttribute("data-mini-player")) {
     ui.root.style.setProperty("--progress", "0%");
     ui.root.querySelector<HTMLElement>("#fp-watch")?.setAttribute("hidden", "");
     ui.root.querySelector("#fp-bubble")?.setAttribute("aria-expanded", "false");
@@ -583,38 +586,207 @@ export function bindFloatingPlayback(): void {
     if (status && status.dataset.control !== "disconnected") status.textContent = "Stopped · " + ui.title.textContent;
   };
   button("stop").onclick = stop;
-  ui.root.onclick = event => {
-    const target = event.target as Element;
-    const control = target.closest("button");
-    if (control === bubble || control === button("close")) {
-      if (control !== bubble) stop();
-      watch.hidden = !watch.hidden;
-      watch.dataset.view = "player";
-      if (!watch.hidden) syncFloater();
-      bubble.setAttribute("aria-expanded", String(!watch.hidden));
-      describe(bubble, watch.hidden ? "Open player" : "Minimize player");
-      if (watch.hidden) bubble.focus({ preventScroll: true });
-      else ui.btn.focus({ preventScroll: true });
-    } else if (control?.dataset.fpView) {
-      const view = control.dataset.fpView;
-      watch.dataset.view = view;
-      for (const tab of watch.querySelectorAll<HTMLButtonElement>(".fp-tabs button")) {
-        tab.setAttribute("aria-pressed", String(tab.dataset.fpView === view));
-        if (tab.dataset.fpView === view) tab.focus({ preventScroll: true });
-      }
-      if (view === "player") button("more").focus({ preventScroll: true });
-      if (view === "data" && activeId) syncFloater(activeId);
-    } else if (control === button("dock")) {
-      const left = ui.root.dataset.side !== "left";
-      ui.root.dataset.side = left ? "left" : "right";
-      describe(control, left ? "Move to right" : "Move to left");
-    } else if (target.id === "fp-ring") {
-      const box = target.getBoundingClientRect();
-      const turn = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY);
-      ui.scrub.value = String(Math.round(((turn / (2 * Math.PI) + 1) % 1) * 1000));
-      ui.scrub.dispatchEvent(new Event("input"));
+  const resize = button("resize");
+  const layoutKey = "floating-player.layout.v1";
+  const layout = ["--fp-inset", "--fp-bottom", "--fp-diameter"];
+  try {
+    const saved = JSON.parse(localStorage.getItem(layoutKey) || "{}");
+    if (saved.side === "left") ui.root.dataset.side = "left";
+    for (const name of layout) {
+      if (Number.isFinite(saved[name])) ui.root.style.setProperty(name, saved[name] + "px");
     }
-  };
+  } catch { /* Storage can be unavailable in private sessions. */ }
+  describe(button("dock"), ui.root.dataset.side === "left" ? "Move to right" : "Move to left");
+  bubble.title = "Open player · Drag to move";
+  const desktop = "__TAURI_INTERNALS__" in window ? getCurrentWindow() : null;
+  let full: { position: PhysicalPosition; size: PhysicalSize; maximized: boolean; hidden: boolean } | undefined;
+  let switching = false;
+  if (desktop) {
+    void listen<boolean>("player-window", event => {
+      if (switching || (!event.payload && !full)) return;
+      bubble.dataset.window = event.payload ? "close" : "restore";
+      bubble.click();
+    }).catch(error => surfaceUiError(error, "play"));
+  }
+  let drag: { id: number; x: number; y: number; inset: number; bottom: number; diameter: number; sizing: boolean } | undefined;
+  let moved = false;
+  for (const kind of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture", "keydown", "click"] as const) {
+    ui.root.addEventListener(kind, async event => {
+      const target = event.target as Element;
+      const control = target.closest("button");
+      if (desktop && event.type === "click" && (bubble.dataset.window ||
+          (full && (control === bubble || control === button("close"))))) {
+        const closing = bubble.dataset.window === "close" || control === button("close");
+        delete bubble.dataset.window;
+        if (switching) return;
+        switching = true;
+        try {
+          if (full) {
+            if (closing) stop();
+            await desktop.setAlwaysOnTop(false);
+            await desktop.setDecorations(true);
+            await desktop.setSize(full.size);
+            await desktop.setPosition(full.position);
+            if (full.maximized) await desktop.maximize();
+            document.body.removeAttribute("data-mini-player");
+            watch.hidden = full.hidden;
+            bubble.setAttribute("aria-expanded", String(!watch.hidden));
+            describe(bubble, watch.hidden ? "Open player" : "Minimize player");
+            bubble.title += " · Drag to move";
+            full = undefined;
+            if (closing) await desktop.hide();
+          } else if (!anyPlaying()) {
+            await desktop.hide();
+          } else {
+            const maximized = await desktop.isMaximized();
+            if (maximized) await desktop.unmaximize();
+            const position = await desktop.outerPosition();
+            const size = await desktop.innerSize();
+            full = { position, size, maximized, hidden: !!watch.hidden };
+            watch.hidden = false;
+            watch.dataset.view = "player";
+            syncFloater();
+            const box = watch.getBoundingClientRect();
+            const scale = window.devicePixelRatio;
+            const side = Math.round((box.width + 16) * scale);
+            const origin = new PhysicalPosition(position.x + Math.round((box.left - 8) * scale),
+              position.y + Math.round((box.top - 8) * scale));
+            await desktop.setDecorations(false);
+            await desktop.setSize(new PhysicalSize(side, side));
+            await desktop.setPosition(origin);
+            await desktop.setAlwaysOnTop(true);
+            document.body.setAttribute("data-mini-player", "");
+            bubble.setAttribute("aria-expanded", "true");
+            describe(bubble, "Restore full window");
+            ui.btn.focus({ preventScroll: true });
+          }
+        } catch (error) {
+          surfaceUiError(error, "play");
+          if (full) {
+            await desktop.setAlwaysOnTop(false);
+            await desktop.setDecorations(true);
+            await desktop.setSize(full.size);
+            document.body.removeAttribute("data-mini-player");
+            full = undefined;
+          }
+        } finally {
+          switching = false;
+        }
+        return;
+      }
+      const leftDock = ui.root.dataset.side === "left";
+      const sign = leftDock ? 1 : -1;
+      if (event.type === "pointerdown" && event instanceof PointerEvent) {
+        if (!event.isPrimary || event.button !== 0) return;
+        moved = false;
+        if ((control && control !== bubble && control !== resize) ||
+            target.closest("input, select, label, pre, #fp-ring, .fp-meta")) return;
+        if (full && desktop && control !== resize) {
+          if (control !== bubble) await desktop.startDragging();
+          return;
+        }
+        const rect = ui.root.getBoundingClientRect();
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, sizing: control === resize,
+          inset: leftDock ? rect.left : innerWidth - rect.right, bottom: innerHeight - rect.bottom,
+          diameter: watch.offsetWidth };
+        (control ?? watch).setPointerCapture(event.pointerId);
+        return;
+      } else if (event instanceof PointerEvent && event.type !== "click") {
+        if (!drag || drag.id !== event.pointerId) return;
+        if (event.type === "pointermove") {
+          const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+          if (!moved && Math.hypot(dx, dy) < 4) return;
+          moved = true;
+          ui.root.dataset.drag = drag.sizing ? "size" : "move";
+          if (drag.sizing) {
+            const delta = full ? (dx + dy) / 1.7071 : (sign * dx - dy) / 1.7071;
+            const size = Math.max(264, Math.min(680, drag.diameter + delta,
+              full ? window.screen.availHeight - 16 : Math.min(innerWidth - 20, innerHeight - 81)));
+            ui.root.style.setProperty("--fp-diameter", Math.round(size) + "px");
+            if (full && desktop) {
+              const side = Math.round((size + 16) * window.devicePixelRatio);
+              await desktop.setSize(new PhysicalSize(side, side));
+            }
+          } else {
+            ui.root.style.setProperty("--fp-inset", drag.inset + sign * dx + "px");
+            ui.root.style.setProperty("--fp-bottom", drag.bottom - dy + "px");
+          }
+          return;
+        }
+        drag = undefined;
+        delete ui.root.dataset.drag;
+        if (!moved) return;
+      } else if (event instanceof KeyboardEvent) {
+        if (control !== resize && control !== bubble) return;
+        const step = event.shiftKey ? 40 : 12;
+        if (event.key === "+" || event.key === "=" || event.key === "-") {
+          if (watch.hidden) return;
+          const size = watch.offsetWidth + (event.key === "-" ? -step : step);
+          ui.root.style.setProperty("--fp-diameter", Math.max(264, Math.min(680, size)) + "px");
+        } else if (!full && control === bubble && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+          const rect = ui.root.getBoundingClientRect();
+          const dx = event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0;
+          const dy = event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0;
+          ui.root.style.setProperty("--fp-inset", (leftDock ? rect.left : innerWidth - rect.right) + sign * dx + "px");
+          ui.root.style.setProperty("--fp-bottom", innerHeight - rect.bottom + dy + "px");
+        } else return;
+        event.preventDefault();
+      } else if (event.type !== "click" || (moved && event.detail !== 0)) {
+        return;
+      } else if (control === resize) {
+        ui.root.style.setProperty("--fp-diameter", watch.offsetWidth < 350 ? "360px" : watch.offsetWidth < 460 ? "480px" : "280px");
+      } else if (control === bubble || control === button("close")) {
+        if (control !== bubble) stop();
+        watch.hidden = !watch.hidden;
+        watch.dataset.view = "player";
+        if (!watch.hidden) syncFloater();
+        bubble.setAttribute("aria-expanded", String(!watch.hidden));
+        describe(bubble, watch.hidden ? "Open player" : "Minimize player");
+        bubble.title += " · Drag to move";
+        if (watch.hidden) bubble.focus({ preventScroll: true });
+        else ui.btn.focus({ preventScroll: true });
+        return;
+      } else if (control?.dataset.fpView) {
+        const view = control.dataset.fpView;
+        watch.dataset.view = view;
+        for (const tab of watch.querySelectorAll<HTMLButtonElement>(".fp-tabs button")) {
+          tab.setAttribute("aria-pressed", String(tab.dataset.fpView === view));
+          if (tab.dataset.fpView === view) tab.focus({ preventScroll: true });
+        }
+        if (view === "player") button("more").focus({ preventScroll: true });
+        if (view === "data" && activeId) syncFloater(activeId);
+        return;
+      } else if (control === button("dock")) {
+        const left = ui.root.dataset.side !== "left";
+        ui.root.dataset.side = left ? "left" : "right";
+        ui.root.style.setProperty("--fp-inset", "18px");
+        describe(control, left ? "Move to right" : "Move to left");
+      } else if (target.id === "fp-ring" && event instanceof MouseEvent) {
+        const box = target.getBoundingClientRect();
+        const turn = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY);
+        ui.scrub.value = String(Math.round(((turn / (2 * Math.PI) + 1) % 1) * 1000));
+        ui.scrub.dispatchEvent(new Event("input"));
+        return;
+      } else return;
+      if (full && desktop) {
+        const side = Math.round((parseFloat(ui.root.style.getPropertyValue("--fp-diameter")) + 16) * window.devicePixelRatio);
+        if (Number.isFinite(side)) await desktop.setSize(new PhysicalSize(side, side));
+      } else {
+        const rect = ui.root.getBoundingClientRect();
+        if (watch.hidden) ui.root.dataset.side = rect.left < innerWidth / 2 ? "left" : "right";
+        const onLeft = ui.root.dataset.side === "left";
+        describe(button("dock"), onLeft ? "Move to right" : "Move to left");
+        ui.root.style.setProperty("--fp-inset", Math.round(onLeft ? rect.left : innerWidth - rect.right) + "px");
+        ui.root.style.setProperty("--fp-bottom", Math.round(innerHeight - rect.bottom) + "px");
+      }
+      const saved: Record<string, number | string> = { side: ui.root.dataset.side ?? "right" };
+      for (const name of layout) {
+        const value = parseFloat(ui.root.style.getPropertyValue(name));
+        if (Number.isFinite(value)) saved[name] = value;
+      }
+      try { localStorage.setItem(layoutKey, JSON.stringify(saved)); } catch { /* Keep in memory. */ }
+    });
+  }
   ui.btn.onclick = () => {
     if (!activeId) return;
     const audio = player(activeId);

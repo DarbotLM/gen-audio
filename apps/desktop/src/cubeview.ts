@@ -28,7 +28,7 @@ export interface CubePoint {
 
 export type BlendMode = "normal" | "add" | "multiply";
 export type ScaleMode = "linear" | "log" | "variance";
-export type CameraPreset = "iso" | "start" | "end" | "above" | "through" | "below" | "rotated" | "exploded";
+export type CameraPreset = "iso" | "start" | "end" | "above" | "through" | "below" | "rotated" | "exploded" | "cards" | "words";
 
 export interface LayerParams {
   id: string;
@@ -145,9 +145,9 @@ interface GlCache {
   spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | HTMLImageElement | null };
   volumes?: { track: CaptionCard[]; span: number; buffer: WebGLBuffer; count: number; faces: number };
   caption?: {
-    card: CaptionCard; texture: WebGLTexture;
-    words: { start: number; end: number; text: string; left: number; width: number; row: number }[];
-    rows: number;
+    card: CaptionCard; texture: WebGLTexture; mesh: WebGLBuffer; span: number;
+    words: { start: number; end: number; left: number; width: number; row: number; offset: number; count: number; extent: number }[];
+    rows: number; first: number;
   };
 }
 
@@ -258,6 +258,14 @@ export function fitCube(): void {
 }
 
 export function setCubeCameraPreset(preset: CameraPreset, video = false): void {
+  if (preset === "cards" || preset === "words") {
+    for (const control of document.querySelectorAll<HTMLButtonElement>("[data-caption-mode]")) {
+      control.setAttribute("aria-pressed", String(control.dataset.captionMode === preset));
+    }
+    draw();
+    drawView(videoView, null);
+    return;
+  }
   const camera = video ? videoCamera : state;
   camera.exploded = preset === "exploded";
   camera.orthographic = camera.exploded || preset === "above" || preset === "through";
@@ -1619,12 +1627,58 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
     const program = link(gl, `
       attribute vec4 a_vertex;
       uniform bool u_card;
-      uniform float u_captionStart;
+      attribute vec4 a_word;
+      uniform float u_phase;
+      uniform float u_travel;
+      uniform vec4 u_page;
+      uniform float u_pageTime;
+      varying float v_shade;
+      varying float v_alpha;
       varying vec2 v_uv;
       ${SHARED_VS}
       void main() {
         v_uv = a_vertex.zw;
-        gl_Position = place(u_card ? vec3(u_captionStart, a_vertex.y, a_vertex.x) : vec3(a_vertex.x, -1.0, a_vertex.y));
+        v_shade = a_word.w;
+        v_alpha = 1.0;
+        if (!u_card) {
+          gl_Position = place(vec3(a_vertex.x, -1.0, a_vertex.y));
+          return;
+        }
+
+        // The helix lives in the cube. Only the readable face switches ends.
+        float q = a_word.y - u_phase;
+        float focus = exp(-1.32*q*q);
+        float angle = q * 1.32;
+        float size = .53 + .47 * focus;
+        float halfDepth = .036 * size;
+        float time = clamp(a_word.x - .042*cos(angle), -.985 + halfDepth, .985 - halfDepth);
+        float forward = sin(u_yaw) * cos(u_pitch);
+        float facing = u_travel != 0.0 ? u_travel :
+          (u_ortho ? forward : u_camera * forward + time * u_box.x);
+        float end = facing > 0.0 ? -1.0 : 1.0;
+        float roll = .095 * sin(angle - .7);
+        float x = a_vertex.x * size;
+        float y = a_vertex.y * size;
+        float back = a_word.z * size;
+        // Reserve the outlined glyph extents before moving the baseline. The
+        // final bound also covers the sampled side walls at the atlas edges.
+        float across = (.97 - .86*size) * sin(angle);
+        float height = clamp(-.35*q, -.97 + .40*size, .97 - .40*size);
+        vec3 p = vec3(
+          time + end * halfDepth * (1.0 - 2.0*a_word.z),
+          height + y*cos(roll) + x*sin(roll) + .034*sin(angle + 2.0*x) - .029*back,
+          across + end * (x*cos(roll) - y*sin(roll) + .028*back));
+        if (u_page.w != 0.0) {
+          p = vec3(u_pageTime - u_page.w * .006 * a_word.z,
+                   u_page.y + a_vertex.y * u_page.z,
+                   u_page.w * (u_page.x + a_vertex.x * u_page.z));
+        }
+        p = clamp(p, vec3(-.985), vec3(.985));
+        vec4 clip = place(p);
+        float depth = dot(p*u_box, vec3(forward, sin(u_pitch), cos(u_yaw)*cos(u_pitch)));
+        clip.z = u_ortho ? .20*depth*clip.w : clip.w - .06;
+        gl_Position = clip;
+        if (u_page.w == 0.0) v_alpha = (1.0 - smoothstep(2.0, 3.1, abs(q))) * (.78 + .22 * focus);
       }
     `, `
       precision mediump float;
@@ -1633,14 +1687,22 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
       uniform bool u_card;
       uniform vec3 u_read;
       varying vec2 v_uv;
+      varying float v_shade;
+      varying float v_alpha;
       void main() {
         vec2 uv = v_uv;
-        if (u_card && !gl_FrontFacing) uv.x = 1.0 - uv.x;
         vec4 texel = texture2D(u_map, uv);
         if (u_card) {
+          if (v_alpha < .01) discard;
           bool spoken = uv.y < u_read.y || (uv.y < u_read.z && uv.x < u_read.x);
-          if (spoken && texel.r > 0.5) texel.rgb *= vec3(0.25, 1.0, 0.55);
-          gl_FragColor = vec4(texel.rgb * texel.a, texel.a) * u_intensity;
+          if (v_shade > 0.0) {
+            vec3 edge = spoken ? vec3(.04,.72,.46) : vec3(.10,.52,1.0);
+            texel = vec4(edge * v_shade, .92);
+          } else {
+            if (texel.a < .12) discard;
+            if (spoken && texel.r > 0.5) texel.rgb *= vec3(0.25, 1.0, 0.55);
+          }
+          gl_FragColor = vec4(texel.rgb * texel.a, texel.a) * (u_intensity * v_alpha);
         } else {
           gl_FragColor = vec4(texel.rgb * u_intensity, 1.0);
         }
@@ -1652,6 +1714,9 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
   gl.activeTexture(gl.TEXTURE0);
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "u_card"), track ? 1 : 0);
+  let phase = 0;
+  const page = track && !document.querySelector('[data-caption-mode="words"][aria-pressed="true"]');
+  let pageSide = 0;
   if (track) {
     const ms = Math.round(1000 * (view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0)));
     const span = 1000 * ((view.id !== "video" && state.compare?.axes.timeMaxS) ||
@@ -1699,7 +1764,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
     }
     const volumes = cache.volumes;
     drawLines(view, cache, volumes.buffer, volumes.count, volumes.faces);
-    // Read the same first-word boundary as Studio. Rasterize only the current face.
+    // Read the same first-word boundary as Studio. Include the neighboring words so the flow continues across card boundaries.
     let low = 0, high = track.length;
     while (low + 1 < high) {
       const mid = (low + high) >>> 1;
@@ -1708,54 +1773,93 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
     }
     const card = track[low];
     if (card[0][0] >= span) return;
-    if (cache.caption?.card !== card) {
+    if (cache.caption?.card !== card || cache.caption.span !== span) {
+      const previous = track.slice(Math.max(0, low - 3), low).flat().slice(-3);
+      const following = track.slice(low + 1, low + 4).flat().slice(0, 3);
+      const ribbon = [...previous, ...card, ...following];
+      const rows = ribbon.length;
       const sheet = document.createElement("canvas");
       sheet.width = 1024;
-      sheet.height = 832;
+      sheet.height = Math.min(2048, rows * 112);
       const ctx = sheet.getContext("2d");
       const ink = cache.caption?.texture ?? gl.createTexture();
-      if (!ctx || !ink) return;
-      const columns = Math.max(2, Math.ceil(Math.sqrt(card.length / 2)));
-      const rows = Math.ceil(card.length / columns);
-      const fontSize = Math.min(128, Math.floor(sheet.height * .72 / rows));
-      ctx.fillStyle = "rgba(4, 17, 34, .34)";
-      ctx.fillRect(0, 0, sheet.width, sheet.height);
-      ctx.strokeStyle = "rgba(121, 234, 222, .68)";
-      ctx.lineWidth = 5;
-      ctx.strokeRect(3, 3, sheet.width - 6, sheet.height - 6);
-      ctx.font = '800 ' + fontSize + 'px "Segoe UI", sans-serif';
+      const mesh = cache.caption?.mesh ?? gl.createBuffer();
+      if (!ctx || !ink || !mesh) return;
+      const fontSize = Math.floor(sheet.height / rows * .79);
+      ctx.font = '900 ' + fontSize + 'px "Segoe UI", sans-serif';
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(255, 255, 255, .90)";
-      ctx.shadowColor = "#041022";
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = "rgba(2, 9, 22, .84)";
-      ctx.lineWidth = fontSize * .07;
+      ctx.strokeStyle = "#021427";
+      ctx.lineWidth = fontSize * .08;
       ctx.lineJoin = "round";
       const words: NonNullable<GlCache["caption"]>["words"] = [];
-      const gap = ctx.measureText(" ").width;
-      for (let row = 0; row < rows; row++) {
-        const line = card.slice(row * columns, (row + 1) * columns);
-        let total = -gap;
-        for (const [, , word] of line) total += ctx.measureText(word).width + gap;
-        const scale = Math.min(1, sheet.width * .89 / total);
-        let x = (sheet.width - total * scale) / 2;
+      for (const [row, [start, end, text]] of ribbon.entries()) {
+        const width = Math.min(sheet.width * .94, ctx.measureText(text).width);
+        const x = (sheet.width - width) / 2;
         const y = sheet.height * (row + .5) / rows;
-        for (const [start, end, word] of line) {
-          const width = ctx.measureText(word).width * scale;
-          ctx.strokeText(word, x, y, width);
-          ctx.fillText(word, x, y, width);
-          words.push({ start, end, text: word, row, left: x / sheet.width, width: width / sheet.width });
-          x += width + gap * scale;
-        }
+        const face = ctx.createLinearGradient(0, y - fontSize * .35, 0, y + fontSize * .4);
+        face.addColorStop(0, "#fff");
+        face.addColorStop(.6, "#eef9ff");
+        face.addColorStop(1, "#90d3ff");
+        ctx.fillStyle = face;
+        ctx.strokeText(text, x, y, width);
+        ctx.fillText(text, x, y, width);
+        words.push({ start, end, left: x / sheet.width, width: width / sheet.width, row, offset: 0, count: 0, extent: 0 });
       }
+      // Pack independent word solids into one buffer. Each run of ink has two
+      // caps, with walls only at the outer contours and the holes in letters.
+      const { width: w, height: h } = sheet;
+      const pixels = ctx.getImageData(0, 0, w, h).data;
+      const geometry: number[] = [];
+      for (const [i, word] of words.entries()) {
+        if (word.start >= span) break;
+        const time = (word.start + Math.min(span, word.end)) / span - 1;
+        const unit = Math.min(.355 / fontSize, 1.50 / Math.max(1, word.width * w));
+        word.extent = word.width * w * unit;
+        const x0 = Math.max(0, Math.floor(word.left * w - fontSize * .18)), x1 = w - x0;
+        const y0 = Math.round(i * h / rows), y1 = Math.round((i + 1) * h / rows);
+        const cy = (y0 + y1) / 2;
+        word.offset = geometry.length / 8;
+        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+          const p = 4 * (y * w + x) + 3;
+          if (pixels[p] < 126) continue;
+          if (x === x0 || pixels[p - 8] < 126 || (x - x0) % 16 === 0) {
+            let right = x + 2;
+            while (right < x1 && (right - x0) % 16 && pixels[p + 4 * (right - x)] >= 126) right += 2;
+            for (const far of [0, 1]) for (const corner of [0, 1, 2, 0, 2, 3]) {
+              const px = corner === 0 || corner === 3 ? x : right;
+              const py = corner < 2 ? y : y + 2;
+              geometry.push((px - w/2)*unit, (cy - py)*unit, px/w, py/h, time, i, far, 0);
+            }
+          }
+          for (let side = 0; side < 4; side++) {
+            const vertical = side < 2;
+            const step = side % 2 ? 2 : -2;
+            const outside = vertical ? x + step < x0 || x + step >= x1 : y + step < y0 || y + step >= y1;
+            if (!outside && pixels[p + step * 4 * (vertical ? 1 : w)] >= 126) continue;
+            const u = (x + (side === 1 ? 2 : 0)) / w;
+            const v = (y + (side === 3 ? 2 : 0)) / h;
+            const light = side === 2 ? 1 : side === 3 ? .46 : .76;
+            for (const corner of [0, 1, 2, 0, 2, 3]) {
+              const far = corner >= 2;
+              const along = corner === 1 || corner === 2;
+              const s = u + (along && !vertical ? 2 / w : 0);
+              const t = v + (along && vertical ? 2 / h : 0);
+              geometry.push((s*w - w/2)*unit, (cy - t*h)*unit, s, t, time, i, far ? 1 : 0, far ? light * .34 : light);
+            }
+          }
+        }
+        word.count = geometry.length / 8 - word.offset;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geometry), gl.STATIC_DRAW);
       gl.bindTexture(gl.TEXTURE_2D, ink);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
-      cache.caption = { card, texture: ink, words, rows };
+      cache.caption = { card, texture: ink, mesh, span, words, rows, first: previous.length };
     }
-    const { texture: ink, rows, words } = cache.caption;
-    const start = 2 * words[0].start / span - 1;
-    const finish = 2 * Math.min(1, words[words.length - 1].end / span) - 1;
-    const inside = ms >= words[0].start && ms < words[words.length - 1].end;
+    const { texture: ink, rows, words, first } = cache.caption;
+    const start = 2 * card[0][0] / span - 1;
+    const finish = 2 * Math.min(1, card[card.length - 1][1] / span) - 1;
+    const inside = ms >= card[0][0] && ms < card[card.length - 1][1];
     const rim = inside ? [.23, 1, .54, .95] : [.25, .68, 1, .77];
     const glass = [rim[0], rim[1], rim[2], inside ? .16 : .085];
     const vertices: number[] = [], edges: number[] = [];
@@ -1770,8 +1874,9 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
     for (const corner of [0, 1, 2, 0, 2, 3]) {
       vertices.push(finish, ...corners[corner], rim[0], rim[1], rim[2], .045);
     }
-    let cursor = words[0];
-    for (const [i, word] of words.entries()) {
+    let cursor = words[first];
+    for (let i = 0; i < card.length; i++) {
+      const word = words[first + i];
       if (word.start >= span) break;
       if (ms >= word.start) cursor = word;
       const active = ms >= word.start && ms < word.end;
@@ -1784,32 +1889,25 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
         pushSeg(edges, [x, ...corners[side]], [x, ...corners[(side + 1) % 4]],
           [...color, active ? 1 : .42]);
       }
-      if (active && view.labels) {
-        const pin = project(view, x, 1, 1);
-        const ctx = view.labels.getContext("2d");
-        if (pin && ctx) {
-          const ratio = dpr();
-          ctx.save();
-          ctx.font = `bold ${15 * ratio}px "Segoe UI", sans-serif`;
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#45ff91";
-          ctx.shadowBlur = 5 * ratio;
-          ctx.shadowColor = "#000";
-          const wordWidth = Math.min(ctx.measureText(word.text).width, view.labels.width * .40);
-          const left = Math.min(view.labels.width - wordWidth / 2 - 6, Math.max(wordWidth / 2 + 6, pin.px));
-          ctx.fillText(word.text, left, Math.max(12 * ratio, pin.py - 13 * ratio), wordWidth);
-          ctx.restore();
-        }
-      }
     }
     // The playhead has already drawn. Reuse its dynamic buffer for the caption volume.
     gl.bindBuffer(gl.ARRAY_BUFFER, cache.headBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...vertices, ...edges]), gl.DYNAMIC_DRAW);
     drawLines(view, cache, cache.headBuffer, (vertices.length + edges.length) / 7, vertices.length / 7);
     gl.useProgram(program);
-    gl.uniform1f(gl.getUniformLocation(program, "u_captionStart"), cameraFor(view).travel > 0 ? finish : start);
     gl.bindTexture(gl.TEXTURE_2D, ink);
+    if (page) {
+      const cam = cameraFor(view);
+      const forward = Math.sin(cam.yaw) * Math.cos(cam.pitch);
+      const facing = cam.travel || (cam.orthographic ? forward : view.eye * forward + (start + finish) * BOX[0] / 2);
+      pageSide = facing > 0 ? -1 : 1;
+      const face = cam.travel ? (pageSide < 0 ? finish : start) : (pageSide < 0 ? start : finish);
+      gl.uniform1f(gl.getUniformLocation(program, "u_pageTime"), Math.max(-.99, Math.min(.99, face)));
+    }
     const fill = Math.max(0, Math.min(1, (ms - cursor.start) / (cursor.end - cursor.start)));
+    phase = cursor.row + fill - .5;
+    gl.uniform1f(gl.getUniformLocation(program, "u_phase"), phase);
+    gl.uniform1f(gl.getUniformLocation(program, "u_travel"), cameraFor(view).travel);
     gl.uniform3f(gl.getUniformLocation(program, "u_read"), cursor.left + cursor.width * fill,
       cursor.row / rows, (cursor.row + 1) / rows);
   } else if (spectrum) {
@@ -1842,12 +1940,48 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
   setShared(view, gl, program);
   gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
   gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), flat ? 1 : 0.95);
+  const vertex = gl.getAttribLocation(program, "a_vertex");
+  if (track && cache.caption) {
+    const word = gl.getAttribLocation(program, "a_word");
+    gl.bindBuffer(gl.ARRAY_BUFFER, cache.caption.mesh);
+    gl.enableVertexAttribArray(vertex);
+    gl.enableVertexAttribArray(word);
+    gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(word, 4, gl.FLOAT, false, 32, 16);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    const layout = gl.getUniformLocation(program, "u_page");
+    gl.uniform4f(layout, 0, 0, 0, 0);
+    const { words, first, card } = cache.caption;
+    const lines = Math.ceil(card.length / 2);
+    for (const shape of words) {
+      if (page) {
+        const index = shape.row - first;
+        if (index < 0 || index >= card.length) continue;
+        const line = Math.floor(index / 2);
+        const a = words[first + 2 * line].extent;
+        const b = 2 * line + 1 < card.length ? words[first + 2 * line + 1].extent : 0;
+        const gap = b ? .09 : 0;
+        const scale = Math.min(1.12, 1.79 / (a + gap + b));
+        const x = (index % 2 ? a + gap : -b - gap) * scale / 2;
+        gl.uniform4f(layout, x, .91 * (1 - (2 * line + 1) / lines), scale, pageSide);
+      }
+      if (shape.count && (page || Math.abs(shape.row - phase) < 3.1)) {
+        gl.drawArrays(gl.TRIANGLES, shape.offset, shape.count);
+      }
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disableVertexAttribArray(word);
+    gl.disableVertexAttribArray(vertex);
+    return;
+  }
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
     -1, -1, 0, low, right, -1, end, low,
     -1,  1, 0, high, right, 1, end, high,
   ]), gl.STREAM_DRAW);
-  const vertex = gl.getAttribLocation(program, "a_vertex");
   gl.enableVertexAttribArray(vertex);
   gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

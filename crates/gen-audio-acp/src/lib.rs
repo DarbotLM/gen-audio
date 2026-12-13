@@ -194,6 +194,9 @@ impl Default for IntentRegistry {
 pub struct Agent {
     sessions: Arc<dyn SessionStore>,
     intents: IntentRegistry,
+    /// Embedded plugin sessions use the authenticated listener selected at startup.
+    /// Standalone ACP clients discover a desktop through the normal descriptor.
+    pub desktop_target: Option<String>,
 }
 
 impl Agent {
@@ -205,6 +208,7 @@ impl Agent {
         Self {
             sessions,
             intents: IntentRegistry::default(),
+            desktop_target: None,
         }
     }
 
@@ -391,6 +395,16 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
         }
         IntentPlan::Tools(planned) => {
             let calls = planned;
+            let target = match agent.desktop_target.as_deref() {
+                Some(addr) => {
+                    ensure_loopback_target(addr)?;
+                    Some(addr.to_owned())
+                }
+                None => desktop_addr()?,
+            };
+            if target.is_none() && (prompt.trim_start().starts_with("/tool ") || prompt.trim_start().starts_with("/pipeline ")) {
+                return Err("Launch the matching desktop first".into());
+            }
             let mut notes = Vec::new();
             let mut summary = String::new();
             let mut completed = 0usize;
@@ -405,7 +419,7 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                         }
                     }
                 }));
-                match mcp_tool(&call.name, call.arguments.clone()) {
+                match mcp_tool(target.as_deref(), &call.name, call.arguments.clone()) {
                     Ok(outcome) => {
                         if !summary.is_empty() {
                             summary.push('\n');
@@ -421,7 +435,7 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                             failed.push(json!({
                                 "toolCallId": tool_id,
                                 "tool": call.name,
-                                "error": reason
+                                "step": index + 1, "error": reason
                             }));
                             notes.push(json!({
                                 "jsonrpc": "2.0", "method": "session/update", "params": {
@@ -464,7 +478,7 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                         }
                         summary.push_str(&err);
                         failed
-                            .push(json!({"toolCallId": tool_id, "tool": call.name, "error": err}));
+                            .push(json!({"toolCallId": tool_id, "tool": call.name, "step": index + 1, "error": err}));
                         notes.push(json!({
                             "jsonrpc": "2.0", "method": "session/update", "params": {
                                 "sessionId": session_id, "update": {
@@ -495,7 +509,8 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
             Ok((
                 json!({
                     "stopReason": "end_turn", "status": status, "success": failed.is_empty(),
-                    "completedToolCalls": completed, "failedToolCalls": failed
+                    "completedToolCalls": completed, "failedToolCalls": failed,
+                    "skippedToolCalls": calls.len() - completed - failed.len()
                 }),
                 notes,
             ))
@@ -622,10 +637,10 @@ fn ensure_loopback_target(addr: &str) -> Result<(), String> {
 
 /// UI actions go to the desktop's bound MCP listener.
 /// An in-process server has a different control bus, so it is not a fallback.
-fn mcp_tool(name: &str, args: Value) -> Result<ToolOutcome, String> {
-    if let Some(addr) = desktop_addr()? {
+fn mcp_tool(target: Option<&str>, name: &str, args: Value) -> Result<ToolOutcome, String> {
+    if let Some(addr) = target {
         return normalize_tool_result(
-            gen_audio_mcp::http::tools_call_result(&addr, name, &args)?,
+            gen_audio_mcp::http::tools_call_result(addr, name, &args)?,
             Vec::new(),
         );
     }
@@ -694,15 +709,76 @@ impl IntentPlugin for ProductIntent {
             if steps.is_empty() || steps.len() > 16 { return Err("Expected 1 to 16 steps".into()); }
             let defs = gen_audio_mcp::tool_defs();
             let mut calls = Vec::new();
-            for step in steps {
-                let name = step["name"].as_str().ok_or("Missing tool name")?;
+            // Validate the full list before the first step can change desktop state.
+            for (index, step) in steps.into_iter().enumerate() {
+                let number = index + 1;
+                let name = step["name"].as_str().filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| format!("Step {number} requires a tool name"))?;
+                let def = defs.iter().find(|def| def["name"] == name)
+                    .ok_or_else(|| format!("Step {number} names an unknown tool {name}"))?;
+                if let Some(key) = step.as_object().and_then(|obj| obj.keys()
+                    .find(|key| !matches!(key.as_str(), "name" | "arguments"))) {
+                    return Err(format!("Step {number} has an unexpected field {key}. Put tool inputs in arguments."));
+                }
                 let arguments = step.get("arguments").cloned().unwrap_or(json!({}));
-                if !arguments.is_object() || !defs.iter().any(|def| def["name"] == name) {
-                    return Err(format!("Unknown tool or invalid arguments for {name}"));
+                let args = arguments.as_object()
+                    .ok_or_else(|| format!("Step {number} {name} arguments must be an object"))?;
+                let schema = &def["inputSchema"];
+                if let Some(required) = schema["required"].as_array() {
+                    for key in required.iter().filter_map(Value::as_str) {
+                        if !args.contains_key(key) && !(name == "ui_generate" && arguments["cancel"] == true) {
+                            return Err(format!("Step {number} {name} requires {key}"));
+                        }
+                    }
+                }
+                for (key, value) in args {
+                    let Some(rule) = schema["properties"].get(key) else {
+                        if schema["additionalProperties"] == false {
+                            return Err(format!("Step {number} {name} has an unknown argument {key}"));
+                        }
+                        continue;
+                    };
+                    let kind = match value {
+                        Value::Null => "null",
+                        Value::Bool(_) => "boolean",
+                        Value::String(_) => "string",
+                        Value::Array(_) => "array",
+                        Value::Object(_) => "object",
+                        Value::Number(_) if value.is_i64() || value.is_u64() => "integer",
+                        Value::Number(_) => "number",
+                    };
+                    if let Some(types) = rule.get("type") {
+                        let accepted = types.as_array().map(Vec::as_slice)
+                            .unwrap_or_else(|| std::slice::from_ref(types));
+                        if !accepted.iter().any(|t| t == kind || (kind == "integer" && t == "number")) {
+                            return Err(format!("Step {number} {name}.{key} expects {types}"));
+                        }
+                    }
+                    if rule.get("const").is_some_and(|v| v != value)
+                        || rule["enum"].as_array().is_some_and(|choices| !choices.contains(value)) {
+                        return Err(format!("Step {number} {name}.{key} has an unsupported value"));
+                    }
+                    if let Some(n) = value.as_f64() {
+                        if rule["minimum"].as_f64().is_some_and(|min| n < min)
+                            || rule["maximum"].as_f64().is_some_and(|max| n > max) {
+                            return Err(format!("Step {number} {name}.{key} is outside its allowed range"));
+                        }
+                    }
+                    if let Some(text) = value.as_str() {
+                        let len = text.chars().count() as u64;
+                        if rule["minLength"].as_u64().is_some_and(|min| len < min)
+                            || rule["maxLength"].as_u64().is_some_and(|max| len > max) {
+                            return Err(format!("Step {number} {name}.{key} has an invalid length"));
+                        }
+                    }
+                }
+                if name == "connector_health" {
+                    if let Some(id) = arguments["id"].as_str() {
+                        gen_audio_connectors::health_one(id).map_err(|e| format!("Step {number} {e}"))?;
+                    }
                 }
                 calls.push(ToolCall { name: name.to_string(), arguments });
             }
-            if desktop_addr()?.is_none() { return Err("Launch the matching desktop first".into()); }
             return Ok(IntentPlan::Tools(calls));
         }
         let calls = product_plan(prompt, session);
@@ -1066,6 +1142,33 @@ mod tests {
     #[test]
     fn handshake_smoke() {
         assert_eq!(smoke().unwrap(), "acp smoke ok");
+        let agent = Agent::new();
+        let session = session_new(&agent, &json!({"cwd":"."})).unwrap();
+        let health = json!({"name":"connector_health","arguments":{"id":"mcp"}});
+        for (invalid, reason) in [
+            (json!({"name":"unknown"}), "unknown tool"),
+            (json!({"name":"connector_health","arguments":{"id":1}}), "expects"),
+            (json!({"name":"connector_health","arguments":{"id":"missing"}}), "unknown connector"),
+            (json!({"name":"ui_cube","arguments":{}}), "requires mode"),
+            (json!({"name":"ui_cube","arguments":{"mode":"invalid"}}), "unsupported value"),
+            (json!({"name":"asset_list","arguments":{"limit":101}}), "allowed range"),
+            (json!({"name":"asset_list","arguments":{"typo":1}}), "unknown argument"),
+        ] {
+            let prompt = format!("/pipeline {}", json!([health, invalid]));
+            let err = session_prompt(&agent, &json!({
+                "sessionId": session["sessionId"], "prompt":[{"type":"text","text":prompt}]
+            })).unwrap_err();
+            assert!(err.starts_with("Step 2") && err.contains(reason), "{err}");
+        }
+        let result = mcp_tool(None, "connector_health", json!({"id":"mcp"})).unwrap();
+        assert_eq!(result.payload["connector_id"], "mcp");
+        assert_eq!(result.payload["mode"], "local");
+        assert_eq!(result.payload["authenticated"], false);
+        let unavailable = session_prompt(&agent, &json!({
+            "sessionId": session["sessionId"],
+            "prompt":[{"type":"text","text":format!("/tool {health}")}]
+        })).unwrap_err();
+        assert!(unavailable.contains("Launch the matching desktop"));
     }
 
     #[test]

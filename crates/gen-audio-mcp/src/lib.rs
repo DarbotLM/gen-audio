@@ -679,6 +679,7 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
         "library_harvest" => &["clipId", "personaId", "apply"],
         "cube_layers" => &["clipId"],
         "script_analyze" => &[
+            "bitnetClipId",
             "scriptText",
             "agents",
             "indexing",

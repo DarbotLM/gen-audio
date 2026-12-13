@@ -1144,9 +1144,14 @@ function refreshVideoTiles(): void {
   for (const tile of board.querySelectorAll<HTMLElement>('.library-tile[data-has-wav="1"]')) {
     const id = tile.dataset.id;
     if (!id || !tile.dataset.wavUrl || savedVideoClips.has(id)) continue;
+    const uid = clipUid(id);
+    const spec = uid && libraryCatalog?.derivedFrom(uid, "spectrogram_2d");
     clips.set(id, {
       id,
       title: tileTitle(id),
+      spectrum: spec ? mediaUrl(spec, "spectrogram_png") ?? undefined : undefined,
+      coverage: spec ? Number(spec.fields.covers_ms) / 1000 : undefined,
+      duration: spec ? Number(spec.fields.duration_ms) / 1000 : undefined,
       wav: tile.dataset.wavUrl ?? "",
       cube: tile.dataset.cubeJson ?? "",
       poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,

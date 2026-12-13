@@ -1,5 +1,9 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
-import { bindVideoCube, formatClock, setVideoCube, setVideoCubeTime, setVideoLayer, setVideoProjection, setVideoSpectrum, unbindVideoCube, videoAvailableLayers } from "./cubeview";
+import {
+  bindVideoCube, formatClock, setCubeCameraPreset, setCubeSpectrum, setVideoCube, setVideoCubeTime,
+  setVideoLayer, setVideoProjection, setVideoSpectrum, unbindVideoCube, videoAvailableLayers, zoomCube,
+  type CameraPreset,
+} from "./cubeview";
 import { waveformSpectrum } from "./video-spectrum";
 import { getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction } from "./playback";
 
@@ -9,6 +13,9 @@ export interface VideoClip {
   wav: string;
   cube: string;
   poster?: string;
+  spectrum?: string;
+  coverage?: number;
+  duration?: number;
   saved?: boolean;
   mp4?: string;
 }
@@ -35,6 +42,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let lastTime = -1;
 
   const preset = section.querySelector<HTMLSelectElement>("[data-video-preset]")!;
+  const backdrop = section.querySelector<HTMLElement>(".cube-spectrum")!;
+  const cameras = section.querySelectorAll<HTMLButtonElement>("[data-video-camera]");
   const scale = section.querySelector<HTMLElement>(".video-flat-scale")!;
   const upper = scale.querySelector<HTMLElement>('[data-video-scale="upper"]')!;
   const end = scale.querySelector<HTMLElement>('[data-video-scale="end"]')!;
@@ -46,8 +55,17 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   const currentLayers = () => preset.value === "flat" ? presetLayers.flat : presetLayers.cube;
   bindVideoCube(canvas);
   setVideoProjection(false);
+  for (const control of cameras) {
+    const action = control.dataset.videoCamera!;
+    control.addEventListener("click", () => {
+      if (action === "zoom-in" || action === "zoom-out") zoomCube(action === "zoom-in" ? 1.35 : 0.74, true);
+      else setCubeCameraPreset(action === "fit" ? "iso" : action.slice(5) as CameraPreset, true);
+    }, { signal: events.signal });
+  }
   preset.addEventListener("change", () => {
     const flat = preset.value === "flat";
+    section.classList.toggle("is-flat", flat);
+    for (const control of cameras) control.hidden = flat;
     scale.hidden = !flat;
     canvas.setAttribute("aria-label", flat
       ? "Flat spectrogram with a synchronized playback cursor"
@@ -85,11 +103,14 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   function sync() {
     const audio = current && getClipAudio(current.id);
     const seconds = audio?.currentTime ?? 0;
-    const duration = audio && Number.isFinite(audio.duration) ? audio.duration : 0;
+    const duration = audio && Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration : Number(audio?.dataset.duration) || current?.duration || 0;
     play.disabled = !audio?.src;
     play.textContent = audio && !audio.paused ? "Pause" : "Play";
     seek.disabled = !duration;
     if (!seek.matches(":active")) seek.value = String(Math.round(duration ? seconds * 1000 / duration : 0));
+    const progress = seek.valueAsNumber / 1000;
+    backdrop.style.setProperty("--head", `calc(${progress * 100}% + ${8 - 16 * progress}px)`);
     clock.value = duration ? `${formatClock(seconds)} / ${formatClock(duration)}` : "";
     if (seconds !== lastTime) {
       lastTime = seconds;
@@ -101,7 +122,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   }
 
   async function select(clip: VideoClip) {
-    if (current?.id === clip.id && current.cube === clip.cube) {
+    if (current?.id === clip.id && current.cube === clip.cube && current.wav === clip.wav && current.spectrum === clip.spectrum) {
       current = clip;
       download.hidden = !clip.mp4;
       return;
@@ -123,6 +144,19 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     end.textContent = "";
     const spectrum = async () => {
       if (!clip.wav) return;
+      if (clip.spectrum && clip.coverage && clip.duration && clip.coverage > 0 && clip.duration > 0) {
+        const image = new Image();
+        image.src = clip.spectrum;
+        try {
+          await image.decode();
+          if (signal.aborted) return;
+          setCubeSpectrum(image, Math.min(1, clip.coverage / clip.duration), clip.coverage, true);
+        } catch (error) {
+          if (signal.aborted) return;
+          console.warn("Video spectrogram image unavailable, measuring WAV", error);
+        }
+      }
+      // Keep the measured full-resolution FFT available for flat mode and saved clips.
       try {
         const data = clip.saved
           ? await (await actions.loadSaved(clip.wav))?.arrayBuffer()

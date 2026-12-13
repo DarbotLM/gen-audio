@@ -1182,6 +1182,14 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   stage.className = "video-stage";
   const canvas = window.document.createElement("canvas");
   canvas.id = "video-bitcube";
+  const labels = window.document.createElement("canvas");
+  labels.className = "cube-labels";
+  labels.setAttribute("aria-hidden", "true");
+  const backdrop = window.document.createElement("div");
+  backdrop.className = "cube-spectrum";
+  backdrop.hidden = true;
+  backdrop.setAttribute("aria-hidden", "true");
+  backdrop.append(window.document.createElement("canvas"));
   canvas.setAttribute("aria-label", "Bitcube synchronized to the selected audio clip");
   const fallback = window.document.createElement("img");
   fallback.id = "video-bitcube-fallback";
@@ -1230,16 +1238,17 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   download.textContent = "Save MP4";
   download.download = "clip.mp4";
   download.hidden = true;
-  headerControls.append(videoTitle, play, preset);
-  controls.append(seek, clock, download, layers);
-  stage.append(canvas, fallback, scale);
-  videoSlot.append(list, stage, controls);
+  headerControls.append(videoTitle, play, clock, preset, download);
+  controls.append(seek);
+  stage.append(canvas, labels, fallback, scale);
+  videoSlot.append(backdrop, list, stage, controls, layers);
   video.append(videoBanner, videoSlot);
   return video;
 }
 
 function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
-  board.append(renderVideoSlide(startIndex));
+  const video = renderVideoSlide(startIndex);
+  board.append(video);
 
   const spatial = window.document.createElement("section");
   spatial.className = "slide spatial-slide";
@@ -1375,6 +1384,13 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   zoomOut.title = "Zoom out";
 
   picker.append(fit, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
+  const videoHeader = video.querySelector<HTMLElement>(".video-header-controls")!;
+  for (const control of picker.children) {
+    const copy = control.cloneNode(true) as HTMLButtonElement;
+    copy.id = control.id.replace("cube-", "video-");
+    copy.dataset.videoCamera = copy.id.slice("video-".length);
+    videoHeader.append(copy);
+  }
   picker.append(cubeGlyph, select, play, compareToggle, layersToggle);
 
   const badge = window.document.createElement("p");

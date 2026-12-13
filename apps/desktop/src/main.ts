@@ -1121,13 +1121,21 @@ function setDerived(parentUid: string, role: string, honesty: string): void {
   if (node) node.textContent = `${role}: ${honesty}`;
 }
 
-export async function mediaBlob(urlPath: string): Promise<string | null> {
+export async function mediaBlob(urlPath: string, expected?: { wavBytes?: number; wavSha256?: string }): Promise<string | null> {
   const origin = await mcpReady;
   if (!mcpToken) {
     mcpFailures.note("library_media", "owned_listener");
     return null;
   }
   const blob = await fetchLibraryBlob(fetch, origin, urlPath, mcpFailures, mcpToken);
+  if (blob && expected?.wavBytes && blob.size !== expected.wavBytes) {
+    throw new Error("The saved WAV size differs from the catalog.");
+  }
+  if (blob && expected?.wavSha256) {
+    const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    const actual = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    if (actual !== expected.wavSha256.toLowerCase()) throw new Error("The saved WAV does not match its catalog hash.");
+  }
   return blob ? URL.createObjectURL(blob) : null;
 }
 
@@ -1145,12 +1153,14 @@ function audioFacts(record: Record<string, unknown> | undefined) {
   const media = Array.isArray(record?.media) ? record.media.find(item => item?.role === "wav") : undefined;
   const ms = Number(fields?.duration_ms ?? record?.durationMs);
   const engine = fields?.engine ?? record?.engineId;
+  const hash = media?.sha256 ?? record?.wavSha256;
   return {
     duration: Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined,
     sampleRateHz: Number(fields?.sample_rate_hz ?? record?.sampleRateHz) || undefined,
     channels: Number(fields?.channels ?? record?.channels) || undefined,
     engineId: typeof engine === "string" ? engine : undefined,
     wavBytes: Number(media?.bytes ?? record?.wavBytes) || undefined,
+    wavSha256: typeof hash === "string" && hash ? hash : undefined,
   };
 }
 
@@ -1175,7 +1185,9 @@ function refreshVideoTiles(): void {
       poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,
     });
   }
-  for (const [id, clip] of savedVideoClips) clips.set(id, clip);
+  for (const clip of [...savedVideoClips.values()].sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))) {
+    clips.set(clip.id, clip);
+  }
   videoPanel?.update([...clips.values()]);
 }
 
@@ -1252,6 +1264,7 @@ async function loadSavedVideoClips(): Promise<void> {
       ...facts,
       id: row.id,
       uid: row.uid,
+      savedAt: typeof row.savedAt === "number" && row.savedAt > 0 ? row.savedAt : undefined,
       wav: row.wavUrl,
       saved: true,
       title: typeof row.title === "string" ? row.title : row.id,
@@ -1315,7 +1328,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   tile.dataset.kind = "LibraryClip";
   const wavPath = typeof args.wavUrl === "string" ? args.wavUrl : "";
   if (wavPath && !tile.querySelector("audio")) {
-    const blob = await mediaBlob(wavPath);
+    const blob = await mediaBlob(wavPath, facts);
     if (blob) {
       tile.dataset.wavUrl = blob;
       tile.dataset.hasWav = "1";
@@ -1332,6 +1345,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
     savedVideoClips.set(legacy, {
       ...facts,
       id: legacy,
+      savedAt: prior?.savedAt,
       uid,
       wav: wavPath,
       title: prior?.title ?? title,
@@ -1353,7 +1367,10 @@ async function applyJob(args: Record<string, unknown>): Promise<void> {
     return;
   }
   const target = typeof args.target === "string" ? args.target : "";
-  if (phase === "done" && target.startsWith("ga:audio_clip:")) await insertGeneratedTile(target, args);
+  if (phase === "done" && target.startsWith("ga:audio_clip:")) {
+    await insertGeneratedTile(target, args);
+    await loadSavedVideoClips();
+  }
   if (phase === "done" && target.endsWith(":spectrogram")) {
     setDerived(target.slice(0, -":spectrogram".length), "spectrogram", String(args.honesty ?? "real"));
   }

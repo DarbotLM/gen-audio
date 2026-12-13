@@ -20,6 +20,8 @@ export interface VideoClip {
   channels?: number;
   engineId?: string;
   wavBytes?: number;
+  wavSha256?: string;
+  savedAt?: number;
   saved?: boolean;
   mp4?: string;
 }
@@ -267,7 +269,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       if (key === "deck") {
         Object.assign(payload, { clipId, title: current?.title ?? "", playing: !!audio && !audio.paused,
           engineId: current?.engineId ?? "", sampleRateHz: current?.sampleRateHz ?? null, channels: current?.channels ?? null,
-          wavBytes: current?.wavBytes ?? null,
+          wavBytes: current?.wavBytes ?? null, wavSha256: current?.wavSha256 ?? null, savedAt: current?.savedAt ?? null,
           seconds, duration, volume: audio?.volume ?? 0, speed: audio?.playbackRate ?? 1, queue });
       } else if (key === "output") {
         Object.assign(payload, { clipId, seconds, duration, progress,
@@ -300,7 +302,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
         const properties: Record<string, unknown> = {};
         for (const [field, value] of Object.entries(payload)) {
           properties[field] = field === "widget" ? { const: key } :
-            ["sampleRateHz", "channels", "wavBytes"].includes(field) ? { type: ["integer", "null"], minimum: 1 } :
+            field === "wavSha256" ? { type: ["string", "null"], pattern: "^[a-fA-F0-9]{64}$" } :
+            ["sampleRateHz", "channels", "wavBytes", "savedAt"].includes(field) ? { type: ["integer", "null"], minimum: 1 } :
             Array.isArray(value) ? { type: "array", items: { type: "string" } } : { type: typeof value };
         }
         schema.textContent = JSON.stringify({
@@ -474,7 +477,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     };
     const [cubeStatus, audioStatus] = await Promise.all([
       cube(),
-      actions.loadAudio(clip).then(() => "", () => "Audio unavailable."),
+      actions.loadAudio(clip).then(() => "", error => error instanceof Error ? error.message : "Audio unavailable."),
     ]);
     if (signal.aborted) return;
     const audio = getClipAudio(clip.id);
@@ -485,6 +488,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       status.textContent = `${clip.title} · Audio unavailable.`;
     }, { signal });
     status.textContent = `${clip.title} · ${audioStatus || (audio?.src ? cubeStatus : "Audio unavailable.")}`;
+    if (audioStatus) message.value = audioStatus;
     sync();
   }
 
@@ -492,7 +496,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     const { duration, sampleRateHz, channels, wavBytes } = clip;
     return [clip.engineId, duration && duration.toFixed(3) + " s", sampleRateHz && sampleRateHz.toLocaleString() + " Hz",
       channels === 1 ? "Mono" : channels === 2 ? "Stereo" : channels && channels + " channels",
-      wavBytes && (wavBytes / 1048576).toFixed(2) + " MiB"].filter(Boolean).join(" · ");
+      wavBytes && (wavBytes / 1048576).toFixed(2) + " MiB",
+      clip.savedAt && new Date(clip.savedAt).toLocaleString()].filter(Boolean).join(" · ");
   }
 
   function update(next: VideoClip[], studioOnly = false) {
@@ -673,7 +678,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       if (!clip) return;
       await select(clip);
       if (current?.id !== id || events.signal.aborted) return;
-      message.value = play.disabled ? "Audio unavailable" : "Loaded · " + clip.title;
+      message.value = play.disabled ? status.textContent ?? "Audio unavailable" : "Loaded · " + clip.title;
       if (action === "next") {
         update(clips, true);
         await seekClipFraction(clip.id, 0);

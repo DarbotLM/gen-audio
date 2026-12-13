@@ -1728,6 +1728,18 @@ pub fn library_list() -> Value {
             .as_array()
             .and_then(|media| media.iter().find(|item| item["role"] == "wav"))
         {
+            // A WAV's modification time survives caption and visualization updates.
+            if clip["generated"] == true {
+                if let Some(saved) = wav["path"]
+                    .as_str()
+                    .and_then(|path| library_store::open_library_media(path).ok())
+                    .and_then(|(path, _)| path.metadata().ok())
+                    .and_then(|meta| meta.modified().ok())
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                {
+                    clip["savedAt"] = json!(saved.as_millis() as u64);
+                }
+            }
             if let Some(bytes) = wav["bytes"].as_u64() {
                 clip["wavBytes"] = json!(bytes);
             }

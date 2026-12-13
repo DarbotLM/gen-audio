@@ -100,6 +100,11 @@ export function releaseAllSeekBlobs(): void {
 export function setCubeClockClip(clipId: string | null, uid: string | null = null): void {
   cubeClockClip = clipId;
   cubeClockUid = clipId ? uid : null;
+  const timeline = document.querySelector<HTMLInputElement>("#cube-scrub");
+  if (timeline) {
+    timeline.dataset.captionClip = clipId ? player(clipId)?.dataset.clipId ?? clipId : "";
+    document.dispatchEvent(new Event("caption-timelines"));
+  }
   if (!clipId) {
     stopLiveCubeClock();
     return;
@@ -196,6 +201,7 @@ export function renderTransport(
   scrub.max = "1000";
   scrub.value = "0";
   scrub.dataset.action = "scrub";
+  if (audio.dataset.queue === "library") scrub.dataset.captionClip = clipId;
   scrub.setAttribute("aria-label", `Scrub ${options.label ?? clipId}`);
 
   const setMissing = (reason: string) => {
@@ -433,6 +439,10 @@ function syncFloater(clipId: string): void {
   const audio = player(clipId);
   const ui = floater();
   if (!audio || !ui || clipId !== activeId) return;
+  if (ui.scrub.dataset.captionClip !== audio.dataset.clipId) {
+    ui.scrub.dataset.captionClip = audio.dataset.clipId ?? "";
+    document.dispatchEvent(new Event("caption-timelines"));
+  }
   const tile = audio.closest(".card");
   const label = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
   ui.title.textContent = ui.title.title = label;

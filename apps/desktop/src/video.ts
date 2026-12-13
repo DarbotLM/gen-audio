@@ -102,6 +102,66 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let library: Promise<CaptionLibrary> | undefined;
   let source = "all";
   let clips: VideoClip[] = [];
+  type Track = { cards: Card[]; review?: Review };
+  const tracks = new Map<string, { wav: string; ready: Promise<Track | null>; cards: Card[] }>();
+  // The slider owns the only playhead. Caption marks never intercept drags.
+  const timelines = new Map<HTMLInputElement, { row: HTMLElement; data: Card[]; duration: number; index: number }>();
+  for (const event of ["caption-timelines", "timeupdate", "seeked", "loadedmetadata", "durationchange"]) {
+    document.addEventListener(event, e => {
+      const audio = e.target instanceof HTMLAudioElement ? e.target : null;
+      if (audio && !audio.dataset.clipId) return;
+      if (!audio) {
+        for (const input of timelines.keys()) if (!input.isConnected) timelines.delete(input);
+      }
+      const sliders = audio ? timelines.keys() : document.querySelectorAll<HTMLInputElement>("input[data-caption-clip]");
+      for (const input of sliders) {
+        const id = input.dataset.captionClip ?? "";
+        if (audio && id !== audio.dataset.clipId) continue;
+        const media = audio ?? (id ? getClipAudio(id) : undefined);
+        const duration = media?.duration && Number.isFinite(media.duration) ? media.duration :
+          clips.find(clip => clip.id === id)?.duration ?? 0;
+        const data = tracks.get(id)?.cards;
+        let timeline = timelines.get(input);
+        if (!data?.length || !duration || data.at(-1)!.at(-1)![1] > Math.ceil(duration * 1000) + 1) {
+          if (timeline) {
+            timeline.row.parentElement!.replaceWith(input);
+            timelines.delete(input);
+          }
+          continue;
+        }
+        if (!timeline || timeline.data !== data || timeline.duration !== duration) {
+          const row = timeline?.row ?? document.createElement("span");
+          if (!timeline) {
+            const wrap = document.createElement("span");
+            wrap.className = "cc-timeline";
+            row.className = "cc-stamps";
+            row.setAttribute("aria-hidden", "true");
+            input.before(wrap);
+            wrap.append(row, input);
+          }
+          const marks = document.createDocumentFragment();
+          for (const card of data) {
+            const mark = document.createElement("i");
+            mark.style.left = (card[0][0] / (duration * 10)) + "%";
+            marks.append(mark);
+          }
+          row.style.setProperty("--cc-count", String(data.length));
+          row.replaceChildren(marks);
+          timeline = { row, data, duration, index: -1 };
+          timelines.set(input, timeline);
+        }
+        const now = Math.round((media?.currentTime ?? 0) * 1000);
+        let index = timeline.index;
+        while (index >= 0 && data[index][0][0] > now) index--;
+        while (index + 1 < data.length && data[index + 1][0][0] <= now) index++;
+        if (timeline.index !== index) {
+          timeline.row.children[timeline.index]?.classList.remove("current");
+          timeline.row.children[index]?.classList.add("current");
+          timeline.index = index;
+        }
+      }
+    }, { capture: true, signal: events.signal });
+  }
   let current: VideoClip | undefined;
   let selection: AbortController | undefined;
   let frame = 0;
@@ -390,35 +450,19 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     captionList.replaceChildren();
     captionCount.hidden = true;
     captionData.textContent = captions.textContent = "Loading captions…";
-    const track = clip.saved && clip.wav.endsWith("/fitted.wav")
-      ? actions.loadSaved(clip.wav.replace(/\/fitted\.wav$/, "/captions.json")).then(async blob =>
-        blob && blob.size <= 2_000_000 ? JSON.parse(await blob.text()) : null)
-      : (library ??= fetch("/library/manifest.json").then(response => {
-          if (!response.ok) throw new Error("Clip manifest unavailable");
-          return response.json() as Promise<CaptionLibrary>;
-        })).then(data => data.clips.find(item => item.id === clip.id));
-    void track.then(record => {
+    seek.dataset.captionClip = deckSeek.dataset.captionClip = clip.id;
+    document.dispatchEvent(new Event("caption-timelines"));
+    void tracks.get(clip.id)!.ready.then(record => {
       if (signal.aborted) return;
-      const data = Array.isArray(record) ? record : record?.captionCards;
-      let previous = 0;
-      if (data == null || (Array.isArray(data) && !data.length)) {
+      if (!record) throw new Error("Captions unavailable");
+      const data = record.cards;
+      if (!data.length) {
         captionData.textContent = captions.textContent = "No captions available";
         return;
       }
-      if (!Array.isArray(data) || data.length > captionProperties.cardCount.maximum) throw new Error("Invalid caption list");
       const previews = document.createDocumentFragment();
       for (const [index, card] of data.entries()) {
-        if (!Array.isArray(card) || !card.length || card.length > captionProperties.words.maxItems) throw new Error("Invalid caption");
-        const labels: string[] = [];
-        for (const tuple of card) {
-          if (!Array.isArray(tuple) || tuple.length !== 3) throw new Error("Invalid caption tuple");
-          const [start, end, word] = tuple;
-          if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < previous || end <= start ||
-            typeof word !== "string" || !word.trim() || word.length > 256) throw new Error("Invalid caption timing");
-          labels.push(word.trim());
-          previous = end;
-        }
-        const text = labels.join(" ");
+        const text = card.map(word => word[2].trim()).join(" ");
         const item = document.createElement("button");
         item.type = "button";
         item.dataset.stCue = String(index);
@@ -427,7 +471,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
         item.setAttribute("aria-label", item.title);
         previews.append(item);
       }
-      const audit = record?.captionReview;
+      const audit = record.review;
       if (Array.isArray(audit?.models) && audit.models.length <= captionProperties.models.maxItems &&
         new Set(audit.models).size === audit.models.length &&
         audit.models.every((name: unknown) => typeof name === "string" && name.trim() && name.length <= 120) &&
@@ -599,8 +643,49 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       }
       return;
     }
-    if (JSON.stringify(clips) === JSON.stringify(next)) return;
+    if (JSON.stringify(clips) === JSON.stringify(next)) {
+      document.dispatchEvent(new Event("caption-timelines"));
+      return;
+    }
     clips = next;
+    // Read each caption track once for both the caption deck and the playback timelines.
+    for (const clip of next) {
+      if (tracks.get(clip.id)?.wav === clip.wav) continue;
+      const track = clip.saved && clip.wav.endsWith("/fitted.wav")
+        ? actions.loadSaved(clip.wav.replace(/\/fitted\.wav$/, "/captions.json")).then(async blob =>
+          blob && blob.size <= 2_000_000 ? JSON.parse(await blob.text()) : null)
+        : (library ??= fetch("/library/manifest.json").then(response => {
+            if (!response.ok) throw new Error("Clip manifest unavailable");
+            return response.json() as Promise<CaptionLibrary>;
+          })).then(data => data.clips.find(item => item.id === clip.id));
+      const ready = track.then(record => {
+        const data = Array.isArray(record) ? record : record?.captionCards;
+        let previous = 0;
+        if (data == null || (Array.isArray(data) && !data.length)) {
+          return { cards: [] as Card[], review: undefined };
+        }
+        if (!Array.isArray(data) || data.length > captionProperties.cardCount.maximum) throw new Error("Invalid caption list");
+        for (const card of data) {
+          if (!Array.isArray(card) || !card.length || card.length > captionProperties.words.maxItems) throw new Error("Invalid caption");
+          for (const tuple of card) {
+            if (!Array.isArray(tuple) || tuple.length !== 3) throw new Error("Invalid caption tuple");
+            const [start, end, word] = tuple;
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < previous || end <= start ||
+              typeof word !== "string" || !word.trim() || word.length > 256) throw new Error("Invalid caption timing");
+            previous = end;
+          }
+        }
+        return { cards: data as Card[], review: record?.captionReview as Review | undefined };
+      }).catch(() => null);
+      const entry = { wav: clip.wav, ready, cards: [] as Card[] };
+      tracks.set(clip.id, entry);
+      void ready.then(result => {
+        if (!result || events.signal.aborted || tracks.get(clip.id) !== entry) return;
+        entry.cards = result.cards;
+        document.dispatchEvent(new Event("caption-timelines"));
+      });
+    }
+    document.dispatchEvent(new Event("caption-timelines"));
     for (let i = queue.length - 1; i >= 0; i--) if (!clips.some(clip => clip.id === queue[i])) queue.splice(i, 1);
     update(clips, true);
     const selected = clips.find((clip) => clip.id === current?.id) ?? clips[0];

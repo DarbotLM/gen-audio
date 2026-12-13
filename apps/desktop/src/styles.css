@@ -760,6 +760,40 @@ body:not(.cube-active, .studio-active, .video-active) .floating-playback:not([hi
 .fp-time { color: #cbd3de; font-size: .71rem; font-variant-numeric: tabular-nums; }
 .floating-playback input { min-width: 0; height: 15px; margin: 0; accent-color: #f0b429; cursor: pointer; }
 .fp-scrub { grid-column: 1 / -1; width: 100%; }
+.cc-timeline {
+  display: grid; grid-column: 1 / -1; min-width: 0; width: 100%;
+  grid-template-columns: minmax(0, 1fr); align-items: end; --cc-step: 3px;
+}
+.cc-stamps {
+  display: block; position: relative; margin: 0 8px;
+  height: calc(8 * var(--cc-step)); pointer-events: none;
+}
+.cc-stamps i {
+  position: absolute; top: 0; transform: translateX(-50%);
+  width: clamp(1px, calc(64% / var(--cc-count)), var(--cc-step));
+  height: calc(var(--cc-step) - 1px); opacity: .76;
+  background: #4dddec;
+  box-shadow: 0 var(--cc-step) #4dddec,
+    0 calc(2 * var(--cc-step)) #b89bff, 0 calc(3 * var(--cc-step)) #b89bff,
+    0 calc(4 * var(--cc-step)) #ffc15b, 0 calc(5 * var(--cc-step)) #ffc15b,
+    0 calc(6 * var(--cc-step)) #59ed9f, 0 calc(7 * var(--cc-step)) #59ed9f;
+}
+.cc-stamps i.current {
+  opacity: 1; z-index: 1; width: calc(var(--cc-step) + 1px);
+  filter: brightness(1.2) drop-shadow(0 0 2px #84eaff99);
+}
+.cc-timeline input[type="range"] { margin: 0; }
+.clip-playback .cc-timeline, .fp-meta .cc-timeline { --cc-step: 2px; }
+.video-layout:has(.cc-timeline) { grid-template-rows: minmax(0, 1fr) auto auto auto; }
+.video-controls .cc-timeline { flex: 1; }
+body:not(.cube-active, .studio-active, .video-active) .floating-playback:not([hidden]):has(.cc-timeline) + .foot {
+  min-height: 66px;
+}
+@media (max-width: 680px) {
+  body:not(.cube-active, .studio-active, .video-active) .floating-playback:not([hidden]):has(.cc-timeline) + .foot {
+    min-height: 104px;
+  }
+}
 #fp-volume { width: clamp(48px, 8vw, 90px); }
 #fp-rate { width: 62px; background: #202735; color: #f7e3a1; border: 1px solid #ffffff20; border-radius: 12px; padding: 3px; font-size: .74rem; }
 .floating-playback :focus-visible { outline: 2px solid #8af3e2; outline-offset: 1px; }

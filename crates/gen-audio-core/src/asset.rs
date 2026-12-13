@@ -783,7 +783,6 @@ fn uid_list(value: Option<&Value>, field: &str) -> Result<Vec<String>, AssetErro
     Ok(out)
 }
 
-/// Recompute the identity projection of an envelope.
 pub fn envelope_identity(envelope: &Value) -> Result<Value, AssetError> {
     let kind = envelope.get("kind").and_then(Value::as_str).unwrap_or_default();
     let fields = envelope.get("fields").cloned().unwrap_or(Value::Null);
@@ -792,13 +791,17 @@ pub fn envelope_identity(envelope: &Value) -> Result<Value, AssetError> {
     identity_value(kind, &fields, &media, &src)
 }
 
-/// Single-envelope checks: shape, identity, uid/glyph, media paths, honesty.
 pub fn validate_envelope(envelope: &Value) -> Result<Minted, AssetError> {
     let Some(root) = envelope.as_object() else {
         return err("bad_envelope", "envelope must be an object");
     };
     if let Some(key) = root.keys().find(|key| !ROOT_KEYS.contains(&key.as_str())) {
         return err("unknown_root_key", format!("envelope key {key:?} is not in the v1 schema"));
+    }
+    if !root.get("src").is_some_and(Value::is_array)
+        || !root.get("media").and_then(Value::as_array).is_some_and(|items| items.len() <= 8)
+    {
+        return err("bad_envelope", "src and media must be arrays with at most eight media entries");
     }
     let version = root.get("schema_version").and_then(Value::as_str).unwrap_or_default();
     let major = parse_schema_major(version)?;
@@ -833,13 +836,32 @@ pub fn validate_envelope(envelope: &Value) -> Result<Minted, AssetError> {
         return err("uid_mismatch", format!("uid {uid} != recomputed {}", minted.uid));
     }
     check_display(root.get("display"), &minted.glyph)?;
-    if kind == "audio_clip" {
-        if let Some(url) = root.get("body").and_then(|body| body.get("wav_url")) {
-            let rel = url.as_str().and_then(|text| text.strip_prefix("/library/"));
-            match rel {
-                Some(rel) => check_media_path(rel).map_err(|error| AssetError { code: "bad_wav_url", detail: error.detail })?,
-                None => return err("bad_wav_url", format!("wav_url {url} must be /library/<media path>")),
+    if !matches!(root.get("status").and_then(Value::as_str), Some("ok" | "missing" | "unavailable")) {
+        return err("bad_status", "status must be ok, missing or unavailable");
+    }
+    for key in ["body", "extensions", "provenance", "relations"] {
+        if root.get(key).is_some_and(|value| !value.is_object()) {
+            return err("bad_envelope", format!("{key} must be an object"));
+        }
+    }
+    if let Some(body) = root.get("body") {
+        for key in ["wav_url", "json_url", "png_url", "text_url"] {
+            if let Some(url) = body.get(key) {
+                let code = if key == "wav_url" { "bad_wav_url" } else { "bad_body" };
+                let Some(path) = url.as_str().and_then(|url| url.strip_prefix("/library/")) else {
+                    return err(code, format!("{key} must be /library/<media path>"));
+                };
+                check_media_path(path).map_err(|error| AssetError { code, detail: error.detail })?;
             }
+        }
+    }
+    if let Some(provenance) = root.get("provenance") {
+        match (provenance.get("decimator"), provenance.get("decimator_sha256")) {
+            (None, None) => {}
+            (Some(name), Some(digest))
+                if name.as_str().is_some_and(|s| (1..=160).contains(&s.chars().count()))
+                    && digest.as_str().is_some_and(is_sha256_hex) => {}
+            _ => return err("bad_envelope", "decimator and decimator_sha256 must be a valid pair"),
         }
     }
     if let Some(extensions) = root.get("extensions").and_then(Value::as_object) {
@@ -1099,6 +1121,11 @@ fn check_display(display: Option<&Value>, glyph: &str) -> Result<(), AssetError>
     match display.get("title").and_then(Value::as_str) {
         Some(title) if !title.is_empty() && title.chars().count() <= 160 => {}
         _ => return err("bad_title", "display.title must be a 1..160 char string"),
+    }
+    for (key, limit) in [("summary", 400), ("semantic_name", 160), ("face_name", 160)] {
+        if display.get(key).is_some_and(|value| !value.as_str().is_some_and(|s| s.chars().count() <= limit)) {
+            return err("bad_envelope", format!("display.{key} must be a string of at most {limit} characters"));
+        }
     }
     match display.get("glyph").and_then(Value::as_str) {
         None => return err("missing_glyph", "display.glyph is required"),

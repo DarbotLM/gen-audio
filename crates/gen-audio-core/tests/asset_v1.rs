@@ -148,8 +148,20 @@ fn library_catalog_is_valid_and_pinned() {
             asset["display"]["glyph"]
         );
     }
+    let cube = assets.iter().find(|a| a["provenance"].get("decimator").is_some()).unwrap();
+    for (pointer, invalid) in [
+        ("/provenance/decimator_sha256", json!("invalid")),
+        ("/body/json_url", json!("/library/../cube.json")),
+        ("/src", Value::Null),
+        ("/status", json!("unknown")),
+        ("/display/summary", json!("x".repeat(401))),
+    ] {
+        let mut asset = cube.clone();
+        *asset.pointer_mut(pointer).unwrap() = invalid;
+        assert!(!schema.is_valid(&asset), "{pointer}");
+        assert!(validate_envelope(&asset).is_err(), "{pointer}");
+    }
     let fixtures = json(FIXTURES);
-    // fixtures_v1.json pins release + dev; assets.json carries the release half.
     let mut union = catalog["legacy_index"].as_object().unwrap().clone();
     union.extend(
         json(DEV_ASSETS)["legacy_index"]
@@ -162,7 +174,6 @@ fn library_catalog_is_valid_and_pinned() {
         fixtures["legacy_index"],
         "fixtures_v1.json is stale; rerun build_assets"
     );
-    // viewport.example.json keeps id and carries the card uid alongside.
     let index = fixtures["legacy_index"].as_object().unwrap();
     for card in json(VIEWPORT)["cards"].as_array().unwrap() {
         let id = card["id"].as_str().unwrap();

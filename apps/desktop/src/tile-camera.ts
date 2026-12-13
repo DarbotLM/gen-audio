@@ -7,7 +7,7 @@ export function tileCamera(canvas: HTMLCanvasElement, refresh: () => void, signa
   bar.className = "av-camera";
   const preset = document.createElement("select");
   preset.setAttribute("aria-label", "Cube camera");
-  for (const name of ["Rotated", "Head on", "Top down", "Exploded", "Custom"]) {
+  for (const name of ["Rotated", "From start", "From end", "Head on", "Top down", "Exploded", "Custom"]) {
     const item = new Option(name, name);
     item.disabled = name === "Custom";
     preset.add(item);
@@ -22,6 +22,10 @@ export function tileCamera(canvas: HTMLCanvasElement, refresh: () => void, signa
     yaw = name === "Rotated" || name === "Exploded" ? -.55 : 0;
     elevation = name === "Top down" ? Math.PI / 2 : name === "Head on" ? 0 : name === "Exploded" ? .23 : .48;
     spread = name === "Exploded" ? 2.4 : 1;
+    if (name === "From start" || name === "From end") {
+      yaw = name === "From start" ? Math.PI / 2 : -Math.PI / 2;
+      elevation = 0;
+    }
     zoom = 1;
     panX = panY = 0;
     refresh();
@@ -81,11 +85,11 @@ export function tileCamera(canvas: HTMLCanvasElement, refresh: () => void, signa
   }, { signal });
   function projection(width: number, height: number) {
     const c = Math.cos(yaw), s = Math.sin(yaw), ce = Math.cos(elevation), se = Math.sin(elevation);
-    const span = 1.65 * Math.abs(c) + Math.abs(s);
-    const depth = 1.65 * Math.abs(s) + Math.abs(c);
+    const span = 1.9 * Math.abs(c) + (16 / 9) * Math.abs(s);
+    const depth = 1.9 * Math.abs(s) + (16 / 9) * Math.abs(c);
     const size = .92 * zoom * Math.min(width / span, height / (Math.abs(ce) * spread + Math.abs(se) * depth));
     return (t: number, f: number, z: number) => {
-      const x = (t - .5) * 1.65, y = f - .5, h = (z - .5) * spread;
+      const x = (t - .5) * 1.9, y = (f - .5) * (16 / 9), h = (z - .5) * spread;
       const d = x * s + y * c;
       return [width * (.5 + panX) + size * (x * c - y * s),
               height * (.5 + panY) - size * (h * ce + d * se), d * ce - h * se];

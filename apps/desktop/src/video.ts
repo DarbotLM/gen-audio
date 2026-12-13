@@ -793,9 +793,11 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       }).catch(() => null);
       const entry = { wav: clip.wav, ready, cards: [] as Card[] };
       tracks.set(clip.id, entry);
+      captionAxes.clips.delete(clip.id);
       void ready.then(result => {
         if (!result || events.signal.aborted || tracks.get(clip.id) !== entry) return;
         entry.cards = result.cards;
+        captionAxes.clips.set(clip.id, result.cards);
         document.dispatchEvent(new Event("caption-timelines"));
       });
     }
@@ -948,6 +950,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     dispose() {
       preview.remove();
       delete captionAxes.cube;
+      captionAxes.clips.clear();
       delete captionAxes.video;
       visibility.disconnect();
       events.abort();

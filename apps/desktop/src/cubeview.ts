@@ -28,7 +28,7 @@ export interface CubePoint {
 
 export type BlendMode = "normal" | "add" | "multiply";
 export type ScaleMode = "linear" | "log" | "variance";
-export type CameraPreset = "iso" | "start" | "end" | "above" | "through" | "below" | "rotated" | "exploded" | "cards" | "words";
+export type CameraPreset = "iso" | "start" | "end" | "above" | "through" | "below" | "rotated" | "exploded" | "cards" | "words" | "off";
 
 export interface LayerParams {
   id: string;
@@ -67,7 +67,8 @@ export const LAYER_COLORS: Record<string, [number, number, number]> = {
 };
 
 export type CaptionCard = [number, number, string][];
-export const captionAxes: { cube?: CaptionCard[]; video?: CaptionCard[] } = {};
+export const captionAxes: { cube?: CaptionCard[]; video?: CaptionCard[]; clips: Map<string, CaptionCard[]>; mode: "cards" | "words" | "off" } =
+  { clips: new Map(), mode: "cards" };
 
 export interface CubeMeta {
   url: string;
@@ -99,7 +100,7 @@ const CORE_LAYERS = ["signal", "tonality", "confidence", "quality"] as const;
 const ACOUSTIC_LAYER_IDS: readonly string[] = ACOUSTIC_LAYERS.map(([id]) => id);
 
 /** Box half-extents: time is the long axis (like the reference), freq is depth, layers are height. */
-const BOX: [number, number, number] = [1.5, 0.85, 1.05];
+const BOX: [number, number, number] = [1.5, .72, 1.28]; // 16:9 across frequency and height
 const EXPLODED_BOX: [number, number, number] = [2.65, 1.7, 0.74];
 const CAMERA = 4.6;
 const SCALE = 2.1;
@@ -112,7 +113,7 @@ function zoomNow(view: CubeView): number {
   const camera = cameraFor(view);
   if (camera.travel) {
     const fit = Math.min(1 / BOX[1], aspect(view) / BOX[2]);
-    return Math.min(.70, .84 * (1.8 / camera.zoom) * fit / SCALE) * Math.max(1, 1 / aspect(view));
+    return Math.min(.98, .84 * (1.8 / camera.zoom) * fit / SCALE) * Math.max(1, 1 / aspect(view));
   }
   const width = Math.max(1, view.canvas?.clientWidth ?? 1);
   const height = Math.max(1, view.canvas?.clientHeight ?? 1);
@@ -258,7 +259,8 @@ export function fitCube(): void {
 }
 
 export function setCubeCameraPreset(preset: CameraPreset, video = false): void {
-  if (preset === "cards" || preset === "words") {
+  if (preset === "cards" || preset === "words" || preset === "off") {
+    captionAxes.mode = preset;
     for (const control of document.querySelectorAll<HTMLButtonElement>("[data-caption-mode]")) {
       control.setAttribute("aria-pressed", String(control.dataset.captionMode === preset));
     }
@@ -1657,7 +1659,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
           (u_ortho ? forward : u_camera * forward + time * u_box.x);
         float end = facing > 0.0 ? -1.0 : 1.0;
         float roll = .095 * sin(angle - .7);
-        float x = a_vertex.x * size;
+        float x = a_vertex.x * size * .695;
         float y = a_vertex.y * size;
         float back = a_word.z * size;
         // Reserve the outlined glyph extents before moving the baseline. The
@@ -1671,7 +1673,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
         if (u_page.w != 0.0) {
           p = vec3(u_pageTime - u_page.w * .006 * a_word.z,
                    u_page.y + a_vertex.y * u_page.z,
-                   u_page.w * (u_page.x + a_vertex.x * u_page.z));
+                   u_page.w * (u_page.x + a_vertex.x * u_page.z) * .695);
         }
         p = clamp(p, vec3(-.985), vec3(.985));
         vec4 clip = place(p);
@@ -1715,7 +1717,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "u_card"), track ? 1 : 0);
   let phase = 0;
-  const page = track && !document.querySelector('[data-caption-mode="words"][aria-pressed="true"]');
+  const page = track && captionAxes.mode === "cards";
   let pageSide = 0;
   if (track) {
     const ms = Math.round(1000 * (view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0)));
@@ -1963,7 +1965,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): vo
         const a = words[first + 2 * line].extent;
         const b = 2 * line + 1 < card.length ? words[first + 2 * line + 1].extent : 0;
         const gap = b ? .09 : 0;
-        const scale = Math.min(1.12, 1.79 / (a + gap + b));
+        const scale = Math.min(1.12, 2.56 / (a + gap + b));
         const x = (index % 2 ? a + gap : -b - gap) * scale / 2;
         gl.uniform4f(layout, x, .91 * (1 - (2 * line + 1) / lines), scale, pageSide);
       }
@@ -2118,7 +2120,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   if (view.id === "video" && videoFlat) drawLines(view, cache, cache.headBuffer, headLines.length / 7);
   else {
     const cards = view.id === "video" ? captionAxes.video : state.semantic ? undefined : captionAxes.cube;
-    if (cards?.length && view.meta) drawSpectrum(view, cache, cards);
+    if (captionAxes.mode !== "off" && cards?.length && view.meta) drawSpectrum(view, cache, cards);
   }
 }
 
@@ -2351,7 +2353,7 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     }
   }
   ctx.restore();
-  if (Math.abs(Math.sin(camera.yaw) * Math.cos(camera.pitch)) > .8) return;
+  if (captionAxes.mode === "off" || Math.abs(Math.sin(camera.yaw) * Math.cos(camera.pitch)) > .8) return;
   if (!anchor || labels.width < 150 * ratio || labels.height < 110 * ratio ||
       anchor.px < 0 || anchor.px > labels.width || anchor.py < 0 || anchor.py > labels.height) return;
 

@@ -1589,13 +1589,13 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   zoomOut.title = "Zoom out";
 
   picker.append(fit, fromStart, fromEnd, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
-  for (const mode of ["cards", "words"]) {
+  for (const mode of ["cards", "words", "off"]) {
     const control = window.document.createElement("button");
     control.type = "button";
     control.id = "cube-view-" + mode;
     control.dataset.captionMode = mode;
-    control.textContent = mode === "cards" ? "Cards" : "3D Words";
-    control.title = mode === "cards" ? "Show the full timed caption card" : "Flow individual words through the cube";
+    control.textContent = mode === "cards" ? "Cards" : mode === "off" ? "Off" : "3D Words";
+    control.title = mode === "cards" ? "Show the full timed caption card" : mode === "off" ? "Hide caption words and keep the time slice" : "Flow individual words through the cube";
     control.setAttribute("aria-pressed", String(mode === "cards"));
     picker.append(control);
   }

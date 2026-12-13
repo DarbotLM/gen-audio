@@ -651,7 +651,7 @@ function bindCubeCanvas(): void {
   if (canvas.dataset.bound === "1") return;
   canvas.dataset.bound = "1";
   document.querySelector("#cube-fit")?.addEventListener("click", fitCube);
-  for (const preset of ["start", "end", "above", "through", "rotated", "exploded", "below", "cards", "words"] as const) {
+  for (const preset of ["start", "end", "above", "through", "rotated", "exploded", "below", "cards", "words", "off"] as const) {
     document.querySelector("#cube-view-" + preset)?.addEventListener("click", () => setCubeCameraPreset(preset));
   }
   document.querySelector("#cube-zoom-in")?.addEventListener("click", () => zoomCube(1.35));

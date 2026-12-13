@@ -1306,7 +1306,17 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   }
   const legacy = String(resolved.tileId ?? args.legacyId ?? uid);
   const asset = (resolved.asset && typeof resolved.asset === "object" ? resolved.asset : {}) as Record<string, unknown>;
+  const prior = savedVideoClips.get(legacy);
   const facts = audioFacts(asset);
+  // asset_resolve can omit byte counts. Keep the catalog's integrity fields for this WAV.
+  if (prior && prior.uid === uid && prior.wav === args.wavUrl) {
+    facts.wavBytes = prior.wavBytes ?? facts.wavBytes;
+    facts.wavSha256 = prior.wavSha256 ?? facts.wavSha256;
+    facts.duration ??= prior.duration;
+    facts.sampleRateHz ??= prior.sampleRateHz;
+    facts.channels ??= prior.channels;
+    facts.engineId ??= prior.engineId;
+  }
   const display = (asset.display && typeof asset.display === "object" ? asset.display : {}) as Record<string, unknown>;
   const title = String(display.title ?? "Generated clip");
   let tile = libraryTile(uid) ?? libraryTile(legacy);
@@ -1341,7 +1351,6 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   setDerived(uid, "spectrogram", honestyOf(args.spectrogram) || "pending");
   setDerived(uid, "cube", honestyOf(args.cube) || "pending");
   if (wavPath && tile.dataset.hasWav === "1") {
-    const prior = savedVideoClips.get(legacy);
     savedVideoClips.set(legacy, {
       ...facts,
       id: legacy,

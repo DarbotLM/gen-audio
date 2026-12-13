@@ -176,7 +176,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (!seek.matches(":active")) seek.value = String(Math.round(duration ? seconds * 1000 / duration : 0));
     const progress = seek.valueAsNumber / 1000;
     backdrop.style.setProperty("--head", `calc(${progress * 100}% + ${8 - 16 * progress}px)`);
-    clock.value = duration ? `${formatClock(seconds)} / ${formatClock(duration)}` : "";
+    clock.value = duration ? `${formatClock(seconds, true)} / ${formatClock(duration, duration < 60)}` : "";
     deckPlay.disabled = play.disabled;
     deckPlay.textContent = play.textContent;
     deckSeek.disabled = seek.disabled;
@@ -255,12 +255,13 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
         }
       }
     }
-    if (deckClock.dataset.time !== clock.value || deckClock.dataset.mode !== play.textContent) {
+    const mode = play.disabled ? "No audio" : audio?.ended ? "Ended" :
+      !audio?.paused ? "Playing" : seconds ? "Paused" : "Ready";
+    if (deckClock.dataset.time !== clock.value || deckClock.dataset.mode !== mode) {
       deckClock.dataset.time = clock.value;
-      deckClock.dataset.mode = play.textContent;
-      desk.querySelector('[data-st-widget="audio"]')!.textContent = formatClock(seconds);
-      desk.querySelector("[data-st-state]")!.textContent = play.disabled ? "No audio" :
-        audio?.ended ? "Ended" : !audio?.paused ? "Playing" : seconds ? "Paused" : "Ready";
+      deckClock.dataset.mode = mode;
+      desk.querySelector('[data-st-widget="audio"]')!.textContent = stamp;
+      desk.querySelector("[data-st-state]")!.textContent = mode;
     }
     if (inspecting) {
       const key = inspecting.dataset.stKey!;

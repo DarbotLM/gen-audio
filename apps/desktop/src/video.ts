@@ -108,7 +108,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let lastTime = -1;
 
   // The rail follows the actual audio element, including playback started on another slide.
-  const cubeButton = desk.querySelector<HTMLButtonElement>('[data-st-open="cube"]')!;
+  const cubeButton = desk.querySelector<HTMLButtonElement>('.st-rail [data-st-open="cube"]')!;
   const live = cubeButton.querySelector<HTMLElement>(".st-cube-live")!;
   let liveAudio: HTMLAudioElement | undefined;
   for (const name of ["playing", "pause", "ended", "emptied", "error"]) {
@@ -124,6 +124,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       }
       if (audio.paused || audio.ended) return;
       const clip = clips.find(item => item.id === audio.dataset.clipId);
+      if (clip && current?.id !== clip.id && getClipAudio(clip.id) === audio) void select(clip);
       const url = audio.dataset.cubeUrl || clip?.cube;
       if (!url) {
         cubeButton.classList.remove("is-live");

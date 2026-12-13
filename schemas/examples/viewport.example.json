@@ -733,15 +733,15 @@
         "status": "ok",
         "synthesizedSpeech": true,
         "wavUrl": "/library/library_cube_explainer_kokoro_onnx.wav",
-        "duration_s": 157.134,
+        "duration_s": 33.05045833333333,
         "sample_rate": 24000,
-        "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Darbot WinGEN. Not a fixture.",
+        "summary": "Alice and Frank explain the eight Bitdot layers and how to inspect a word during playback.",
         "cubePngUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
         "cubeJsonUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
         "sidecarUrl": "/library/library_cube_explainer_kokoro_onnx.synth.json",
-        "inv_hdr": 0.06963625142871165,
+        "inv_hdr": 0.11592458353698712,
         "title": "Cube explainer (kokoro-onnx)",
-        "semanticName": "Spectrogram cube explainer · Optimus AgentVoice",
+        "semanticName": "Eight-layer cube explainer",
         "faceName": "Cube explainer"
       },
       "adaptive": {
@@ -750,7 +750,7 @@
         "body": [
           {
             "type": "TextBlock",
-            "text": "Real synth: kokoro-onnx · 157.1s · cube attached",
+            "text": "Kokoro ONNX · 33.1s · 8 layers",
             "wrap": true
           },
           {
@@ -758,7 +758,7 @@
             "facts": [
               {
                 "title": "Duration",
-                "value": "157.134 s"
+                "value": "33.050 s"
               },
               {
                 "title": "SR",
@@ -766,7 +766,7 @@
               },
               {
                 "title": "inv-HDR",
-                "value": "0.070"
+                "value": "0.116"
               }
             ]
           }

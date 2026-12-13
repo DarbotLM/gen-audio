@@ -166,6 +166,7 @@ export function renderTransport(
   wrap.dataset.clipId = clipId;
   const audio = document.createElement("audio");
   audio.dataset.queue = options.queue ?? "library";
+  audio.dataset.reportPlay = String(options.reportUserPlay !== false);
   applyOutput(audio);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
@@ -469,6 +470,7 @@ function advance(action: "previous" | "next" | "ended"): void {
   const target = id && players.get(id);
   if (!id || !target) return;
   target.currentTime = 0;
+  if (action !== "ended" && target.dataset.reportPlay === "true") reportUserPlay(id);
   void playClip(id, action === "ended" ? "auto" : "user").catch(error => surfaceUiError(error, "play"));
 }
 
@@ -511,6 +513,8 @@ export function bindFloatingPlayback(): void {
     audio.currentTime = 0;
     syncCubeToClip(activeId);
     syncFloater(activeId);
+    const status = document.querySelector<HTMLElement>("#status");
+    if (status && status.dataset.control !== "disconnected") status.textContent = "Stopped · " + ui.title.textContent;
   };
   button("stop").onclick = stop;
   button("close").onclick = () => { stop(); ui.root.hidden = true; };
@@ -539,11 +543,22 @@ function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
     activeId = clipId;
     setPlayingChrome(true);
     syncFloater(clipId);
+    const status = document.querySelector<HTMLElement>("#status");
+    if (status && status.dataset.control !== "disconnected") {
+      status.textContent = "Playing " + (audio.dataset.clipTitle || clipId);
+    }
     startLiveCubeClock(cubeFraction);
   });
   const stop = () => {
     if (player(clipId) === audio) {
-      if (activeId === clipId) syncFloater(clipId);
+      if (activeId === clipId) {
+        syncFloater(clipId);
+        const status = document.querySelector<HTMLElement>("#status");
+        if (audio.paused && status && status.dataset.control !== "disconnected" && status.textContent?.startsWith("Playing ")) {
+          const state = audio.ended ? "Finished" : audio.currentTime === 0 ? "Stopped" : "Paused";
+          status.textContent = state + " · " + (audio.dataset.clipTitle || clipId);
+        }
+      }
       syncCubeToClip(clipId);
     }
     if (!anyPlaying()) {

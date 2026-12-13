@@ -258,7 +258,7 @@ class KokoroOnnxSynthesizer:
                     session,
                     str(voices),
                     espeak_config=espeak,
-                    vocab_config=selected_vocab,
+                    **({"vocab_config": selected_vocab} if selected_vocab is not None else {}),
                 )
             else:
                 self._kokoro = Kokoro(

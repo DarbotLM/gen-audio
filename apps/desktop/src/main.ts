@@ -1061,7 +1061,8 @@ function applyControl(event: { seq?: number; op?: string; args?: Record<string, 
     if (action === "play") {
       void playClip(args.tileId, controlPlayOrigin(args))
         .then((result) => {
-          status.textContent = result === "playing" ? `Playing ${args.tileId}` : result;
+          if (result !== "playing") status.textContent = result;
+          else if (isClipPlaying(String(args.tileId))) status.textContent = "Playing " + tileTitle(String(args.tileId));
         })
         .catch((error: unknown) => failUi(error, "play"));
     }

@@ -924,8 +924,7 @@ function adaptiveFace(card: ViewportCard): HTMLElement {
  * Cube tab listing the engine's real cubes (E4). The Cube tab reads "pending"
  * until /library/assets.json loads; fillModelCubes then fills it.
  */
-function engineBack(card: ViewportCard): HTMLElement {
-  const engineId = String(card.body.engineId ?? card.id);
+function engineBack(card: ViewportCard | { id: string; title: string; tabs: [string, HTMLElement][] }): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "engine-back";
   const list = window.document.createElement("div");
@@ -942,12 +941,15 @@ function engineBack(card: ViewportCard): HTMLElement {
     });
     if (focus) tabs[index].focus();
   };
-  const status = adaptiveFace(card);
-  const cube = window.document.createElement("div");
-  cube.className = "model-cubes";
-  cube.dataset.modelCubes = engineId;
-  cube.append(paragraph("pending"));
-  ([["Status", status], ["Cube", cube]] as const).forEach(([label, panel], index) => {
+  const content: [string, HTMLElement][] = "tabs" in card ? card.tabs : [];
+  if (!("tabs" in card)) {
+    const cube = window.document.createElement("div");
+    cube.className = "model-cubes";
+    cube.dataset.modelCubes = String(card.body.engineId ?? card.id);
+    cube.append(paragraph("pending"));
+    content.push(["Status", adaptiveFace(card)], ["Cube", cube]);
+  }
+  content.forEach(([label, panel], index) => {
     const id = `${card.id}-tab-${label.toLowerCase()}`;
     const tab = button(label);
     tab.id = id;
@@ -959,11 +961,11 @@ function engineBack(card: ViewportCard): HTMLElement {
       select(index, false);
     });
     tab.addEventListener("keydown", (event) => {
-      const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? 1 : null;
+      const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next === null) return;
       event.preventDefault();
       event.stopPropagation();
-      select((next + 2) % 2, true);
+      select((next + tabs.length) % tabs.length, true);
     });
     panel.id = `${id}-panel`;
     panel.setAttribute("role", "tabpanel");
@@ -1502,21 +1504,124 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
     const value = window.document.createElement("small");
     value.dataset.stWidget = app;
     front.append(icon, name, value);
-    const wiki = button("");
-    wiki.className = "face back";
-    wiki.dataset.faceId = "wiki";
+    widget.dataset.stKey = app;
+    widget.dataset.guide = help;
+    flip.append(front);
+    widget.append(flip);
+    rail.append(widget);
+  }
+  for (const [key, title, guide] of [
+    ["deck", "Now playing", "Play or pause the selected recording. Scrub to move the captions and both visualizations together. Next plays the first queued clip."],
+    ["monitor", "Monitor", "Preview the active Video camera. Open Video to rotate the cube, choose a projection or inspect individual layers."],
+    ["output", "Spectrogram", "Time runs left to right. The vertical line tracks playback. Brighter areas show stronger energy in each frequency band."],
+    ["sources", "Library", "Filter by built-in or saved recordings. Queued lists your clips in playback order, including repeats."],
+    ["catalog", "Clip catalog", "Select a title to load its recording. Use + to queue it. In the Queued view, use × to remove an entry."],
+    ["captions", "Closed captions", "Select a preview to seek to that caption."],
+    ["results", "Clip search", "Search all clip titles from the footer. Clear the search to browse other recordings."],
+  ]) {
+    const panel = studio.querySelector<HTMLElement>(".st-" + key)!;
+    panel.dataset.stKey = key;
+    panel.dataset.guide = guide;
+    panel.setAttribute("aria-label", title);
+    const flip = window.document.createElement("div");
+    flip.className = "flip";
+    const front = window.document.createElement("div");
+    front.className = "face front";
+    front.dataset.faceId = "app";
+    front.append(...panel.childNodes);
+    flip.append(front);
+    panel.append(flip);
+  }
+  for (const widget of studio.querySelectorAll<HTMLElement>("[data-st-key]")) {
+    const name = widget.getAttribute("aria-label")!;
+    const id = "studio-" + widget.dataset.stKey;
+    const back = window.document.createElement("div");
+    back.className = "face back st-inspector";
+    back.dataset.faceId = "details";
+    back.popover = "auto";
+    back.id = id + "-back";
+    back.setAttribute("aria-label", name + " details");
     const heading = window.document.createElement("b");
-    heading.textContent = "Wiki";
-    wiki.append(heading, help);
+    heading.textContent = name;
+    const close = button("↻");
+    close.className = "st-return";
+    close.setAttribute("aria-label", "Return to " + name);
+    close.title = "Flip back";
+    const data = window.document.createElement("pre");
+    data.dataset.stData = "";
+    const schema = window.document.createElement("pre");
+    schema.dataset.stSchema = "";
+    data.tabIndex = schema.tabIndex = 0;
+    if (widget.dataset.stKey === "captions") {
+      const flip = widget.querySelector<HTMLElement>(".flip")!;
+      const front = flip.querySelector<HTMLElement>(".front")!;
+      const stage = front.querySelector<HTMLElement>(".st-caption-stage")!;
+      const preview = window.document.createElement("div");
+      preview.className = "st-caption-preview";
+      preview.append(stage);
+      const inspector = engineBack({ id, title: name, tabs: [["Preview", preview], ["Data", data], ["Schema", schema]] });
+      const tabs = inspector.querySelector<HTMLElement>(".back-tabs")!;
+      const header = window.document.createElement("header");
+      header.append(heading, tabs);
+      const list = window.document.createElement("nav");
+      list.className = "st-caption-list";
+      list.setAttribute("aria-label", "Seek to caption");
+      list.title = widget.dataset.guide!;
+      back.removeAttribute("popover");
+      back.className = "face back st-caption-back";
+      back.append(list, inspector);
+      flip.append(back);
+      const count = window.document.createElement("span");
+      count.className = "st-caption-count";
+      count.hidden = true;
+      widget.prepend(header);
+      close.className = "flip-glyph";
+      close.setAttribute("aria-controls", back.id);
+      widget.append(count, close);
+      setTileFaceState(widget, { ids: ["app", "details"], names: ["Full captions", "Caption previews"], face_index: 1 });
+      close.title = "Show full captions";
+      close.onclick = () => {
+        const showList = back.hidden;
+        setTileFaceState(widget, { face_index: showList ? 1 : 0 });
+        (showList ? preview : front).append(stage);
+        close.title = showList ? "Show full captions" : "Show caption previews";
+        const active = list.querySelector<HTMLElement>('[aria-current="true"]');
+        if (showList && active) list.scrollTop = active.offsetTop - list.clientHeight / 2;
+      };
+      tabs.addEventListener("click", () => { if (back.hidden) close.click(); }, true);
+      tabs.addEventListener("keydown", event => {
+        if (back.hidden && ["Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) close.click();
+      }, true);
+      continue;
+    }
+    back.append(heading, close, engineBack({
+      id, title: name, tabs: [["Guide", paragraph(widget.dataset.guide!)], ["Data", data], ["Schema", schema]],
+    }));
     const turn = button("↻");
     turn.className = "flip-glyph";
-    flip.append(front, wiki);
-    widget.append(flip, turn);
-    rail.append(widget);
-    setTileFaceState(widget, { ids: ["app", "wiki"], names: [name, "Wiki"] });
-    turn.onclick = wiki.onclick = () => {
-      setTileFaceState(widget, { face_index: widget.dataset.faceId === "app" ? 1 : 0 });
-      turn.focus({ preventScroll: true });
+    turn.title = name + " · Guide, data and schema";
+    turn.setAttribute("aria-controls", back.id);
+    widget.querySelector(".flip")!.append(back);
+    widget.append(turn);
+    setTileFaceState(widget, { ids: ["app", "details"], names: [name, name + " details"] });
+    turn.onclick = () => {
+      const rect = widget.getBoundingClientRect();
+      // Keep a small tile's back legible without widening the rail or moving its neighbours.
+      const width = Math.min(window.innerWidth - 24, Math.max(342, rect.width));
+      const height = Math.min(window.innerHeight - 24, Math.max(236, rect.height));
+      back.style.width = width + "px";
+      back.style.height = height + "px";
+      back.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + "px";
+      back.style.top = Math.max(12, Math.min(rect.top, window.innerHeight - height - 12)) + "px";
+      setTileFaceState(widget, { face_index: 1 });
+      back.showPopover();
+      back.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    };
+    close.onclick = () => back.hidePopover();
+    back.ontoggle = () => {
+      if (back.matches(":popover-open")) return;
+      setTileFaceState(widget, { face_index: 0 });
+      if (document.activeElement === document.body) turn.focus({ preventScroll: true });
     };
   }
   board.append(studio);
@@ -1663,6 +1768,7 @@ export function syncSlideChrome(index: number, total: number): void {
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
   window.document.body.classList.toggle("studio-active", layer === "studio");
+  if (layer !== "studio") window.document.querySelector<HTMLElement>(".st-inspector:popover-open")?.hidePopover();
   syncSidepane(layer);
 
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
@@ -1695,7 +1801,7 @@ function syncSidepane(layer?: string): void {
 function ownsWheel(target: EventTarget | null, deltaY: number): boolean {
   let node = target instanceof Element ? target : null;
   while (node && !node.matches(".slide, .board, .viewport")) {
-    if (node.matches("select, input[type='range'], textarea, #studio-widgets, .st-list")) return true;
+    if (node.matches("select, input[type='range'], textarea, #studio-widgets, .st-list, .st-inspector, .st-caption-back")) return true;
     if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
       const overflow = window.getComputedStyle(node).overflowY;
       if (overflow === "auto" || overflow === "scroll") {

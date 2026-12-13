@@ -5,7 +5,7 @@ import {
   type CameraPreset,
 } from "./cubeview";
 import { waveformSpectrum } from "./video-spectrum";
-import { getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction } from "./playback";
+import { getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction, seekClipOutcome } from "./playback";
 
 export interface VideoClip {
   id: string;
@@ -48,11 +48,47 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   const spectrumPanel = desk.querySelector<HTMLElement>(".st-spectrum")!;
   const queue: string[] = [];
   const captions = desk.querySelector<HTMLElement>("[data-st-caption]")!;
+  const captionList = desk.querySelector<HTMLElement>(".st-caption-list")!;
+  const captionCount = desk.querySelector<HTMLElement>(".st-caption-count")!;
+  const captionData = desk.querySelector<HTMLElement>(".st-captions [data-st-data]")!;
+  const captionSchema = desk.querySelector<HTMLElement>(".st-captions [data-st-schema]")!;
+  const captionProperties = {
+    widget: { const: "captions" },
+    clipId: { type: "string", minLength: 1 },
+    cardNumber: { type: "integer", minimum: 1, maximum: 10000 },
+    cardCount: { type: "integer", minimum: 1, maximum: 10000 },
+    preview: { type: "string", minLength: 1, maxLength: 7 },
+    text: { type: "string", minLength: 1 },
+    startMs: { type: "integer", minimum: 0 },
+    endMs: { type: "integer", minimum: 1 },
+    positionMs: { type: "integer", minimum: 0 },
+    models: { type: "array", uniqueItems: true, maxItems: 16, items: { type: "string", minLength: 1, maxLength: 120 } },
+    source: { type: "string", minLength: 1, maxLength: 120 },
+    spellChecked: { type: "boolean" },
+    words: {
+      type: "array", minItems: 1, maxItems: 128,
+      description: "Ordered word intervals in milliseconds from the clip start. Intervals cannot overlap.",
+      items: {
+        type: "array", minItems: 3, maxItems: 3, items: false, prefixItems: [
+          { title: "Start (ms)", type: "integer", minimum: 0 },
+          { title: "End (ms)", type: "integer", minimum: 1 },
+          { title: "Word", type: "string", minLength: 1, maxLength: 256, pattern: "\\S" },
+        ],
+      },
+    },
+  };
+  captionSchema.textContent = JSON.stringify({
+    $schema: "https://json-schema.org/draft/2020-12/schema", title: "Closed caption card", type: "object",
+    properties: captionProperties, required: Object.keys(captionProperties), additionalProperties: false,
+  }, null, 2);
   // Each card contains [start ms, end ms, spoken word] tuples for this recording.
   type Card = [number, number, string][];
   let cards: Card[] = [];
   let displayed: Card | undefined;
-  type CaptionLibrary = { clips: { id: string; captionCards?: Card[] }[] };
+  let inspecting: HTMLElement | null = null;
+  type Review = { models: string[]; source: string; spellChecked: boolean };
+  type CaptionLibrary = { clips: { id: string; captionCards?: Card[]; captionReview?: Review }[] };
+  let review: Review | undefined;
   let library: Promise<CaptionLibrary> | undefined;
   let source = "all";
   let clips: VideoClip[] = [];
@@ -141,9 +177,16 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (audio && !volume.matches(":active")) volume.value = String(Math.round(audio.volume * 100));
     if (audio) rate.value = String(audio.playbackRate);
     spectrumPanel.style.setProperty("--head", progress * 100 + "%");
+    if (cards.length && duration && cards[cards.length - 1].at(-1)![1] > Math.ceil(duration * 1000) + 1) {
+      cards = [];
+      displayed = undefined;
+      captionList.replaceChildren();
+      captionCount.hidden = true;
+      captionData.textContent = captions.textContent = "Caption timing exceeds the recording.";
+    }
     if (cards.length) {
       // Read the media clock directly so seeks, pauses and changes of speed stay in step.
-      const ms = seconds * 1000;
+      const ms = Math.round(seconds * 1000);
       let low = 0, high = cards.length;
       while (low + 1 < high) {
         const mid = (low + high) >>> 1;
@@ -155,14 +198,32 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       const card = cards[low];
       if (card !== displayed) {
         displayed = card;
+        captionCount.hidden = false;
+        captionCount.textContent = `${low + 1} of ${cards.length}`;
+        captionList.querySelector("[aria-current]")?.removeAttribute("aria-current");
+        const active = captionList.children[low] as HTMLButtonElement;
+        active.setAttribute("aria-current", "true");
+        if (active.offsetTop < captionList.scrollTop ||
+            active.offsetTop + active.offsetHeight > captionList.scrollTop + captionList.clientHeight) {
+          captionList.scrollTop = active.offsetTop - (captionList.clientHeight - active.offsetHeight) / 2;
+        }
         const words = document.createDocumentFragment();
         for (const [, , word] of card) {
           const span = document.createElement("span");
-          span.textContent = word;
+          span.textContent = word.trim();
           if (words.childNodes.length) words.append(" ");
           words.append(span);
         }
         captions.replaceChildren(words);
+      }
+      if (!captionData.hidden) {
+        captionData.textContent = JSON.stringify({
+          widget: "captions", clipId: current!.id, cardNumber: low + 1, cardCount: cards.length,
+          preview: captionList.children[low].textContent, text: captions.textContent,
+          startMs: card[0][0], endMs: card[card.length - 1][1], positionMs: ms,
+          models: review?.models ?? [], source: review?.source ?? "Unverified",
+          spellChecked: review?.spellChecked === true, words: card,
+        }, null, 2);
       }
       for (const [i, [start, end]] of card.entries()) {
         const span = captions.children[i] as HTMLElement;
@@ -182,6 +243,53 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       desk.querySelector('[data-st-widget="audio"]')!.textContent = formatClock(seconds);
       desk.querySelector("[data-st-state]")!.textContent = play.disabled ? "No audio" :
         audio?.ended ? "Ended" : !audio?.paused ? "Playing" : seconds ? "Paused" : "Ready";
+    }
+    if (inspecting) {
+      const key = inspecting.dataset.stKey!;
+      const payload: Record<string, string | boolean | number | string[] | Card> = { widget: key };
+      const clipId = current?.id ?? "";
+      if (key === "deck") {
+        Object.assign(payload, { clipId, title: current?.title ?? "", playing: !!audio && !audio.paused,
+          seconds, duration, volume: audio?.volume ?? 0, speed: audio?.playbackRate ?? 1, queue });
+      } else if (key === "output") {
+        Object.assign(payload, { clipId, seconds, duration, progress,
+          available: !spectrumPanel.querySelector("canvas")!.hidden });
+      } else if (key === "monitor") {
+        Object.assign(payload, { clipId, seconds, projection: preset.value, cube: current?.cube ?? "",
+          layers: [...currentLayers()].map(item => String(item)) });
+      } else if (key === "sources") {
+        Object.assign(payload, { source, builtIn: clips.filter(item => !item.saved).length,
+          saved: clips.filter(item => item.saved).length, queue });
+      } else if (key === "catalog" || key === "results") {
+        payload[key === "catalog" ? "source" : "query"] = key === "catalog" ? source : search.value;
+        payload.selected = clipId;
+        payload.clips = [...inspecting.querySelectorAll<HTMLButtonElement>("[data-load]")].map(item => item.dataset.load!);
+      } else {
+        payload.layer = inspecting.querySelector<HTMLElement>("[data-st-open]")!.dataset.stOpen!;
+        payload.label = inspecting.getAttribute("aria-label")!;
+        payload.status = inspecting.querySelector("[data-st-widget]")!.textContent ?? "";
+        if (key === "audio") Object.assign(payload, { clipId, seconds, duration });
+        else if (key === "video") Object.assign(payload, { clipId, projection: preset.value });
+        else if (key === "cube") payload.clips = clips.filter(item => item.cube).map(item => item.id);
+        else payload.cards = [...section.parentElement!.querySelectorAll<HTMLElement>(`[data-slide="${key}"] .card`)]
+          .map(item => item.dataset.id ?? item.id);
+      }
+      const data = inspecting.querySelector<HTMLElement>("[data-st-data]")!;
+      const schema = inspecting.querySelector<HTMLElement>("[data-st-schema]")!;
+      const json = JSON.stringify(payload, null, 2);
+      if (data.textContent !== json) data.textContent = json;
+      if (!schema.textContent) {
+        const properties: Record<string, unknown> = {};
+        for (const [field, value] of Object.entries(payload)) {
+          properties[field] = field === "widget" ? { const: key } :
+            Array.isArray(value) ? { type: "array", items: { type: "string" } } : { type: typeof value };
+        }
+        schema.textContent = JSON.stringify({
+          $schema: "https://json-schema.org/draft/2020-12/schema",
+          title: inspecting.getAttribute("aria-label"), type: "object", properties,
+          required: Object.keys(properties), additionalProperties: false,
+        }, null, 2);
+      }
     }
     if (seconds !== lastTime) {
       lastTime = seconds;
@@ -215,34 +323,65 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     selection = new AbortController();
     const { signal } = selection;
     cards = [];
+    review = undefined;
     displayed = undefined;
-    captions.textContent = "";
+    captionList.replaceChildren();
+    captionCount.hidden = true;
+    captionData.textContent = captions.textContent = "Loading captions…";
     const track = clip.saved && clip.wav.endsWith("/fitted.wav")
       ? actions.loadSaved(clip.wav.replace(/\/fitted\.wav$/, "/captions.json")).then(async blob =>
         blob && blob.size <= 2_000_000 ? JSON.parse(await blob.text()) : null)
       : (library ??= fetch("/library/manifest.json").then(response => {
           if (!response.ok) throw new Error("Clip manifest unavailable");
           return response.json() as Promise<CaptionLibrary>;
-        })).then(data => data.clips.find(item => item.id === clip.id)?.captionCards);
-    void track.then(data => {
+        })).then(data => data.clips.find(item => item.id === clip.id));
+    void track.then(record => {
       if (signal.aborted) return;
+      const data = Array.isArray(record) ? record : record?.captionCards;
       let previous = 0;
-      if (!Array.isArray(data) || !data.length) {
-        captions.textContent = "No captions available";
+      if (data == null || (Array.isArray(data) && !data.length)) {
+        captionData.textContent = captions.textContent = "No captions available";
         return;
       }
-      for (const card of data) {
-        if (!Array.isArray(card) || !card.length) throw new Error("Empty caption");
-        for (const [start, end, word] of card) {
-          if (!Number.isFinite(start) || !Number.isFinite(end) || start < previous || end <= start ||
-            typeof word !== "string" || !word.trim()) throw new Error("Invalid caption timing");
+      if (!Array.isArray(data) || data.length > captionProperties.cardCount.maximum) throw new Error("Invalid caption list");
+      const previews = document.createDocumentFragment();
+      for (const [index, card] of data.entries()) {
+        if (!Array.isArray(card) || !card.length || card.length > captionProperties.words.maxItems) throw new Error("Invalid caption");
+        const labels: string[] = [];
+        for (const tuple of card) {
+          if (!Array.isArray(tuple) || tuple.length !== 3) throw new Error("Invalid caption tuple");
+          const [start, end, word] = tuple;
+          if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < previous || end <= start ||
+            typeof word !== "string" || !word.trim() || word.length > 256) throw new Error("Invalid caption timing");
+          labels.push(word.trim());
           previous = end;
         }
+        const text = labels.join(" ");
+        const item = document.createElement("button");
+        item.type = "button";
+        item.dataset.stCue = String(index);
+        item.textContent = Array.from(text).slice(0, captionProperties.preview.maxLength).join("");
+        item.title = `${index + 1} of ${data.length} · ${formatClock(card[0][0] / 1000)} · ${text}`;
+        item.setAttribute("aria-label", item.title);
+        previews.append(item);
       }
+      const audit = record?.captionReview;
+      if (Array.isArray(audit?.models) && audit.models.length <= captionProperties.models.maxItems &&
+        new Set(audit.models).size === audit.models.length &&
+        audit.models.every((name: unknown) => typeof name === "string" && name.trim() && name.length <= 120) &&
+        typeof audit.source === "string" && audit.source.trim() && audit.source.length <= 120 &&
+        typeof audit.spellChecked === "boolean") review = audit;
+      captionList.replaceChildren(previews);
+      captionList.scrollTop = 0;
       cards = data;
       sync();
     }).catch(() => {
-      if (!signal.aborted) captions.textContent = "Captions unavailable";
+      if (!signal.aborted) {
+        cards = [];
+        captionList.replaceChildren();
+        captionCount.hidden = true;
+        captionData.textContent = captions.textContent = "Captions unavailable";
+      }
     });
     for (const tile of tiles.querySelectorAll<HTMLButtonElement>("button")) {
       tile.setAttribute("aria-pressed", String(tile.dataset.clip === clip.id));
@@ -440,6 +579,15 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     }
   }, { threshold: 0.6 });
   visibility.observe(desk);
+  const dataTab = desk.querySelector<HTMLButtonElement>('.st-captions [data-tab="data"]')!;
+  dataTab.addEventListener("focus", sync, { signal: events.signal });
+  dataTab.addEventListener("click", sync, { signal: events.signal });
+  desk.querySelector(".st-captions .flip-glyph")!.addEventListener("click", sync, { signal: events.signal });
+  desk.addEventListener("toggle", event => {
+    if (!(event.target instanceof HTMLElement) || !event.target.classList.contains("st-inspector")) return;
+    inspecting = desk.querySelector<HTMLElement>("[data-st-key]:has(.st-inspector:popover-open)");
+    if (inspecting) sync();
+  }, { capture: true, signal: events.signal });
   desk.addEventListener("input", event => {
     const audio = current && getClipAudio(current.id);
     if (event.target === search) update(clips, true);
@@ -452,7 +600,15 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (!button) return;
     const data = button.dataset;
     const action = data.stAction;
-    if (data.stOpen) {
+    if (data.stCue !== undefined && current) {
+      const cue = cards[Number(data.stCue)];
+      if (!cue) return;
+      const clip = current;
+      const outcome = await seekClipOutcome(clip.id, cue[0][0] / 1000);
+      if (current !== clip || events.signal.aborted) return;
+      if (!outcome.ok) message.value = outcome.status;
+      sync();
+    } else if (data.stOpen) {
       document.querySelector<HTMLButtonElement>(`#layer-switch [data-layer="${data.stOpen}"]`)?.click();
     } else if (data.stSource) {
       source = data.stSource;

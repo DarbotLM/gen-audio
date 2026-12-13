@@ -21,6 +21,23 @@ This review compares the desktop based on `fdfbef7` with the earlier checkout at
 | Connectors and ACP | Review the older connector changes together with the untracked `agent.rs`. Compare tool discovery, authorization, cancellation, result reporting and disabled-provider behavior across MCP and ACP. |
 | Contracts and packaging | Compare schema fixtures, validators, asset tests, build scripts and MSIX support together. Keep current asset tests and review the older deletion independently. Check installed shortcuts and signer on a packaged build before changing release versions. |
 
+## Branch and worktree review, 13 December 2026
+
+The GitHub comparison used [DarbotLM/gen-audio](https://github.com/DarbotLM/gen-audio) at `fdfbef7`. The local checkout uses `darbotlabs/gen-audio` as its origin. Compare against the current Studio changes as well as the remote base before applying an older patch.
+
+| Priority | Candidate and source | Acceptance check |
+| --- | --- | --- |
+| 1 | Bring the request revision check from `apps/desktop/src/engine-load.ts` and the backend, hardware and precision report from `crates/gen-audio-core/src/execution.rs` in `2ad27d2` forward. Compare the loader with `1c7b68a` first. | Start two engine loads, finish the first one last and verify only the second engine is reported as ready. Clear the selection during loading and check that no late response restores it. Check actual execution details against a completed render. |
+| 2 | Recover the verified reference audition from `agent-profile-library.ts` in `2ad27d2`. Use the current shared player and retain the distinction between a reference and a generated performance. | Reject a wrong ID, digest or synthesized reference. Switch profiles mid-load and verify stale audio never plays. |
+| 3 | Port the isolated Qwen voice-design worker from the [preservation branch](https://github.com/DarbotLM/gen-audio/compare/main...wip/machine-preservation-20261208-gen-audio) at `2238404`. Its actor catalog contains 29 descriptions and eight performance settings. Keep the current profile directory structure. Preserve the runtime licenses, provenance and model checks. | Verify the pinned model files and render one actor in two deliveries. Verify both WAV hashes and the actor metadata after restart. Reject a modified model file. Expand the batch only after this passes. |
+| 4 | Recover the untracked connector `agent.rs` regression runner with its matching connector API. It checks proposed examples against real path, script, timing and asset ID validators. The current ACP pipeline already runs ordered local tool calls. | Replay fixed proposals offline, check disagreements and reject invalid proposals. Confirm missing credentials or disabled live access produce no provider traffic. |
+
+### Changes to leave in place
+
+- The canonical (`153d60b`), cube comparison (`663312f`) and PR 5 (`829db99`) worktree commits are ancestors of the current development branch. Keep their registrations. The detached casting worktree uses the older `fdfbef7` base.
+- The December 12 snapshot `7165cc3` has identical audio input, project validation and mix schema files. The only difference in `mix_render.rs` is the FFmpeg filter script argument. Keep the current renderer. Review cluster scripts in `6e76685` separately from desktop work. The conflict snapshot `300f64d` changes documentation, package metadata and tests.
+- Stash `bbb1840` contains 72 tracked changes and 76 additional paths in its third parent. Compare its worker and audio limit tests with the later implementation before porting. Stash `1c7b68a` contains 56 tracked changes and no untracked parent. The legacy connector agent and Pocket worker require separate preservation.
+
 ## Recovery references
 
 The earlier branch includes merge `836e8da`, test change `6172f91` and version change `7c884fb`. The comparison found 56 tracked changes and 15 untracked entries, including nested checkouts and build artifacts. Review source and artifacts separately. Preserve linked worktrees and their registrations during this review.

@@ -158,8 +158,6 @@ pub fn import_generated(work: &Path, manifest: &Value) -> Result<Imported, Strin
     import_pipeline(work, manifest)
 }
 
-/// Copy pipeline outputs into the library and write their v1 envelopes.
-/// The caller publishes Job done only after this returns.
 pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String> {
     let root = user_library_dir()?;
     let assets = manifest
@@ -190,7 +188,9 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
         .get("wav")
         .and_then(Value::as_str)
         .unwrap_or("fitted.wav");
-    copy_from_work(work, wav_name, &folder, "fitted.wav")?;
+    let expected_sha = wav["sha256"].as_str().filter(|sha| asset::is_sha256_hex(sha))
+        .ok_or("Missing or invalid generated WAV digest")?;
+    copy_from_work(work, wav_name, &folder, "fitted.wav", Some(expected_sha))?;
     copy_optional(
         work,
         files.get("spectrogramPng").and_then(Value::as_str),
@@ -223,7 +223,7 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
     )?;
     let script_rel = work.join("scripts").join("script.txt");
     if script_rel.is_file() {
-        copy_from_work(work, "scripts/script.txt", &folder, "script.txt")?;
+        copy_from_work(work, "scripts/script.txt", &folder, "script.txt", None)?;
     }
 
     let cube_doc = fs::read_to_string(folder.join("cube.json"))
@@ -786,11 +786,18 @@ fn copy_optional(
     if !work.join(rel).is_file() {
         return Ok(false);
     }
-    copy_from_work(work, rel, folder, dest_name)?;
+    copy_from_work(work, rel, folder, dest_name, None)?;
     Ok(true)
 }
 
-fn copy_from_work(work: &Path, rel: &str, folder: &Path, dest_name: &str) -> Result<(), String> {
+fn copy_from_work(
+    work: &Path,
+    rel: &str,
+    folder: &Path,
+    dest_name: &str,
+    expected_sha: Option<&str>,
+) -> Result<(), String> {
+    use std::io::{Read, Write};
     if rel.contains("..") || rel.starts_with('/') || rel.starts_with('\\') {
         return Err("output path escaped the work directory".into());
     }
@@ -825,7 +832,33 @@ fn copy_from_work(work: &Path, rel: &str, folder: &Path, dest_name: &str) -> Res
     if dest.parent() != Some(folder.as_path()) {
         return Err("library file escaped the library root".into());
     }
-    fs::copy(&source, &dest).map_err(|err| format!("library copy: {err}"))?;
+    let mut bytes = Vec::new();
+    fs::File::open(&source).map_err(|e| e.to_string())?
+        .take(asset::MAX_MEDIA_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > asset::MAX_MEDIA_BYTES {
+        return Err(format!("Library file exceeds the media limit: {dest_name}"));
+    }
+    if expected_sha.is_some_and(|sha| sha256_hex(&bytes) != sha) {
+        return Err("Generated WAV changed before import".into());
+    }
+    match fs::File::create_new(&dest) {
+        Ok(mut file) => {
+            if let Err(error) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+                drop(file);
+                let _ = fs::remove_file(&dest);
+                return Err(format!("library copy: {error}"));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let meta = dest.symlink_metadata().map_err(|e| e.to_string())?;
+            if !meta.is_file() || meta.len() != bytes.len() as u64
+                || fs::read(&dest).map_err(|e| e.to_string())? != bytes
+            {
+                return Err(format!("Refusing to replace a different saved file: {dest_name}"));
+            }
+        }
+        Err(e) => return Err(format!("library copy: {e}")),
+    }
     Ok(())
 }
 
@@ -917,6 +950,16 @@ mod tests {
             "files": {"wav": "fitted.wav", "cubeJson": "cube.json", "cubePng": "cube.png"}
         });
         let imported = import_pipeline(&work, &manifest).expect("import");
+        let repeated = import_pipeline(&work, &manifest).expect("repeat import");
+        assert_eq!(repeated.wav_uid, imported.wav_uid);
+        fs::write(work.join("fitted.wav"), b"changed recording").unwrap();
+        assert!(import_pipeline(&work, &manifest).err().unwrap().contains("WAV changed"));
+        let saved = open_library_media(imported.wav_url.strip_prefix("/library/").unwrap()).unwrap().0;
+        assert_eq!(fs::read(&saved).unwrap(), wav_bytes);
+        fs::write(work.join("fitted.wav"), wav_bytes).unwrap();
+        fs::write(work.join("cube.png"), b"different image").unwrap();
+        assert!(import_pipeline(&work, &manifest).err().unwrap().contains("Refusing to replace"));
+        assert_eq!(fs::read(saved.with_file_name("cube.png")).unwrap(), png_bytes);
         assert!(imported.cube_uid == cube.uid, "import changed the minted cube UID");
         match crate::asset_catalog::resolve(&imported.cube_uid) {
             Ok(crate::asset_catalog::Resolve::Found(asset)) => {

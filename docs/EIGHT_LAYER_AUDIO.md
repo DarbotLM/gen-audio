@@ -2,6 +2,14 @@
 
 The display has nine surfaces. Layer 0 is the WAV spectrogram. Layers 1–8 are synchronized descriptors, each answering a different question about the same recording. Decode a compact audio payload to regenerate samples for playback. Eight descriptor values alone cannot identify a waveform. For example, reversing the polarity of every sample changes the waveform while leaving magnitude spectra, RMS levels, and periodicity estimates unchanged.
 
+## Inspect a Recording
+
+1. Open a clip with cube data in **Cube** or choose **3D Cube** in **Video**. Layer 0 puts the 2D spectrogram behind the cube and on its floor. Play or scrub to move the vertical slice through the available acoustic layers.
+2. Choose **Top down**, **Head on** or **Rotated** to align the planes. **Exploded** separates them for inspection. Drag to orbit, hold Shift while dragging to pan, or scroll to zoom. **Fit** restores the default angle and spacing.
+3. In **Video**, switch to **Flat spectrogram** to read time from left to right and frequency from bottom to top. Return to **3D Cube** to inspect individual layers. Studio's **Monitor** follows the Video view.
+
+Use the translucent lower-left timestamp to compare the same instant across playback strips, Cube, Video and Studio's monitor, spectrogram and captions. For example, `0:12.4` means 12.4 seconds from the start of the recording. If a cube covers only part of the WAV, the **beyond cube** indicator marks playback outside the measured interval.
+
 ## Coordinates and precision
 
 For sample rate `Fs`, a window of `N` samples and hop `H`, the complex STFT is `X[m,k] = Σ x[mH+n] w[n] exp(−j2πkn/N)`. Spectrogram intensity comes from squared magnitude. Time advances by `H/Fs`, and adjacent FFT frequencies differ by `Fs/N`. With the learner's 1,024-sample Hann window, 256-sample hop and a 24 kHz source, these are 42.67 ms of window support, 10.67 ms between observations, and 23.44 Hz between frequency bins. The preview groups observations into coarser display cells. Read its stored bin duration when mapping playback to those cells. A screen pixel does not define an analysis bin. [librosa STFT](https://librosa.org/doc/main/api/generated/librosa.stft.html)

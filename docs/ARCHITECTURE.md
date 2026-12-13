@@ -171,11 +171,33 @@ Do not point the artifact directory at a folder you then commit. Generated audio
 
 ## Desktop shell
 
-`apps/desktop` is a Vite + TypeScript viewport. `apps/desktop/src-tauri` is the Tauri 2 shell (Windows WebView2, macOS WebKit, Linux webkit2gtk 4.1). Its MCP IPC status returns the loopback address and boot credential for an owned listener only after an authenticated initialize proves the child's boot nonce. Debug IPC also provides the fixture commands. `run_fixture_improve` writes a fixture tone into the process work directory and calls `scripts/improve.py`; it does not accept a shell string.
+`apps/desktop` is a Vite + TypeScript viewport. `apps/desktop/src-tauri/Cargo.toml` pins the DarbotLM Tauri shell and CEF runtime to `3.0.0-alpha.7`. Its MCP IPC status returns the loopback address and boot credential for an owned listener only after an authenticated initialize proves the child's boot nonce. Debug IPC also provides the fixture commands. `run_fixture_improve` writes a fixture tone into the process work directory and calls `scripts/improve.py` without accepting a shell string.
 
 The browser checker in `apps/desktop/src/validate.ts` enforces the same honesty rules as `gen_audio_core::cards`: fixture visuals, `sampleScript: true`, unprobed versus probed serve rows, connector ids, and benchmark notes that say the figures were not remeasured. A rejected document replaces the board with that error. An empty card list keeps the empty-state sentence. Cards are validated again in `gen_audio_core::cards` before a document is treated as renderable. `SpectrogramPanel` and `Cube3D` must set `source` to `fixture-tone` and `notPodcast` to true. `BenchmarkCompare.measuredHere` must be false. Figures in the example board are copied from the 2026-10-06 compare notes (`gen_audio_core::benchmark`) and are not recomputed here. Inverse-HDR is not a publish ranking: those notes preferred the wider VibeVoice final even when Kokoro's inv-HDR rose more.
 
-The in-window spectrogram is a browser DFT of the side-pane voice profile: persona ids (up to 8), the Voice TTS model, duration, and the engine dropped into the load slot. Connector ids are not personas. The caption says that map is not the Python `specgram` and not a podcast. The pipeline cube card stays a WebGL sketch of the sine fixture. The spatial slide draws `points_preview` from a library cube JSON (signal, tonality, confidence, quality) when a clip has one. The Python chain remains the publish path.
+The setup pane draws a browser DFT of the voice profile, including up to eight personas, the Voice model, duration and loaded engine. The demo pipeline cube uses a sine fixture. During playback, Studio and Video share the selected WAV's media clock. The desktop can measure its spectrogram directly and load the matching cube JSON. The [eight-layer guide](EIGHT_LAYER_AUDIO.md) explains how to inspect the measurements.
+
+For saved recordings, `library_list` in `crates/gen-audio-mcp/src/control.rs` exposes available `durationMs`, `sampleRateHz`, `channels`, `wavBytes` and `wavSha256` from the asset record. When a listener omits duration, sample rate or channels, `apps/desktop/src/main.ts` requests `asset_resolve`. The desktop converts duration to seconds for playback and updates it from the media element once loaded.
+
+Saved clips appear newest first. `savedAt` is the WAV modification time in Unix milliseconds, so editing a caption file leaves the order unchanged. A clip without a timestamp follows dated clips. When loading a saved WAV, the desktop checks its size and SHA-256 against the available catalog fields before creating a playback URL. If either check fails, playback reports the mismatch.
+
+### Desktop caption files
+
+Studio reads `captionCards` and `captionReview` from `apps/desktop/public/library/manifest.json` for eight built-in clips. The offline review used Whisper base.en, Whisper small.en and Wav2Vec2 ASR Base 960h. Four tracks used the script and audio, and four used audio consensus. Nine additional reviewed tracks were local to the development library. These files stay with their saved recordings.
+
+For a saved recording, place `captions.json` beside `fitted.wav`. A minimal file for one two-word caption looks like this.
+
+```json
+{
+  "captionCards": [
+    [[0, 320, "Play"], [320, 850, "again."]]
+  ]
+}
+```
+
+`apps/desktop/src/video.ts` accepts up to 10,000 cards of 1–128 words each. Each word is a `[startMs, endMs, text]` tuple. Use nonnegative integer milliseconds from the start of the clip, positive intervals in order across cards, no overlaps, and nonblank text up to 256 characters. Check that the final word ends within the recording.
+
+Optional `captionReview` records `models`, `source` and `spellChecked`. Studio reads this provenance without running transcription or spell checking during playback. **Data** shows the current card and playhead. **Schema** describes that live object, which includes the card number and preview in addition to the stored words.
 
 ## Connectors
 

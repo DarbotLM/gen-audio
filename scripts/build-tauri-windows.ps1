@@ -55,11 +55,10 @@ $previousCargoOffline = $env:CARGO_NET_OFFLINE
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
-# The CLI is installed by npm ci from the exact devDependency in apps/desktop.
 $TauriCli = 'tauri'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib\runtime-config.ps1')
-$runtimeConfig = Read-GenAudioRuntimeConfig -RepoRoot $root
+$null = Read-GenAudioRuntimeConfig -RepoRoot $root
 $desktop = Join-Path $root 'apps\desktop'
 $srcTauri = Join-Path $desktop 'src-tauri'
 $releaseDir = Join-Path $root 'target\release'
@@ -226,7 +225,6 @@ try {
     }
 
     # The desktop embeds apps/desktop/public/library through frontendDist.
-    # A checkout without hydrated Git LFS objects contains pointer files instead of audio.
     if ($WavSource) {
         Write-Step "stage library WAVs from $WavSource (locked sha256 only)"
         Import-LibraryWav -Root $root -From $WavSource | ForEach-Object { Write-Output $_ }
@@ -237,7 +235,8 @@ try {
         if ($AllowMissingLibraryWavs) {
             Write-Warning "$($wavProblems.Count) locked library WAV(s) are not staged locally; continuing with locked cube JSON/PNG assets (-AllowMissingLibraryWavs)."
         } else {
-            throw "$($wavProblems.Count) library WAV(s) missing or inconsistent with media.lock.json."
+            $wavInput = if ($WavSource) { '-WavSource' } else { 'Git LFS' }
+            throw "$($wavProblems.Count) library WAV(s) missing or inconsistent with media.lock.json (source: $wavInput)."
         }
     } else {
         Write-Step 'library WAVs match media.lock.json (sha256, bytes)'
@@ -386,7 +385,6 @@ try {
     $staged = Join-Path $binDir "gen-audio-mcp-$triple.exe"
     $stagedAcp = Join-Path $binDir "gen-audio-acp-$triple.exe"
     $stagedWingen = Join-Path $binDir "wingen.audio-$triple.exe"
-    # Verify each fresh copy before replacing the destination, then verify the installed bytes.
     foreach ($binary in @(
         @{ Source = $sidecar.FullName; Target = $staged; Hash = $sidecarHash }
         @{ Source = $acp.FullName; Target = $stagedAcp; Hash = $acpHash }
@@ -579,13 +577,6 @@ try {
         }
     }
     Write-Step "no dev cfg in gen-audio-desktop build-script output ($($outputs.Count) checked)"
-    # Fingerprint gate: the desktop lib unit this exe was linked against.
-    # The matched bin unit's fingerprint JSON lists each dependency as
-    # [pkg, crate, public, u64]; a lib unit's fingerprint file holds that u64
-    # as 16 hex digits, little-endian. A lib unit left by an earlier build of
-    # another commit (other dependencies, version or features) keeps its own
-    # hash in target\; it is listed and ignored, never counted as this build.
-    # Exactly one lib unit must carry the fingerprint the bin links.
     $libUnits = @($units | Where-Object { @($_.FingerprintFiles | Where-Object { $_ -eq 'lib-gen_audio_desktop_lib' }).Count -gt 0 })
     $binUnit = $binMatches[0].Unit
     $binJsonName = @($binUnit.FingerprintFiles | Where-Object { $_ -match '^bin-gen[-_]audio[-_]desktop\.json$' })
@@ -596,7 +587,7 @@ try {
     $linked = ([BitConverter]::GetBytes([UInt64]::Parse($libDep[0].Groups[1].Value)) | ForEach-Object { $_.ToString('x2') }) -join ''
     $fingerprints = @($libUnits | Where-Object {
             $libFile = Join-Path $_.Fingerprint 'lib-gen_audio_desktop_lib'
-            (Test-Path -LiteralPath $libFile -PathType Leaf) -and ((Get-Content -Raw -LiteralPath $libFile).Trim() -eq $linked)
+            (Test-Path -LiteralPath $libFile -PathType Leaf) -and ([IO.File]::ReadAllText($libFile).Trim() -eq $linked)
         })
     $staleLibs = @($libUnits | Where-Object { $fingerprints -notcontains $_ })
     Write-Step "gen-audio-desktop lib fingerprints: $($libUnits.Count) ($layout layout: $(($libUnits | ForEach-Object { $_.Hash }) -join ', ')); bin links $linked in $(($fingerprints | ForEach-Object { $_.Hash }) -join ', ')$(if ($staleLibs.Count) { "; ignoring stale unit(s) $(($staleLibs | ForEach-Object { $_.Hash }) -join ', ')" })"

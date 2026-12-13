@@ -105,7 +105,9 @@ Describe 'library WAV build gate' {
         $text | Should -Match '\[string\]\$WavSource'
         $gate = $text.IndexOf('Get-LibraryWavProblem -Root $root')
         $gate | Should -BeGreaterThan -1
-        $text.IndexOf('Import-LibraryWav -Root $root -From $WavSource') | Should -BeLessThan $gate
+        $import = $text.IndexOf('Import-LibraryWav -Root $root -From $WavSource')
+        $import | Should -BeGreaterThan -1
+        $import | Should -BeLessThan $gate
         $gate | Should -BeLessThan $text.IndexOf('Invoke-CargoBinBuild -Package')
         $gate | Should -BeLessThan $text.IndexOf('npx $($tauriArgs')
         $block = $text.Substring($gate, $text.IndexOf("Write-Step 'library WAVs match", $gate) - $gate)
@@ -132,7 +134,8 @@ Describe 'native cargo build freshness' {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $block = $text.Substring($text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"), $text.IndexOf("Write-Step 'frontend dependencies") - $text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"))
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp'
-        $block | Should -Match '\$stagedHash -ne \$sidecarHash'
+        $block | Should -Match '\$actual = Get-Sha256 -LiteralPath \$binary\.Target'
+        $block | Should -Match 'if \(\$actual -ne \$binary\.Hash\) \{ throw'
         $block | Should -Not -Match 'Assert-Fresh'
         $block | Should -Not -Match 'LastWriteTime'
     }
@@ -163,8 +166,10 @@ Describe 'build and packaging contracts' {
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp'
         $block | Should -Match 'acpInit\.result\.protocolVersion -ne 1'
         $block | Should -Match "acpInit\.result\.agentInfo\.name -ne 'gen-audio'"
-        $block | Should -Match '\$stagedHash -ne \$sidecarHash'
-        $block | Should -Match '\$stagedAcpHash -ne \$acpHash'
+        $block | Should -Match 'Source = \$sidecar\.FullName; Target = \$staged; Hash = \$sidecarHash'
+        $block | Should -Match 'Source = \$acp\.FullName; Target = \$stagedAcp; Hash = \$acpHash'
+        $block | Should -Match 'Source = \$wingen\.FullName; Target = \$stagedWingen; Hash = \$wingenHash'
+        $block | Should -Match 'Get-Sha256 -LiteralPath \$incoming\) -ne \$binary\.Hash\) \{ throw'
         $config = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'apps\desktop\src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json
         $config.bundle.externalBin | Should -Be @('binaries/gen-audio-mcp', 'binaries/gen-audio-acp', 'binaries/wingen.audio')
         $buildRs = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'apps\desktop\src-tauri\build.rs') -Raw

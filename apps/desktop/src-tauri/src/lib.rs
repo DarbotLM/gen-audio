@@ -32,8 +32,37 @@ struct McpRuntime {
 struct SidecarChild(Mutex<Option<Child>>);
 
 #[tauri::command]
-fn connector_statuses() -> Vec<gen_audio_connectors::HealthReport> {
-    gen_audio_connectors::health_all()
+async fn connector_statuses(
+    state: tauri::State<'_, Mutex<McpRuntime>>,
+    tools: Option<bool>,
+    acp: Option<String>,
+) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    if tools == Some(true) {
+        if acp.is_some() {
+            return Err("List tools and run an ACP prompt in separate requests".into());
+        }
+        return Ok(json!(gen_audio_mcp::tool_defs()));
+    }
+    let Some(text) = acp else {
+        return Ok(json!(gen_audio_connectors::health_all()));
+    };
+    let target = {
+        let runtime = state.lock().map_err(|_| "MCP runtime unavailable")?;
+        if !runtime.handshake_ok {
+            return Err(format!("Desktop MCP unavailable. {}", runtime.detail));
+        }
+        runtime.addr.clone()
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut agent = gen_audio_acp::Agent::new();
+        agent.desktop_target = Some(target);
+        gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}))?;
+        let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+        let session = gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":cwd,"mcpServers":[]}}))?.response.ok_or("No ACP session")?;
+        let turn = gen_audio_acp::handle(&agent, json!({"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":session["result"]["sessionId"],"prompt":[{"type":"text","text":text}]}}))?;
+        Ok(json!({"response":turn.response,"events":turn.notifications}))
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Dev/test-only commands (E1 addendum): they serve the labeled fixture deck
@@ -411,6 +440,7 @@ fn cleanup_runtime(app: &tauri::AppHandle) {
 
 fn focus_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let _ = tauri::Emitter::emit(app, "player-window", false);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -483,7 +513,7 @@ pub fn run() {
             if mcp.handshake_ok {
                 register_login_autostart();
             }
-            let tooltip = format!("Darbot WinGEN MCP {} ({})", mcp.addr, mcp.mode);
+            let tooltip = format!("Gen-Audio MCP {} ({})", mcp.addr, mcp.mode);
             if let Ok(mut guard) = app.state::<Mutex<McpRuntime>>().lock() {
                 *guard = mcp;
             }
@@ -491,7 +521,7 @@ pub fn run() {
                 *guard = child;
             }
 
-            let show = MenuItem::with_id(app, "show", "Show Darbot WinGEN", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "Show Gen-Audio", true, None::<&str>)?;
             let status = MenuItem::with_id(app, "mcp", tooltip.clone(), false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &status, &quit])?;
@@ -512,14 +542,15 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // Product: X hides to tray; Quit is tray-only. Do this even if tray
-                // build failed so a second launch can still focus/show via single-instance.
+                // Keep the audio element alive. The player chooses compact mode or tray.
                 api.prevent_close();
-                let _ = window.hide();
+                if let Err(error) = tauri::Emitter::emit(window.app_handle(), "player-window", true) {
+                    eprintln!("Could not switch playback window mode: {error}");
+                }
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while running Darbot WinGEN");
+        .expect("error while running Gen-Audio");
 
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {

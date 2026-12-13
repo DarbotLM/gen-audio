@@ -1055,7 +1055,7 @@ function Test-ServiceIdentity {
     try {
         $response = Invoke-WebRequest -UseBasicParsing -Uri $Uri -TimeoutSec 2
         if ($response.StatusCode -ne 200) { return $false }
-        if ($Service -eq 'Preview') { return "$($response.Content)" -match '<title>Darbot WinGEN</title>' }
+        if ($Service -eq 'Preview') { return "$($response.Content)" -match '<title>Gen-Audio</title>' }
         $body = $response.Content | ConvertFrom-Json
         $expected = if ($Service -eq 'Node') { 'genaid-audio' } else { 'gen-audio-mcp' }
         return $body.service -eq $expected
@@ -1312,7 +1312,7 @@ function Test-ServiceSuite {
         -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 5 |
         Select-Object -ExpandProperty Content | ConvertFrom-Json
     if ($initialize.result.serverInfo.name -ne 'gen-audio') { throw 'MCP initialize returned the wrong server.' }
-    if (-not (Test-ServiceIdentity -Service Preview -Uri "http://127.0.0.1:$PreviewPort/")) { throw 'Preview is not reachable or is not the Darbot WinGEN UI.' }
+    if (-not (Test-ServiceIdentity -Service Preview -Uri "http://127.0.0.1:$PreviewPort/")) { throw 'Preview is not reachable or is not the Gen-Audio UI.' }
     foreach ($item in @(@('Node', $NodePort), @('Mcp', $McpPort), @('Preview', $PreviewPort))) {
         $pidPath = Join-Path $script:RuntimeDir "$($item[0].ToLowerInvariant()).pid"
         if (-not (Test-LauncherOwnership -PidPath $pidPath -ExpectedService $item[0])) {

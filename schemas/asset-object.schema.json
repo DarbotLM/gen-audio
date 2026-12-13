@@ -934,7 +934,17 @@
     "provenance": {
       "type": "object",
       "additionalProperties": false,
+      "dependentRequired": {
+        "decimator": ["decimator_sha256"],
+        "decimator_sha256": ["decimator"]
+      },
       "properties": {
+        "decimator": {
+          "$ref": "#/$defs/provenance/properties/generator"
+        },
+        "decimator_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
         "generator": {
           "type": "string",
           "minLength": 1,

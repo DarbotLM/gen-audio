@@ -34,7 +34,7 @@
       "body": {
         "engineId": "vibevoice",
         "status": "external",
-        "summary": "Compare slot for VibeVoice 1.5B (Alice/Frank in the 2026-10-06 notes). No adapter and no weights in this app."
+        "summary": "VibeVoice 1.5B using the synthesized Alice reference. Local sample available in Audio."
       }
     },
     {
@@ -45,7 +45,7 @@
       "body": {
         "engineId": "magpie",
         "status": "external",
-        "summary": "Compare slot for Magpie TTS (Sofia/Jason in the 2026-10-06 notes). No adapter and no weights in this app."
+        "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Local sample available in Audio."
       }
     },
     {
@@ -56,7 +56,7 @@
       "body": {
         "engineId": "pocket_tts",
         "status": "external",
-        "summary": "Kyutai Pocket TTS, used in place of PersonaPlex when its weights are unavailable. No adapter in this app."
+        "summary": "Pocket TTS using the Alba preset. Local sample available in Audio."
       }
     },
     {
@@ -245,9 +245,9 @@
       "title": "Copilot",
       "body": {
         "connectorId": "copilot",
-        "mode": "mock",
+        "mode": "unconfigured",
         "authenticated": false,
-        "detail": "GitHub Models bridge. Mock until a token is set and GEN_AUDIO_CONNECTOR_LIVE=1."
+        "detail": "Copilot requires a configured provider and enabled live calls."
       }
     },
     {
@@ -257,9 +257,9 @@
       "title": "Claude",
       "body": {
         "connectorId": "claude",
-        "mode": "mock",
+        "mode": "unconfigured",
         "authenticated": false,
-        "detail": "Anthropic Messages API. Claude Code CLI stays off unless GEN_AUDIO_CLAUDE_CODE_CLI=1."
+        "detail": "Claude requires a configured provider and enabled live calls."
       }
     },
     {
@@ -269,9 +269,9 @@
       "title": "GPT",
       "body": {
         "connectorId": "gpt",
-        "mode": "mock",
+        "mode": "unconfigured",
         "authenticated": false,
-        "detail": "OpenAI chat completions. Mock without OPENAI_API_KEY."
+        "detail": "GPT requires a configured provider and enabled live calls."
       }
     },
     {
@@ -281,9 +281,9 @@
       "title": "Gemini",
       "body": {
         "connectorId": "gemini",
-        "mode": "mock",
+        "mode": "unconfigured",
         "authenticated": false,
-        "detail": "Gemini generateContent. Mock without an API key."
+        "detail": "Gemini requires a configured provider and enabled live calls."
       }
     },
     {
@@ -599,9 +599,15 @@
       "title": "Magpie",
       "body": {
         "engineId": "magpie",
-        "status": "unavailable",
-        "synthesizedSpeech": false,
-        "summary": "GGUF weights exist on box; magpie-tts.cpp not built. No fake audio."
+        "status": "ok",
+        "synthesizedSpeech": true,
+        "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Eight measured layers from this recording.",
+        "wavUrl": "/library/library_magpie.wav",
+        "duration_s": 9.102222222222222,
+        "sample_rate": 22050,
+        "cubePngUrl": "/library/library_magpie_cube3d.png",
+        "cubeJsonUrl": "/library/library_magpie_cube3d.json",
+        "inv_hdr": 0.1357716137481534
       }
     },
     {
@@ -611,9 +617,15 @@
       "title": "VibeVoice",
       "body": {
         "engineId": "vibevoice",
-        "status": "unavailable",
-        "synthesizedSpeech": false,
-        "summary": "1.5B safetensors present but no verified runnable synth harness this pass."
+        "status": "ok",
+        "synthesizedSpeech": true,
+        "summary": "VibeVoice 1.5B using the synthesized Alice reference. Eight measured layers from this recording.",
+        "wavUrl": "/library/library_vibevoice.wav",
+        "duration_s": 8.933333333333334,
+        "sample_rate": 24000,
+        "cubePngUrl": "/library/library_vibevoice_cube3d.png",
+        "cubeJsonUrl": "/library/library_vibevoice_cube3d.json",
+        "inv_hdr": 0.12424863643692383
       }
     },
     {
@@ -623,9 +635,15 @@
       "title": "Pocket TTS",
       "body": {
         "engineId": "pocket_tts",
-        "status": "unavailable",
-        "synthesizedSpeech": false,
-        "summary": "pocket_tts not installed. Prior wrong-topic teaser not reused."
+        "status": "ok",
+        "synthesizedSpeech": true,
+        "summary": "Pocket TTS using the Alba preset. Eight measured layers from this recording.",
+        "wavUrl": "/library/library_pocket_tts.wav",
+        "duration_s": 7.76,
+        "sample_rate": 24000,
+        "cubePngUrl": "/library/library_pocket_tts_cube3d.png",
+        "cubeJsonUrl": "/library/library_pocket_tts_cube3d.json",
+        "inv_hdr": 0.19532605776190176
       }
     },
     {
@@ -715,15 +733,15 @@
         "status": "ok",
         "synthesizedSpeech": true,
         "wavUrl": "/library/library_cube_explainer_kokoro_onnx.wav",
-        "duration_s": 157.134,
+        "duration_s": 33.05045833333333,
         "sample_rate": 24000,
-        "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Darbot WinGEN. Not a fixture.",
+        "summary": "Alice and Frank explain the eight Bitdot layers and how to inspect a word during playback.",
         "cubePngUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
         "cubeJsonUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
         "sidecarUrl": "/library/library_cube_explainer_kokoro_onnx.synth.json",
-        "inv_hdr": 0.06963625142871165,
+        "inv_hdr": 0.11592458353698712,
         "title": "Cube explainer (kokoro-onnx)",
-        "semanticName": "Spectrogram cube explainer · Optimus AgentVoice",
+        "semanticName": "Eight-layer cube explainer",
         "faceName": "Cube explainer"
       },
       "adaptive": {
@@ -732,7 +750,7 @@
         "body": [
           {
             "type": "TextBlock",
-            "text": "Real synth: kokoro-onnx · 157.1s · cube attached",
+            "text": "Kokoro ONNX · 33.1s · 8 layers",
             "wrap": true
           },
           {
@@ -740,7 +758,7 @@
             "facts": [
               {
                 "title": "Duration",
-                "value": "157.134 s"
+                "value": "33.050 s"
               },
               {
                 "title": "SR",
@@ -748,7 +766,7 @@
               },
               {
                 "title": "inv-HDR",
-                "value": "0.070"
+                "value": "0.116"
               }
             ]
           }

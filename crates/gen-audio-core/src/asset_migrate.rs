@@ -65,6 +65,8 @@ fn clip_voice_model(engine: &str) -> Option<(&'static str, Option<&'static str>)
         "misaki_kokoro" => Some(("kokoro_dayour", Some("misaki"))),
         // Rendered offline with microsoft/VibeVoice-1.5B; the app has no adapter.
         "vibevoice" => Some(("vibevoice", None)),
+        "magpie" => Some(("magpie", None)),
+        "pocket_tts" => Some(("pocket_tts", None)),
         _ => None,
     }
 }

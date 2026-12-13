@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Darbot WinGEN</title>
+    <title>Gen-Audio</title>
     <script>
       (() => {
         const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
@@ -15,23 +15,13 @@
   </head>
   <body>
     <a class="skip" href="#board">Skip to cards</a>
-    <header class="top">
-      <div class="brand-row">
-        <div class="brand">
-          <span class="mark">Darbot</span>
-          <span class="product">WinGEN</span>
-        </div>
-        <p class="lede">
-          Voice samples, measured bitcube EQ, and editable voice variations.
-        </p>
-      </div>
-    </header>
     <div class="studio">
       <aside id="podcast-sidepane" class="sidepane" aria-label="Podcast setup">
-        <section id="model-drop" class="model-drop" aria-label="Loaded voice model">
-          <p class="pane-kicker">Loaded voice model</p>
+        <section id="model-drop" class="model-drop" aria-label="Selected voice model">
+          <p class="pane-kicker">Selected voice model</p>
           <p id="loaded-model" class="loaded-model">Drop an engine card here</p>
-          <p id="loaded-model-id" class="loaded-id"></p>
+          <p id="loaded-model-id" class="loaded-id" role="status"></p>
+          <button type="button" id="model-worker" hidden>Check worker</button>
         </section>
         <section class="side-controls" aria-label="Podcast selectors">
           <div class="field">
@@ -79,6 +69,7 @@
             <button type="button" data-layer="connectors" role="tab">Plugins</button>
             <button type="button" data-layer="video" role="tab">Video</button>
             <button type="button" data-layer="cube" role="tab">Cube</button>
+            <button type="button" data-layer="studio" role="tab">Studio</button>
           </div>
           <div class="slide-chrome" aria-live="polite">
             <span id="slide-label">Slide 1/3</span>
@@ -92,17 +83,133 @@
       </section>
     </div>
     
-    <div id="floating-playback" class="floating-playback" hidden aria-label="Now playing transport">
-      <button type="button" id="fp-playpause" class="fp-btn" aria-label="Play or pause">Pause</button>
-      <div class="fp-meta">
-        <span id="fp-title" class="fp-title">Library clip</span>
-        <input id="fp-scrub" class="fp-scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub playback" />
-        <span id="fp-time" class="fp-time">0:00 / 0:00</span>
-      </div>
+    <div id="floating-playback" class="floating-playback" role="group" aria-label="Floating media player">
+      <button type="button" class="fp-btn" id="fp-bubble" aria-expanded="false" aria-controls="fp-watch" title="Open player" aria-label="Open player">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24C-1 15 5 4 16 4c7 0 13 5 13 12S22 29 13 27l-8 2Z"/><path class="solid" d="M14 11v10l8-5Z"/></svg>
+      </button>
+      <section id="fp-watch" aria-label="Now playing" data-view="player" hidden>
+        <button type="button" class="fp-btn" id="fp-resize" title="Drag to resize, click to cycle sizes" aria-label="Resize player. Drag or use plus and minus. Click to cycle sizes.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V4h7M4 4l16 16M13 20h7v-7"/></svg>
+        </button>
+        <div class="fp-face">
+          <span id="fp-time" class="fp-time">0:00 / 0:00</span>
+          <span id="fp-title" class="fp-title">Library clip</span>
+          <div class="fp-transport">
+            <button type="button" class="fp-btn" id="fp-previous" title="Previous track" aria-label="Previous track"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7Z" /></svg></button>
+            <div id="fp-ring" title="Click the ring to seek">
+              <button type="button" class="fp-btn" id="fp-playpause" title="Play" aria-label="Play"><svg class="solid play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg><svg class="solid pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg></button>
+            </div>
+            <button type="button" class="fp-btn" id="fp-next" title="Next track" aria-label="Next track"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7Z" /></svg></button>
+          </div>
+          <div class="fp-meta">
+            <input id="fp-scrub" class="fp-scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub playback" />
+          </div>
+          <div class="fp-actions">
+            <button type="button" class="fp-btn" id="fp-mute" title="Mute" aria-label="Mute" aria-pressed="false"><svg class="sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12" /></svg><svg class="silent" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" /></svg></button>
+            <button type="button" class="fp-btn" id="fp-stop" title="Stop" aria-label="Stop"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg></button>
+            <button type="button" class="fp-btn" id="fp-more" data-fp-view="controls" aria-label="More controls, data and schema" title="More controls, data and schema">
+              <svg viewBox="0 0 24 24" class="solid" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="fp-back">
+          <div class="fp-tabs" role="group" aria-label="Player details">
+            <button type="button" data-fp-view="controls">Controls</button>
+            <button type="button" data-fp-view="data">Data</button>
+            <button type="button" data-fp-view="schema">Schema</button>
+          </div>
+          <div class="fp-settings">
+            <label for="fp-volume">Volume</label>
+            <input id="fp-volume" type="range" min="0" max="100" value="100" aria-label="Volume" title="Volume" />
+            <label for="fp-rate">Speed</label>
+            <select id="fp-rate" aria-label="Playback speed" title="Playback speed">
+              <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+            </select>
+            <div class="fp-actions">
+              <button type="button" class="fp-btn" id="fp-shuffle" title="Shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3" /></svg></button>
+              <button type="button" class="fp-btn" id="fp-repeat" title="Repeat off" aria-label="Repeat off" aria-pressed="false"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 2l3 3-3 3M19 5H8a5 5 0 0 0-5 5v2m5 10-3-3 3-3m-3 3h11a5 5 0 0 0 5-5v-2" /></svg><span aria-hidden="true">1</span></button>
+              <button type="button" class="fp-btn" id="fp-dock" title="Move to left" aria-label="Move to left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5"/></svg></button>
+              <button type="button" class="fp-btn" id="fp-close" title="Stop and close player" aria-label="Stop and close player"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+            </div>
+          </div>
+          <pre id="fp-data" aria-label="Live player data" tabindex="0"></pre>
+          <pre id="fp-schema" aria-label="Player JSON schema" tabindex="0"></pre>
+          <button type="button" class="fp-return" data-fp-view="player">Back to player</button>
+        </div>
+      </section>
     </div>
     <footer class="foot">
       PageUp/Down advance slides. Arrow Left/Right move cards. Voice EQ measures recorded samples; save variations on this device or export WAV. Agent Voice Model selects a speech model.
     </footer>
+    <template id="studio-layout">
+      <section class="slide studio-slide" data-slide="studio" data-layer="studio">
+        <div class="studio-console">
+          <section class="st-deck" aria-label="Playback controls">
+            <header><b>Now playing</b><span data-st-state>Ready</span></header>
+            <div class="st-transport">
+              <div class="st-recording"><strong data-st-title></strong><small data-st-facts></small></div>
+              <div class="st-buttons">
+                <button type="button" data-st-action="restart" title="Return to start" aria-label="Return to start">↺</button>
+                <button type="button" data-st-action="play" disabled>Play</button>
+                <button type="button" data-st-action="next" disabled>Next ▸</button>
+                <output data-st-clock></output>
+              </div>
+              <input data-st-seek type="range" min="0" max="1000" value="0" aria-label="Studio playback position" disabled>
+              <div class="st-mix">
+                <label>Volume <input data-st-volume type="range" min="0" max="100" value="100"></label>
+                <select data-st-rate aria-label="Playback speed">
+                  <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+                  <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section class="st-monitor" aria-label="Video preview">
+            <header><b>Monitor</b></header>
+            <button type="button" data-st-open="video" title="Open Video" aria-label="Open Video">
+              <canvas width="360" height="360"></canvas><span>Video ↗</span>
+            </button>
+          </section>
+          <section class="st-output" aria-label="Live spectrogram">
+            <header><b>Spectrogram</b></header>
+            <div class="st-spectrum"><canvas></canvas><span>No spectrogram available</span></div>
+          </section>
+          <section class="st-sources" aria-label="Library sources">
+            <header><b>Library</b></header>
+            <button type="button" data-st-source="all" aria-pressed="true">All clips</button>
+            <button type="button" data-st-source="library" aria-pressed="false">Built-in</button>
+            <button type="button" data-st-source="saved" aria-pressed="false">Saved</button>
+            <button type="button" data-st-source="queue" aria-pressed="false">Queued <span data-st-queued></span></button>
+          </section>
+          <section class="st-catalog">
+            <header><b>Clip catalog</b><span data-st-count></span></header>
+            <div class="st-columns"><span>Title</span><span>Source</span><span>Length</span><span></span></div>
+            <div class="st-list" data-st-list="catalog" aria-label="Clips"></div>
+          </section>
+          <section class="st-captions" aria-label="Closed captions">
+            <div class="st-caption-stage">
+              <p data-st-caption aria-live="off">No captions available</p>
+            </div>
+          </section>
+          <section class="st-results">
+            <header><b data-st-result-title>More clips</b><span data-st-found></span></header>
+            <div class="st-list" data-st-list="results" aria-label="Search results"></div>
+          </section>
+          <footer class="st-footer">
+            <button type="button" data-st-action="enqueue">+ Queue</button>
+            <output data-st-message>Ready</output>
+            <input type="search" data-st-search aria-label="Search all clips" placeholder="Search all clips">
+            <button type="button" data-st-open="audio">Audio ↗</button>
+            <button type="button" data-st-open="cube">Cube ↗</button>
+          </footer>
+        </div>
+        <aside class="st-rail" aria-label="Studio widgets">
+          <button type="button" data-st-action="dock" aria-controls="studio-widgets"></button>
+          <div id="studio-widgets"></div>
+        </aside>
+      </section>
+    </template>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,10 +1,97 @@
 {
   "engine": "kokoro_onnx",
   "sample_rate": 24000,
-  "samples": 3771216,
-  "seconds": 157.134,
+  "samples": 793211,
+  "seconds": 33.05045833333333,
   "gap_s": 0.35,
-  "improved": false,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Alice",
+      "voice": "af_heart",
+      "engine": "kokoro_onnx"
+    },
+    {
+      "idx": 1,
+      "persona": "Frank",
+      "voice": "am_michael",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 4.524416666666666
+    },
+    {
+      "speaker_idx": 1,
+      "start_s": 4.874416666666667,
+      "end_s": 10.01575
+    },
+    {
+      "speaker_idx": 0,
+      "start_s": 10.36575,
+      "end_s": 16.360416666666666
+    },
+    {
+      "speaker_idx": 1,
+      "start_s": 16.710416666666667,
+      "end_s": 22.641083333333334
+    },
+    {
+      "speaker_idx": 0,
+      "start_s": 22.991083333333332,
+      "end_s": 26.788416666666667
+    },
+    {
+      "speaker_idx": 1,
+      "start_s": 27.138416666666668,
+      "end_s": 33.05045833333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 33.11,
+      "rms_dbfs": -23.2164060095664,
+      "peak_dbfs": -3.601149371939246,
+      "crest_db": 19.61525663762715,
+      "spectral_entropy": 0.7189869837854939,
+      "spectral_flatness": 0.14249444374337752,
+      "spectral_centroid_hz": 692.5862459024373,
+      "speech_contrast_db": 49.09547965904001,
+      "band_energy": {
+        "80-300Hz": 0.43255854549584877,
+        "300-1200Hz": 0.4596601639648623,
+        "1200-3500Hz": 0.0544293135012533,
+        "3500-8000Hz": 0.041611105063149384
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 33.05045833333333,
+      "rms_dbfs": -22.00000000018082,
+      "peak_dbfs": -3.2835179720641343,
+      "crest_db": 18.71648202811668,
+      "spectral_entropy": 0.6732434150150675,
+      "spectral_flatness": 0.16643407631781099,
+      "spectral_centroid_hz": 691.0679960142292,
+      "speech_contrast_db": 48.65159180272882,
+      "band_energy": {
+        "80-300Hz": 0.6261393060989178,
+        "300-1200Hz": 0.2320507110791243,
+        "1200-3500Hz": 0.08336170901461934,
+        "3500-8000Hz": 0.04852029478526844
+      }
+    }
+  },
   "turns": [
     {
       "speaker_id": "1",
@@ -12,9 +99,10 @@
       "voice": "af_heart",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "This Gen-Audio briefing explains spectrogram cubes. A cube is not a flat spectrogram. It is a spatial stack with four honest layers: signal, tonality, confidence, and quality.",
-      "samples": 287232,
-      "sample_rate": 24000
+      "text": "Watch the bright slice move through the cube. Each moment of speech has eight layers.",
+      "samples": 109056,
+      "sample_rate": 24000,
+      "timings": []
     },
     {
       "speaker_id": "2",
@@ -22,9 +110,10 @@
       "voice": "am_michael",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "Signal is the raw energy surface across time and frequency. Tonality tracks formant and harmonic structure. Confidence marks how stable the estimate is. Quality is the inverse-HDR publish score, not a beauty filter.",
-      "samples": 378880,
-      "sample_rate": 24000
+      "text": "Signal shows where the sound has energy. Timbre tracks how bright the voice sounds.",
+      "samples": 123392,
+      "sample_rate": 24000,
+      "timings": []
     },
     {
       "speaker_id": "1",
@@ -32,9 +121,10 @@
       "voice": "af_heart",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "Gen-Audio builds cubes from real Library WAVs. When a clip synthesizes on kokoro-onnx, the board binds cube JSON and PNG to that clip. Fixture theater badges clear. The Cube3D livetile must say Library, never Fixture, once bound.",
-      "samples": 413696,
-      "sample_rate": 24000
+      "text": "Tonality brings out musical peaks. Confidence shows how far the signal rises above the noise.",
+      "samples": 143872,
+      "sample_rate": 24000,
+      "timings": []
     },
     {
       "speaker_id": "2",
@@ -42,9 +132,10 @@
       "voice": "am_michael",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "Benchmark context: misaki to kokoro led the inverse-HDR ranking, then dayour kokoro, then kokoro-onnx. Magpie and VibeVoice stayed near flat when they could not run. Honesty means unavailable paths stay empty tiles.",
-      "samples": 401920,
-      "sample_rate": 24000
+      "text": "Quality estimates clarity in the speech band. Pitch follows the rise and fall of my voice.",
+      "samples": 142336,
+      "sample_rate": 24000,
+      "timings": []
     },
     {
       "speaker_id": "1",
@@ -52,9 +143,10 @@
       "voice": "af_heart",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "On the desktop, Agent means persona: Anton, Alice, Khortana, Rocky, Sensei, Optimus Timelarp. Voice means the TTS model: kokoro-onnx, dayour kokoro, misaki to kokoro. Up to eight agents can share one generation track.",
-      "samples": 389120,
-      "sample_rate": 24000
+      "text": "Pace tracks the rhythm of new sounds. Volume measures their level.",
+      "samples": 91136,
+      "sample_rate": 24000,
+      "timings": []
     },
     {
       "speaker_id": "2",
@@ -62,50 +154,10 @@
       "voice": "am_michael",
       "lang": "en-us",
       "speed": 1.0,
-      "text": "Optimus Timelarp is the gating persona. Tone assertive. Purpose gating and harden. Domain product stamps. Traits decisive, honest, screenshot-proof, and AP-7 hard kill. Flip the VoiceProfile card for full schema, refs, and two-D plus three-D spectrogram hooks.",
-      "samples": 476160,
-      "sample_rate": 24000
-    },
-    {
-      "speaker_id": "1",
-      "name": "Alice",
-      "voice": "af_heart",
-      "lang": "en-us",
-      "speed": 1.0,
-      "text": "Floating playback keeps play, pause, scrub, time, and title visible while audio runs. The viewport border shifts from idle teal to amber playing chrome so operators always see active transport.",
-      "samples": 301056,
-      "sample_rate": 24000
-    },
-    {
-      "speaker_id": "2",
-      "name": "Frank",
-      "voice": "am_michael",
-      "lang": "en-us",
-      "speed": 1.0,
-      "text": "MCP and ACP form the atomic control plane. UI navigation tools, library tools, and voice-profile tools stay product-only. No SendKeys theater. No LiveKit until F-gates are firm green.",
-      "samples": 375808,
-      "sample_rate": 24000
-    },
-    {
-      "speaker_id": "1",
-      "name": "Alice",
-      "voice": "af_heart",
-      "lang": "en-us",
-      "speed": 1.0,
-      "text": "This clip itself is a real kokoro-onnx render wired into Library. If you hear it, the tile should show a matching cube with signal, tonality, confidence, and quality. That is the Gen-Audio contract.",
-      "samples": 309760,
-      "sample_rate": 24000
-    },
-    {
-      "speaker_id": "2",
-      "name": "Frank",
-      "voice": "am_michael",
-      "lang": "en-us",
-      "speed": 1.0,
-      "text": "Closing: cubes measure, they do not invent. Fixture tones stay labeled Fixture. Library-bound cubes say Library. Optimus Timelarp stamps only from screenshot proof and tip SHAs. End of cube briefing.",
-      "samples": 361984,
-      "sample_rate": 24000
+      "text": "Try moving the playback slider. Pause on a word, rotate the cube, and compare the layers.",
+      "samples": 142848,
+      "sample_rate": 24000,
+      "timings": []
     }
-  ],
-  "wav_subtype": "FLOAT"
+  ]
 }

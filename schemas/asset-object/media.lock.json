@@ -1,8 +1,8 @@
 {
   "cubes": {
     "bitdot_braille_vibevoice_cube3d.png": {
-      "bytes": 134403,
-      "sha256": "2f15c00ca8aa59dd8f2550034c103e8b5659e5888adf6b7f627b1c1bf781f458"
+      "bytes": 1057779,
+      "sha256": "4c55459e131cda3e859fc4f8624f5165f623560784866034d71f85d03e7a57bf"
     },
     "bitdot_braille_vibevoice_pipeline_r2_cube3d.png": {
       "bytes": 913243,
@@ -17,20 +17,20 @@
       "sha256": "9904b469d579800dd0a18923f70b2cbd4e34949ed984edc7fa857844ed88c07c"
     },
     "library_bitdot_braille_vibevoice_cube3d.json": {
-      "bytes": 574334,
-      "sha256": "034817ae50df133271247d9435b9b06fc8bb122dabec867808406b90299656df"
+      "bytes": 1169640,
+      "sha256": "e4882c77e955e595e70dd5abc2191112cb59bfa56a3add41f7a6ea1a32919371"
     },
     "library_bitdot_braille_vibevoice_pipeline_r2_cube3d.json": {
       "bytes": 294003,
       "sha256": "5d5f14fe3842c1242e1dff257080826945879d90e17328ad83048cca1ff00aba"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.json": {
-      "bytes": 530882,
-      "sha256": "04530c605dcea314d9acc51b2e210b547bbde988a9e6593a419c8459e25ec490"
+      "bytes": 1067059,
+      "sha256": "56090530af8d365fd6d37dc9bcd07e7b322332d4b0dea2896a4188e0d9c39650"
     },
     "library_cube_explainer_kokoro_onnx_cube3d.png": {
-      "bytes": 168109,
-      "sha256": "00d026f1d66af7d9fc52f393699443a254e86bca63f7884869f2fcb1dbe315cf"
+      "bytes": 1059135,
+      "sha256": "835752a070ec24e73ef5c317a0600358fb35ada219bde5b05489e1fcf5aa85ff"
     },
     "library_genaid_full_misaki_kokoro_cube3d.json": {
       "bytes": 523350,
@@ -55,6 +55,30 @@
     "library_kokoro_onnx_cube3d.png": {
       "bytes": 156487,
       "sha256": "32e3b599cdc1a0856f1ecb0843cfc8a189dfcde41c0699bf12769b6ad0649e53"
+    },
+    "library_magpie_cube3d.json": {
+      "bytes": 448068,
+      "sha256": "0bede2f8fb04a60bc0505f43f97b2c68f8f95ef36717e9c16d5ea15450d3c74a"
+    },
+    "library_magpie_cube3d.png": {
+      "bytes": 966648,
+      "sha256": "3312e4c12c90d2106fa7d5baed800cd4a805cd9678a80f8fdeef1d819844deb5"
+    },
+    "library_pocket_tts_cube3d.json": {
+      "bytes": 438731,
+      "sha256": "3ff77a85885310f4796d57bbc93dfe24f1414806a307e56d484ba3714a188384"
+    },
+    "library_pocket_tts_cube3d.png": {
+      "bytes": 976170,
+      "sha256": "997632a94b736f4d541cd7861f99378cf20290601251a7d5f7e41b111322cab4"
+    },
+    "library_vibevoice_cube3d.json": {
+      "bytes": 775114,
+      "sha256": "381581a9054fb9ab98dfbeeff580a841c4851e92bceab01a2768573268fdc943"
+    },
+    "library_vibevoice_cube3d.png": {
+      "bytes": 954497,
+      "sha256": "15edb6156d3bb1548be87bc7bc334f3c4563ea626106ced61b040ef67b818de3"
     }
   },
   "media": {
@@ -73,11 +97,11 @@
       "sha256": "61b8ca26b3f4759ce643738e2afbc80f7bf2a5eb554c5fedbfbdc2d9bfad3d38"
     },
     "library_cube_explainer_kokoro_onnx.wav": {
-      "bytes": 15084944,
+      "bytes": 1586466,
       "channels": 1,
-      "frames": 3771216,
+      "frames": 793211,
       "sample_rate": 24000,
-      "sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9"
+      "sha256": "00ad528e41cc00235011f0a0890d2d8540dfbdc34f52a5cc3f596ab9ad5ebd59"
     },
     "library_kokoro.wav": {
       "bytes": 18030044,
@@ -92,6 +116,27 @@
       "frames": 8994382,
       "sample_rate": 24000,
       "sha256": "0c8390299ad40f7d9eea753614f0293630f2c48769e4672ac2472101eb03b25a"
+    },
+    "library_magpie.wav": {
+      "bytes": 802922,
+      "channels": 1,
+      "frames": 200704,
+      "sample_rate": 22050,
+      "sha256": "ec2998cea5b185466245b819ce23fe7eba6958d39fde48369c5b1943a7259000"
+    },
+    "library_pocket_tts.wav": {
+      "bytes": 745066,
+      "channels": 1,
+      "frames": 186240,
+      "sample_rate": 24000,
+      "sha256": "6d12b1e9ccf0922de71df376c7def275fa972360b90a2eae604c6a5683bc401e"
+    },
+    "library_vibevoice.wav": {
+      "bytes": 428844,
+      "channels": 1,
+      "frames": 214400,
+      "sample_rate": 24000,
+      "sha256": "e8fb7d041b13ebd0a81ff0722617cf61070b1d3dd8c86205aa25a0b6d5db7fda"
     }
   },
   "note": "Original Git LFS WAV sizes, audio formats and SHA-256 hashes, plus the size and SHA-256 of each generated cube file. build_assets writes this lock from the local WAVs. Its --from-lock mode verifies present WAVs and cube files against these records."

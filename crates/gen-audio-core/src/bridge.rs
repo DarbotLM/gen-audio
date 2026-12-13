@@ -176,8 +176,10 @@ pub fn plan(
             planned.push("--engine".into());
             planned.push(engine.into());
             if args.get("text").is_some() || args.get("personaId").is_some() {
-                if !["kokoro_onnx", "kokoro_dayour"].contains(&engine) {
-                    return Err("persona samples require kokoro_onnx or kokoro_dayour".into());
+                match (engine, args["personaId"].as_str()) {
+                    ("kokoro_onnx" | "kokoro_dayour", _) | ("vibevoice", Some("alice"))
+                    | ("magpie", Some("aria")) | ("pocket_tts", Some("alba")) => {}
+                    _ => return Err("Choose a Kokoro persona, vibevoice/alice, magpie/aria or pocket_tts/alba".into()),
                 }
                 let text = req_string(args, "text")?;
                 let persona = req_string(args, "personaId")?;
@@ -492,6 +494,16 @@ pub fn run_plan(plan: &PythonPlan) -> Result<Value, String> {
     if let Some(speech) = &plan.speech {
         match speech_evidence(speech, output.status.success()) {
             Ok(evidence) => {
+                let cube_path = speech.wav.with_extension("cube.json");
+                let raw = std::fs::read(&cube_path).map_err(|err| format!("Missing synthesis cube: {err}"))?;
+                let cube: Value = serde_json::from_slice(&raw).map_err(|err| err.to_string())?;
+                let digest = crate::asset::sha256_hex(&std::fs::read(&speech.wav).map_err(|e| e.to_string())?);
+                crate::library_store::verify_full_cube(&cube, &digest,
+                    evidence["sampleRate"].as_u64().unwrap_or_default(),
+                    evidence["frames"].as_u64().unwrap_or_default())?;
+                result["cubeSha256"] = json!(crate::asset::sha256_hex(&raw));
+                result["cubeCoversS"] = cube["cube_covers_s"].clone();
+                result["cubeLayers"] = cube["full_grid"]["layers"].clone();
                 result["synthesizedSpeech"] = json!(true);
                 result["speechEvidence"] = evidence;
             }
@@ -550,19 +562,19 @@ pub fn speech_evidence(speech: &SpeechOutput, exited_ok: bool) -> Result<Value, 
     }))
 }
 
-struct WavHeader {
+pub struct WavHeader {
     bytes: u64,
-    sample_rate: u32,
-    channels: u16,
-    frames: u64,
-    audio_format: u16,
-    bits: u16,
-    block_align: u16,
-    data_offset: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub frames: u64,
+    pub audio_format: u16,
+    pub bits: u16,
+    pub block_align: u16,
+    pub data_offset: u64,
     data_size: u64,
 }
 
-fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
+pub fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =
@@ -663,7 +675,7 @@ fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     })
 }
 
-fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
+pub fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =

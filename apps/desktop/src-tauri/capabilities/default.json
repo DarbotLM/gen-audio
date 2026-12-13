@@ -4,6 +4,18 @@
   "windows": ["main"],
   "permissions": [
     "allow-connector-statuses",
-    "allow-mcp-status"
+    "allow-mcp-status",
+    "core:event:allow-listen",
+    "core:window:allow-inner-size",
+    "core:window:allow-outer-position",
+    "core:window:allow-is-maximized",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-set-decorations",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-start-dragging",
+    "core:window:allow-hide"
   ]
 }

@@ -3,11 +3,11 @@
 The canonical public repository is
 [`DarbotLM/gen-audio`](https://github.com/DarbotLM/gen-audio).
 
-Darbot WinGEN is the desktop app in the gen-audio repository, which also provides a Python SDK for multi-speaker podcast tooling: a card viewport, fixture spectrogram and inverse-HDR cube views, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness, and connectors for Copilot, Claude, GPT, and Gemini.
+Darbot WinGEN is the desktop app in the gen-audio repository. Use [Studio](#studio-playback) to queue clips, follow word-timed captions and inspect a recording in 2D and 3D. The repository also provides a Python SDK for multi-speaker podcasts, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness and connectors for Copilot, Claude, GPT and Gemini.
 
 [genaid](https://github.com/darbotlabs/genaid) is a separate JavaScript prompting framework. This repository does not vendor that code.
 
-This repo does not ship model weights, voice binaries, API keys, or podcast renders. The spectrogram panel draws a browser formant map for the agent, voice, duration, perspectives, and loaded engine in the side pane. That map is not speech and not the Python spectrogram. The cube view stays a sine fixture tone.
+This repo does not ship model weights, voice binaries, API keys, or podcast renders. The setup pane previews a voice profile with a browser formant map. The demo pipeline cube uses a sine tone. For measurements from a recording, select a library clip with analysis data in **Cube**, **Video** or **Studio**.
 
 ## Releases
 
@@ -38,8 +38,26 @@ selected WAV's spectrogram (`signal`, `timbre`, `tonality`, `confidence`,
 scaling, 3D vertical signal relief, `Overlay (OL)` correlation plane, full 360°
 orbit + 8× zoom/pan, and live `±σ` time-slice readout. A portable `.bdt` stores
 both a decodable audio stream and its quantized descriptor track.
-[Eight layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
+[Camera controls and layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
 [Bitdot packing and decoding](docs/wingen-codec.md#bitdot-archive)
+
+## Studio Playback
+
+For the interactive **AgentVoice** backs, see [Rotate an AgentVoice cube](docs/EIGHT_LAYER_AUDIO.md#rotate-an-agentvoice-cube). Each card shares one playback clock between its front editor and casting cube. Switch to **Source** for archived appearances.
+
+Open **Studio** (`slide:studio`) next to **Cube** in the desktop build from this checkout.
+
+1. Choose **Built-in** or **Saved** in **Library**, then select a title in **Clip catalog**. The footer searches all clip titles, even when the catalog is filtered. **Now playing** and the title and length tooltips show the engine, duration, sample rate, channels and WAV size when available. A dash means the length is unknown.
+2. Press **Play** in **Now playing**. Scrub or change speed and compare the lower-left timestamps in **Monitor**, **Spectrogram** and **Closed captions**. Select **Monitor** to open the full **Video** view.
+3. Use **+** beside a clip or **+ Queue** for the current recording. **Queued** shows playback order, including repeats. Remove an entry with **×**. **Next** plays the first queued item. Studio advances automatically when a clip ends while the tab is active. The queue lasts for the session.
+
+The **Widgets** arrow moves the shortcut pane to either side and remembers your choice locally. Select a tile to open Audio, Video, Cube, Voice tools, Models or Plugins. Use the flip control on a tile or workspace panel for **Guide**, **Data** and **Schema**. Press **Esc** to close the details.
+
+### Follow a caption
+
+**Closed captions** has its own header tabs. In **Preview**, each word fills green as it plays. The bottom-right counter shows the current card and total. The list shows up to seven characters per card. Select a preview to jump to that card, or hover for the full text and start time. Flip to read full-width captions. **Data** shows the active words, timing and review details. **Schema** describes those fields.
+
+The [library manifest](apps/desktop/public/library/manifest.json) includes reviewed captions for eight built-in clips. Saved clips need a [local caption file](docs/ARCHITECTURE.md#desktop-caption-files) beside the WAV. Recording, generating or playing a clip does not automatically transcribe it.
 
 ## Synthesis engines
 
@@ -202,7 +220,9 @@ npm run dev   # browser preview on :1420, or `cargo tauri dev` inside src-tauri
 
 The board sits inside a viewport border beside a blue setup pane. Drag a green engine card into the upper half of that pane to load the voice model. **Agent** is a voice persona (Anton, Alice, Khortana, Rocky, and the rest of the catalog, up to 8 on a track). **Voice** is the TTS or G2P model (kokoro-onnx, DarbotLM Kokoro, misaki, and the unavailable slots). Copilot, Claude, GPT, and Gemini stay on the Connectors slide. `af_heart` is a Kokoro pack id referenced by persona Alice, not a Voice option. The `+` next to Agent adds another persona. Duration and a pasted prompt sit under that. Those controls redraw the spectrogram panel for that profile. The map is not speech.
 
-Viewport tabs are Voice models, AgentVoice, Audio, Video and Cube. AgentVoice shows one flipcard per Yumlog Studio speaker voice (imported with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`): the front has the name, appearance count, total time, an appearance timeline, play/scrub and the voice's spectrogram; the back has the voice's inverse-HDR cube and the appearance list. A voice without a WAV says unavailable. The Audio tab (formerly Audio clips; slug `slide:library`, alias `slide:audio`) holds the library clip tiles and the same AgentVoice flipcards. Library tiles with a real `wavUrl` expose play, pause, and a scrubber. If the WAV is not in this build the transport says the file is missing and does not invent audio. Magpie, VibeVoice, and Pocket stay unavailable. Flip a voice-profile tile for tone, purpose, domain, accent, traits, refs, a 2D browser map, and a 3D hook when a library cube JSON exists. Rename on a clip changes the semantic name and the face name in the window only.
+**AgentVoice** shows one flipcard per Yumlog Studio speaker voice imported with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`. The front shows the name, appearance count, total time, timeline, playback controls and spectrogram. Flip it for the inverse-HDR cube and appearance list.
+
+**Audio** (`slide:library`, alias `slide:audio`) holds the library clip tiles and the same AgentVoice flipcards. Play, pause or scrub a clip with a working `wavUrl`. The transport reports missing files. Playing a recording is independent of installing its [synthesis engine](#synthesis-engines). Flip a voice-profile tile for tone, purpose, domain, accent, traits, references, a 2D browser map and a 3D view when a library cube JSON exists. Renaming a clip changes the semantic name and the face name in the window only.
 
 Persona and AgentVoice tiles also expose a **flat bitcube voice EQ** measured
 from actual sample audio: eight bands at 80, 160, 315, 630, 1250, 2000, 3200,
@@ -302,7 +322,7 @@ MCP is stateless: `initialize` stores no session, HTTP does not set `Mcp-Session
 
 ACP is session-scoped because that protocol requires `sessionId`. `session/new` can bind persona agents and a Voice model. A prompt such as `profile alice`, `agent alice rocky voice kokoro_onnx`, or `generate` calls those MCP tools and emits `tool_call` updates. `generate` also calls `synth` when the Voice model has an adapter, and the result stays a refusal until model files are configured. Prompt audio is false. The exact prompts `health` and `status` still return connector health. The harness prints JSONL. It skips synthesis instead of inventing speech. `--fixture` writes a labeled sine WAV. `--improve` runs the Python publish chain on that fixture when the checkout is available.
 
-Connector environment variables, mock behavior, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
+Plugin controls, connector configuration, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
 
 ## Python SDK
 
@@ -330,7 +350,7 @@ AgentYankers episodes are a format in that SDK. `gen_audio.agentyankers` mixes a
 | Stateless MCP (`gen-audio-mcp`) | Implemented (stdio and loopback HTTP) |
 | ACP agent (`gen-audio-acp`) | Implemented handshake and `session/prompt` |
 | Harness traces (`gen-audio-harness`) | Implemented. Synth is skipped without weights |
-| Copilot, Claude, GPT, Gemini connectors | Implemented. Mock unless a key is set and `GEN_AUDIO_CONNECTOR_LIVE=1` |
+| Copilot, Claude, GPT, Gemini connectors | Provider requests require credentials and `GEN_AUDIO_CONNECTOR_LIVE=1` |
 | Agent Yankers (`gen_audio.shows.agent_yankers`) | Premise, marks, call-session plan, voiceover plan, and the genaid episode manifest are implemented. The call runner refuses a mark without recorded two-party consent. LiveKit, PersonaPlex, and VibeVoice host lines stay stubbed and write no audio |
 
 kokoro-onnx voice ids in the example cast are `af_heart` (Alice, Speaker 1) and `am_michael` (Frank, Speaker 2). Those ids exist in the Kokoro v1 voice list. A voice id still has to be present in the voice pack you load; this repo does not check that until kokoro-onnx does.

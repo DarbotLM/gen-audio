@@ -28,7 +28,7 @@ export interface CubePoint {
 
 export type BlendMode = "normal" | "add" | "multiply";
 export type ScaleMode = "linear" | "log" | "variance";
-export type CameraPreset = "iso" | "above" | "through" | "below";
+export type CameraPreset = "iso" | "start" | "end" | "above" | "through" | "below" | "rotated" | "exploded" | "cards" | "words" | "off";
 
 export interface LayerParams {
   id: string;
@@ -66,6 +66,10 @@ export const LAYER_COLORS: Record<string, [number, number, number]> = {
   volume: [0.83, 0.91, 0.39],
 };
 
+export type CaptionCard = [number, number, string][];
+export const captionAxes: { cube?: CaptionCard[]; video?: CaptionCard[]; clips: Map<string, CaptionCard[]>; mode: "cards" | "words" | "off" } =
+  { clips: new Map(), mode: "cards" };
+
 export interface CubeMeta {
   url: string;
   name: string;
@@ -96,7 +100,8 @@ const CORE_LAYERS = ["signal", "tonality", "confidence", "quality"] as const;
 const ACOUSTIC_LAYER_IDS: readonly string[] = ACOUSTIC_LAYERS.map(([id]) => id);
 
 /** Box half-extents: time is the long axis (like the reference), freq is depth, layers are height. */
-const BOX: [number, number, number] = [1.5, 0.85, 1.05];
+const BOX: [number, number, number] = [1.5, .72, 1.28]; // 16:9 across frequency and height
+const EXPLODED_BOX: [number, number, number] = [2.65, 1.7, 0.74];
 const CAMERA = 4.6;
 const SCALE = 2.1;
 const LIFT = 0.1;
@@ -104,9 +109,15 @@ const LIFT = 0.1;
 const COMPARE_FIT = 0.84;
 
 function zoomNow(view: CubeView): number {
+  // In either time-axis view the camera travels with the audio. Keep the current face in frame.
+  const camera = cameraFor(view);
+  if (camera.travel) {
+    const fit = Math.min(1 / BOX[1], aspect(view) / BOX[2]);
+    return Math.min(.98, .84 * (1.8 / camera.zoom) * fit / SCALE) * Math.max(1, 1 / aspect(view));
+  }
   const width = Math.max(1, view.canvas?.clientWidth ?? 1);
   const height = Math.max(1, view.canvas?.clientHeight ?? 1);
-  const annotated = view.id !== "video";
+  const annotated = !!view.labels;
   const right = annotated ? 1 - Math.min(0.38, 2 * 72 / width) : 0.88;
   const top = annotated ? 1 - Math.min(0.32, 2 * 22 / height) : 0.88;
   const bottom = annotated ? 1 - Math.min(0.40, 2 * 40 / height) : 0.88;
@@ -132,7 +143,13 @@ interface GlCache {
   gridCount: number;
   headBuffer: WebGLBuffer | null;
   flatGrid?: { buffer: WebGLBuffer; count: number };
-  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | null };
+  spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | HTMLImageElement | null };
+  volumes?: { track: CaptionCard[]; span: number; buffer: WebGLBuffer; count: number; faces: number };
+  caption?: {
+    card: CaptionCard; texture: WebGLTexture; mesh: WebGLBuffer; span: number;
+    words: { start: number; end: number; left: number; width: number; row: number; offset: number; count: number; extent: number }[];
+    rows: number; first: number;
+  };
 }
 
 /**
@@ -141,6 +158,7 @@ interface GlCache {
  * params and the clock are shared; each view has its own canvas and data.
  */
 interface CubeView {
+  eye: number;
   id: "primary" | "compare" | "video";
   layerNames?: string[];
   canvas: HTMLCanvasElement | null;
@@ -162,6 +180,7 @@ interface CubeView {
 
 function newView(id: CubeView["id"], fallbackSelector: string): CubeView {
   return {
+    eye: CAMERA,
     id,
     canvas: null,
     labels: null,
@@ -183,53 +202,111 @@ function newView(id: CubeView["id"], fallbackSelector: string): CubeView {
 const primary = newView("primary", "#cube-fallback");
 const compareView = newView("compare", "#cube-compare-fallback");
 const videoView = newView("video", "#video-bitcube-fallback");
-const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
+const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1, travel: 0, panX: 0, panY: 0, exploded: false, orthographic: false };
 let videoSeconds = 0;
 let videoFlat = false;
 let videoSpectrum: SpectrumTexture | null = null;
-let cubeSpectrum: SpectrumTexture | null = null;
+let videoFloor: HTMLImageElement | null = null;
+let videoFloorSeconds = 0;
+let cubeSpectrum: SpectrumTexture | HTMLImageElement | null = null;
+let cubeSpectrumSeconds = 0;
 
-export function setCubeSpectrum(texture: SpectrumTexture | null): void {
-  cubeSpectrum = texture;
-  draw();
+/** Paint once per binding, independent of camera transforms and WebGL redraws. */
+export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | null, coverage = 1, imageSeconds = 0, video = false): void {
+  if (video) {
+    videoFloor = texture instanceof HTMLImageElement ? texture : null;
+    videoFloorSeconds = imageSeconds;
+    drawView(videoView, null);
+  } else {
+    cubeSpectrum = texture;
+    cubeSpectrumSeconds = texture && "duration" in texture ? texture.duration : imageSeconds;
+    if (texture) draw();
+  }
+  const backdrop = document.querySelector<HTMLElement>(video ? ".video-layout .cube-spectrum" : ".cube-stage .cube-spectrum");
+  const canvas = backdrop?.querySelector("canvas");
+  if (!backdrop || !canvas) return;
+  backdrop.hidden = true;
+  const studio = video ? document.querySelector<HTMLCanvasElement>(".st-spectrum canvas") : null;
+  if (studio) studio.hidden = true;
+  if (!texture) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  if (texture instanceof HTMLImageElement) {
+    canvas.width = texture.naturalWidth;
+    canvas.height = texture.naturalHeight;
+    canvas.style.transform = "";
+    ctx.drawImage(texture, 0, 0, canvas.width * coverage, canvas.height);
+  } else {
+    canvas.width = texture.width;
+    canvas.height = texture.height;
+    // WAV texture rows start at DC, unlike the catalog PNGs.
+    canvas.style.transform = "scaleY(-1)";
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+  }
+  backdrop.hidden = false;
+  if (studio) {
+    studio.width = canvas.width;
+    studio.height = canvas.height;
+    studio.style.transform = canvas.style.transform;
+    studio.getContext("2d")?.drawImage(canvas, 0, 0);
+    studio.hidden = false;
+  }
+  if (!video) syncClockUi();
 }
 
 export function fitCube(): void {
-  state.yaw = -0.45;
-  state.pitch = -0.55;
-  state.zoom = 1;
-  state.panX = 0;
-  state.panY = 0;
-  draw();
+  setCubeCameraPreset("iso");
 }
 
-export function setCubeCameraPreset(preset: CameraPreset): void {
-  state.panX = 0;
-  state.panY = 0;
-  if (preset === "above") {
-    state.yaw = 0;
-    state.pitch = -1.52;
-    state.zoom = 1.15;
-  } else if (preset === "below") {
-    state.yaw = -0.25;
-    state.pitch = 1.15;
-    state.zoom = 1.1;
-  } else if (preset === "through") {
-    state.yaw = 0;
-    state.pitch = 0;
-    state.zoom = 1.25;
-  } else {
-    state.yaw = -0.45;
-    state.pitch = -0.55;
-    state.zoom = 1;
+export function setCubeCameraPreset(preset: CameraPreset, video = false): void {
+  if (preset === "cards" || preset === "words" || preset === "off") {
+    captionAxes.mode = preset;
+    for (const control of document.querySelectorAll<HTMLButtonElement>("[data-caption-mode]")) {
+      control.setAttribute("aria-pressed", String(control.dataset.captionMode === preset));
+    }
+    draw();
+    drawView(videoView, null);
+    return;
   }
-  draw();
+  const camera = video ? videoCamera : state;
+  camera.exploded = preset === "exploded";
+  camera.orthographic = camera.exploded || preset === "above" || preset === "through";
+  camera.zoom = 1;
+  camera.panX = 0;
+  camera.panY = 0;
+  camera.travel = preset === "start" ? 1 : preset === "end" ? -1 : 0;
+  if (camera.travel) {
+    camera.yaw = camera.travel * Math.PI / 2;
+    camera.pitch = 0;
+  } else if (preset === "above") {
+    camera.yaw = 0;
+    camera.pitch = -Math.PI / 2;
+  } else if (preset === "below") {
+    camera.yaw = -0.25;
+    camera.pitch = 1.15;
+  } else if (preset === "through") {
+    camera.yaw = 0;
+    camera.pitch = 0;
+  } else if (preset === "rotated") {
+    camera.yaw = Math.PI / 4;
+    camera.pitch = -0.72;
+  } else if (preset === "exploded") {
+    camera.yaw = -0.25;
+    camera.pitch = -0.17;
+  } else {
+    camera.yaw = -0.45;
+    camera.pitch = -0.55;
+  }
+  if (video) drawView(videoView, null);
+  else draw();
 }
 
-export function zoomCube(factor: number): void {
+export function zoomCube(factor: number, video = false): void {
+  const camera = video ? videoCamera : state;
   if (!Number.isFinite(factor) || factor <= 0) return;
-  state.zoom = Math.max(0.35, Math.min(8.0, state.zoom * factor));
-  draw();
+  camera.zoom = Math.max(0.35, Math.min(8.0, camera.zoom * factor));
+  if (video) drawView(videoView, null);
+  else draw();
 }
 const videoLayers = new Set(["spectrum", ...ACOUSTIC_LAYER_IDS, "grid"]);
 
@@ -240,7 +317,8 @@ export function setVideoProjection(flat: boolean): void {
 
 export function setVideoSpectrum(spectrum: SpectrumTexture | null): void {
   videoSpectrum = spectrum;
-  drawView(videoView, null);
+  if (!spectrum || !videoFloor) setCubeSpectrum(spectrum, 1, 0, true);
+  else if (videoFlat) drawView(videoView, null);
 }
 
 export function setVideoLayer(id: string, visible: boolean): void {
@@ -249,7 +327,7 @@ export function setVideoLayer(id: string, visible: boolean): void {
   drawView(videoView, null);
 }
 
-function cameraFor(view: CubeView): { yaw: number; pitch: number; zoom: number; panX?: number; panY?: number } {
+function cameraFor(view: CubeView) {
   return view.id === "video" ? videoCamera : state;
 }
 
@@ -264,12 +342,14 @@ function layersFor(view: CubeView): LayerParams[] {
 }
 
 export function bindVideoCube(canvas: HTMLCanvasElement): void {
-  bindView(videoView, canvas, null);
+  bindView(videoView, canvas, canvas.parentElement?.querySelector<HTMLCanvasElement>(".cube-labels") ?? null);
 }
 
 export function unbindVideoCube(): void {
   unbindView(videoView);
   videoView.canvas = null;
+  videoView.labels = null;
+  videoFloor = null;
   videoSpectrum = null;
   videoView.points = [];
   videoView.meta = null;
@@ -303,8 +383,11 @@ const state = {
   semanticCaption: "",
   layerIds: [] as string[],
   layers: new Map<string, LayerParams>(),
+  exploded: false,
+  orthographic: false,
   yaw: -0.45,
   pitch: -0.55,
+  travel: 0,
   zoom: 1,
   panX: 0,
   panY: 0,
@@ -341,8 +424,8 @@ function ensureLayer(id: string, order: number): LayerParams {
  * through edge-on, positive pitch looks from below (+1.55). Draw order reverses
  * automatically when viewing from underneath.
  */
-const PITCH_MIN = -1.55;
-const PITCH_MAX = 1.55;
+const PITCH_MIN = -Math.PI / 2;
+const PITCH_MAX = Math.PI / 2;
 function clampPitch(pitch: number): number {
   return Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch));
 }
@@ -422,6 +505,7 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
   let drag: { x: number; y: number; yaw: number; pitch: number; panX: number; panY: number; pan: boolean } | null = null;
   canvas.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
   canvas.addEventListener("pointerdown", (event) => {
+    if (view.id === "video" && videoFlat) return;
     const pan = event.shiftKey || event.button === 1 || event.button === 2;
     drag = {
       x: event.clientX,
@@ -436,12 +520,13 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
   }, { signal });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    if (drag.pan && view.id !== "video") {
+    if (drag.pan) {
       const w = Math.max(1, canvas.clientWidth);
       const h = Math.max(1, canvas.clientHeight);
-      state.panX = Math.max(-2.5, Math.min(2.5, drag.panX + ((event.clientX - drag.x) / w) * 2));
-      state.panY = Math.max(-2.5, Math.min(2.5, drag.panY - ((event.clientY - drag.y) / h) * 2));
+      camera.panX = Math.max(-2.5, Math.min(2.5, drag.panX + ((event.clientX - drag.x) / w) * 2));
+      camera.panY = Math.max(-2.5, Math.min(2.5, drag.panY - ((event.clientY - drag.y) / h) * 2));
     } else {
+      if (camera.travel) { camera.travel = 0; camera.zoom = 1; }
       camera.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
       camera.pitch = clampPitch(drag.pitch - (event.clientY - drag.y) * 0.01);
     }
@@ -455,9 +540,9 @@ function bindView(view: CubeView, canvas: HTMLCanvasElement, labels: HTMLCanvasE
   canvas.addEventListener(
     "wheel",
     (event) => {
+      if (view.id === "video" && videoFlat) return;
       event.preventDefault();
-      camera.zoom = Math.max(0.35, Math.min(8.0, camera.zoom * (event.deltaY > 0 ? 0.90 : 1.11)));
-      redraw();
+      zoomCube(event.deltaY > 0 ? 0.90 : 1.11, view.id === "video");
     },
     { passive: false, signal },
   );
@@ -491,10 +576,11 @@ export function cubeNameFromUrl(url: string): string {
   return file.replace(/\.json$/i, "").replace(/^library_/, "").replace(/_cube3d$/, "");
 }
 
-export function formatClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+export function formatClock(seconds: number, tenths = false): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return tenths ? "0:00.0" : "0:00";
   const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  const time = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return tenths ? time + "." + (Math.floor(seconds * 10) % 10) : time;
 }
 
 /**
@@ -506,7 +592,7 @@ export function getCubePlayhead(): CubePlayhead | null {
   return playheadAt(primary.meta, state.scrub * (primary.meta?.durationS ?? 0));
 }
 
-function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
+export function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
   if (!meta || meta.timeBins < 2) return null;
   const duration = meta.durationS ?? 0;
   const binSeconds = meta.binSeconds ?? (duration > 0 ? duration / meta.timeBins : 0);
@@ -536,6 +622,18 @@ export function getCubeScrub(): number {
 
 /** Readout + coverage badge + covered scrub segment. Classes only (CSP style-src 'self'). */
 function syncClockUi(): void {
+  const plot = document.querySelector<HTMLElement>(".cube-plot");
+  const head = getCubePlayhead();
+  if (plot) {
+    const stamp = !state.semantic && head ? formatClock(head.seconds, true) : "";
+    if (plot.dataset.playhead !== stamp) plot.dataset.playhead = stamp;
+  }
+  const backdrop = document.querySelector<HTMLElement>(".cube-stage .cube-spectrum");
+  if (backdrop && !backdrop.hidden) {
+    // Match the 0.5rem footer inset and the native range thumb's 8px radius.
+    const fraction = Math.round(state.scrub * 1000) / 1000;
+    backdrop.style.setProperty("--head", `calc(${fraction * 100}% + ${0.5 - fraction}rem + ${8 - 16 * fraction}px)`);
+  }
   if (state.semantic) {
     const clock = document.querySelector<HTMLElement>("#cube-clock");
     if (clock) {
@@ -552,7 +650,6 @@ function syncClockUi(): void {
     return;
   }
   const meta = primary.meta;
-  const head = getCubePlayhead();
   const compareClock = document.querySelector<HTMLElement>("#cube-compare-clock");
   if (compareClock) {
     const heads = getComparePlayheads();
@@ -888,7 +985,7 @@ export function listCubeLayers(): LayerParams[] {
 }
 
 function resetCube(): void {
-  cubeSpectrum = null;
+  setCubeSpectrum(null);
   state.semantic = null;
   state.semanticCaption = "";
   if (state.compare) exitCompare();
@@ -989,7 +1086,7 @@ export async function loadCube(url: string, readJson?: () => Promise<unknown>): 
   state.semanticCaption = "";
   if (state.compare) exitCompare();
   setCompareChrome();
-  cubeSpectrum = null;
+  setCubeSpectrum(null);
   primary.points = parsed.points;
   primary.doc = data;
   state.layerIds = [...parsed.names];
@@ -1256,14 +1353,15 @@ function projectedUnit(view: CubeView, x: number, y: number, z: number): [number
   const sy = Math.sin(cameraFor(view).yaw);
   const cx = Math.cos(cameraFor(view).pitch);
   const sx = Math.sin(cameraFor(view).pitch);
-  x *= BOX[0];
-  y *= BOX[1];
-  z *= BOX[2];
+  const box = cameraFor(view).exploded ? EXPLODED_BOX : BOX;
+  x *= box[0];
+  y *= box[1];
+  z *= box[2];
   const x1 = x * cy - z * sy;
   const z1 = x * sy + z * cy;
   const y2 = y * cx - z1 * sx;
   const z2 = y * sx + z1 * cx;
-  const w = Math.max(0.2, CAMERA + z2);
+  const w = cameraFor(view).orthographic ? CAMERA : Math.max(.04, view.eye + z2);
   const a = aspect(view);
   return [(x1 * SCALE) / (w * Math.max(1, a)), (y2 * SCALE * Math.min(1, a)) / w];
 }
@@ -1294,6 +1392,7 @@ const SHARED_VS = `
   uniform float u_scale;
   uniform float u_lift;
   uniform float u_flat;
+  uniform bool u_ortho;
   vec4 place(vec3 a) {
     if (u_flat > 0.5) return vec4(a.x * 0.96, a.z * 0.90, 0.0, 1.0);
     vec3 p = a * u_box;
@@ -1305,11 +1404,11 @@ const SHARED_VS = `
     float z1 = p.x * sy + p.z * cy;
     float y2 = p.y * cx - z1 * sx;
     float z2 = p.y * sx + z1 * cx;
-    float w = max(u_camera + z2, 0.2);
+    float w = u_ortho ? u_camera : u_camera + z2;
     float px = x1 * u_zoom * u_scale;
     float py = y2 * u_zoom * u_scale;
     if (u_aspect > 1.0) px = px / u_aspect; else py = py * u_aspect;
-    return vec4(px + u_pan.x * w, py + (u_lift + u_pan.y) * w, 0.0, w);
+    return vec4(px + u_pan.x * w, py + (u_lift + u_pan.y) * w, -0.04, w);
   }
 `;
 
@@ -1413,7 +1512,7 @@ function glCache(view: CubeView): GlCache | null {
   const canvas = view.canvas;
   if (!canvas || view.glLost || view.glFailed) return null;
   if (view.glCache) return view.glCache;
-  const gl = canvas.getContext("webgl", { alpha: false, preserveDrawingBuffer: true, antialias: true });
+  const gl = canvas.getContext("webgl", { alpha: true, preserveDrawingBuffer: true, antialias: true });
   if (!gl) {
     showFallback(view, "WebGL is unavailable in this view.");
     return null;
@@ -1486,14 +1585,16 @@ function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProg
   gl.uniform1f(gl.getUniformLocation(program, "u_zoom"), zoomNow(view));
   gl.uniform2f(gl.getUniformLocation(program, "u_pan"), cam.panX ?? 0, cam.panY ?? 0);
   gl.uniform1f(gl.getUniformLocation(program, "u_aspect"), aspect(view));
-  gl.uniform3f(gl.getUniformLocation(program, "u_box"), BOX[0], BOX[1], BOX[2]);
-  gl.uniform1f(gl.getUniformLocation(program, "u_camera"), CAMERA);
+  const box = cam.exploded ? EXPLODED_BOX : BOX;
+  gl.uniform3f(gl.getUniformLocation(program, "u_box"), box[0], box[1], box[2]);
+  gl.uniform1i(gl.getUniformLocation(program, "u_ortho"), cam.orthographic ? 1 : 0);
+  gl.uniform1f(gl.getUniformLocation(program, "u_camera"), view.eye);
   gl.uniform1f(gl.getUniformLocation(program, "u_scale"), SCALE);
   gl.uniform1f(gl.getUniformLocation(program, "u_lift"), LIFT);
   gl.uniform1f(gl.getUniformLocation(program, "u_flat"), view.id === "video" && videoFlat ? 1 : 0);
 }
 
-function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number): void {
+function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number, faces = 0): void {
   if (!buffer || count === 0) return;
   const { gl, lines } = cache;
   gl.useProgram(lines);
@@ -1506,60 +1607,383 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.enableVertexAttribArray(col);
   gl.vertexAttribPointer(col, 4, gl.FLOAT, false, 28, 12);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.drawArrays(gl.LINES, 0, count);
+  if (faces) gl.drawArrays(gl.TRIANGLES, 0, faces);
+  gl.drawArrays(gl.LINES, faces, count - faces);
   gl.disableVertexAttribArray(col);
 }
 
-function drawSpectrum(view: CubeView, cache: GlCache): void {
-  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoSpectrum : null)
-    : view.id === "primary" && !state.semantic && !state.compare ? cubeSpectrum : null;
-  if (!spectrum) return;
+function drawSpectrum(view: CubeView, cache: GlCache, track?: CaptionCard[]): void {
+  const flat = view.id === "video" && videoFlat;
+  const videoTexture = flat ? videoSpectrum : videoFloor ?? videoSpectrum;
+  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoTexture : null)
+    : state.semantic ? null : cubeSpectrum;
+  const image = spectrum instanceof HTMLImageElement;
+  const seconds = track ? 1 : image ? (view.id === "video" ? videoFloorSeconds : cubeSpectrumSeconds) : spectrum?.duration;
+  if (!seconds || seconds <= 0) return;
   const { gl } = cache;
+  const newTexture = track ? !cache.caption : !cache.spectrum?.data;
   if (!cache.spectrum) {
     const buffer = gl.createBuffer();
     const texture = gl.createTexture();
     if (!buffer || !texture) return;
     const program = link(gl, `
       attribute vec4 a_vertex;
+      uniform bool u_card;
+      attribute vec4 a_word;
+      uniform float u_phase;
+      uniform float u_travel;
+      uniform vec4 u_page;
+      uniform float u_pageTime;
+      varying float v_shade;
+      varying float v_alpha;
       varying vec2 v_uv;
       ${SHARED_VS}
       void main() {
         v_uv = a_vertex.zw;
-        gl_Position = place(vec3(a_vertex.x, -1.04, a_vertex.y));
+        v_shade = a_word.w;
+        v_alpha = 1.0;
+        if (!u_card) {
+          gl_Position = place(vec3(a_vertex.x, -1.0, a_vertex.y));
+          return;
+        }
+
+        // The helix lives in the cube. Only the readable face switches ends.
+        float q = a_word.y - u_phase;
+        float focus = exp(-1.32*q*q);
+        float angle = q * 1.32;
+        float size = .53 + .47 * focus;
+        float halfDepth = .036 * size;
+        float time = clamp(a_word.x - .042*cos(angle), -.985 + halfDepth, .985 - halfDepth);
+        float forward = sin(u_yaw) * cos(u_pitch);
+        float facing = u_travel != 0.0 ? u_travel :
+          (u_ortho ? forward : u_camera * forward + time * u_box.x);
+        float end = facing > 0.0 ? -1.0 : 1.0;
+        float roll = .095 * sin(angle - .7);
+        float x = a_vertex.x * size * .695;
+        float y = a_vertex.y * size;
+        float back = a_word.z * size;
+        // Reserve the outlined glyph extents before moving the baseline. The
+        // final bound also covers the sampled side walls at the atlas edges.
+        float across = (.97 - .86*size) * sin(angle);
+        float height = clamp(-.35*q, -.97 + .40*size, .97 - .40*size);
+        vec3 p = vec3(
+          time + end * halfDepth * (1.0 - 2.0*a_word.z),
+          height + y*cos(roll) + x*sin(roll) + .034*sin(angle + 2.0*x) - .029*back,
+          across + end * (x*cos(roll) - y*sin(roll) + .028*back));
+        if (u_page.w != 0.0) {
+          p = vec3(u_pageTime - u_page.w * .006 * a_word.z,
+                   u_page.y + a_vertex.y * u_page.z,
+                   u_page.w * (u_page.x + a_vertex.x * u_page.z) * .695);
+        }
+        p = clamp(p, vec3(-.985), vec3(.985));
+        vec4 clip = place(p);
+        float depth = dot(p*u_box, vec3(forward, sin(u_pitch), cos(u_yaw)*cos(u_pitch)));
+        clip.z = u_ortho ? .20*depth*clip.w : clip.w - .06;
+        gl_Position = clip;
+        if (u_page.w == 0.0) v_alpha = (1.0 - smoothstep(2.0, 3.1, abs(q))) * (.78 + .22 * focus);
       }
     `, `
       precision mediump float;
       uniform sampler2D u_map;
       uniform float u_intensity;
+      uniform bool u_card;
+      uniform vec3 u_read;
       varying vec2 v_uv;
+      varying float v_shade;
+      varying float v_alpha;
       void main() {
-        vec3 color = texture2D(u_map, v_uv).rgb;
-        gl_FragColor = vec4(color * u_intensity, 1.0);
+        vec2 uv = v_uv;
+        vec4 texel = texture2D(u_map, uv);
+        if (u_card) {
+          if (v_alpha < .01) discard;
+          bool spoken = uv.y < u_read.y || (uv.y < u_read.z && uv.x < u_read.x);
+          if (v_shade > 0.0) {
+            vec3 edge = spoken ? vec3(.04,.72,.46) : vec3(.10,.52,1.0);
+            texel = vec4(edge * v_shade, .92);
+          } else {
+            if (texel.a < .12) discard;
+            if (spoken && texel.r > 0.5) texel.rgb *= vec3(0.25, 1.0, 0.55);
+          }
+          gl_FragColor = vec4(texel.rgb * texel.a, texel.a) * (u_intensity * v_alpha);
+        } else {
+          gl_FragColor = vec4(texel.rgb * u_intensity, 1.0);
+        }
       }
     `);
     cache.spectrum = { buffer, texture, program, data: null };
   }
   const { buffer, texture, program } = cache.spectrum;
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  if (cache.spectrum.data !== spectrum) {
-    const { width, height, rgba } = spectrum;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+  gl.useProgram(program);
+  gl.uniform1i(gl.getUniformLocation(program, "u_card"), track ? 1 : 0);
+  let phase = 0;
+  const page = track && captionAxes.mode === "cards";
+  let pageSide = 0;
+  if (track) {
+    const ms = Math.round(1000 * (view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0)));
+    const span = 1000 * ((view.id !== "video" && state.compare?.axes.timeMaxS) ||
+      view.meta?.coversS || view.meta?.durationS || 0);
+    if (!span) return;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const pairs = [[.30, .87, .93], [.72, .61, 1], [1, .76, .36], [.35, .93, .62]];
+    // Batch the entire track once. Each box stops at its final word, leaving silent gaps open.
+    if (cache.volumes?.track !== track || cache.volumes.span !== span) {
+      const batch = cache.volumes?.buffer ?? gl.createBuffer();
+      if (!batch) return;
+      const surfaces: number[] = [], outlines: number[] = [];
+      const density = Math.min(1, 24 / track.length);
+      for (const [index, cue] of track.entries()) {
+        if (cue[0][0] >= span) break;
+        const from = 2 * cue[0][0] / span - 1;
+        const to = 2 * Math.min(1, cue[cue.length - 1][1] / span) - 1;
+        const tint = pairs[index % pairs.length];
+        const edge = [...tint, .12 + .23 * density];
+        const side = [...tint, .07 * density];
+        for (let i = 0; i < 4; i++) {
+          const a = corners[i], b = corners[(i + 1) % 4];
+          const p = [from, ...a], q = [from, ...b], r = [to, ...a], s = [to, ...b];
+          surfaces.push(...p, ...side, ...q, ...side, ...r, ...side, ...r, ...side, ...q, ...side, ...s, ...side);
+          pushSeg(outlines, p, q, edge);
+          pushSeg(outlines, p, r, edge);
+          pushSeg(outlines, r, s, edge);
+        }
+        // For dense tracks keep the shells and expand individual word planes on the current card.
+        if (track.length <= 64) {
+          for (const [i, word] of cue.entries()) {
+            if (!i || word[0] >= span) continue;
+            const x = 2 * word[0] / span - 1;
+            const color = [...pairs[(i >> 1) % pairs.length], .10 * density];
+            for (let j = 0; j < 4; j++) pushSeg(outlines, [x, ...corners[j]], [x, ...corners[(j + 1) % 4]], color);
+          }
+        }
+      }
+      const packed = new Float32Array(surfaces.length + outlines.length);
+      packed.set(surfaces);
+      packed.set(outlines, surfaces.length);
+      gl.bindBuffer(gl.ARRAY_BUFFER, batch);
+      gl.bufferData(gl.ARRAY_BUFFER, packed, gl.STATIC_DRAW);
+      cache.volumes = { track, span, buffer: batch, count: packed.length / 7, faces: surfaces.length / 7 };
+    }
+    const volumes = cache.volumes;
+    drawLines(view, cache, volumes.buffer, volumes.count, volumes.faces);
+    // Read the same first-word boundary as Studio. Include the neighboring words so the flow continues across card boundaries.
+    let low = 0, high = track.length;
+    while (low + 1 < high) {
+      const mid = (low + high) >>> 1;
+      if (track[mid][0][0] <= ms) low = mid;
+      else high = mid;
+    }
+    const card = track[low];
+    if (card[0][0] >= span) return;
+    if (cache.caption?.card !== card || cache.caption.span !== span) {
+      const previous = track.slice(Math.max(0, low - 3), low).flat().slice(-3);
+      const following = track.slice(low + 1, low + 4).flat().slice(0, 3);
+      const ribbon = [...previous, ...card, ...following];
+      const rows = ribbon.length;
+      const sheet = document.createElement("canvas");
+      sheet.width = 1024;
+      sheet.height = Math.min(2048, rows * 112);
+      const ctx = sheet.getContext("2d");
+      const ink = cache.caption?.texture ?? gl.createTexture();
+      const mesh = cache.caption?.mesh ?? gl.createBuffer();
+      if (!ctx || !ink || !mesh) return;
+      const fontSize = Math.floor(sheet.height / rows * .79);
+      ctx.font = '900 ' + fontSize + 'px "Segoe UI", sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = "#021427";
+      ctx.lineWidth = fontSize * .08;
+      ctx.lineJoin = "round";
+      const words: NonNullable<GlCache["caption"]>["words"] = [];
+      for (const [row, [start, end, text]] of ribbon.entries()) {
+        const width = Math.min(sheet.width * .94, ctx.measureText(text).width);
+        const x = (sheet.width - width) / 2;
+        const y = sheet.height * (row + .5) / rows;
+        const face = ctx.createLinearGradient(0, y - fontSize * .35, 0, y + fontSize * .4);
+        face.addColorStop(0, "#fff");
+        face.addColorStop(.6, "#eef9ff");
+        face.addColorStop(1, "#90d3ff");
+        ctx.fillStyle = face;
+        ctx.strokeText(text, x, y, width);
+        ctx.fillText(text, x, y, width);
+        words.push({ start, end, left: x / sheet.width, width: width / sheet.width, row, offset: 0, count: 0, extent: 0 });
+      }
+      // Pack independent word solids into one buffer. Each run of ink has two
+      // caps, with walls only at the outer contours and the holes in letters.
+      const { width: w, height: h } = sheet;
+      const pixels = ctx.getImageData(0, 0, w, h).data;
+      const geometry: number[] = [];
+      for (const [i, word] of words.entries()) {
+        if (word.start >= span) break;
+        const time = (word.start + Math.min(span, word.end)) / span - 1;
+        const unit = Math.min(.355 / fontSize, 1.50 / Math.max(1, word.width * w));
+        word.extent = word.width * w * unit;
+        const x0 = Math.max(0, Math.floor(word.left * w - fontSize * .18)), x1 = w - x0;
+        const y0 = Math.round(i * h / rows), y1 = Math.round((i + 1) * h / rows);
+        const cy = (y0 + y1) / 2;
+        word.offset = geometry.length / 8;
+        for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+          const p = 4 * (y * w + x) + 3;
+          if (pixels[p] < 126) continue;
+          if (x === x0 || pixels[p - 8] < 126 || (x - x0) % 16 === 0) {
+            let right = x + 2;
+            while (right < x1 && (right - x0) % 16 && pixels[p + 4 * (right - x)] >= 126) right += 2;
+            for (const far of [0, 1]) for (const corner of [0, 1, 2, 0, 2, 3]) {
+              const px = corner === 0 || corner === 3 ? x : right;
+              const py = corner < 2 ? y : y + 2;
+              geometry.push((px - w/2)*unit, (cy - py)*unit, px/w, py/h, time, i, far, 0);
+            }
+          }
+          for (let side = 0; side < 4; side++) {
+            const vertical = side < 2;
+            const step = side % 2 ? 2 : -2;
+            const outside = vertical ? x + step < x0 || x + step >= x1 : y + step < y0 || y + step >= y1;
+            if (!outside && pixels[p + step * 4 * (vertical ? 1 : w)] >= 126) continue;
+            const u = (x + (side === 1 ? 2 : 0)) / w;
+            const v = (y + (side === 3 ? 2 : 0)) / h;
+            const light = side === 2 ? 1 : side === 3 ? .46 : .76;
+            for (const corner of [0, 1, 2, 0, 2, 3]) {
+              const far = corner >= 2;
+              const along = corner === 1 || corner === 2;
+              const s = u + (along && !vertical ? 2 / w : 0);
+              const t = v + (along && vertical ? 2 / h : 0);
+              geometry.push((s*w - w/2)*unit, (cy - t*h)*unit, s, t, time, i, far ? 1 : 0, far ? light * .34 : light);
+            }
+          }
+        }
+        word.count = geometry.length / 8 - word.offset;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geometry), gl.STATIC_DRAW);
+      gl.bindTexture(gl.TEXTURE_2D, ink);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+      cache.caption = { card, texture: ink, mesh, span, words, rows, first: previous.length };
+    }
+    const { texture: ink, rows, words, first } = cache.caption;
+    const start = 2 * card[0][0] / span - 1;
+    const finish = 2 * Math.min(1, card[card.length - 1][1] / span) - 1;
+    const inside = ms >= card[0][0] && ms < card[card.length - 1][1];
+    const rim = inside ? [.23, 1, .54, .95] : [.25, .68, 1, .77];
+    const glass = [rim[0], rim[1], rim[2], inside ? .16 : .085];
+    const vertices: number[] = [], edges: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], b = corners[(i + 1) % 4];
+      const p = [start, ...a], q = [start, ...b], r = [finish, ...a], s = [finish, ...b];
+      vertices.push(...p, ...glass, ...q, ...glass, ...r, ...glass, ...r, ...glass, ...q, ...glass, ...s, ...glass);
+      pushSeg(edges, p, q, rim);
+      pushSeg(edges, p, r, rim);
+      pushSeg(edges, r, s, rim);
+    }
+    for (const corner of [0, 1, 2, 0, 2, 3]) {
+      vertices.push(finish, ...corners[corner], rim[0], rim[1], rim[2], .045);
+    }
+    let cursor = words[first];
+    for (let i = 0; i < card.length; i++) {
+      const word = words[first + i];
+      if (word.start >= span) break;
+      if (ms >= word.start) cursor = word;
+      const active = ms >= word.start && ms < word.end;
+      const color = active ? [.15, 1, .45] : pairs[(i >> 1) % pairs.length];
+      const x = 2 * word.start / span - 1;
+      for (const corner of [0, 1, 2, 0, 2, 3]) {
+        vertices.push(x, ...corners[corner], ...color, active ? .095 : .009);
+      }
+      for (let side = 0; side < 4; side++) {
+        pushSeg(edges, [x, ...corners[side]], [x, ...corners[(side + 1) % 4]],
+          [...color, active ? 1 : .42]);
+      }
+    }
+    // The playhead has already drawn. Reuse its dynamic buffer for the caption volume.
+    gl.bindBuffer(gl.ARRAY_BUFFER, cache.headBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...vertices, ...edges]), gl.DYNAMIC_DRAW);
+    drawLines(view, cache, cache.headBuffer, (vertices.length + edges.length) / 7, vertices.length / 7);
+    gl.useProgram(program);
+    gl.bindTexture(gl.TEXTURE_2D, ink);
+    if (page) {
+      const cam = cameraFor(view);
+      const forward = Math.sin(cam.yaw) * Math.cos(cam.pitch);
+      const facing = cam.travel || (cam.orthographic ? forward : view.eye * forward + (start + finish) * BOX[0] / 2);
+      pageSide = facing > 0 ? -1 : 1;
+      const face = cam.travel ? (pageSide < 0 ? finish : start) : (pageSide < 0 ? start : finish);
+      gl.uniform1f(gl.getUniformLocation(program, "u_pageTime"), Math.max(-.99, Math.min(.99, face)));
+    }
+    const fill = Math.max(0, Math.min(1, (ms - cursor.start) / (cursor.end - cursor.start)));
+    phase = cursor.row + fill - .5;
+    gl.uniform1f(gl.getUniformLocation(program, "u_phase"), phase);
+    gl.uniform1f(gl.getUniformLocation(program, "u_travel"), cameraFor(view).travel);
+    gl.uniform3f(gl.getUniformLocation(program, "u_read"), cursor.left + cursor.width * fill,
+      cursor.row / rows, (cursor.row + 1) / rows);
+  } else if (spectrum) {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  } else return;
+  if (!track && spectrum && cache.spectrum.data !== spectrum) {
+    if (image) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, spectrum);
+    } else {
+      const { width, height, rgba } = spectrum;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    }
+    cache.spectrum.data = spectrum;
+  }
+  if (newTexture) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    cache.spectrum.data = spectrum;
   }
-  const coverage = view.meta?.coversS ?? spectrum.duration;
-  const end = Math.min(1, coverage / spectrum.duration);
-  gl.useProgram(program);
+  // Shared seconds in Compare, individual cube coverage otherwise. Never extend data past the WAV.
+  const axes = view.id === "video" ? null : state.compare?.axes;
+  const coverage = flat || track ? seconds : axes?.timeMaxS || view.meta?.coversS || seconds;
+  const end = Math.min(1, coverage / seconds);
+  const right = 2 * Math.min(1, seconds / coverage) - 1;
+  // PNG rows run high to low, measured FFT rows low to high.
+  const low = track || image ? 1 : 0;
+  const high = 1 - low;
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   setShared(view, gl, program);
   gl.uniform1i(gl.getUniformLocation(program, "u_map"), 0);
-  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), view.id === "video" && videoFlat ? 1 : 0.72);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, end, 0, -1, 1, 0, 1, 1, 1, end, 1]), gl.STREAM_DRAW);
+  gl.uniform1f(gl.getUniformLocation(program, "u_intensity"), flat ? 1 : 0.95);
   const vertex = gl.getAttribLocation(program, "a_vertex");
+  if (track && cache.caption) {
+    const word = gl.getAttribLocation(program, "a_word");
+    gl.bindBuffer(gl.ARRAY_BUFFER, cache.caption.mesh);
+    gl.enableVertexAttribArray(vertex);
+    gl.enableVertexAttribArray(word);
+    gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(word, 4, gl.FLOAT, false, 32, 16);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    const layout = gl.getUniformLocation(program, "u_page");
+    gl.uniform4f(layout, 0, 0, 0, 0);
+    const { words, first, card } = cache.caption;
+    const lines = Math.ceil(card.length / 2);
+    for (const shape of words) {
+      if (page) {
+        const index = shape.row - first;
+        if (index < 0 || index >= card.length) continue;
+        const line = Math.floor(index / 2);
+        const a = words[first + 2 * line].extent;
+        const b = 2 * line + 1 < card.length ? words[first + 2 * line + 1].extent : 0;
+        const gap = b ? .09 : 0;
+        const scale = Math.min(1.12, 2.56 / (a + gap + b));
+        const x = (index % 2 ? a + gap : -b - gap) * scale / 2;
+        gl.uniform4f(layout, x, .91 * (1 - (2 * line + 1) / lines), scale, pageSide);
+      }
+      if (shape.count && (page || Math.abs(shape.row - phase) < 3.1)) {
+        gl.drawArrays(gl.TRIANGLES, shape.offset, shape.count);
+      }
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disableVertexAttribArray(word);
+    gl.disableVertexAttribArray(vertex);
+    return;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1, 0, low, right, -1, end, low,
+    -1,  1, 0, high, right, 1, end, high,
+  ]), gl.STREAM_DRAW);
   gl.enableVertexAttribArray(vertex);
   gl.vertexAttribPointer(vertex, 4, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1586,7 +2010,7 @@ function drawVideoFlatGrid(view: CubeView, cache: GlCache): void {
 }
 
 /** Draw every bound view from the same clock (state.scrub), so Compare's two slices never drift. */
-function draw(): void {
+export function draw(): void {
   const heads = getComparePlayheads();
   drawView(primary, heads?.[0] ?? null);
   if (state.compare) drawView(compareView, heads?.[1] ?? null);
@@ -1600,10 +2024,15 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   const { gl } = cache;
   hideFallback(view);
   gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clearColor(0.035, 0.045, 0.07, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
+  const camera = cameraFor(view);
+  const clock = view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0);
+  const span = (view.id !== "video" && state.compare?.axes.timeMaxS) || view.meta?.coversS || view.meta?.durationS;
+  const focus = span ? Math.min(1, clock / span) : state.scrub;
+  view.eye = camera.travel ? 1.8 / camera.zoom - camera.travel * (2 * focus - 1) * BOX[0] : CAMERA;
   drawLabels(view, slice);
-  if (view.points.length === 0 && !(view.id === "video" && videoSpectrum)) return;
+  if (view.points.length === 0 && !(view.id === "video" && (videoSpectrum || videoFloor))) return;
   buildBuffers(view, cache);
   gl.disable(gl.DEPTH_TEST);
   gl.depthMask(false);
@@ -1629,7 +2058,7 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   } else {
     const head = view.id === "video" ? playheadAt(view.meta, videoSeconds) : getCubePlayhead();
     headX = head ? head.x * 2 - 1 : -1;
-    const coverage = view.meta?.coversS ?? (view.id === "video" ? videoSpectrum?.duration : null);
+    const coverage = videoFlat ? videoSpectrum?.duration : view.meta?.coversS ?? videoSpectrum?.duration ?? videoFloorSeconds;
     planeX = view.id === "video" && coverage ? 2 * Math.min(1, videoSeconds / coverage) - 1 : headX;
     band = head ? 1.01 * (2 / Math.max(1, head.timeBins - 1)) : 0;
   }
@@ -1674,9 +2103,11 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
     gl.uniform1f(gl.getUniformLocation(points, "u_v_max"), st ? st.max : 1.0);
     gl.uniform1f(gl.getUniformLocation(points, "u_v_mean"), st ? st.mean : 0.5);
     gl.uniform1f(gl.getUniformLocation(points, "u_v_std"), st ? st.std : 0.25);
-    gl.uniform1f(gl.getUniformLocation(points, "u_relief"), state.semantic ? 0.0 : layer.relief);
-    gl.uniform1f(gl.getUniformLocation(points, "u_overlay"), !state.semantic && layer.overlay ? 1.0 : 0.0);
-    gl.uniform1f(gl.getUniformLocation(points, "u_spread_1d"), !state.semantic && st && st.fSpan < 0.06 ? 1.0 : 0.0);
+    const semantic = view.id !== "video" && state.semantic;
+    const relief = cameraFor(view).exploded ? 0.25 : 1;
+    gl.uniform1f(gl.getUniformLocation(points, "u_relief"), semantic ? 0.0 : layer.relief * relief);
+    gl.uniform1f(gl.getUniformLocation(points, "u_overlay"), !semantic && layer.overlay ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(points, "u_spread_1d"), !semantic && st && st.fSpan < 0.06 ? 1.0 : 0.0);
     // Premultiplied output: normal = over, add = additive, multiply = darken toward color.
     if (layer.blend === "add") gl.blendFunc(gl.ONE, gl.ONE);
     else if (layer.blend === "multiply") gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
@@ -1687,6 +2118,10 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   }
   gl.disableVertexAttribArray(loc);
   if (view.id === "video" && videoFlat) drawLines(view, cache, cache.headBuffer, headLines.length / 7);
+  else {
+    const cards = view.id === "video" ? captionAxes.video : state.semantic ? undefined : captionAxes.cube;
+    if (captionAxes.mode !== "off" && cards?.length && view.meta) drawSpectrum(view, cache, cards);
+  }
 }
 
 function pushSeg(out: number[], a: number[], b: number[], rgba: number[]): void {
@@ -1774,8 +2209,8 @@ function ticks(bins: number, step: number): number[] {
   return out;
 }
 
-export function layerCss(id: string): string {
-  const authored = state.layers.get(id)?.color;
+export function layerCss(id: string, video = false): string {
+  const authored = video ? undefined : state.layers.get(id)?.color;
   const c = authored ? hexRgb(authored) : LAYER_COLORS[id] ?? [0.7, 0.7, 0.7];
   return `rgb(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)})`;
 }
@@ -1787,6 +2222,10 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
   const ctx = labels.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, labels.width, labels.height);
+  const video = view.id === "video";
+  if (video && (videoFlat || !videoLayers.has("grid"))) return;
+  const camera = cameraFor(view);
+  const semantic = video ? null : state.semantic;
   const meta = view.meta;
   if (!meta || view.points.length === 0) return;
   const project3 = (x: number, y: number, z: number) => project(view, x, y, z);
@@ -1794,6 +2233,8 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
   const font = Math.round(Math.max(10, Math.min(15, labels.height / ratio / 48)) * ratio);
   ctx.font = `${font}px "Segoe UI", system-ui, sans-serif`;
   ctx.textBaseline = "middle";
+  ctx.shadowColor = "#050812";
+  ctx.shadowBlur = 3 * ratio;
   const ink = "rgba(200, 212, 230, 0.92)";
   ctx.fillStyle = ink;
   const text = (value: string, p: { px: number; py: number } | null, dx = 0, dy = 0, align: CanvasTextAlign = "center") => {
@@ -1806,20 +2247,37 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     ctx.fillText(value, x, y);
   };
   const axes = view.id === "video" ? null : state.compare?.axes ?? null;
-  if (state.semantic) {
-    const doc = state.semantic;
+  const edgeOn = camera.orthographic && Math.abs(Math.sin(camera.pitch)) < 0.22 && Math.abs(Math.sin(camera.yaw)) < 0.35;
+  if (camera.travel && !semantic) {
+    // The lengthwise ticks converge in this view. Keep the current time and layer names legible.
+    const seconds = video ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0);
+    const duration = axes?.timeMaxS || meta.coversS || meta.durationS;
+    const x = duration ? Math.min(1, seconds / duration) * 2 - 1 : -1;
+    const label = camera.travel > 0 ? "From start" : "From end";
+    text(label + " · " + formatClock(seconds, true), { px: 14 * ratio, py: 18 * ratio }, 0, 0, "left");
+    for (const layer of acousticPlanes(view)) {
+      if (video && !videoLayers.has(layer.id)) continue;
+      ctx.fillStyle = layerCss(layer.id, video);
+      text(layer.label, project3(x, planeY(layer.position), -camera.travel), 12, 0, "left");
+    }
+    return;
+  }
+  if (semantic) {
+    const doc = semantic;
     for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
       text(axisValue(doc.axes.x, fraction), project3(fraction * 2 - 1, -1, -1), 0, 14);
-      text(axisValue(doc.axes.y, fraction), project3(1, -1, fraction * 2 - 1), 14, 8, "left");
+      if (!edgeOn) text(axisValue(doc.axes.y, fraction), project3(1, -1, fraction * 2 - 1), 14, 8, "left");
     }
     text(`${doc.axes.x.label} (${doc.axes.x.unit})`, project3(0, -1, -1.28), 0, 26);
-    text(`${doc.axes.y.label} (${doc.axes.y.unit})`, project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) text(`${doc.axes.y.label} (${doc.axes.y.unit})`, project3(1.3, -1, 0), 20, 18, "left");
   } else if (axes) {
     // Compare: shared axes in seconds and kHz, identical on both cubes.
     for (const s of secondTicks(axes.timeMaxS)) text(formatClock(s), project3((s / axes.timeMaxS) * 2 - 1, -1, -1), 0, 14);
     text("time (s, shared)", project3(0, -1, -1.28), 0, 26);
-    for (const hz of hzTicks(axes.freqMaxHz)) text(`${hz / 1000}k`, project3(1, -1, (hz / axes.freqMaxHz) * 2 - 1), 14, 8, "left");
-    text("Hz", project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) {
+      for (const hz of hzTicks(axes.freqMaxHz)) text(`${hz / 1000}k`, project3(1, -1, (hz / axes.freqMaxHz) * 2 - 1), 14, 8, "left");
+      text("Hz", project3(1.3, -1, 0), 20, 18, "left");
+    }
   } else {
     const tStep = tickStep(meta.timeBins, 50);
     for (let b = 0; meta.timeBins > 1 && b <= meta.timeBins - 1; b += tStep) {
@@ -1827,28 +2285,144 @@ function drawLabels(view: CubeView, slice: SliceHead | null): void {
     }
     text("time bin", project3(0, -1, -1.28), 0, 26);
     const fStep = tickStep(meta.freqBins, 20);
-    for (let b = 0; meta.freqBins > 1 && b <= meta.freqBins - 1; b += fStep) {
+    for (let b = 0; !edgeOn && meta.freqBins > 1 && b <= meta.freqBins - 1; b += fStep) {
       text(String(b), project3(1, -1, (b / (meta.freqBins - 1)) * 2 - 1), 14, 8, "left");
     }
-    text("freq bin", project3(1.3, -1, 0), 20, 18, "left");
+    if (!edgeOn) text("freq bin", project3(1.3, -1, 0), 20, 18, "left");
   }
-  const labelPlanes = state.semantic ? state.semantic.layers.map(layer => ({ id: layer.id, label: layer.label, position: layer.position })) : acousticPlanes(view);
-  labelPlanes.forEach(layer => {
-    ctx.fillStyle = layerCss(layer.id);
-    text(layer.label, project3(1, planeY(layer.position), 1), 10, 0, "left");
-  });
-  // Axis title sits above the back-left vertical edge, clear of the layer-matrix overlay (top-right).
-  ctx.fillStyle = ink;
-  text(state.semantic ? "metric layer" : "layer (+value)", project3(-1, 1, 1), 0, -14, "left");
+  const labelPlanes = semantic ? semantic.layers.map(layer => ({ id: layer.id, label: layer.label, position: layer.position })) : acousticPlanes(view);
+  // Follow the outer edge during orbit so the names stay outside the point cloud.
+  if (!camera.orthographic || Math.abs(Math.cos(camera.pitch)) >= 0.12) {
+    let edgeX = 1;
+    let edgeZ = 1;
+    let right = -Infinity;
+    for (const x of [-1, 1]) for (const z of [1, -1]) {
+      const corner = project3(x, 0, z);
+      if (corner && corner.px > right) {
+        right = corner.px;
+        edgeX = x;
+        edgeZ = z;
+      }
+    }
+    for (const layer of labelPlanes) {
+      if (video && !videoLayers.has(layer.id)) continue;
+      ctx.fillStyle = layerCss(layer.id, video);
+      text(layer.label, project3(edgeX, planeY(layer.position), edgeZ), 10, 0, "left");
+    }
+    ctx.fillStyle = ink;
+    text(semantic ? "metric layer" : "layer (+value)", project3(-edgeX, 1, -edgeZ), -8, 8, "right");
+  }
   ctx.fillStyle = "rgba(41, 211, 255, 0.95)";
-  if (state.semantic) {
-    text(axisValue(state.semantic.axes.x, state.scrub), project3(state.scrub * 2 - 1, 1, -1), 0, -12);
+  if (semantic) {
+    text(axisValue(semantic.axes.x, state.scrub), project3(state.scrub * 2 - 1, 1, -1), 0, -12);
   } else if (slice) {
     text(`bin ${slice.bin}`, project3(slice.x * 2 - 1, 1, -1), 0, -12);
   } else {
-    const head = getCubePlayhead();
+    const head = video ? playheadAt(meta, videoSeconds) : getCubePlayhead();
     if (head) text(`bin ${head.bin}`, project3(head.x * 2 - 1, 1, -1), 0, -12);
   }
+
+  // Pin cues to the same floor edge and time transform as the slice, including shared axes.
+  const cards = video ? captionAxes.video : captionAxes.cube;
+  if (semantic || !cards?.length) return;
+  const ms = Math.round(1000 * (video ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0)));
+  const colors = ["#4dddec", "#b89bff", "#ffc15b", "#59ed9f"];
+  ctx.save();
+  ctx.shadowBlur = 0;
+  let anchor = null;
+  let active = 0;
+  for (let i = 0; i < cards.length; i++) {
+    const start = cards[i][0][0] / 1000;
+    const head = playheadAt(meta, start);
+    if (!head || head.beyond) break;
+    const span = axes?.timeMaxS ?? (video ? meta.coversS : null);
+    const x = span ? start / span : head.x;
+    const point = project3(x * 2 - 1, -1, -1);
+    if (!point) continue;
+    const current = (i === 0 || cards[i][0][0] <= ms) &&
+      (i === cards.length - 1 || cards[i + 1][0][0] > ms);
+    if (current) {
+      anchor = point;
+      active = i;
+    }
+    const step = (current ? 3 : 2) * ratio;
+    ctx.globalAlpha = current ? 1 : .72;
+    for (let dot = 0; dot < 8; dot++) {
+      ctx.fillStyle = colors[dot >> 1];
+      ctx.fillRect(Math.round(point.px - step / 2), Math.round(point.py - (8 - dot) * step), step, step - ratio);
+    }
+  }
+  ctx.restore();
+  if (captionAxes.mode === "off" || Math.abs(Math.sin(camera.yaw) * Math.cos(camera.pitch)) > .8) return;
+  if (!anchor || labels.width < 150 * ratio || labels.height < 110 * ratio ||
+      anchor.px < 0 || anchor.px > labels.width || anchor.py < 0 || anchor.py > labels.height) return;
+
+  // Only expand the current card so long recordings and steep camera angles stay legible.
+  ctx.save();
+  ctx.shadowBlur = 0;
+  const card = cards[active];
+  const maxWidth = Math.min(244 * ratio, labels.width - 32 * ratio);
+  ctx.font = `600 ${13 * ratio}px "Segoe UI", sans-serif`;
+  const lines = [""];
+  for (const [, , word] of card) {
+    const last = lines.length - 1;
+    const line = lines[last] ? lines[last] + " " + word : word;
+    if (lines[last] && ctx.measureText(line).width > maxWidth) lines.push(word);
+    else lines[last] = line;
+  }
+  if (lines.length > 3) {
+    lines.length = 3;
+    lines[2] += "…";
+  }
+  let width = 128 * ratio;
+  for (const line of lines) width = Math.max(width, Math.min(maxWidth, ctx.measureText(line).width));
+  const height = (28 + 17 * lines.length) * ratio;
+  // Keep the card on the open side of the projected ticks, even when the axis slopes backwards.
+  const first = project3(-1, -1, -1)!;
+  const last = project3(1, -1, -1)!;
+  const dx = last.px - first.px;
+  const dy = last.py - first.py;
+  const box = width + 20 * ratio;
+  const limit = labels.height - height - (video ? 8 : 36) * ratio;
+  const below = anchor.py + 30 * ratio <= limit;
+  const top = Math.max(6 * ratio, below ? anchor.py + 30 * ratio : limit);
+  const side = Math.abs(dy) < .12 * Math.abs(dx) ? 0 : -Math.sign(dx * dy);
+  let left = anchor.px - box / 2 + side * (box / 2 + 12 * ratio);
+  if (!below) {
+    // Near the footer, clear the end of the axis instead of covering the last bins.
+    const right = Math.max(first.px, last.px) + 40 * ratio;
+    const west = Math.min(first.px, last.px) - 40 * ratio - box;
+    if (anchor.px >= (first.px + last.px) / 2 && right + box < labels.width) left = right;
+    else if (west > 0) left = west;
+    else if (right + box < labels.width) left = right;
+  }
+  left = Math.max(6 * ratio, Math.min(left, labels.width - box - 6 * ratio));
+  ctx.strokeStyle = "#83ecc7bc";
+  ctx.lineWidth = ratio;
+  ctx.beginPath();
+  ctx.moveTo(anchor.px, anchor.py);
+  if (anchor.py >= top && (anchor.px < left || anchor.px > left + box)) {
+    ctx.lineTo(anchor.px < left ? left : left + box, Math.max(top + 8 * ratio, Math.min(top + height - 8 * ratio, anchor.py)));
+  } else {
+    ctx.lineTo(Math.max(left + 8 * ratio, Math.min(left + box - 8 * ratio, anchor.px)), top);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#071824ed";
+  ctx.beginPath();
+  ctx.roundRect(left, top, box, height, 8 * ratio);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f1f6ff";
+  for (const [line, value] of lines.entries()) {
+    ctx.fillText(value, left + 10 * ratio, top + (30 + 17 * line) * ratio, width);
+  }
+  ctx.font = `600 ${11 * ratio}px "Segoe UI", sans-serif`;
+  ctx.fillStyle = "#82ebc2";
+  ctx.fillText(formatClock(card[0][0] / 1000, true), left + 10 * ratio, top + 12 * ratio);
+  ctx.textAlign = "right";
+  ctx.fillText(`${active + 1} of ${cards.length}`, left + width + 10 * ratio, top + 12 * ratio);
+  ctx.restore();
 }
 
 /** WebGL missing or shaders failed: show the matplotlib PNG as a labeled static image. */

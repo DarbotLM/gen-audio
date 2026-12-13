@@ -36,7 +36,7 @@ export const PERSONAS: Persona[] = [
     id: "anton",
     name: "Anton",
     tone: "measured",
-    purpose: "Host a Darbot WinGEN briefing",
+    purpose: "Host a Gen-Audio briefing",
     domain: "Desktop app and SDK layout",
     accent: "General American",
     traits: "Low-mid pitch, even pace, short pauses. Not a connector model.",
@@ -287,7 +287,7 @@ export const VOICE_MODELS: VoiceModel[] = [
     waveform: true,
     synthAdapter: false,
     unavailable: true,
-    note: "GGUF may exist on a machine; magpie-tts.cpp is not built here. No fake audio.",
+    note: "Aria sample rendered with NeMo and NanoCodec.",
   },
   {
     id: "pocket_tts",
@@ -295,7 +295,7 @@ export const VOICE_MODELS: VoiceModel[] = [
     waveform: true,
     synthAdapter: false,
     unavailable: true,
-    note: "pocket_tts is not installed in this app. No teaser audio is reused.",
+    note: "Local Pocket TTS sample rendered with Alba.",
   },
 ];
 

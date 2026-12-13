@@ -2,6 +2,55 @@
 
 The display has nine surfaces. Layer 0 is the WAV spectrogram. Layers 1–8 are synchronized descriptors, each answering a different question about the same recording. Decode a compact audio payload to regenerate samples for playback. Eight descriptor values alone cannot identify a waveform. For example, reversing the polarity of every sample changes the waveform while leaving magnitude spectra, RMS levels, and periodicity estimates unchanged.
 
+## Check a voice and follow its captions
+
+1. Open **AgentVoice → Open studio**. The expanded equalizer plots eight frequency bands across 64 time slices behind the controls. Hollow markers show the source. Filled markers show the playback version. Play or seek to move the slice and read the levels under the sliders. Compare the original before saving a variation. This FFT view measures signal levels in dBFS. The casting cube on the card back uses the eight acoustic descriptors described below.
+2. On **Video**, select **Cards** for groups of up to eight words or **3D Words** for individual shapes. **From start** and **From end** let you read along the time axis. The colored stamps on the timeline mark caption starts. The green fill tracks playback.
+3. Open **Studio → Closed captions → BitNet → Check with BitNet Voice** for a fresh local transcript. The desktop uses the separately installed VibeVoice-ASR-BitNet runtime. Set `GEN_AUDIO_BITNET_HOME` to its installation directory if you use a custom location. The decoder processes short sections of up to ten seconds. The edit count compares the result with the existing captions and leaves their timings intact. Grading recognition requires an independent reference transcript. Translation requires a separate target-language reference.
+4. Close the main window during playback to keep the compact player onscreen. Use **Restore** to return to the workspace at the same position.
+
+## Hear a plugin briefing and run a local check
+
+Open **Plugins** to generate spoken summaries locally using Kokoro. Each card reports the plugin's purpose and setup state. **Regen** checks the current state and renders the briefing again. A working briefing for a provider can still report that the provider needs credentials.
+
+Open **ACP → Details & tools → Pipeline**. Review the steps and choose **Run pipeline**. The default sequence checks connector health and reads the viewport. A successful run reports two completed steps. Use **Tools** for individual requests and **Front** to return to playback. The MCP card is on **Pipeline**.
+
+## Rotate an AgentVoice cube
+
+Flip a card on **AgentVoice**. **Casting · 8** opens the eight layers measured from that voice’s packaged synthetic casting sample. Play or seek on either face of the card. Both faces share the editor’s player. A translucent plane follows the current time through the cube and a line tracks it over the spectrogram. The lower-left clock shows elapsed playback time.
+
+The cube measures the original casting WAV. The time slice follows the fraction played when edits change the duration. Changing EQ or loading another recording into the editor does not remeasure the casting sample.
+
+Drag to orbit, Shift-drag to pan and use the wheel over the plot to zoom. With the plot focused, the arrow keys rotate, Shift and arrows pan, plus and minus zoom, and Home resets the view. Choose **Top down**, **Head on**, **Rotated** or **Exploded** from the camera menu. **Fit** resets the camera. Select a layer to hide or restore it, Shift-click to isolate one, or choose **All** to restore every layer.
+
+**Source** retains the imported cube and speaker appearances. Some archives have four measured layers and a spectrogram reconstruction for playback. The casting sample and archived source are different recordings. Rebuild the packaged casting data with `python scripts/agentvoice_cubes.py` after changing sample WAVs and their manifest.
+
+## Full recording grids
+
+Gen-Audio’s Python synthesis command writes `<stem>.cube.json` beside its WAV. The podcast pipeline writes `cube.json` and `cube.png` for the final fitted WAV. The desktop checks source identity, duration, layer order, dimensions, decoded byte length and the grid digest before accepting a new generation. Earlier library files can still be opened.
+
+The `full_grid` object stores all eight decimated matrices in layer, frequency, time order. Decode `data` from Base64, decompress with zlib and read little-endian 32-bit floats using `shape`. Its SHA-256 covers the decompressed bytes. The decimator averages partial edge blocks over their actual cells, preserving the final time frame and highest frequency bin. The separate `points_preview` keeps drawing costs bounded. `n_points_source` counts measured points passing the layer thresholds before preview selection.
+
+## Check saved recordings
+
+Open a saved recording in Studio to load its tile on **Audio**. The tile measures its spectrogram from the WAV. If the recording has a matching cube, the tile also draws the eight layers. Flip the tile to read recording details under **Tags**.
+
+For older libraries, run the following from the repository root with the Gen-Audio Python dependencies installed. Supply the folder containing `catalog.json` and `generated`.
+
+```sh
+python scripts/backfill_saved_cubes.py "<library>"
+```
+
+The default check reads the catalog and saved WAVs, reports missing cubes and checks existing cubes for a matching source hash and eight layers. Add `--write` to create missing `cube.json` files alongside verified recordings. Publishing uses a hard link on the same filesystem. Existing cubes, WAVs and captions stay in place. Restart Gen-Audio to refresh the library. Review mismatches before changing any existing files.
+
+## Inspect a Recording
+
+1. Open a clip with cube data in **Cube** or choose **3D Cube** in **Video**. Layer 0 puts the 2D spectrogram behind the cube and on its floor. Play or scrub to move the vertical slice through the available acoustic layers.
+2. Choose **Top down**, **Head on** or **Rotated** to align the planes. **Exploded** separates them for inspection. Drag to orbit, hold Shift while dragging to pan, or scroll to zoom. **Fit** restores the default angle and spacing.
+3. In **Video**, switch to **Flat spectrogram** to read time from left to right and frequency from bottom to top. Return to **3D Cube** to inspect individual layers. Studio's **Monitor** follows the Video view.
+
+Use the translucent lower-left timestamp to compare the same instant across playback strips, Cube, Video and Studio's monitor, spectrogram and captions. For example, `0:12.4` means 12.4 seconds from the start of the recording. If a cube covers only part of the WAV, the **beyond cube** indicator marks playback outside the measured interval.
+
 ## Coordinates and precision
 
 For sample rate `Fs`, a window of `N` samples and hop `H`, the complex STFT is `X[m,k] = Σ x[mH+n] w[n] exp(−j2πkn/N)`. Spectrogram intensity comes from squared magnitude. Time advances by `H/Fs`, and adjacent FFT frequencies differ by `Fs/N`. With the learner's 1,024-sample Hann window, 256-sample hop and a 24 kHz source, these are 42.67 ms of window support, 10.67 ms between observations, and 23.44 Hz between frequency bins. The preview groups observations into coarser display cells. Read its stored bin duration when mapping playback to those cells. A screen pixel does not define an analysis bin. [librosa STFT](https://librosa.org/doc/main/api/generated/librosa.stft.html)

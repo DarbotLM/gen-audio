@@ -6,16 +6,48 @@
 // placed against the clip duration. Past the strip's coverage it is marked
 // "beyond". Clips without data say so; nothing is drawn in their place.
 
+import { createTileCube } from "./tile-cube";
+import { waveformSpectrum } from "./video-spectrum";
+import { formatClock } from "./cubeview";
+import { getClipAudio } from "./playback";
 import { copyUidButton, glyphMark } from "./glyph";
 import type { AssetEnvelope, LibraryCatalog } from "./library-assets";
 import { mediaUrl } from "./library-assets";
 
 const STRIP_HEIGHT = 48;
 
-function formatClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+/** Saved WAVs can predate the bundled spectrogram catalog. Measure the verified blob. */
+export async function decorateSavedTile(tile: HTMLElement, wav: Blob): Promise<void> {
+  const slot = tile.querySelector<HTMLElement>(".spec-strip-slot");
+  const audio = getClipAudio(tile.dataset.id!);
+  if (!slot || !audio) return;
+  slot.className = "spec-strip";
+  const canvas = document.createElement("canvas");
+  canvas.className = "spec-strip-canvas";
+  canvas.style.transform = "scaleY(-1)";
+  slot.append(canvas);
+  if (tile.dataset.cubeJson) {
+    slot.append(createTileCube({url: tile.dataset.cubeJson, audio: () => audio, overlay: true}).root);
+  }
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    if (!slot.isConnected) return;
+    const stamp = formatClock(audio.currentTime, true);
+    if (slot.dataset.playhead !== stamp) slot.dataset.playhead = stamp;
+    if (!audio.paused && !audio.ended) frame = requestAnimationFrame(update);
+  };
+  for (const name of ["play", "pause", "seeked", "ended", "timeupdate"]) {
+    audio.addEventListener(name, () => { if (!frame) update(); });
+  }
+  update();
+  const bytes = await wav.arrayBuffer();
+  if (!slot.isConnected) return;
+  const texture = await waveformSpectrum(bytes, new AbortController().signal);
+  canvas.width = texture.width;
+  canvas.height = texture.height;
+  canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+  slot.dataset.state = "ready";
 }
 
 function intField(asset: AssetEnvelope, key: string): number {
@@ -67,6 +99,8 @@ export function spectrogramStrip(spec: AssetEnvelope, clip: AssetEnvelope, audio
   const seconds = () => (audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
 
   const redraw = () => {
+    const stamp = formatClock(seconds(), true);
+    if (root.dataset.playhead !== stamp) root.dataset.playhead = stamp;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const ratio = window.devicePixelRatio || 1;
@@ -86,11 +120,17 @@ export function spectrogramStrip(spec: AssetEnvelope, clip: AssetEnvelope, audio
       ctx.fillRect(coveredWidth, 0, width - coveredWidth, height);
     }
     const nowMs = seconds() * 1000;
-    const x = Math.max(0, Math.min(width - 1, (nowMs / durationMs) * width));
+    const fraction = Math.max(0, Math.min(1, nowMs / durationMs));
+    const x = Math.min(width - 1, fraction * width);
     const beyond = nowMs > coversMs + 1;
     // Not yet played: dimmed. Played: full color.
     ctx.fillStyle = "rgba(4,6,10,0.42)";
     ctx.fillRect(x, 0, width - x, height);
+    // The foreground cube draws the playhead when its measured data is ready.
+    if (root.lastElementChild?.classList.contains("av-cube") && root.lastElementChild.getAttribute("data-state") === "ready") {
+      root.classList.toggle("is-beyond", beyond);
+      return;
+    }
     ctx.fillStyle = beyond ? "#ff8a3d" : "#f4fbff";
     ctx.fillRect(Math.round(x) - Math.max(1, ratio), 0, Math.max(2, 2 * ratio), height);
     root.classList.toggle("is-beyond", beyond);
@@ -105,7 +145,7 @@ export function spectrogramStrip(spec: AssetEnvelope, clip: AssetEnvelope, audio
 
   const loop = () => {
     redraw();
-    if (audio && !audio.paused && !audio.ended) frame = window.requestAnimationFrame(loop);
+    if (audio && root.isConnected && !audio.paused && !audio.ended) frame = window.requestAnimationFrame(loop);
     else frame = 0;
   };
   const kick = () => {
@@ -134,7 +174,7 @@ export function spectrogramStrip(spec: AssetEnvelope, clip: AssetEnvelope, audio
   }
 
   if (audio) {
-    for (const name of ["play", "playing", "seeked", "timeupdate", "loadedmetadata"]) audio.addEventListener(name, kick);
+    for (const name of ["play", "playing", "seeking", "seeked", "timeupdate", "loadedmetadata"]) audio.addEventListener(name, kick);
     for (const name of ["pause", "ended"]) {
       audio.addEventListener(name, () => {
         syncLabel();
@@ -165,7 +205,7 @@ function clipIdentity(uid: string, options: DecorateOptions): HTMLElement | null
   return row;
 }
 
-/** Fill the strip and put the clip uid's passive glyph plus explicit copy button on its Clip face. */
+/** Keep playback on the front and the clip identity and strip caption under Tags. */
 export function decorateLibraryTiles(
   board: HTMLElement,
   catalog: LibraryCatalog | null,
@@ -177,10 +217,20 @@ export function decorateLibraryTiles(
     const clip = catalog?.clipForTile(id) ?? null;
     if (clip) {
       tile.dataset.clipUid = clip.uid;
-      const title = tile.querySelector<HTMLElement>('.face[data-face-id="clip"] > h2');
-      if (title && !tile.querySelector(".clip-identity")) {
+      const facts = tile.querySelector<HTMLElement>(".clip-facts");
+      const recording = facts?.querySelector<HTMLElement>("[data-recording]");
+      if (recording) {
+        const ms = intField(clip, "duration_ms");
+        const hz = intField(clip, "sample_rate_hz");
+        const channels = intField(clip, "channels");
+        recording.textContent = [
+          clip.fields.engine, ms && (ms / 1000).toFixed(3) + " s", hz && hz.toLocaleString() + " Hz",
+          channels === 1 ? "Mono" : channels === 2 ? "Stereo" : channels && channels + " channels",
+        ].filter(Boolean).join(" · ");
+      }
+      if (facts && !facts.querySelector(".clip-identity")) {
         const identity = clipIdentity(clip.uid, options);
-        if (identity) title.after(identity);
+        if (identity) facts.prepend(identity);
       }
       const cube = catalog?.derivedFrom(clip.uid, "cube_ihdr");
       if (cube) {
@@ -203,6 +253,15 @@ export function decorateLibraryTiles(
       slot.replaceWith(emptyStrip("no spectrogram was computed for this clip."));
       return;
     }
-    slot.replaceWith(spectrogramStrip(spec, clip, tile.querySelector("audio")).root);
+    const audio = getClipAudio(id);
+    const strip = spectrogramStrip(spec, clip, audio ?? null).root;
+    if (audio && tile.dataset.cubeJson) {
+      const cube = createTileCube({ url: tile.dataset.cubeJson, audio: getClipAudio.bind(null, id), overlay: true });
+      strip.append(cube.root);
+    }
+    const caption = strip.querySelector(".spec-strip-label");
+    if (caption) tile.querySelector(".clip-facts")?.append(caption);
+    strip.hidden = slot.hidden;
+    slot.replaceWith(strip);
   });
 }

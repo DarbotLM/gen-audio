@@ -42,6 +42,11 @@ $bundleDir = Join-Path $releaseDir 'bundle'
 $confPath = Join-Path $root 'apps\desktop\src-tauri\tauri.conf.json'
 $conf = Get-Content -LiteralPath $confPath -Raw | ConvertFrom-Json
 $version = [string]$conf.version
+if ([version]$version -lt [version]'1.0.4') { throw 'Packaging requires version 1.0.4 or later.' }
+foreach ($binaryName in 'gen-audio.exe','wingen.audio.exe') {
+    $product = (Get-Item -LiteralPath (Join-Path $releaseDir $binaryName) -ErrorAction Stop).VersionInfo.ProductVersion
+    if (($product -split '\+', 2)[0] -ne $version) { throw "$binaryName is $product, expected $version. Rebuild before packaging." }
+}
 if ($version -notmatch '^\d+\.\d+\.\d+$') {
     throw "tauri.conf.json version '$version' is not major.minor.patch"
 }
@@ -227,19 +232,20 @@ try {
 }
 
 $publisher = if ($certificate) { $certificate.Subject } else {
-    'CN=Darbot Labs, OID.2.25.311729368913984317654407730594956997722=1'
+    'CN=DarbotLabs, OID.2.25.311729368913984317654407730594956997722=1'
 }
 $escapeXml = { param($Text) [Security.SecurityElement]::Escape([string]$Text) }
+$id = 'DarbotLabs.GenAudio'
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
+  <Identity Name="$id" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Darbot WinGEN</DisplayName>
-    <PublisherDisplayName>Darbot Labs</PublisherDisplayName>
+    <DisplayName>$(& $escapeXml $conf.productName)</DisplayName>
+    <PublisherDisplayName>DarbotLabs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -250,7 +256,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Darbot WinGEN" Description="Darbot WinGEN desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="$(& $escapeXml $conf.productName)" Description="$(& $escapeXml $conf.productName) desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -281,7 +287,6 @@ if ($certificate) {
 Assert-ArchivePayload -Kind 'msix' -Path $msix -Prefix '' -Binaries $binaries
 Write-Package 'msix' $msix $signed
 
-$id = 'DarbotLabs.GenAudio'
 $nugetDir = Join-Path $bundleDir 'nuget'
 if (Test-Path -LiteralPath $nugetDir) {
     Remove-Item -LiteralPath $nugetDir -Recurse -Force
@@ -294,9 +299,9 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Darbot WinGEN</title>
-    <authors>Darbot Labs</authors>
-    <description>$(& $escapeXml 'Darbot WinGEN desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
+    <title>$(& $escapeXml $conf.productName)</title>
+    <authors>DarbotLabs</authors>
+    <description>$(& $escapeXml $conf.productName) desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.</description>
     <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -338,8 +343,8 @@ try {
     & $writeEntry $coreProps @"
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
-  <dc:creator>Darbot Labs</dc:creator>
-  <dc:description>Darbot WinGEN desktop</dc:description>
+  <dc:creator>DarbotLabs</dc:creator>
+  <dc:description>$(& $escapeXml $conf.productName) desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>

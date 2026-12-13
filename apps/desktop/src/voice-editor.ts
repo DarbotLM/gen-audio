@@ -1,4 +1,5 @@
 import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
+import { tileCamera } from "./tile-camera";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
 import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
@@ -12,6 +13,8 @@ export interface VoiceEditorOptions {
   sample?: SampleReference;
 }
 export interface VoiceSynthesisRequest {
+  plugin?: string;
+  regenerate?: boolean;
   engine: "kokoro_onnx" | "kokoro_dayour";
   personaId: string;
   text: string;
@@ -19,7 +22,7 @@ export interface VoiceSynthesisRequest {
   energy: number;
 }
 type Synthesizer = (request: VoiceSynthesisRequest) => Promise<{ blob: Blob; info: VoiceSourceInfo }>;
-let synthesize: Synthesizer = async request => {
+export let synthesize: Synthesizer = async request => {
   const response = await fetch("/api/voice-sample", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
   });
@@ -62,7 +65,10 @@ async function personaSample(id: string): Promise<SampleReference | undefined> {
     if (!response.ok) throw new Error("Persona sample catalog unavailable; import or record a sample");
     return await response.json() as Record<string, SampleReference>;
   }).catch(error => { samples = undefined; throw error; }));
-  return catalog[id];
+  const sample = catalog[id];
+  if (sample && (sample.url !== "/library/persona-samples/" + id + ".wav" || sample.kind !== "synthesized" || !sample.sha256))
+    throw new Error("Voice sample identity mismatch for " + id);
+  return sample;
 }
 
 function sessionFor(options: VoiceEditorOptions): Session {
@@ -100,7 +106,7 @@ async function ensureLoaded(session: Session): Promise<void> {
       const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
-      const source = await loadVoiceExcerpt(reference.url);
+      const source = await loadVoiceExcerpt(reference.url, 0, 15, reference.sha256);
       if (sourceVersion !== session.sourceVersion) return;
       if (reference.replacesSha256) {
         const rows = await listVoices(session.options.key);
@@ -170,13 +176,102 @@ function action(text: string, run: () => void | Promise<void>): HTMLButtonElemen
   return button;
 }
 
-function draw(canvas: HTMLCanvasElement, session: Session): void {
+function draw(canvas: HTMLCanvasElement & { frame?: number }, session: Session, camera?: ReturnType<typeof tileCamera>, audio?: HTMLAudioElement, original = false): void {
   const ctx = canvas.getContext("2d"); if (!ctx) return;
+  const measurement = original ? session.originalMeasurement : session.measurement;
+  if (camera && audio) {
+    if (canvas.frame) cancelAnimationFrame(canvas.frame);
+    if (!canvas.isConnected) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+    if (!width || !height) return;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    ctx.clearRect(0, 0, width, height);
+    if (!measurement) return;
+    const project = camera.projection(width, height);
+    const { levels, columns } = measurement;
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const progress = duration ? Math.min(1, audio.currentTime / duration) : 0;
+    const bin = Math.min(columns - 1, Math.floor(progress * columns));
+    const colors = ["#62acff", "#ab93ff", "#6ee2f2", "#3ef7a4", "#f6df83", "#ff9c65", "#f887fc", "#67e3d8"];
+    ctx.lineWidth = ratio;
+    ctx.beginPath();
+    for (const t of [0, 1]) for (const f of [0, 1]) for (const z of [0, 1]) {
+      const [x, y] = project(t, f, z);
+      for (const end of [!t && project(1, f, z), !f && project(t, 1, z), !z && project(t, f, 1)]) {
+        if (end) { ctx.moveTo(x, y); ctx.lineTo(end[0], end[1]); }
+      }
+    }
+    ctx.strokeStyle = "#85d6ff80"; ctx.stroke();
+    ctx.beginPath();
+    for (const [f, z] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const [x, y] = project(progress, f, z);
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fillStyle = "#3fffd528"; ctx.fill();
+    ctx.strokeStyle = "#64ffda"; ctx.lineWidth = 1.5 * ratio; ctx.stroke();
+    // X is time, depth is the EQ band, height is measured power in dBFS.
+    // Compare like fractions of the source and edited clips after a speed change.
+    const readouts = canvas.parentElement?.querySelectorAll<HTMLElement>(".ve-level");
+    for (let band = 7; band >= 0; band--) {
+      const f = band / 7;
+      if (VOICE_BANDS[band] >= (session.source?.sampleRate ?? 0) / 2) continue;
+      ctx.beginPath();
+      for (let col = 0; col < columns; col++) {
+        const db = levels[col * 8 + band];
+        const [x, y] = project((col + .5) / columns, f, Math.max(0, Math.min(1, (db + 80) / 80)));
+        ctx.lineTo(x, y);
+        ctx.fillStyle = colors[band];
+        ctx.fillRect(x - 1.6*ratio, y - 1.6*ratio, 3.2*ratio, 3.2*ratio);
+      }
+      ctx.strokeStyle = colors[band] + "77"; ctx.lineWidth = ratio; ctx.stroke();
+      const db = levels[bin * 8 + band];
+      const [x, y] = project(progress, f, Math.max(0, Math.min(1, (db + 80) / 80)));
+      const source = session.originalMeasurement;
+      if (!original && source) {
+        const old = source.levels[Math.min(source.columns - 1, Math.floor(progress * source.columns)) * 8 + band];
+        const [ox, oy] = project(progress, f, Math.max(0, Math.min(1, (old + 80) / 80)));
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(x, y);
+        ctx.strokeStyle = "#ebfaffce"; ctx.setLineDash([3*ratio, 2*ratio]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeRect(ox - 3*ratio, oy - 3*ratio, 6*ratio, 6*ratio);
+      }
+      ctx.beginPath(); ctx.arc(x, y, 4.5*ratio, 0, Math.PI * 2);
+      ctx.fillStyle = colors[band]; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.stroke();
+      const readout = readouts?.[band];
+      if (readout) {
+        readout.style.color = colors[band];
+        const level = db < -80 ? "< −80 dB" : db.toFixed(1) + " dB";
+        if (readout.textContent !== level) readout.textContent = level;
+      }
+    }
+    canvas.dataset.slice = String(bin);
+    const words = camera.bar.querySelector<HTMLButtonElement>("[data-eq-words]");
+    if (words) {
+      const script = session.sourceInfo?.text?.trim().split(/\s+/).filter(Boolean) ?? [];
+      words.disabled = !script.length;
+      const word = script[Math.min(script.length - 1, Math.floor(progress * script.length))];
+      if (word && words.getAttribute("aria-pressed") === "true") {
+        const [x] = project(progress, .5, .5);
+        ctx.save();
+        ctx.font = "900 " + Math.min(34 * ratio, height * .085) + "px Segoe UI, sans-serif";
+        ctx.lineJoin = "round"; ctx.lineWidth = 5 * ratio; ctx.textAlign = "center";
+        ctx.strokeStyle = "#041720"; ctx.fillStyle = "#60ffaf";
+        const cx = Math.max(.21 * width, Math.min(x, .79 * width));
+        ctx.strokeText(word, cx, height * .205, width * .4);
+        ctx.fillText(word, cx, height * .205, width * .4);
+        ctx.restore();
+      }
+    }
+    const stamp = canvas.parentElement?.querySelector<HTMLElement>(".ve-slice");
+    if (stamp) stamp.textContent = audio.currentTime.toFixed(2) + " s · Slice " + (bin + 1) + " / " + columns;
+    if (!audio.paused && !audio.ended) canvas.frame = requestAnimationFrame(draw.bind(null, canvas, session, camera, audio, original));
+    return;
+  }
   const style = getComputedStyle(canvas);
   const color = (name: string) => style.getPropertyValue(name).trim();
   canvas.width = 480; canvas.height = 132;
   ctx.fillStyle = color("--cp-surface-soft"); ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const measurement = session.measurement;
   if (!measurement) {
     ctx.fillStyle = color("--cp-text-muted"); ctx.font = '14px "Segoe UI"';
     ctx.fillText("No audio measured", 16, 62); return;
@@ -211,8 +306,8 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const root = node("section", `voice-editor${expanded ? " voice-editor-expanded" : ""}`);
   root.setAttribute("aria-label", `${session.options.label} voice equalizer`);
   const heading = node("div", "ve-heading");
-  heading.append(node("strong", "", "Flat bitcube EQ"), node("span", "ve-source-kind", "No sample"));
-  const canvas = node("canvas", "ve-spectrum");
+  heading.append(node("strong", "", expanded ? "3D BitCube EQ" : "Flat bitcube EQ"), node("span", "ve-source-kind", "No sample"));
+  const canvas: HTMLCanvasElement & { frame?: number } = node("canvas", "ve-spectrum");
   canvas.setAttribute("role", "img");
   const bands = node("div", "ve-bands");
   const bandNames = ["Sub", "Bass", "Warmth", "Body", "Tone", "Clarity", "Presence", "Air"];
@@ -279,7 +374,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   }
   const clipId = `voice-edit-${++nextViewId}`;
   const transport = renderTransport(clipId, undefined, undefined, {
-    reportUserPlay: false, label: `${session.options.label} voice variation`,
+    reportUserPlay: false, label: `${session.options.label} voice variation`, queue: "editor",
   });
   const audio = transport.querySelector("audio")!;
   const sourceKind = heading.querySelector<HTMLElement>(".ve-source-kind")!;
@@ -290,7 +385,11 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   audition.setAttribute("aria-pressed", "false");
   const reset = action("Reset", () => { session.settings = defaultVoiceSettings(); schedule(session); });
   buttons.append(audition, reset);
-  if (!expanded) buttons.append(action("Open studio", () => openEditor(session)));
+  if (!expanded) {
+    const open = action("Open studio", () => openEditor(session));
+    open.dataset.voiceOpen = "";
+    buttons.append(open);
+  }
   const presets = node("select"); presets.setAttribute("aria-label", `${session.options.label} voice shaping preset`);
   presets.append(new Option("8 actor presets", ""), ...Object.keys(VOICE_PRESETS).map(name => new Option(name, name)));
   presets.addEventListener("change", () => {
@@ -299,7 +398,32 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     schedule(session); presets.value = "";
   });
   buttons.append(presets);
-  root.append(heading, canvas, bands, knobs, transport, buttons, status);
+  const lifetime = new AbortController();
+  const camera = expanded ? tileCamera(canvas, () => draw(canvas, session, camera, audio, original), lifetime.signal) : undefined;
+  if (camera) {
+    camera.bar.lastElementChild?.remove();
+    const words = action("Words", () => {
+      words.setAttribute("aria-pressed", String(words.getAttribute("aria-pressed") !== "true"));
+      draw(canvas, session, camera, audio, original);
+    });
+    words.dataset.eqWords = "";
+    words.title = "Show script words with estimated timing";
+    words.setAttribute("aria-pressed", "true");
+    camera.bar.append(words);
+    heading.insertBefore(camera.bar, sourceKind);
+    const stage = node("div", "ve-cube-stage");
+    const stamp = node("span", "ve-slice");
+    for (const band of bands.children) band.append(node("span", "ve-level", "—"));
+    canvas.setAttribute("aria-label", "Voice EQ cube. Time, eight frequency bands and measured dBFS. Squares show the source, circles show playback.");
+    stage.append(canvas, stamp, node("span", "ve-cube-key", "□ Source   ● Playing · dBFS"), bands, knobs);
+    root.append(heading, stage, transport, buttons, status);
+    for (const event of ["play", "pause", "seeking", "seeked", "loadedmetadata", "ended"]) {
+      audio.addEventListener(event, () => draw(canvas, session, camera, audio, original), { signal: lifetime.signal });
+    }
+    const resize = new ResizeObserver(() => draw(canvas, session, camera, audio, original));
+    resize.observe(canvas);
+    root.addEventListener("ve-dispose", () => { lifetime.abort(); resize.disconnect(); if (canvas.frame) cancelAnimationFrame(canvas.frame); }, { once: true });
+  } else root.append(heading, canvas, bands, knobs, transport, buttons, status);
 
   function update(): void {
     if (auditionVersion !== session.version) { original = false; auditionVersion = session.version; }
@@ -318,7 +442,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     sourceKind.textContent = session.sourceInfo ? `${session.sourceInfo.kind} · ${session.busy ? "Rendering" : original ? "Original" : "Edited"}` : "No sample";
     status.textContent = session.message;
     root.dataset.busy = String(session.busy);
-    draw(canvas, session);
+    draw(canvas, session, camera, audio, original);
     const selected = original ? session.source : session.output;
     audio.dataset.clipTitle = `${session.options.label} ${original ? "source sample" : "voice variation"}`;
     if (selected && selected !== installed && (!session.busy || original)) {
@@ -328,6 +452,8 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
       audio.pause();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioUrl = URL.createObjectURL(new Blob([wavBytes(selected)], { type: "audio/wav" }));
+      audio.dataset.speechText = session.sourceInfo?.text ?? "";
+      Object.assign(audio, { voiceBands: original ? session.originalMeasurement : session.measurement });
       installed = selected; audio.src = audioUrl; registerPlayer(clipId, audio);
       transport.dataset.missing = "0";
       const seconds = selected.channels[0].length / selected.sampleRate;
@@ -343,7 +469,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     }
   }
   const observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); draw(canvas, session); void ensureLoaded(session); }
+    if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); draw(canvas, session, camera, audio, original); void ensureLoaded(session); }
   });
   observer.observe(root); session.listeners.add(update); update();
   const view = { root, dispose: () => {
@@ -519,7 +645,7 @@ function openEditor(session: Session): void {
       const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No shipped sample for this voice");
-      const audio = await loadVoiceExcerpt(reference.url);
+      const audio = await loadVoiceExcerpt(reference.url, 0, 15, reference.sha256);
       if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: 0 });
     } catch (error) { fail(session, error); }
   });
@@ -531,7 +657,7 @@ function openEditor(session: Session): void {
       try {
         const seconds = Number(start.value); if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Choose a valid excerpt start");
         const version = ++session.sourceVersion;
-        const audio = await loadVoiceExcerpt(reference.url, seconds);
+        const audio = await loadVoiceExcerpt(reference.url, seconds, 15, reference.sha256);
         if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: seconds });
       } catch (error) { fail(session, error); }
     }));

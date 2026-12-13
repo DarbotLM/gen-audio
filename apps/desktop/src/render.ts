@@ -1,16 +1,20 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
-import { renderClipTracks } from "./clip-tracks";
-import { renderTileCube } from "./tile-cube";
+import { loadLibraryAudio, renderClipTracks } from "./clip-tracks";
+import { createTileCube, renderTileCube } from "./tile-cube";
+import { backTransport } from "./agentvoice";
+import { measureVoice } from "./voice-dsp";
+import { decodeVoice } from "./voice-audio";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
-import { getClipAudio, renderTransport } from "./playback";
-import { renderVoiceEditor } from "./voice-editor";
+import { getClipAudio, registerPlayer, renderTransport, syncFloater } from "./playback";
+import { renderVoiceEditor, synthesize } from "./voice-editor";
 import { SnapAnimator, WheelGesture, stepIndex, type SlideKey } from "./snap";
 import type { ViewportCard, ViewportDocument } from "./validate";
 
 const EMPTY_COPY = "No cards in this viewport.";
+let pluginSpeech = Promise.resolve();
 
 export type SlideSchema = {
   id: string;
@@ -33,6 +37,7 @@ export const LAYER_SLIDES: Record<string, string> = {
   video: "video",
   connectors: "connectors",
   cube: "spatial",
+  studio: "studio",
 };
 
 export function slideForLayer(layer: string | undefined): string {
@@ -48,6 +53,7 @@ export function layerForSlide(slideId: string | undefined): string {
   if (slideId === "video") return "video";
   if (slideId === "connectors") return "connectors";
   if (slideId === "spatial") return "cube";
+  if (slideId === "studio") return "studio";
   return "";
 }
 
@@ -79,8 +85,8 @@ const MODEL_FACE_IDS: Record<string, readonly string[]> = {
   kokoro_dayour: ["model", "cubes", "relations"],
   vibevoice: ["model", "cubes", "relations"],
   misaki: ["model", "relations"],
-  magpie: ["model"],
-  pocket_tts: ["model"],
+  magpie: ["model", "cubes", "relations"],
+  pocket_tts: ["model", "cubes", "relations"],
 };
 
 /** Provisional faces from the card document. viewport_get replaces these with reducer-owned values. */
@@ -96,7 +102,7 @@ export function facesForCard(card: ViewportCard): CardFace[] {
     const ids = MODEL_FACE_IDS[engineId] ?? ["model"];
     return ids.map((id) => MODEL_FACES.find((face) => face.id === id) as CardFace);
   }
-  if (card.kind === "ConnectorStatus") return [{ id: "connector", name: "Connector" }];
+  if (card.kind === "ConnectorStatus") return [{ id: "connector", name: "Front" }, { id: "details", name: "Details" }, { id: "tools", name: "Tools" }, { id: "pipeline", name: "Pipeline" }];
   if (card.kind === "VoiceProfile") return PROFILE_FACES.map((face) => ({ ...face }));
   return [
     { id: "summary", name: "Summary" },
@@ -109,7 +115,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "models",
     title: "Agent Voice Models",
-    blurb: "TTS and G2P models. Magpie, VibeVoice, and Pocket stay unavailable.",
+    blurb: "Inspect each model’s status and audition its recorded outputs.",
     columns: 3,
     layer: "models",
     cardIds: ["engine-kokoro", "engine-kokoro-dayour", "engine-misaki", "engine-vibevoice", "engine-magpie", "engine-pocket"],
@@ -130,14 +136,6 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
     layer: "agentvoice",
     cardIds: [],
     slot: "agentvoice",
-  },
-  {
-    id: "studio",
-    title: "Studio",
-    blurb: "Browser spectrogram of the side-pane personas and voice model — not product speech",
-    columns: 3,
-    layer: "models",
-    cardIds: [],
   },
   {
     id: "library",
@@ -244,7 +242,7 @@ export function renderBoard(
   let globalIndex = 0;
   slides.forEach((slide, index) => {
     if (index === utilityIndex) appendUtilitySlides(board, utilityIndex);
-    const slideIndex = index < utilityIndex ? index : index + 2;
+    const slideIndex = index < utilityIndex ? index : index + 3;
     const section = window.document.createElement("section");
     section.className = "slide";
     section.dataset.slide = slide.schema.id;
@@ -271,6 +269,7 @@ export function renderBoard(
       article.dataset.slideIndex = String(slideIndex);
       if (card.kind === "LibraryClip") {
         article.classList.add("library-tile");
+        article.dataset.engineId = String(card.body.engineId ?? "");
         if (card.body.synthesizedSpeech === true) article.dataset.hasWav = "1";
         article.dataset.wavUrl = typeof card.body.wavUrl === "string" ? card.body.wavUrl : "";
         article.dataset.cubeJson = typeof card.body.cubeJsonUrl === "string" ? card.body.cubeJsonUrl : "";
@@ -292,22 +291,9 @@ export function renderBoard(
       if (span > 1) article.dataset.span = String(span);
       article.setAttribute("aria-label", `${card.kind}: ${card.title}`);
 
-      const flip = window.document.createElement("div");
-      flip.className = "flip";
-      const faces = facesForCard(card);
-      flip.append(...faces.map((face, index) => cardFace(card, face, index)));
-      article.append(flip);
-      const glyph = flipGlyph(card.uid, () => {
+      mountFaces(article, card, () => {
         article.querySelectorAll(":scope > .profile-status").forEach((node) => node.remove());
         options.onFlip?.(card.id);
-      });
-      if (glyph) article.append(glyph);
-      setArticleFaceState(article, {
-        face_id: faces[0]?.id ?? "",
-        face_index: 0,
-        face_count: faces.length,
-        ids: faces.map((face) => face.id),
-        names: faces.map((face) => face.name),
       });
       section.append(article);
       globalIndex += 1;
@@ -336,10 +322,45 @@ export function renderBoard(
   });
 
   if (utilityIndex === slides.length) appendUtilitySlides(board, utilityIndex);
-  const total = slides.length + 2;
+  const total = slides.length + 3;
   buildSlideDots(total);
   syncSlideChrome(0, total);
   board.scrollTop = 0;
+}
+
+function mountFaces(article: HTMLElement, card: ViewportCard, onFlip: () => void): void {
+  const flip = document.createElement("div");
+  flip.className = "flip";
+  const faces = facesForCard(card);
+  flip.append(...faces.map((face, index) => cardFace(card, face, index)));
+  const audio = flip.querySelector<HTMLAudioElement>(".front .transport audio");
+  const panel = flip.querySelector<HTMLElement>('.profile-back, [data-face-id="details"] .plugin-control');
+  if (audio && panel) {
+    const cube = createTileCube({ url: null, audio: () => audio, interactive: true, measuredEQ: true });
+    panel.prepend(cube.root, backTransport(audio, card.title, 0));
+  }
+  if (audio && card.kind === "LibraryClip") {
+    for (const cube of flip.querySelectorAll(".back .library-bitcube"))
+      cube.after(backTransport(audio, card.title, Number(card.body.duration_s) || 0));
+  }
+  article.append(flip);
+  const glyph = flipGlyph(card.uid, onFlip);
+  if (glyph) article.append(glyph);
+  setArticleFaceState(article, {
+    face_index: 0, face_count: faces.length,
+    ids: faces.map(face => face.id), names: faces.map(face => face.name),
+  });
+}
+
+/** Runtime clips have asset identities but no card in the initial viewport. */
+export function mountSavedClip(article: HTMLElement, card: ViewportCard): void {
+  article.replaceChildren();
+  article.dataset.saved = "true";
+  article.dataset.faceName = card.title;
+  article.setAttribute("aria-label", "Saved recording: " + card.title);
+  mountFaces(article, card, () => {
+    setArticleFaceState(article, { face_id: article.dataset.faceId === "clip" ? "relations" : "clip" });
+  });
 }
 
 function cardFace(card: ViewportCard, definition: CardFace, index: number): HTMLElement {
@@ -366,7 +387,8 @@ function frontFace(card: ViewportCard): HTMLElement {
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   if (card.kind === "SpectrogramPanel") title.classList.add("spec-title");
-  face.append(row, title, bodyFor(card, card.kind, card.body));
+  if (card.kind !== "LibraryClip" && card.kind !== "ConnectorStatus") face.append(row);
+  face.append(title, bodyFor(card, card.kind, card.body));
   return face;
 }
 
@@ -411,8 +433,8 @@ function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
   const tabs = window.document.createElement("div");
   tabs.className = "back-tabs";
   tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", "Clip details");
-  const details = facesForCard(card).slice(1)
+  tabs.setAttribute("aria-label", card.title + " details");
+  const details = facesForCard(card).slice(card.kind === "ConnectorStatus" ? 0 : 1)
     .sort((a, b) => Number(b.id === "relations") - Number(a.id === "relations"));
   details.forEach((face, index) => {
     const tab = button(faceLabel(card, face));
@@ -426,7 +448,8 @@ function clipDetailTabs(card: ViewportCard, current: string): HTMLElement {
       if (!article) return;
       setArticleFaceState(article, { face_id: face.id });
       article.querySelector<HTMLButtonElement>(`.face[data-face-id="${face.id}"] [data-face-target="${face.id}"]`)?.focus({ preventScroll: true });
-      requestFace?.(card.id, face.id);
+      if (face.id === "connector") article.querySelector<HTMLButtonElement>("[data-plugin-open]")?.focus({preventScroll:true});
+      if (!article.dataset.saved) requestFace?.(card.id, face.id);
     });
     tab.addEventListener("keydown", (event) => {
       const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1
@@ -447,13 +470,21 @@ function clipFacts(card: ViewportCard): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "clip-facts";
   const speech = body.synthesizedSpeech === true;
-  wrap.append(pill(speech ? "real synth" : String(body.status ?? "unavailable"), !speech));
+  wrap.append(pill(liveLabel(card), !speech));
   const semantic = paragraph(typeof body.semanticName === "string" && body.semanticName ? body.semanticName : String(body.summary ?? ""));
   semantic.className = "summary semantic-name";
   wrap.append(semantic);
   if (speech) {
-    const dur = typeof body.duration_s === "number" ? body.duration_s.toFixed(1) : "?";
-    wrap.append(paragraph(`Original: ${dur}s · ${String(body.sample_rate ?? "?")} Hz`));
+    const recording = paragraph([
+      body.engineId,
+      typeof body.duration_s === "number" && body.duration_s.toFixed(3) + " s",
+      typeof body.sample_rate === "number" && body.sample_rate.toLocaleString() + " Hz",
+      body.channels === 1 ? "Mono" : body.channels === 2 ? "Stereo" : body.channels && body.channels + " channels",
+      typeof body.wavBytes === "number" && (body.wavBytes / 1048576).toFixed(2) + " MiB",
+      typeof body.savedAt === "number" && new Date(body.savedAt).toLocaleString(),
+    ].filter(Boolean).join(" · "));
+    recording.dataset.recording = "";
+    wrap.append(recording);
   }
   if (typeof body.inv_hdr === "number") wrap.append(paragraph("Original inv-HDR " + body.inv_hdr.toFixed(3)));
   return wrap;
@@ -468,21 +499,236 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
   const title = window.document.createElement("h2");
   title.textContent = card.title;
   face.append(kind, title);
-  if (card.kind === "LibraryClip") face.append(clipDetailTabs(card, definition.id));
+  if (card.kind === "LibraryClip" || card.kind === "ConnectorStatus") face.append(clipDetailTabs(card, definition.id));
   if (card.kind === "LibraryClip" && definition.id === "relations") face.append(clipFacts(card));
-  if (card.kind === "EngineStatus" && definition.id === "cubes") {
+  if (card.kind === "ConnectorStatus") {
+    const id = String(card.body.connectorId);
+    const pipeline = definition.id === "pipeline";
+    const group = document.createElement("div");
+    group.className = "plugin-control";
+    face.append(group);
+    const health = { name: "connector_health", arguments: { id } };
+    const vendor = ["claude", "gpt", "gemini", "copilot"].includes(id);
+    const primary = vendor ? "draft_plan" : id === "harness" ? "harness_plan" : id === "acp" ? "viewport_get" : "list_engines";
+    const request = { topic: "Audio signals", agents: ["alice", "frank"], durationMinutes: 1, style: "explainer" };
+    const add = button("Add step"), remove = button("Remove last");
+    const summary = document.createElement("output");
+    const run = button(pipeline ? "Run pipeline" : definition.id === "tools" ? "Run tool" : "Check configuration");
+    const result = document.createElement("pre");
+    result.setAttribute("aria-label", "ACP response");
+    result.tabIndex = 0;
+    const args = document.createElement("textarea");
+    args.spellcheck = false;
+    const tools = document.createElement("select");
+    tools.setAttribute("aria-label", "MCP tool");
+    const spec = document.createElement("details");
+    const label = document.createElement("summary");
+    label.textContent = "Input schema";
+    const schema = document.createElement("pre");
+    spec.append(label, schema);
+    if (definition.id === "details") {
+      group.append(paragraph(String(card.body.detail)), paragraph("Connector · " + id + " · " + String(card.body.mode)),
+        paragraph(vendor ? "Preview a draft locally in Tools. Sending it requires a reviewed prompt and explicit confirmation." :
+          id === "harness" ? "Inspect the sample script and check its speaker mapping before synthesis." :
+          id === "acp" ? "Inspect the viewport or run a sequence of tools in one ACP session." :
+          "Inspect local engines, generate audio and access the MCP tool catalog."));
+    } else {
+      args.setAttribute("aria-label", pipeline ? "Ordered ACP steps as JSON" : "Tool arguments as JSON");
+      args.rows = pipeline ? 6 : 4;
+      if (pipeline) {
+        args.value = JSON.stringify([health, { name: primary, arguments: vendor ? { connector: id, request } : {} }], null, 2);
+        group.append(paragraph("Edit 1–16 steps in order. A failure stops the remaining steps."));
+      }
+      const description = paragraph("Loading tools…");
+      const preset = document.createElement("select");
+      preset.setAttribute("aria-label", "Sample engine and voice");
+      preset.hidden = true;
+      for (const [name, value] of [["Pocket TTS · Alba","pocket_tts/alba"], ["Magpie · Aria","magpie/aria"], ["VibeVoice · Alice","vibevoice/alice"]]) {
+        preset.append(new Option(name, value));
+      }
+      preset.onchange = () => {
+        try {
+          const sample = JSON.parse(args.value);
+          [sample.engine, sample.personaId] = preset.value.split("/");
+          sample.output = "sample-" + Date.now() + ".wav";
+          args.value = JSON.stringify(sample, null, 2);
+        } catch { result.textContent = "Fix the JSON before changing voices."; }
+      };
+      const actions = document.createElement("div");
+      actions.className = "plugin-steps";
+      actions.append(add, remove);
+      group.append(tools, preset, description, spec);
+      if (pipeline) group.append(actions);
+      group.append(args);
+      add.disabled = remove.disabled = true;
+      run.disabled = true;
+      void import("@tauri-apps/api/core").then(({ invoke }) =>
+        invoke<Array<{name:string; description:string; inputSchema:{required?:string[];properties?:Record<string,{type?:string;default?:unknown;enum?:unknown[]}>}}>>("connector_statuses", {tools:true})
+      ).then((defs) => {
+        const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate"] :
+          id === "harness" ? ["script_analyze", "fixture_tone", "improve"] :
+          id === "acp" ? ["ui_navigate", "ui_playback", "ui_cube"] : ["synth", "model_status", "library_list"])];
+        for (const title of ["Suggested for " + card.title, "All other tools"]) {
+          const section = document.createElement("optgroup");
+          section.label = title;
+          for (const def of defs) {
+            if (recommended.includes(def.name) === title.startsWith("Suggested")) section.append(new Option(def.name, def.name));
+          }
+          if (section.childElementCount) tools.append(section);
+        }
+        if (defs.some(def => def.name === primary)) tools.value = primary;
+        if (!defs.length) throw new Error("No MCP tools were advertised.");
+        tools.onchange = () => {
+          const def = defs.find((item) => item.name === tools.value);
+          preset.hidden = pipeline || tools.value !== "synth";
+          preset.selectedIndex = 0;
+          description.textContent = def?.description ?? "No tools available";
+          schema.textContent = JSON.stringify(def?.inputSchema, null, 2);
+          const sample: Record<string, unknown> = {};
+          const required = def?.inputSchema.required ?? [];
+          for (const key of required) {
+            const field = def?.inputSchema.properties?.[key];
+            sample[key] = field?.default ?? field?.enum?.[0] ?? (field?.type === "array" ? [] :
+              field?.type === "object" ? {} : field?.type === "boolean" ? false : field?.type === "integer" || field?.type === "number" ? 0 : "");
+          }
+          if (tools.value === health.name) Object.assign(sample, health.arguments);
+          if (tools.value === "synth") Object.assign(sample, { engine: "pocket_tts", personaId: "alba", text: "Welcome to the studio.", output: "sample-" + Date.now() + ".wav" });
+          if (tools.value === "draft_plan" || tools.value === "draft_generate") Object.assign(sample, { connector: vendor ? id : "gpt", request });
+          if (tools.value === "script_analyze") Object.assign(sample, {scriptText: "Speaker 1: Welcome to the studio.\nSpeaker 2: Let's explore sound.", agents: request.agents});
+          if (tools.value === "ui_navigate") sample.slide = "slide:library";
+          label.textContent = "Input schema · " + (required.length ? required.length + " required" : "optional fields");
+          tools.dataset.sample = JSON.stringify(sample);
+          if (!pipeline) args.value = JSON.stringify(sample, null, 2);
+          run.disabled = add.disabled = remove.disabled = !def;
+          run.textContent = pipeline ? "Run pipeline" : tools.value === "draft_generate" ? "Send reviewed prompt" : "Run tool";
+          if (!pipeline) {
+            player.pause();
+            if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+            player.removeAttribute("src");
+            player.hidden = true;
+            summary.textContent = result.textContent = "";
+          }
+        };
+        tools.dispatchEvent(new Event("change"));
+      }).catch((error) => { description.textContent = String(error); });
+    }
+    const player = document.createElement("audio");
+    player.controls = true;
+    player.hidden = true;
+    player.style.width = "100%";
+    group.append(run, summary, player, result);
+    group.onclick = async (event) => {
+      if (event.target !== run && event.target !== add && event.target !== remove) return;
+      event.stopPropagation();
+      if (pipeline && event.target !== run) {
+        try {
+          const steps = JSON.parse(args.value);
+          if (!Array.isArray(steps)) throw new Error("Use a JSON array for the pipeline.");
+          if (event.target === add) {
+            if (steps.length >= 16) throw new Error("A pipeline accepts up to 16 steps.");
+            steps.push({ name: tools.value, arguments: JSON.parse(tools.dataset.sample!) });
+          } else steps.pop();
+          args.value = JSON.stringify(steps, null, 2);
+          args.scrollTop = args.scrollHeight;
+          summary.dataset.state = "ready";
+          summary.textContent = steps.length + " / 16 steps · Review the arguments before running.";
+          result.textContent = "";
+        } catch (error) {
+          summary.dataset.state = "error";
+          summary.textContent = "Could not edit · " + String(error);
+        }
+        return;
+      }
+      add.disabled = remove.disabled = true;
+      run.disabled = tools.disabled = args.disabled = true;
+      group.querySelectorAll("select").forEach((select) => { select.disabled = true; });
+      player.pause();
+      if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+      player.removeAttribute("src");
+      player.hidden = true;
+      result.textContent = "";
+      summary.dataset.state = "busy";
+      summary.textContent = pipeline ? "Running steps in order…" : "Checking request…";
+      try {
+        const input = pipeline ? JSON.parse(args.value) : definition.id === "tools"
+          ? { name: tools.value, arguments: JSON.parse(args.value) } : health;
+        const steps = pipeline ? input : [input];
+        if (!Array.isArray(steps) || !steps.length || steps.length > 16) throw new Error("Provide a JSON array of 1–16 steps.");
+        for (const [index, step] of steps.entries()) {
+          const prefix = pipeline ? "Step " + (index + 1) + " · " : "";
+          if (!step || typeof step.name !== "string" || !step.name.trim()) throw new Error(prefix + "Enter a tool name.");
+          if (pipeline && !Array.from(tools.options).some(option => option.value === step.name)) throw new Error(prefix + "Unknown tool “" + step.name + "”.");
+          if (pipeline && step.arguments === undefined) step.arguments = {};
+          if (step.arguments === null || typeof step.arguments !== "object" || Array.isArray(step.arguments)) {
+            throw new Error(prefix + "Arguments must be a JSON object.");
+          }
+          if (step.name === "draft_generate" && (step.arguments.confirmed !== true || !/^[a-f0-9]{64}$/.test(step.arguments.promptSha256 ?? ""))) {
+            throw new Error(prefix + "Run draft_plan first. Review the prompt, copy its promptSha256 and set confirmed to true to send.");
+          }
+        }
+        const acp = (pipeline ? "/pipeline " : "/tool ") + JSON.stringify(input);
+        if (Array.from(acp).length > 8000) throw new Error("The ACP request exceeds 8,000 characters. Shorten the arguments or split the pipeline.");
+        const { invoke } = await import("@tauri-apps/api/core");
+        const turn = await invoke<{response:{error?:{message:string};result?:{success:boolean;status:string;completedToolCalls:number;failedToolCalls:Array<{error?:string;step?:number;tool?:string}>}};
+          events:Array<{params:{update:{sessionUpdate:string; rawOutput?:unknown}}}>}>(
+          "connector_statuses", {acp});
+        const updates = turn.events.map((note) => note.params.update).filter((u) => u.sessionUpdate === "tool_call_update");
+        const report = turn.response.result;
+        if (turn.response.error || !report) throw new Error(turn.response.error?.message ?? "No ACP result returned.");
+        const failed = report.failedToolCalls?.[0];
+        const ok = report.success && !failed && report.completedToolCalls === steps.length;
+        summary.dataset.state = ok ? "ok" : "error";
+        summary.textContent = ok ? (pipeline ? "Completed " + steps.length + " steps" : steps[0].name + " completed") :
+          "Step " + (failed?.step ?? report.completedToolCalls + 1) + " of " + steps.length + " · " +
+          (failed?.tool ?? steps[report.completedToolCalls]?.name ?? "ACP") + " · " + (failed?.error ?? report.status);
+        result.textContent = JSON.stringify({ ...report, outputs: updates.map((u, index) => ({
+          step: index + 1, tool: steps[index]?.name, result: u.rawOutput ?? u,
+        })) }, null, 2);
+        for (const step of [...updates].reverse()) {
+          const output = step.rawOutput as {wavUrl?:string; synthesizedSpeech?:boolean} | undefined;
+          if (output?.synthesizedSpeech && output.wavUrl?.startsWith("/library/voice-samples/")) {
+            const blob = await loadLibraryAudio(output.wavUrl);
+            if (blob) {
+              player.src = URL.createObjectURL(blob);
+              player.hidden = false;
+            }
+            if (!pipeline && tools.value === "synth") {
+              const next = JSON.parse(args.value);
+              next.output = "sample-" + Date.now() + ".wav";
+              args.value = JSON.stringify(next, null, 2);
+            }
+            break;
+          }
+        }
+      } catch (error) {
+        summary.dataset.state = "error";
+        summary.textContent = "Could not run · " + (error instanceof Error ? error.message : String(error));
+        result.textContent = "";
+      } finally {
+        run.disabled = tools.disabled = args.disabled = add.disabled = remove.disabled = false;
+        group.querySelectorAll("select").forEach((select) => { select.disabled = false; });
+        if (face.hidden) return;
+        if (result.textContent) result.focus({preventScroll:true});
+        else if (definition.id !== "details") args.focus({preventScroll:true});
+        group.scrollTop = Math.max(0, run.getBoundingClientRect().top - group.getBoundingClientRect().top + group.scrollTop);
+      }
+    };
+  } else if (card.kind === "EngineStatus" && (definition.id === "cubes" || card.body.engineId === "misaki")) {
     face.append(engineBack(card));
   } else if (card.kind === "VoiceProfile" && definition.id === "persona") {
     face.append(voiceProfileBack(card));
   } else if (card.kind === "LibraryClip" && (definition.id === "cube" || definition.id === "layers")) {
     face.append(renderTileCube(typeof card.body.cubeJsonUrl === "string" ? card.body.cubeJsonUrl : undefined,
       () => { const audio = getClipAudio(card.id); return audio?.dataset.clipId === card.id ? audio : undefined; }, card.id));
+  } else if (card.kind === "LibraryClip" && definition.id === "relations" && card.body.saved) {
+    const hash = card.body.wavSha256;
+    if (typeof hash === "string") face.append(paragraph("SHA-256 " + hash));
   } else if (card.kind === "LibraryClip" && definition.id === "spectrogram") {
     face.append(paragraph("The Clip face's strip follows this tile's audio clock."));
   } else {
     face.append(adaptiveFace(card));
   }
-  if (card.kind === "LibraryClip" && definition.id === "relations") face.append(renameBlock(card));
+  if (card.kind === "LibraryClip" && definition.id === "relations" && !card.body.saved) face.append(renameBlock(card));
   return face;
 }
 
@@ -690,13 +936,19 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     }
     wrap.append(table);
   } else if (kind === "LibraryClip") {
-    // Compact front: title, playback and spectrogram. Status, semantic name and
+    // Compact front: title, playback and layered visualization. Status, semantic name and
     // technical facts live on the Tags face (clipFacts).
     const speech = body.synthesizedSpeech === true;
     if (speech) {
+      wrap.className = "clip-playback";
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
-      wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
-        wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .cube-thumb").forEach(element => { element.hidden = actor; });
+      if (body.saved && typeof body.wavUrl === "string") {
+        const tracks = document.createElement("section");
+        tracks.className = "clip-actor-tracks";
+        tracks.append(renderTransport(card.id, body.wavUrl, dur, { label: card.title }));
+        wrap.append(tracks);
+      } else wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
+        wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .spec-strip, .cube-thumb").forEach(element => { element.hidden = actor; });
       }));
       // Filled from /library/assets.json once it loads (spectrogram strip + clip glyph).
       const slot = window.document.createElement("div");
@@ -714,10 +966,93 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     const personaId = String(body.personaId ?? "");
     wrap.append(renderVoiceEditor({ key: `persona:${personaId}`, label: card.title, personaId }));
   } else if (kind === "ConnectorStatus") {
-    wrap.append(pill(String(body.mode), ["mock", "configured", "token_present", "misconfigured"].includes(String(body.mode))));
-    wrap.append(paragraph(String(body.detail ?? "")));
-    if (body.authenticated === true) wrap.append(paragraph("Authenticated: yes"));
-    else wrap.append(paragraph("Authenticated: no"));
+    const id = String(body.connectorId);
+    const descriptions: Record<string, string> = {
+      acp: "A C P manages local agent sessions and runs ordered tool steps.",
+      mcp: "M C P connects the studio to local tools for audio, playback and analysis.",
+      harness: "The harness plans tool calls and records execution traces for review.",
+      copilot: "Copilot connects planning requests to GitHub Models or a Copilot Studio endpoint.",
+      claude: "Claude drafts audio plans using Anthropic Messages.",
+      gpt: "G P T drafts scripts and audio plans through a chat completion endpoint.",
+      gemini: "Gemini drafts audio plans through Google's content generation service.",
+    };
+    const summary = descriptions[id] ?? card.title + " provides studio tools.";
+    const badge = pill(String(body.mode), !["live", "local"].includes(String(body.mode)));
+    const clip = "plugin-" + id;
+    const transport = renderTransport(clip, undefined, undefined, { label: card.title, reportUserPlay: false, queue: "plugins" });
+    const audio = transport.querySelector("audio")!;
+    const message = paragraph("Preparing voice summary…");
+    message.setAttribute("role", "status");
+    const regen = button("Regen");
+    regen.title = "Check this plugin again and regenerate the spoken summary";
+    regen.setAttribute("aria-label", "Regenerate " + card.title + " audio");
+    wrap.className = "plugin-summary";
+    wrap.append(badge, paragraph(summary), transport, message);
+    const visible = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      visible.disconnect();
+      if (!audio.src && !regen.disabled) regen.click();
+    });
+    visible.observe(wrap);
+    regen.onclick = event => {
+      event.stopPropagation();
+      visible.disconnect();
+      const regenerate = !!audio.src || event.isTrusted;
+      regen.disabled = true;
+      message.textContent = "Queued for local speech…";
+      pluginSpeech = pluginSpeech.then(async () => {
+        if (!wrap.isConnected) return;
+        let mode = String(body.mode);
+        if ("__TAURI_INTERNALS__" in window) {
+          const { invoke } = await import("@tauri-apps/api/core");
+          const reports = await invoke<Array<{ connector_id: string; mode: string; detail: string; authenticated: boolean }>>("connector_statuses");
+          const report = reports.find(item => item.connector_id === id);
+          if (!report) throw new Error("Plugin status unavailable");
+          mode = report.mode;
+          badge.title = report.detail;
+        }
+        badge.textContent = mode;
+        badge.classList.toggle("warn", mode !== "local" && mode !== "live");
+        const condition: Record<string, string> = {
+          local: "Available locally. No external sign in is required.",
+          live: "Live mode is enabled. Check the connection before sending a request.",
+          unconfigured: "Setup is required. Configure the connection and enable live calls.",
+          token_present: "A credential is present. Live access is unverified.",
+          configured: "Configured. Run a connection check before use.",
+          misconfigured: "Configuration needs attention. Check the endpoint and credentials.",
+        };
+        const text = summary + " " + (condition[mode] ?? "Current status is " + mode.replaceAll("_", " ") + ". Check Details.");
+        message.textContent = "Rendering locally…";
+        const { blob } = await synthesize({ plugin: id, regenerate, text, personaId: "alice", engine: "kokoro_onnx", energy: 0, delivery: "neutral" });
+        const voiceBands = measureVoice(await decodeVoice(blob));
+        if (!wrap.isConnected) return;
+        Object.assign(audio, { voiceBands });
+        audio.dataset.speechText = text;
+        if (audio.src.startsWith("blob:")) { audio.pause(); URL.revokeObjectURL(audio.src); }
+        audio.src = URL.createObjectURL(blob);
+        registerPlayer(clip, audio);
+        for (const input of transport.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) input.disabled = false;
+        transport.dataset.missing = "0";
+        transport.title = text;
+        audio.load();
+        message.textContent = condition[mode] ?? mode;
+      }).catch(error => {
+        message.textContent = (audio.src ? "Previous clip retained. " : "") + String(error).slice(0, 160);
+      }).finally(() => { regen.disabled = false; });
+    };
+    const open = button("Details & tools");
+    open.dataset.pluginOpen = "true";
+    open.onclick = () => {
+      const article = open.closest<HTMLElement>(".card");
+      if (!article) return;
+      setArticleFaceState(article, {face_id:"details"});
+      article.querySelector<HTMLButtonElement>('[data-face-id="details"] [aria-selected="true"]')?.focus({preventScroll:true});
+      requestFace?.(card.id, "details");
+    };
+    const actions = window.document.createElement("div");
+    actions.className = "plugin-actions";
+    actions.append(open, regen);
+    wrap.append(actions);
   }
   return wrap;
 }
@@ -804,8 +1139,7 @@ function adaptiveFace(card: ViewportCard): HTMLElement {
  * Cube tab listing the engine's real cubes (E4). The Cube tab reads "pending"
  * until /library/assets.json loads; fillModelCubes then fills it.
  */
-function engineBack(card: ViewportCard): HTMLElement {
-  const engineId = String(card.body.engineId ?? card.id);
+function engineBack(card: ViewportCard | { id: string; title: string; tabs: [string, HTMLElement][] }): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "engine-back";
   const list = window.document.createElement("div");
@@ -822,12 +1156,15 @@ function engineBack(card: ViewportCard): HTMLElement {
     });
     if (focus) tabs[index].focus();
   };
-  const status = adaptiveFace(card);
-  const cube = window.document.createElement("div");
-  cube.className = "model-cubes";
-  cube.dataset.modelCubes = engineId;
-  cube.append(paragraph("pending"));
-  ([["Status", status], ["Cube", cube]] as const).forEach(([label, panel], index) => {
+  const content: [string, HTMLElement][] = "tabs" in card ? card.tabs : [];
+  if (!("tabs" in card)) {
+    const cube = window.document.createElement("div");
+    cube.className = "model-cubes";
+    cube.dataset.modelCubes = String(card.body.engineId ?? card.id);
+    cube.append(paragraph("pending"));
+    content.push(["Cube", cube], ["Status", adaptiveFace(card)]);
+  }
+  content.forEach(([label, panel], index) => {
     const id = `${card.id}-tab-${label.toLowerCase()}`;
     const tab = button(label);
     tab.id = id;
@@ -839,11 +1176,11 @@ function engineBack(card: ViewportCard): HTMLElement {
       select(index, false);
     });
     tab.addEventListener("keydown", (event) => {
-      const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? 1 : null;
+      const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next === null) return;
       event.preventDefault();
       event.stopPropagation();
-      select((next + 2) % 2, true);
+      select((next + tabs.length) % tabs.length, true);
     });
     panel.id = `${id}-panel`;
     panel.setAttribute("role", "tabpanel");
@@ -870,12 +1207,47 @@ export function fillModelCubes(board: HTMLElement, catalog: LibraryCatalog | nul
     const view: ModelCubes = catalog ? catalog.modelCubes(panel.dataset.modelCubes ?? "") : { state: "unknown" };
     panel.dataset.state = view.state;
     panel.replaceChildren();
+    const engine = panel.dataset.modelCubes;
+    const choices = new Map<string, { title: string; url: string }>();
+    for (const clip of board.querySelectorAll<HTMLElement>(".library-tile[data-cube-json]")) {
+      const id = clip.dataset.id!;
+      if (!clip.dataset.cubeJson || !engine) continue;
+      if (clip.dataset.engineId === engine || (view.state === "g2p" && view.clips.some(c => c.clipId === id)) ||
+          (view.state === "cubes" && view.rows.some(c => c.clipId === id))) {
+        choices.set(id, { title: clip.dataset.faceName ?? id, url: clip.dataset.cubeJson });
+      }
+    }
+    if (view.state === "cubes") for (const row of view.rows) {
+      if (row.jsonUrl && !choices.has(row.clipId) && getClipAudio(row.clipId))
+        choices.set(row.clipId, { title: row.clipTitle, url: row.jsonUrl });
+    }
+    if (choices.size) {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Recorded model output");
+      for (const [id, entry] of choices) {
+        const audio = getClipAudio(id);
+        if (!audio) continue;
+        select.add(new Option(entry.title, id));
+        const preview = document.createElement("div");
+        preview.dataset.previewId = id;
+        preview.hidden = select.options.length !== 1;
+        preview.append(renderTileCube(entry.url, () => audio, id), backTransport(audio, entry.title, 0));
+        panel.append(preview);
+      }
+      select.onchange = () => {
+        for (const preview of panel.querySelectorAll<HTMLElement>("[data-preview-id]")) {
+          if (!preview.hidden && preview.dataset.previewId !== select.value) getClipAudio(preview.dataset.previewId!)?.pause();
+          preview.hidden = preview.dataset.previewId !== select.value;
+        }
+      };
+      panel.prepend(select);
+    }
     if (view.state === "unknown") {
-      panel.append(paragraph("pending"));
+      if (!choices.size) panel.append(paragraph("Waiting for the recording catalog"));
     } else if (view.state === "none") {
-      panel.append(paragraph("no cube: no Library clip from this engine yet"));
+      if (!choices.size) panel.append(paragraph("No recording from this engine yet"));
     } else if (view.state === "unavailable") {
-      panel.append(paragraph(`no cube: engine unavailable (${view.reason})`));
+      panel.append(paragraph(`Engine unavailable (${view.reason})`));
     } else if (view.state === "g2p") {
       const first = view.clips[0];
       panel.append(paragraph(first ? `G2P only, see ${first.clipTitle}` : "G2P only: no clip yet"));
@@ -987,12 +1359,6 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
   schema.download = "avp.wingent.audio.schema.json";
   schema.textContent = "Download Agent Voice Profile schema";
   wrap.append(list, schema);
-  // Persona config, not audio evidence (H): no spectrogram area and no cube
-  // link. The voice model row is the honest relation; that engine's own
-  // clips and cubes are on the Library slide.
-  const none = paragraph("No audio of this persona yet");
-  none.dataset.field = "no-audio";
-  wrap.append(none);
   wrap.append(paragraph(String(body.disclaimer ?? "")));
   return wrap;
 }
@@ -1056,6 +1422,14 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   stage.className = "video-stage";
   const canvas = window.document.createElement("canvas");
   canvas.id = "video-bitcube";
+  const labels = window.document.createElement("canvas");
+  labels.className = "cube-labels";
+  labels.setAttribute("aria-hidden", "true");
+  const backdrop = window.document.createElement("div");
+  backdrop.className = "cube-spectrum";
+  backdrop.hidden = true;
+  backdrop.setAttribute("aria-hidden", "true");
+  backdrop.append(window.document.createElement("canvas"));
   canvas.setAttribute("aria-label", "Bitcube synchronized to the selected audio clip");
   const fallback = window.document.createElement("img");
   fallback.id = "video-bitcube-fallback";
@@ -1104,16 +1478,17 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   download.textContent = "Save MP4";
   download.download = "clip.mp4";
   download.hidden = true;
-  headerControls.append(videoTitle, play, preset);
-  controls.append(seek, clock, download, layers);
-  stage.append(canvas, fallback, scale);
-  videoSlot.append(list, stage, controls);
+  headerControls.append(videoTitle, play, clock, preset, download);
+  controls.append(seek);
+  stage.append(canvas, labels, fallback, scale);
+  videoSlot.append(backdrop, list, stage, controls, layers);
   video.append(videoBanner, videoSlot);
   return video;
 }
 
 function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
-  board.append(renderVideoSlide(startIndex));
+  const video = renderVideoSlide(startIndex);
+  board.append(video);
 
   const spatial = window.document.createElement("section");
   spatial.className = "slide spatial-slide";
@@ -1207,14 +1582,37 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const viewAbove = window.document.createElement("button");
   viewAbove.type = "button";
   viewAbove.id = "cube-view-above";
-  viewAbove.textContent = "Above";
-  viewAbove.title = "Look straight down from above all 8 layers";
+  viewAbove.textContent = "Top down";
+  viewAbove.title = "Look straight down at time and frequency";
 
   const viewThrough = window.document.createElement("button");
   viewThrough.type = "button";
   viewThrough.id = "cube-view-through";
-  viewThrough.textContent = "Through";
-  viewThrough.title = "Edge-on cross-section through all 8 layers to compare vertical signal relief";
+  viewThrough.textContent = "Head on";
+  viewThrough.title = "View time and layer height straight from the front";
+
+  const fromStart = window.document.createElement("button");
+  fromStart.type = "button";
+  fromStart.id = "cube-view-start";
+  fromStart.textContent = "From start";
+  fromStart.title = "Follow playback looking toward the end. Wheel or +/− to move through the layers.";
+  const fromEnd = window.document.createElement("button");
+  fromEnd.type = "button";
+  fromEnd.id = "cube-view-end";
+  fromEnd.textContent = "From end";
+  fromEnd.title = "Follow playback looking toward the start. Wheel or +/− to move through the layers.";
+
+  const rotated = window.document.createElement("button");
+  rotated.type = "button";
+  rotated.id = "cube-view-rotated";
+  rotated.textContent = "Rotated";
+  rotated.title = "View the spectrogram floor and layers from the opposite corner";
+
+  const exploded = window.document.createElement("button");
+  exploded.type = "button";
+  exploded.id = "cube-view-exploded";
+  exploded.textContent = "Exploded";
+  exploded.title = "Separate the layer planes for inspection. Fit restores normal spacing.";
 
   const viewBelow = window.document.createElement("button");
   viewBelow.type = "button";
@@ -1236,7 +1634,24 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   zoomOut.setAttribute("aria-label", "Zoom out");
   zoomOut.title = "Zoom out";
 
-  picker.append(fit, viewAbove, viewThrough, viewBelow, zoomIn, zoomOut);
+  picker.append(fit, fromStart, fromEnd, viewAbove, viewThrough, rotated, exploded, viewBelow, zoomIn, zoomOut);
+  for (const mode of ["cards", "words", "off"]) {
+    const control = window.document.createElement("button");
+    control.type = "button";
+    control.id = "cube-view-" + mode;
+    control.dataset.captionMode = mode;
+    control.textContent = mode === "cards" ? "Cards" : mode === "off" ? "Off" : "3D Words";
+    control.title = mode === "cards" ? "Show the full timed caption card" : mode === "off" ? "Hide caption words and keep the time slice" : "Flow individual words through the cube";
+    control.setAttribute("aria-pressed", String(mode === "cards"));
+    picker.append(control);
+  }
+  const videoHeader = video.querySelector<HTMLElement>(".video-header-controls")!;
+  for (const control of picker.children) {
+    const copy = control.cloneNode(true) as HTMLButtonElement;
+    copy.id = control.id.replace("cube-", "video-");
+    copy.dataset.videoCamera = copy.id.slice("video-".length);
+    videoHeader.append(copy);
+  }
   picker.append(cubeGlyph, select, play, compareToggle, layersToggle);
 
   const badge = window.document.createElement("p");
@@ -1282,6 +1697,12 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   identity.append(title, badge, legend);
   header.append(identity, picker);
 
+  const spectrum = window.document.createElement("div");
+  spectrum.className = "cube-spectrum";
+  spectrum.hidden = true;
+  spectrum.setAttribute("aria-hidden", "true");
+  spectrum.append(window.document.createElement("canvas"));
+
   const plot = window.document.createElement("div");
   plot.className = "cube-plot";
   plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock);
@@ -1298,9 +1719,194 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const footer = window.document.createElement("div");
   footer.className = "cube-footer";
   footer.append(sliceReadoutEl, caption, clock, scrub);
-  stage.append(header, workspace, footer);
+  stage.append(header, spectrum, workspace, footer);
   spatial.append(stage);
   board.append(spatial);
+
+  const template = window.document.querySelector<HTMLTemplateElement>("#studio-layout")!;
+  const studio = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+  studio.dataset.slideIndex = String(startIndex + 2);
+  studio.setAttribute("aria-label", `Slide ${startIndex + 3}: Studio`);
+  const rail = studio.querySelector<HTMLElement>("#studio-widgets")!;
+  const dock = studio.querySelector<HTMLButtonElement>('[data-st-action="dock"]')!;
+  const left = window.localStorage.getItem("gen-audio-widget-dock") === "left";
+  studio.dataset.dock = left ? "left" : "right";
+  dock.textContent = left ? "Widgets →" : "← Widgets";
+  dock.title = left ? "Move widgets to the right" : "Move widgets to the left";
+  dock.setAttribute("aria-label", dock.title);
+  dock.onclick = () => {
+    const moveLeft = studio.dataset.dock !== "left";
+    studio.dataset.dock = moveLeft ? "left" : "right";
+    dock.textContent = moveLeft ? "Widgets →" : "← Widgets";
+    dock.title = moveLeft ? "Move widgets to the right" : "Move widgets to the left";
+    dock.setAttribute("aria-label", dock.title);
+    window.localStorage.setItem("gen-audio-widget-dock", studio.dataset.dock);
+  };
+  for (const [app, name, help, path] of [
+    ["audio", "Audio", "Play a clip or flip its card to inspect the recording.", "M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"],
+    ["video", "Video", "Switch between the interactive cube and flat spectrogram.", "M3 5h13v14H3z M16 10l5-3v10l-5-3z"],
+    ["cube", "Cube", "Drag to orbit. Shift and drag to pan. Scroll to zoom.", "M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"],
+    ["profiles", "Voice tools", "Choose a voice to tune its EQ and preview a sample.", "M5 3v8m0 4v6m7-18v3m0 4v11m7-18v11m0 4v3M2 11h6v4H2zM9 6h6v4H9zM16 14h6v4h-6z"],
+    ["models", "Models", "Drop a model into the setup pane to select an engine.", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"],
+    ["connectors", "Plugins", "Flip a plugin card to inspect its tools and connection.", "M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0z M12 19v3"],
+  ]) {
+    const widget = window.document.createElement("article");
+    widget.className = "st-widget";
+    widget.setAttribute("aria-label", name);
+    const flip = window.document.createElement("div");
+    flip.className = "flip";
+    const front = button("");
+    front.className = "face front";
+    front.dataset.faceId = "app";
+    front.dataset.stOpen = app;
+    front.title = "Open " + name;
+    const icon = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    const lines = window.document.createElementNS(icon.namespaceURI, "path");
+    lines.setAttribute("d", path);
+    icon.append(lines);
+    const value = window.document.createElement("small");
+    value.dataset.stWidget = app;
+    if (app === "cube") {
+      const idle = window.document.createElement("span");
+      idle.className = "st-cube-idle";
+      idle.append(icon, name, value);
+      const live = window.document.createElement("span");
+      live.className = "st-cube-live";
+      live.setAttribute("aria-hidden", "true");
+      front.append(idle, live);
+      front.setAttribute("aria-label", "Open Cube");
+    } else front.append(icon, name, value);
+    widget.dataset.stKey = app;
+    widget.dataset.guide = help;
+    flip.append(front);
+    widget.append(flip);
+    rail.append(widget);
+  }
+  for (const [key, title, guide] of [
+    ["deck", "Now playing", "Play or pause the selected recording. Scrub to move the captions and both visualizations together. Next plays the first queued clip."],
+    ["monitor", "Monitor", "Preview the active Video camera. Open Video to rotate the cube, choose a projection or inspect individual layers."],
+    ["output", "Spectrogram", "Time runs left to right. The vertical line tracks playback. Brighter areas show stronger energy in each frequency band."],
+    ["sources", "Library", "Filter by built-in or saved recordings. Queued lists your clips in playback order, including repeats."],
+    ["catalog", "Clip catalog", "Select a title to load its recording. Use + to queue it. In the Queued view, use × to remove an entry."],
+    ["captions", "Closed captions", "Select a preview to seek to that caption."],
+    ["results", "Clip search", "Search all clip titles from the footer. Clear the search to browse other recordings."],
+  ]) {
+    const panel = studio.querySelector<HTMLElement>(".st-" + key)!;
+    panel.dataset.stKey = key;
+    panel.dataset.guide = guide;
+    panel.setAttribute("aria-label", title);
+    const flip = window.document.createElement("div");
+    flip.className = "flip";
+    const front = window.document.createElement("div");
+    front.className = "face front";
+    front.dataset.faceId = "app";
+    front.append(...panel.childNodes);
+    flip.append(front);
+    panel.append(flip);
+  }
+  for (const widget of studio.querySelectorAll<HTMLElement>("[data-st-key]")) {
+    const name = widget.getAttribute("aria-label")!;
+    const id = "studio-" + widget.dataset.stKey;
+    const back = window.document.createElement("div");
+    back.className = "face back st-inspector";
+    back.dataset.faceId = "details";
+    back.popover = "auto";
+    back.id = id + "-back";
+    back.setAttribute("aria-label", name + " details");
+    const heading = window.document.createElement("b");
+    heading.textContent = name;
+    const close = button("↻");
+    close.className = "st-return";
+    close.setAttribute("aria-label", "Return to " + name);
+    close.title = "Flip back";
+    const data = window.document.createElement("pre");
+    data.dataset.stData = "";
+    const schema = window.document.createElement("pre");
+    schema.dataset.stSchema = "";
+    data.tabIndex = schema.tabIndex = 0;
+    if (widget.dataset.stKey === "captions") {
+      const flip = widget.querySelector<HTMLElement>(".flip")!;
+      const front = flip.querySelector<HTMLElement>(".front")!;
+      const stage = front.querySelector<HTMLElement>(".st-caption-stage")!;
+      const preview = window.document.createElement("div");
+      preview.className = "st-caption-preview";
+      preview.append(stage);
+      const check = window.document.createElement("div");
+      check.className = "st-bitnet";
+      const run = button("Check with BitNet Voice");
+      const result = window.document.createElement("pre");
+      result.setAttribute("role", "status");
+      result.tabIndex = 0;
+      result.textContent = "Compare a fresh local transcript with the selected clip’s captions.";
+      check.append(run, result);
+      const inspector = engineBack({ id, title: name, tabs: [["Preview", preview], ["BitNet", check], ["Data", data], ["Schema", schema]] });
+      const tabs = inspector.querySelector<HTMLElement>(".back-tabs")!;
+      const header = window.document.createElement("header");
+      header.append(heading, tabs);
+      const list = window.document.createElement("nav");
+      list.className = "st-caption-list";
+      list.setAttribute("aria-label", "Seek to caption");
+      list.title = widget.dataset.guide!;
+      back.removeAttribute("popover");
+      back.className = "face back st-caption-back";
+      back.append(list, inspector);
+      flip.append(back);
+      const count = window.document.createElement("span");
+      count.className = "st-caption-count";
+      count.hidden = true;
+      widget.prepend(header);
+      close.className = "flip-glyph";
+      close.setAttribute("aria-controls", back.id);
+      widget.append(count, close);
+      setTileFaceState(widget, { ids: ["app", "details"], names: ["Full captions", "Caption previews"], face_index: 1 });
+      close.title = "Show full captions";
+      close.onclick = () => {
+        const showList = back.hidden;
+        setTileFaceState(widget, { face_index: showList ? 1 : 0 });
+        (showList ? preview : front).append(stage);
+        close.title = showList ? "Show full captions" : "Show caption previews";
+        const active = list.querySelector<HTMLElement>('[aria-current="true"]');
+        if (showList && active) list.scrollTop = active.offsetTop - list.clientHeight / 2;
+      };
+      tabs.addEventListener("click", () => { if (back.hidden) close.click(); }, true);
+      tabs.addEventListener("keydown", event => {
+        if (back.hidden && ["Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) close.click();
+      }, true);
+      continue;
+    }
+    back.append(heading, close, engineBack({
+      id, title: name, tabs: [["Cube", paragraph("Select a recording")], ["Guide", paragraph(widget.dataset.guide!)], ["Data", data], ["Schema", schema]],
+    }));
+    const turn = button("↻");
+    turn.className = "flip-glyph";
+    turn.title = name + " · Guide, data and schema";
+    turn.setAttribute("aria-controls", back.id);
+    widget.querySelector(".flip")!.append(back);
+    widget.append(turn);
+    setTileFaceState(widget, { ids: ["app", "details"], names: [name, name + " details"] });
+    turn.onclick = () => {
+      const rect = widget.getBoundingClientRect();
+      // Keep a small tile's back legible without widening the rail or moving its neighbours.
+      const width = Math.min(window.innerWidth - 24, Math.max(342, rect.width));
+      const height = Math.min(window.innerHeight - 24, Math.max(236, rect.height));
+      back.style.width = width + "px";
+      back.style.height = height + "px";
+      back.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + "px";
+      back.style.top = Math.max(12, Math.min(rect.top, window.innerHeight - height - 12)) + "px";
+      setTileFaceState(widget, { face_index: 1 });
+      back.showPopover();
+      back.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    };
+    close.onclick = () => back.hidePopover();
+    back.ontoggle = () => {
+      if (back.matches(":popover-open")) return;
+      setTileFaceState(widget, { face_index: 0 });
+      if (document.activeElement === document.body) turn.focus({ preventScroll: true });
+    };
+  }
+  board.append(studio);
 }
 
 export function goToSlideId(board: HTMLElement, id: string): boolean {
@@ -1443,6 +2049,9 @@ export function syncSlideChrome(index: number, total: number): void {
   const layer = board ? slides(board)[index]?.dataset.layer : undefined;
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
+  window.document.body.classList.toggle("studio-active", layer === "studio");
+  if (window.document.querySelector("#fp-watch:not([hidden])")) syncFloater();
+  if (layer !== "studio") window.document.querySelector<HTMLElement>(".st-inspector:popover-open")?.hidePopover();
   syncSidepane(layer);
 
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
@@ -1464,7 +2073,7 @@ function syncSidepane(layer?: string): void {
       syncSidepane();
     });
   }
-  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" : sidepanePreference === "hidden";
+  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" || layer === "studio" : sidepanePreference === "hidden";
   pane.hidden = hidden;
   window.document.body.classList.toggle("sidepane-hidden", hidden);
   toggle.setAttribute("aria-expanded", String(!hidden));
@@ -1475,7 +2084,7 @@ function syncSidepane(layer?: string): void {
 function ownsWheel(target: EventTarget | null, deltaY: number): boolean {
   let node = target instanceof Element ? target : null;
   while (node && !node.matches(".slide, .board, .viewport")) {
-    if (node.matches("select, input[type='range'], textarea")) return true;
+    if (node.matches("select, input[type='range'], textarea, #studio-widgets, .st-list, .st-inspector, .st-caption-back")) return true;
     if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
       const overflow = window.getComputedStyle(node).overflowY;
       if (overflow === "auto" || overflow === "scroll") {

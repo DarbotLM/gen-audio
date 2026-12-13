@@ -87,6 +87,77 @@ pub fn runtime_assets() -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// Verify a generated grid independently of the small display preview.
+pub fn verify_full_cube(doc: &Value, wav_sha: &str, rate: u64, frames: u64) -> Result<(), String> {
+    use base64::Engine;
+    use std::io::Read;
+    let grid = &doc["full_grid"];
+    let names = ["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"];
+    let nf = grid["shape"][1].as_u64().unwrap_or_default();
+    let nt = grid["shape"][2].as_u64().unwrap_or_default();
+    let seconds = frames as f64 / rate as f64;
+    let shape = json!([nf, nt]);
+    if rate == 0 || frames == 0 || wav_sha.len() != 64 || doc["source_sha256"] != wav_sha
+        || doc["sample_rate"] != rate || grid["samples"] != frames
+        || (doc["duration_s"].as_f64().unwrap_or(-1.) - seconds).abs() > 1e-6
+        || (doc["cube_covers_s"].as_f64().unwrap_or(-1.) - seconds).abs() > 1e-6
+        || doc["bin_seconds"].as_f64().unwrap_or_default() * (nt as f64) + 1e-6 < seconds
+        || !(1..=128).contains(&nf) || !(1..=400).contains(&nt)
+        || grid["shape"] != json!([8, nf, nt]) || doc["cube_shape_f_t"] != shape
+        || grid["encoding"] != "zlib+base64/f32le" || grid["layers"] != json!(names)
+        || names.iter().any(|name| doc["layers"][*name]["shape"] != shape)
+        || doc["points_preview"].as_array().is_none_or(|points| points.is_empty())
+    {
+        return Err("Incomplete eight-layer cube or mismatched WAV".into());
+    }
+    let packed = grid["data"].as_str().ok_or("Missing cube grid")?;
+    if packed.len() > 3_000_000 {
+        return Err("Oversized cube grid".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(packed).map_err(|e| e.to_string())?;
+    let expected = 8 * nf * nt * 4;
+    let mut raw = Vec::new();
+    flate2::read::ZlibDecoder::new(&bytes[..]).take(expected + 1)
+        .read_to_end(&mut raw).map_err(|e| e.to_string())?;
+    if raw.len() as u64 != expected || grid["sha256"] != sha256_hex(&raw)
+        || raw.chunks_exact(4).any(|v| !f32::from_le_bytes(v.try_into().unwrap()).is_finite())
+    {
+        return Err("Corrupt cube grid".into());
+    }
+    Ok(())
+}
+
+/// A new job must carry its own measured cube. Historic imports can still read older envelopes.
+pub fn import_generated(work: &Path, manifest: &Value) -> Result<Imported, String> {
+    let files = &manifest["files"];
+    let wav = &manifest["assets"]["wav"];
+    let cube = &manifest["assets"]["cube"];
+    let name = files["cubeJson"].as_str().ok_or("Missing cube JSON")?;
+    if name != "cube.json" || files["cubePng"] != "cube.png" || !work.join("cube.png").is_file()
+        || !cube["uid"].as_str().is_some_and(|s| s.starts_with("ga:cube_ihdr:"))
+    {
+        return Err("Missing generated cube assets".into());
+    }
+    let path = work.join(name);
+    let meta = path.symlink_metadata().map_err(|e| e.to_string())?;
+    if !meta.is_file() || meta.len() > 8 * 1024 * 1024 {
+        return Err("Invalid cube JSON file".into());
+    }
+    let raw = fs::read(path).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    if cube["sha256"] != sha256_hex(&raw) || doc["derived_from"][0] != wav["uid"] {
+        return Err("Generated cube identity mismatch".into());
+    }
+    let frames = doc["full_grid"]["samples"].as_u64().ok_or("Missing cube samples")?;
+    let rate = wav["fields"]["sample_rate_hz"].as_u64().ok_or("Missing WAV rate")?;
+    let ms = wav["fields"]["duration_ms"].as_u64().ok_or("Missing WAV duration")?;
+    if (frames as f64 * 1000. / rate as f64 - ms as f64).abs() > 1. {
+        return Err("Generated cube duration mismatch".into());
+    }
+    verify_full_cube(&doc, wav["sha256"].as_str().unwrap_or_default(), rate, frames)?;
+    import_pipeline(work, manifest)
+}
+
 /// Copy pipeline outputs into the library and write their v1 envelopes.
 /// The caller publishes Job done only after this returns.
 pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String> {

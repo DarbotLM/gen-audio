@@ -2,20 +2,20 @@
   "assets": [
     {
       "body": {
-        "duration_s": 157.134,
+        "duration_s": 8.933333333333334,
+        "n_turns": 1,
         "sample_rate": 24000,
         "speakers": "unresolved",
-        "wav_url": "/library/library_cube_explainer_kokoro_onnx.wav"
+        "wav_url": "/library/library_vibevoice.wav"
       },
       "display": {
-        "glyph": "⣞⣍",
-        "summary": "Real kokoro-onnx WAV explaining spectrogram cubes. synthesizedSpeech true.",
-        "title": "Cube explainer (kokoro-onnx)"
+        "glyph": "⣻⣺",
+        "title": "VibeVoice"
       },
       "fields": {
         "channels": 1,
-        "duration_ms": 157134,
-        "engine": "kokoro_onnx",
+        "duration_ms": 8933,
+        "engine": "vibevoice",
         "sample_rate_hz": 24000
       },
       "honesty": {
@@ -27,26 +27,124 @@
         "synthesized_speech": true
       },
       "kind": "audio_clip",
-      "legacy_id": "lib-cube-explainer",
+      "legacy_id": "lib-vibevoice",
       "media": [
         {
-          "bytes": 15084944,
+          "bytes": 428844,
           "mime": "audio/wav",
-          "path": "library_cube_explainer_kokoro_onnx.wav",
+          "path": "library_vibevoice.wav",
           "role": "wav",
-          "sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9"
+          "sha256": "e8fb7d041b13ebd0a81ff0722617cf61070b1d3dd8c86205aa25a0b6d5db7fda"
         }
       ],
       "provenance": {
-        "engine": "kokoro_onnx",
+        "engine": "vibevoice",
         "generator": "manifest.json clip (v0)",
-        "voice_model": "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta"
+        "voice_model": "ga:voice_model:wzxiin3qxxx7jeg3q66opnrnnu"
       },
       "relations": {},
       "schema_version": "1.0.0",
       "src": [],
       "status": "ok",
-      "uid": "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy",
+      "uid": "ga:audio_clip:7p5jxknfgnguzgv6wqtvegw3om",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "duration_s": 7.76,
+        "n_turns": 1,
+        "sample_rate": 24000,
+        "speakers": "unresolved",
+        "wav_url": "/library/library_pocket_tts.wav"
+      },
+      "display": {
+        "glyph": "⠆⠩",
+        "title": "Pocket TTS"
+      },
+      "fields": {
+        "channels": 1,
+        "duration_ms": 7760,
+        "engine": "pocket_tts",
+        "sample_rate_hz": 24000
+      },
+      "honesty": {
+        "claims": [
+          "real_wav",
+          "synthesized_speech"
+        ],
+        "fixture": false,
+        "synthesized_speech": true
+      },
+      "kind": "audio_clip",
+      "legacy_id": "lib-pocket",
+      "media": [
+        {
+          "bytes": 745066,
+          "mime": "audio/wav",
+          "path": "library_pocket_tts.wav",
+          "role": "wav",
+          "sha256": "6d12b1e9ccf0922de71df376c7def275fa972360b90a2eae604c6a5683bc401e"
+        }
+      ],
+      "provenance": {
+        "engine": "pocket_tts",
+        "generator": "manifest.json clip (v0)",
+        "voice_model": "ga:voice_model:nbfj44zyxrspqqmflqnnevxiku"
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [],
+      "status": "ok",
+      "uid": "ga:audio_clip:ayuzsjyql3x4wsy4id2bs2ilse",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "duration_s": 9.102222222222222,
+        "n_turns": 1,
+        "sample_rate": 22050,
+        "speakers": "unresolved",
+        "wav_url": "/library/library_magpie.wav"
+      },
+      "display": {
+        "glyph": "⠲⠝",
+        "title": "Magpie"
+      },
+      "fields": {
+        "channels": 1,
+        "duration_ms": 9102,
+        "engine": "magpie",
+        "sample_rate_hz": 22050
+      },
+      "honesty": {
+        "claims": [
+          "real_wav",
+          "synthesized_speech"
+        ],
+        "fixture": false,
+        "synthesized_speech": true
+      },
+      "kind": "audio_clip",
+      "legacy_id": "lib-magpie",
+      "media": [
+        {
+          "bytes": 802922,
+          "mime": "audio/wav",
+          "path": "library_magpie.wav",
+          "role": "wav",
+          "sha256": "ec2998cea5b185466245b819ce23fe7eba6958d39fde48369c5b1943a7259000"
+        }
+      ],
+      "provenance": {
+        "engine": "magpie",
+        "generator": "manifest.json clip (v0)",
+        "voice_model": "ga:voice_model:o53lz7hkeahddsosxzoua4raim"
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [],
+      "status": "ok",
+      "uid": "ga:audio_clip:giospegdodxn4thcktokqdqsiy",
       "uid_scheme": "ga1"
     },
     {
@@ -289,6 +387,55 @@
     },
     {
       "body": {
+        "duration_s": 33.05045833333333,
+        "sample_rate": 24000,
+        "speakers": "unresolved",
+        "wav_url": "/library/library_cube_explainer_kokoro_onnx.wav"
+      },
+      "display": {
+        "glyph": "⣈⠳",
+        "summary": "Alice and Frank explain the eight Bitdot layers and how to inspect a word during playback.",
+        "title": "Cube explainer (kokoro-onnx)"
+      },
+      "fields": {
+        "channels": 1,
+        "duration_ms": 33050,
+        "engine": "kokoro_onnx",
+        "sample_rate_hz": 24000
+      },
+      "honesty": {
+        "claims": [
+          "real_wav",
+          "synthesized_speech"
+        ],
+        "fixture": false,
+        "synthesized_speech": true
+      },
+      "kind": "audio_clip",
+      "legacy_id": "lib-cube-explainer",
+      "media": [
+        {
+          "bytes": 1586466,
+          "mime": "audio/wav",
+          "path": "library_cube_explainer_kokoro_onnx.wav",
+          "role": "wav",
+          "sha256": "00ad528e41cc00235011f0a0890d2d8540dfbdc34f52a5cc3f596ab9ad5ebd59"
+        }
+      ],
+      "provenance": {
+        "engine": "kokoro_onnx",
+        "generator": "manifest.json clip (v0)",
+        "voice_model": "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta"
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [],
+      "status": "ok",
+      "uid": "ga:audio_clip:zaz26oanrx5vrlzup5sc5a34ge",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "body": {
           "authenticated": false,
           "connectorId": "mcp",
@@ -449,7 +596,7 @@
         "adaptive": {
           "body": [
             {
-              "text": "Real synth: kokoro-onnx · 157.1s · cube attached",
+              "text": "Kokoro ONNX · 33.1s · 8 layers",
               "type": "TextBlock",
               "wrap": true
             },
@@ -457,7 +604,7 @@
               "facts": [
                 {
                   "title": "Duration",
-                  "value": "157.134 s"
+                  "value": "33.050 s"
                 },
                 {
                   "title": "SR",
@@ -465,7 +612,7 @@
                 },
                 {
                   "title": "inv-HDR",
-                  "value": "0.070"
+                  "value": "0.116"
                 }
               ],
               "type": "FactSet"
@@ -477,15 +624,15 @@
         "body": {
           "cubeJsonUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
           "cubePngUrl": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
-          "duration_s": 157.134,
+          "duration_s": 33.05045833333333,
           "engineId": "kokoro_onnx",
           "faceName": "Cube explainer",
-          "inv_hdr": 0.06963625142871165,
+          "inv_hdr": 0.11592458353698712,
           "sample_rate": 24000,
-          "semanticName": "Spectrogram cube explainer · Optimus AgentVoice",
+          "semanticName": "Eight-layer cube explainer",
           "sidecarUrl": "/library/library_cube_explainer_kokoro_onnx.synth.json",
           "status": "ok",
-          "summary": "Real kokoro-onnx podcast explaining spectrogram cubes in Darbot WinGEN. Not a fixture.",
+          "summary": "Alice and Frank explain the eight Bitdot layers and how to inspect a word during playback.",
           "synthesizedSpeech": true,
           "title": "Cube explainer (kokoro-onnx)",
           "wavUrl": "/library/library_cube_explainer_kokoro_onnx.wav"
@@ -517,7 +664,7 @@
       },
       "relations": {
         "bound_to": [
-          "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy"
+          "ga:audio_clip:zaz26oanrx5vrlzup5sc5a34ge"
         ]
       },
       "schema_version": "1.0.0",
@@ -718,7 +865,7 @@
         "body": {
           "engineId": "vibevoice",
           "status": "external",
-          "summary": "Compare slot for VibeVoice 1.5B (Alice/Frank in the 2026-10-06 notes). No adapter and no weights in this app."
+          "summary": "VibeVoice 1.5B using the synthesized Alice reference. Local sample available in Audio."
         },
         "id": "engine-vibevoice",
         "kind": "EngineStatus",
@@ -874,7 +1021,7 @@
         "body": {
           "engineId": "magpie",
           "status": "external",
-          "summary": "Compare slot for Magpie TTS (Sofia/Jason in the 2026-10-06 notes). No adapter and no weights in this app."
+          "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Local sample available in Audio."
         },
         "id": "engine-magpie",
         "kind": "EngineStatus",
@@ -1005,10 +1152,16 @@
     {
       "body": {
         "body": {
+          "cubeJsonUrl": "/library/library_vibevoice_cube3d.json",
+          "cubePngUrl": "/library/library_vibevoice_cube3d.png",
+          "duration_s": 8.933333333333334,
           "engineId": "vibevoice",
-          "status": "unavailable",
-          "summary": "1.5B safetensors present but no verified runnable synth harness this pass.",
-          "synthesizedSpeech": false
+          "inv_hdr": 0.12424863643692383,
+          "sample_rate": 24000,
+          "status": "ok",
+          "summary": "VibeVoice 1.5B using the synthesized Alice reference. Eight measured layers from this recording.",
+          "synthesizedSpeech": true,
+          "wavUrl": "/library/library_vibevoice.wav"
         },
         "id": "lib-vibevoice",
         "kind": "LibraryClip",
@@ -1024,7 +1177,7 @@
       },
       "honesty": {
         "claims": [
-          "engine_unavailable"
+          "real_wav"
         ],
         "fixture": false,
         "synthesized_speech": false
@@ -1035,7 +1188,11 @@
       "provenance": {
         "generator": "viewport.example.json card (v0)"
       },
-      "relations": {},
+      "relations": {
+        "bound_to": [
+          "ga:audio_clip:7p5jxknfgnguzgv6wqtvegw3om"
+        ]
+      },
       "schema_version": "1.0.0",
       "src": [],
       "status": "ok",
@@ -1310,7 +1467,7 @@
         "body": {
           "engineId": "pocket_tts",
           "status": "external",
-          "summary": "Kyutai Pocket TTS, used in place of PersonaPlex when its weights are unavailable. No adapter in this app."
+          "summary": "Pocket TTS using the Alba preset. Local sample available in Audio."
         },
         "id": "engine-pocket",
         "kind": "EngineStatus",
@@ -1410,8 +1567,8 @@
         "body": {
           "authenticated": false,
           "connectorId": "copilot",
-          "detail": "GitHub Models bridge. Mock until a token is set and GEN_AUDIO_CONNECTOR_LIVE=1.",
-          "mode": "mock"
+          "detail": "Copilot requires a configured provider and enabled live calls.",
+          "mode": "unconfigured"
         },
         "id": "conn-copilot",
         "kind": "ConnectorStatus",
@@ -1775,8 +1932,8 @@
         "body": {
           "authenticated": false,
           "connectorId": "claude",
-          "detail": "Anthropic Messages API. Claude Code CLI stays off unless GEN_AUDIO_CLAUDE_CODE_CLI=1.",
-          "mode": "mock"
+          "detail": "Claude requires a configured provider and enabled live calls.",
+          "mode": "unconfigured"
         },
         "id": "conn-claude",
         "kind": "ConnectorStatus",
@@ -1871,8 +2028,8 @@
         "body": {
           "authenticated": false,
           "connectorId": "gpt",
-          "detail": "OpenAI chat completions. Mock without OPENAI_API_KEY.",
-          "mode": "mock"
+          "detail": "GPT requires a configured provider and enabled live calls.",
+          "mode": "unconfigured"
         },
         "id": "conn-gpt",
         "kind": "ConnectorStatus",
@@ -1909,10 +2066,16 @@
     {
       "body": {
         "body": {
+          "cubeJsonUrl": "/library/library_pocket_tts_cube3d.json",
+          "cubePngUrl": "/library/library_pocket_tts_cube3d.png",
+          "duration_s": 7.76,
           "engineId": "pocket_tts",
-          "status": "unavailable",
-          "summary": "pocket_tts not installed. Prior wrong-topic teaser not reused.",
-          "synthesizedSpeech": false
+          "inv_hdr": 0.19532605776190176,
+          "sample_rate": 24000,
+          "status": "ok",
+          "summary": "Pocket TTS using the Alba preset. Eight measured layers from this recording.",
+          "synthesizedSpeech": true,
+          "wavUrl": "/library/library_pocket_tts.wav"
         },
         "id": "lib-pocket",
         "kind": "LibraryClip",
@@ -1928,7 +2091,7 @@
       },
       "honesty": {
         "claims": [
-          "engine_unavailable"
+          "real_wav"
         ],
         "fixture": false,
         "synthesized_speech": false
@@ -1939,7 +2102,11 @@
       "provenance": {
         "generator": "viewport.example.json card (v0)"
       },
-      "relations": {},
+      "relations": {
+        "bound_to": [
+          "ga:audio_clip:ayuzsjyql3x4wsy4id2bs2ilse"
+        ]
+      },
       "schema_version": "1.0.0",
       "src": [],
       "status": "ok",
@@ -2177,8 +2344,8 @@
         "body": {
           "authenticated": false,
           "connectorId": "gemini",
-          "detail": "Gemini generateContent. Mock without an API key.",
-          "mode": "mock"
+          "detail": "Gemini requires a configured provider and enabled live calls.",
+          "mode": "unconfigured"
         },
         "id": "conn-gemini",
         "kind": "ConnectorStatus",
@@ -2215,10 +2382,16 @@
     {
       "body": {
         "body": {
+          "cubeJsonUrl": "/library/library_magpie_cube3d.json",
+          "cubePngUrl": "/library/library_magpie_cube3d.png",
+          "duration_s": 9.102222222222222,
           "engineId": "magpie",
-          "status": "unavailable",
-          "summary": "GGUF weights exist on box; magpie-tts.cpp not built. No fake audio.",
-          "synthesizedSpeech": false
+          "inv_hdr": 0.1357716137481534,
+          "sample_rate": 22050,
+          "status": "ok",
+          "summary": "Magpie via NeMo Speech and NanoCodec, using Aria. Eight measured layers from this recording.",
+          "synthesizedSpeech": true,
+          "wavUrl": "/library/library_magpie.wav"
         },
         "id": "lib-magpie",
         "kind": "LibraryClip",
@@ -2234,7 +2407,7 @@
       },
       "honesty": {
         "claims": [
-          "engine_unavailable"
+          "real_wav"
         ],
         "fixture": false,
         "synthesized_speech": false
@@ -2245,7 +2418,11 @@
       "provenance": {
         "generator": "viewport.example.json card (v0)"
       },
-      "relations": {},
+      "relations": {
+        "bound_to": [
+          "ga:audio_clip:giospegdodxn4thcktokqdqsiy"
+        ]
+      },
       "schema_version": "1.0.0",
       "src": [],
       "status": "ok",
@@ -2527,6 +2704,264 @@
     },
     {
       "body": {
+        "bin_seconds": 0.6186666666666667,
+        "cube_covers_s": 247.067,
+        "cube_shape_f_t": [
+          103,
+          400
+        ],
+        "duration_s": 247.06666666666666,
+        "inv_hdr": 0.0667773777452339,
+        "json_url": "/library/library_bitdot_braille_vibevoice_cube3d.json",
+        "layer_score": 0.18686723709106445,
+        "png_url": "/library/bitdot_braille_vibevoice_cube3d.png",
+        "speakers": "unresolved"
+      },
+      "display": {
+        "glyph": "⠛⢼",
+        "summary": "Inverse-HDR cube rev 5 over the full 247.067 s WAV (stft 1024/256 @ 24 kHz, downsample 5x58; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.618667 s).",
+        "title": "Inverse-HDR cube — Bitdot braille (VibeVoice-1.5B)"
+      },
+      "fields": {
+        "bin_frames": 14848,
+        "covers_ms": 247067,
+        "cube_revision": 5,
+        "duration_ms": 247067,
+        "freq_bins": 103,
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "hop_frames": 256,
+        "inv_hdr_ppm": 66777,
+        "layer_method": "library_r5",
+        "n_fft": 1024,
+        "n_points": 6199,
+        "sample_rate_hz": 24000,
+        "source_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
+        "time_bins": 400
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "cube_ihdr",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube",
+      "media": [
+        {
+          "bytes": 1169640,
+          "mime": "application/json",
+          "path": "library_bitdot_braille_vibevoice_cube3d.json",
+          "role": "cube_json",
+          "sha256": "e4882c77e955e595e70dd5abc2191112cb59bfa56a3add41f7a6ea1a32919371"
+        },
+        {
+          "bytes": 1057779,
+          "mime": "image/png",
+          "path": "bitdot_braille_vibevoice_cube3d.png",
+          "role": "cube_png",
+          "sha256": "4c55459e131cda3e859fc4f8624f5165f623560784866034d71f85d03e7a57bf"
+        }
+      ],
+      "provenance": {
+        "decimator": "src/gen_audio/full_cube.py",
+        "decimator_sha256": "e35b36e236f1d1df3a3c09d1dab95207407075c06544b4d2aad90528951964dd",
+        "generator": "src/gen_audio/cube_layers.py",
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "layer_method": "library_r5",
+        "params": {
+          "bins_inferred_from_shape": false,
+          "hop": 256,
+          "max_f": 128,
+          "max_t": 400,
+          "n_fft": 1024,
+          "per_layer": 900,
+          "thresh": 0.12
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a"
+      ],
+      "status": "ok",
+      "uid": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "bin_seconds": 0.032,
+        "cube_covers_s": 8.933,
+        "cube_shape_f_t": [
+          103,
+          280
+        ],
+        "duration_s": 8.933333333333334,
+        "inv_hdr": 0.12424863643692383,
+        "json_url": "/library/library_vibevoice_cube3d.json",
+        "layer_score": 0.21403473615646362,
+        "png_url": "/library/library_vibevoice_cube3d.png",
+        "speakers": "unresolved"
+      },
+      "display": {
+        "glyph": "⠢⣖",
+        "summary": "Inverse-HDR cube rev 5 over the full 8.93333 s WAV (stft 1024/256 @ 24 kHz, downsample 5x3; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.032 s).",
+        "title": "Inverse-HDR cube — VibeVoice"
+      },
+      "fields": {
+        "bin_frames": 768,
+        "covers_ms": 8933,
+        "cube_revision": 5,
+        "duration_ms": 8933,
+        "freq_bins": 103,
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "hop_frames": 256,
+        "inv_hdr_ppm": 124249,
+        "layer_method": "library_r5",
+        "n_fft": 1024,
+        "n_points": 5156,
+        "sample_rate_hz": 24000,
+        "source_sha256": "e8fb7d041b13ebd0a81ff0722617cf61070b1d3dd8c86205aa25a0b6d5db7fda",
+        "time_bins": 280
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "cube_ihdr",
+      "legacy_id": "lib-vibevoice.cube",
+      "media": [
+        {
+          "bytes": 775114,
+          "mime": "application/json",
+          "path": "library_vibevoice_cube3d.json",
+          "role": "cube_json",
+          "sha256": "381581a9054fb9ab98dfbeeff580a841c4851e92bceab01a2768573268fdc943"
+        },
+        {
+          "bytes": 954497,
+          "mime": "image/png",
+          "path": "library_vibevoice_cube3d.png",
+          "role": "cube_png",
+          "sha256": "15edb6156d3bb1548be87bc7bc334f3c4563ea626106ced61b040ef67b818de3"
+        }
+      ],
+      "provenance": {
+        "decimator": "src/gen_audio/full_cube.py",
+        "decimator_sha256": "e35b36e236f1d1df3a3c09d1dab95207407075c06544b4d2aad90528951964dd",
+        "generator": "src/gen_audio/cube_layers.py",
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "layer_method": "library_r5",
+        "params": {
+          "bins_inferred_from_shape": false,
+          "hop": 256,
+          "max_f": 128,
+          "max_t": 400,
+          "n_fft": 1024,
+          "per_layer": 900,
+          "thresh": 0.12
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:7p5jxknfgnguzgv6wqtvegw3om"
+      ],
+      "status": "ok",
+      "uid": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "bin_seconds": 0.08533333333333333,
+        "cube_covers_s": 33.05,
+        "cube_shape_f_t": [
+          103,
+          388
+        ],
+        "duration_s": 33.05045833333333,
+        "inv_hdr": 0.11592458353698712,
+        "json_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
+        "layer_score": 0.26850131154060364,
+        "png_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
+        "speakers": "unresolved"
+      },
+      "display": {
+        "glyph": "⠬⢟",
+        "summary": "Inverse-HDR cube rev 5 over the full 33.0505 s WAV (stft 1024/256 @ 24 kHz, downsample 5x8; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.0853333 s).",
+        "title": "Inverse-HDR cube — Eight-layer cube explainer"
+      },
+      "fields": {
+        "bin_frames": 2048,
+        "covers_ms": 33050,
+        "cube_revision": 5,
+        "duration_ms": 33050,
+        "freq_bins": 103,
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "hop_frames": 256,
+        "inv_hdr_ppm": 115925,
+        "layer_method": "library_r5",
+        "n_fft": 1024,
+        "n_points": 6136,
+        "sample_rate_hz": 24000,
+        "source_sha256": "00ad528e41cc00235011f0a0890d2d8540dfbdc34f52a5cc3f596ab9ad5ebd59",
+        "time_bins": 388
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "cube_ihdr",
+      "legacy_id": "lib-cube-explainer.cube",
+      "media": [
+        {
+          "bytes": 1067059,
+          "mime": "application/json",
+          "path": "library_cube_explainer_kokoro_onnx_cube3d.json",
+          "role": "cube_json",
+          "sha256": "56090530af8d365fd6d37dc9bcd07e7b322332d4b0dea2896a4188e0d9c39650"
+        },
+        {
+          "bytes": 1059135,
+          "mime": "image/png",
+          "path": "library_cube_explainer_kokoro_onnx_cube3d.png",
+          "role": "cube_png",
+          "sha256": "835752a070ec24e73ef5c317a0600358fb35ada219bde5b05489e1fcf5aa85ff"
+        }
+      ],
+      "provenance": {
+        "decimator": "src/gen_audio/full_cube.py",
+        "decimator_sha256": "e35b36e236f1d1df3a3c09d1dab95207407075c06544b4d2aad90528951964dd",
+        "generator": "src/gen_audio/cube_layers.py",
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "layer_method": "library_r5",
+        "params": {
+          "bins_inferred_from_shape": false,
+          "hop": 256,
+          "max_f": 128,
+          "max_t": 400,
+          "n_fft": 1024,
+          "per_layer": 900,
+          "thresh": 0.12
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:zaz26oanrx5vrlzup5sc5a34ge"
+      ],
+      "status": "ok",
+      "uid": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "bin_seconds": 0.96,
         "cube_covers_s": 374.4,
         "cube_shape_f_t": [
@@ -2612,39 +3047,39 @@
     },
     {
       "body": {
-        "bin_seconds": 0.416,
-        "cube_covers_s": 156.832,
+        "bin_seconds": 0.023219954648526078,
+        "cube_covers_s": 9.102,
         "cube_shape_f_t": [
           102,
-          377
+          392
         ],
-        "duration_s": 157.134,
-        "inv_hdr": 0.0696362514287276,
-        "json_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.json",
-        "layer_score": 0.2576589317491926,
-        "png_url": "/library/library_cube_explainer_kokoro_onnx_cube3d.png",
+        "duration_s": 9.102222222222222,
+        "inv_hdr": 0.1357716137481534,
+        "json_url": "/library/library_magpie_cube3d.json",
+        "layer_score": 0.25074318051338196,
+        "png_url": "/library/library_magpie_cube3d.png",
         "speakers": "unresolved"
       },
       "display": {
-        "glyph": "⡠⢩",
-        "summary": "Inverse-HDR cube rev 5 over the full 157.134 s WAV (stft 1024/768 @ 24 kHz, downsample 5x13; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.416 s).",
-        "title": "Inverse-HDR cube — Cube explainer (kokoro-onnx)"
+        "glyph": "⡮⢳",
+        "summary": "Inverse-HDR cube rev 5 over the full 9.10222 s WAV (stft 1024/256 @ 22.05 kHz, downsample 5x2; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.02322 s).",
+        "title": "Inverse-HDR cube — Magpie"
       },
       "fields": {
-        "bin_frames": 9984,
-        "covers_ms": 156832,
+        "bin_frames": 512,
+        "covers_ms": 9102,
         "cube_revision": 5,
-        "duration_ms": 157134,
+        "duration_ms": 9102,
         "freq_bins": 102,
-        "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
-        "hop_frames": 768,
-        "inv_hdr_ppm": 69636,
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "hop_frames": 256,
+        "inv_hdr_ppm": 135772,
         "layer_method": "library_r5",
         "n_fft": 1024,
-        "n_points": 6148,
-        "sample_rate_hz": 24000,
-        "source_sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9",
-        "time_bins": 377
+        "n_points": 5295,
+        "sample_rate_hz": 22050,
+        "source_sha256": "ec2998cea5b185466245b819ce23fe7eba6958d39fde48369c5b1943a7259000",
+        "time_bins": 392
       },
       "honesty": {
         "claims": [
@@ -2654,32 +3089,31 @@
         "synthesized_speech": false
       },
       "kind": "cube_ihdr",
-      "legacy_id": "lib-cube-explainer.cube",
+      "legacy_id": "lib-magpie.cube",
       "media": [
         {
-          "bytes": 530882,
+          "bytes": 448068,
           "mime": "application/json",
-          "path": "library_cube_explainer_kokoro_onnx_cube3d.json",
+          "path": "library_magpie_cube3d.json",
           "role": "cube_json",
-          "sha256": "04530c605dcea314d9acc51b2e210b547bbde988a9e6593a419c8459e25ec490"
+          "sha256": "0bede2f8fb04a60bc0505f43f97b2c68f8f95ef36717e9c16d5ea15450d3c74a"
         },
         {
-          "bytes": 168109,
+          "bytes": 966648,
           "mime": "image/png",
-          "path": "library_cube_explainer_kokoro_onnx_cube3d.png",
+          "path": "library_magpie_cube3d.png",
           "role": "cube_png",
-          "sha256": "00d026f1d66af7d9fc52f393699443a254e86bca63f7884869f2fcb1dbe315cf"
+          "sha256": "3312e4c12c90d2106fa7d5baed800cd4a805cd9678a80f8fdeef1d819844deb5"
         }
       ],
       "provenance": {
-        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-        "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+        "generator": "src/gen_audio/cube_layers.py",
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
         "layer_method": "library_r5",
         "params": {
           "bins_inferred_from_shape": false,
-          "hop": 768,
+          "hop": 256,
           "max_f": 128,
-          "max_stft_frames": 6000,
           "max_t": 400,
           "n_fft": 1024,
           "per_layer": 900,
@@ -2689,10 +3123,10 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [
-        "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy"
+        "ga:audio_clip:giospegdodxn4thcktokqdqsiy"
       ],
       "status": "ok",
-      "uid": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi",
+      "uid": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu",
       "uid_scheme": "ga1"
     },
     {
@@ -2846,7 +3280,7 @@
         "layer_method": "pipeline_r2",
         "params": {
           "bins_inferred_from_shape": false,
-          "compare_to": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u",
+          "compare_to": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y",
           "grid_sf_st": [
             5,
             33
@@ -2870,39 +3304,39 @@
     },
     {
       "body": {
-        "bin_seconds": 0.64,
-        "cube_covers_s": 247.04,
+        "bin_seconds": 0.021333333333333333,
+        "cube_covers_s": 7.76,
         "cube_shape_f_t": [
           102,
-          386
+          364
         ],
-        "duration_s": 247.06666666666666,
-        "inv_hdr": 0.0667773777452339,
-        "json_url": "/library/library_bitdot_braille_vibevoice_cube3d.json",
-        "layer_score": 0.18688862845043996,
-        "png_url": "/library/bitdot_braille_vibevoice_cube3d.png",
+        "duration_s": 7.76,
+        "inv_hdr": 0.19532605776190176,
+        "json_url": "/library/library_pocket_tts_cube3d.json",
+        "layer_score": 0.22705292701721191,
+        "png_url": "/library/library_pocket_tts_cube3d.png",
         "speakers": "unresolved"
       },
       "display": {
-        "glyph": "⣉⣥",
-        "summary": "Inverse-HDR cube rev 5 over the full 247.067 s WAV (stft 1024/1024 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.64 s).",
-        "title": "Inverse-HDR cube — Bitdot braille (VibeVoice-1.5B)"
+        "glyph": "⡼⢨",
+        "summary": "Inverse-HDR cube rev 5 over the full 7.76 s WAV (stft 1024/256 @ 24 kHz, downsample 5x2; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.0213333 s).",
+        "title": "Inverse-HDR cube — Pocket TTS"
       },
       "fields": {
-        "bin_frames": 15360,
-        "covers_ms": 247040,
+        "bin_frames": 512,
+        "covers_ms": 7760,
         "cube_revision": 5,
-        "duration_ms": 247067,
+        "duration_ms": 7760,
         "freq_bins": 102,
-        "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
-        "hop_frames": 1024,
-        "inv_hdr_ppm": 66777,
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
+        "hop_frames": 256,
+        "inv_hdr_ppm": 195326,
         "layer_method": "library_r5",
         "n_fft": 1024,
-        "n_points": 6167,
+        "n_points": 5184,
         "sample_rate_hz": 24000,
-        "source_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
-        "time_bins": 386
+        "source_sha256": "6d12b1e9ccf0922de71df376c7def275fa972360b90a2eae604c6a5683bc401e",
+        "time_bins": 364
       },
       "honesty": {
         "claims": [
@@ -2912,32 +3346,31 @@
         "synthesized_speech": false
       },
       "kind": "cube_ihdr",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube",
+      "legacy_id": "lib-pocket.cube",
       "media": [
         {
-          "bytes": 574334,
+          "bytes": 438731,
           "mime": "application/json",
-          "path": "library_bitdot_braille_vibevoice_cube3d.json",
+          "path": "library_pocket_tts_cube3d.json",
           "role": "cube_json",
-          "sha256": "034817ae50df133271247d9435b9b06fc8bb122dabec867808406b90299656df"
+          "sha256": "3ff77a85885310f4796d57bbc93dfe24f1414806a307e56d484ba3714a188384"
         },
         {
-          "bytes": 134403,
+          "bytes": 976170,
           "mime": "image/png",
-          "path": "bitdot_braille_vibevoice_cube3d.png",
+          "path": "library_pocket_tts_cube3d.png",
           "role": "cube_png",
-          "sha256": "2f15c00ca8aa59dd8f2550034c103e8b5659e5888adf6b7f627b1c1bf781f458"
+          "sha256": "997632a94b736f4d541cd7861f99378cf20290601251a7d5f7e41b111322cab4"
         }
       ],
       "provenance": {
-        "generator": "src/WingenAudio.Contracts/CubeLayers.fs",
-        "generator_sha256": "00c94cdced483632cf4e10c5b2f3d300c1a7801664e2e21a6cef7155f58b7aa6",
+        "generator": "src/gen_audio/cube_layers.py",
+        "generator_sha256": "5ba4dbd4857d91fde05d0be42800726e4cbebaed4ad6ae3b9a99f60cf9d0001f",
         "layer_method": "library_r5",
         "params": {
           "bins_inferred_from_shape": false,
-          "hop": 1024,
+          "hop": 256,
           "max_f": 128,
-          "max_stft_frames": 6000,
           "max_t": 400,
           "n_fft": 1024,
           "per_layer": 900,
@@ -2947,10 +3380,102 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [
-        "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a"
+        "ga:audio_clip:ayuzsjyql3x4wsy4id2bs2ilse"
       ],
       "status": "ok",
-      "uid": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u",
+      "uid": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.7541766109785203,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.3937941789627075,
+        "measurement_median": -33.55427026410064,
+        "method": "windowed_rms",
+        "p50": 0.44076216220855713,
+        "p90": 0.6452699303627014,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.22908326983451843,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⣒⡒",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:2jjnci2q7oke345anqnvptr7na",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.3497712920022093,
+        "mean": 0.27757853269577026,
+        "p50": 0.0,
+        "p90": 1.0,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.40017232298851013
+      },
+      "display": {
+        "glyph": "⣖⡞",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:2zpk7wcuzirz6lcxzncout3sj4",
       "uid_scheme": "ga1"
     },
     {
@@ -3052,6 +3577,148 @@
     },
     {
       "body": {
+        "active_frac": 0.2770619843992305,
+        "mean": 0.16051141917705536,
+        "p50": 0.0,
+        "p90": 0.5772971510887146,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.260272741317749
+      },
+      "display": {
+        "glyph": "⣝⡿",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:3v7uu4gosjnrg245j7eobyinla",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.6777070063694267,
+        "detected_onsets": 22,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.3064361810684204,
+        "measurement_median": 2.503860828488372,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0.31298258900642395,
+        "p90": 0.5007721781730652,
+        "shape": [
+          102,
+          392
+        ],
+        "std": 0.14421531558036804,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⣝⢥",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-magpie.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:3wsy5hxlabwu6mekd2nauzfiwi",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9955156950672646,
+        "frequency_encoding": "log_f0_65_450_hz",
+        "mean": 0.6059067249298096,
+        "measurement_median": 186.04651162790697,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0.611980676651001,
+        "p90": 0.7238470911979675,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.09810413420200348,
+        "unit": "Hz",
+        "voiced_fraction": 0.5322195704057279
+      },
+      "display": {
+        "glyph": "⣧⡙",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:45msmk4wkx3ng7ovajiknt4umm",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "active_frac": 0.8760258978228144,
         "mean": 0.28439697321625856,
         "p50": 0.2749488830355692,
@@ -3092,6 +3759,234 @@
       ],
       "status": "ok",
       "uid": "ga:layer:4bq4i4wjawekna54wjzkkotuou",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9321140398425634,
+        "mean": 0.3006399869918823,
+        "p50": 0.2951991558074951,
+        "p90": 0.3960772454738617,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.07366328686475754
+      },
+      "display": {
+        "glyph": "⣠⢫",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4cvrpqgpdqto6eaegkcw4zt67q",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.8018715714746693,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.4686955511569977,
+        "measurement_median": -26.100304578912787,
+        "method": "windowed_rms",
+        "p50": 0.5649949312210083,
+        "p90": 0.7104941606521606,
+        "shape": [
+          103,
+          388
+        ],
+        "std": 0.24881546199321747,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⣣⡗",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:4nl6qo45ysiuenb42izyqfvbme",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 1.0,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.6108229160308838,
+        "measurement_median": 1458.815658321364,
+        "method": "log_nyquist_spectral_centroid",
+        "p50": 0.5699239373207092,
+        "p90": 0.8821072578430176,
+        "shape": [
+          102,
+          392
+        ],
+        "std": 0.16385215520858765,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⣯⠋",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-magpie.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:54f2kjty2xtge5srxgyob5b634",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.4105295289505816,
+        "mean": 0.2184675931930542,
+        "p50": 0.0,
+        "p90": 0.5814781188964844,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.2670559585094452
+      },
+      "display": {
+        "glyph": "⣨⢸",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:5c4ia4pzvgztuttt7xmot6lmqm",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.37402243343707986,
+        "mean": 0.20372989773750305,
+        "p50": 0.0,
+        "p90": 0.574194610118866,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.2665654122829437
+      },
+      "display": {
+        "glyph": "⣩⣩",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:5huvhhugjttbolaakt7c5gd57y",
       "uid_scheme": "ga1"
     },
     {
@@ -3194,27 +4089,28 @@
     },
     {
       "body": {
-        "active_frac": 0.7937283648951333,
+        "active_frac": 0.9341723136495643,
+        "detected_onsets": 94,
         "frequency_encoding": "time_only_at_f_zero",
-        "mean": 0.45193852435318643,
-        "measurement_median": -26.92462886506286,
-        "method": "windowed_rms",
-        "p50": 0.5512561855822857,
-        "p90": 0.6867157082794443,
+        "mean": 0.35655882954597473,
+        "measurement_median": 2.992021276595745,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0.3740026652812958,
+        "p90": 0.47534194588661194,
         "shape": [
-          102,
-          377
+          103,
+          388
         ],
-        "std": 0.24324892008090904,
-        "unit": "dBFS"
+        "std": 0.09064169973134995,
+        "unit": "onsets/s"
       },
       "display": {
-        "glyph": "⣼⠒",
-        "title": "volume layer"
+        "glyph": "⣿⢒",
+        "title": "pace layer"
       },
       "fields": {
-        "index": 7,
-        "name": "volume"
+        "index": 6,
+        "name": "pace"
       },
       "honesty": {
         "claims": [
@@ -3224,20 +4120,20 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.volume",
+      "legacy_id": "lib-cube-explainer.cube.pace",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       ],
       "status": "ok",
-      "uid": "ga:layer:7qjfbezfwifc5g47uohta2qp7u",
+      "uid": "ga:layer:76jdwinunjvmtkqwa75locti2q",
       "uid_scheme": "ga1"
     },
     {
@@ -3286,6 +4182,50 @@
     },
     {
       "body": {
+        "active_frac": 0.5837039804703398,
+        "mean": 0.49254098534584045,
+        "p50": 0.6073469519615173,
+        "p90": 1.0,
+        "shape": [
+          103,
+          388
+        ],
+        "std": 0.4417306184768677
+      },
+      "display": {
+        "glyph": "⠀⢜",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:acoidc6hfpwq3ctgt2er3gairq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "active_frac": 0.7528109028960818,
         "frequency_encoding": "time_only_at_f_zero",
         "mean": 0.392310355272011,
@@ -3330,6 +4270,147 @@
       ],
       "status": "ok",
       "uid": "ga:layer:beq4jyg3kf7nopf2yexhrtlhku",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9985996705107084,
+        "frequency_encoding": "log_f0_65_450_hz",
+        "mean": 0.5268706679344177,
+        "measurement_median": 153.84615384615384,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0.5284929275512695,
+        "p90": 0.7372280359268188,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.16045892238616943,
+        "unit": "Hz",
+        "voiced_fraction": 0.5241117299140872
+      },
+      "display": {
+        "glyph": "⠉⠡",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:beq5mbbgkswydetjgl7sh4ktia",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.8159340659340659,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.5070450901985168,
+        "measurement_median": -25.05052535955715,
+        "method": "windowed_rms",
+        "p50": 0.5824912786483765,
+        "p90": 0.7600886225700378,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.26182764768600464,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⠒⠸",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:ci4d53l6673lb2q2ufmcrj2z74",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.196692367862331,
+        "mean": 0.12156663835048676,
+        "p50": 0.058465033769607544,
+        "p90": 0.33316588401794434,
+        "shape": [
+          102,
+          392
+        ],
+        "std": 0.1672155112028122
+      },
+      "display": {
+        "glyph": "⠒⠪",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-magpie.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:civd3aqxdpjjrubnj4rehphtza",
       "uid_scheme": "ga1"
     },
     {
@@ -3383,18 +4464,66 @@
     },
     {
       "body": {
-        "active_frac": 0.5605183573653925,
-        "mean": 0.4721883641261299,
-        "p50": 0.5553381946090911,
-        "p90": 1,
+        "active_frac": 1.0,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.6160019040107727,
+        "measurement_median": 1770.663925225313,
+        "method": "log_nyquist_spectral_centroid",
+        "p50": 0.6003009080886841,
+        "p90": 0.8385125994682312,
         "shape": [
-          102,
-          377
+          103,
+          280
         ],
-        "std": 0.4416730012465812
+        "std": 0.14550969004631042,
+        "unit": "Hz"
       },
       "display": {
-        "glyph": "⠟⡈",
+        "glyph": "⠕⢴",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:cw2gwdkth2zh3rnmnekyuckuce",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.5353742261636999,
+        "mean": 0.4446101784706116,
+        "p50": 0.4466017484664917,
+        "p90": 1.0,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.438096821308136
+      },
+      "display": {
+        "glyph": "⠖⠎",
         "title": "confidence layer"
       },
       "fields": {
@@ -3409,40 +4538,176 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.confidence",
+      "legacy_id": "lib-pocket.cube.confidence",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
       ],
       "status": "ok",
-      "uid": "ga:layer:d5ehu3if7ye2ws5tsmflmnjln4",
+      "uid": "ga:layer:cyhnxxjj4xnmbgkgtkh5w4utcq",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.7233638404420653,
+        "active_frac": 0.7910828025477707,
         "frequency_encoding": "time_only_at_f_zero",
-        "mean": 0.37772225031126444,
-        "measurement_median": -33.69325980187222,
+        "mean": 0.4449206292629242,
+        "measurement_median": -28.802058701120075,
         "method": "windowed_rms",
-        "p50": 0.4384456699687963,
-        "p90": 0.6527408846751873,
+        "p50": 0.5199657082557678,
+        "p90": 0.6907196640968323,
         "shape": [
           102,
-          386
+          392
         ],
-        "std": 0.240184231679658,
+        "std": 0.24484902620315552,
         "unit": "dBFS"
       },
       "display": {
-        "glyph": "⠘⠒",
+        "glyph": "⠙⠚",
+        "title": "volume layer"
+      },
+      "fields": {
+        "index": 7,
+        "name": "volume"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-magpie.cube.volume",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:denaluzpeaginsoagchv6vnvhq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.2256270808605178,
+        "mean": 0.13848060369491577,
+        "p50": 0.07191301882266998,
+        "p90": 0.36914265155792236,
+        "shape": [
+          103,
+          388
+        ],
+        "std": 0.177676260471344
+      },
+      "display": {
+        "glyph": "⠢⡆",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:ejdcosgu4jmhdi6aqntbk452a4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.4724991461120263,
+        "mean": 0.2593309283256531,
+        "p50": 0.0,
+        "p90": 0.5868077874183655,
+        "shape": [
+          103,
+          388
+        ],
+        "std": 0.27705439925193787
+      },
+      "display": {
+        "glyph": "⠥⣐",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-cube-explainer.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:exibqk76rfqn7o7idplw7vu4ia",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.7225316237102275,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.37771353125572205,
+        "measurement_median": -33.71664927674786,
+        "method": "windowed_rms",
+        "p50": 0.4380558431148529,
+        "p90": 0.652920663356781,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.240256205201149,
+        "unit": "dBFS"
+      },
+      "display": {
+        "glyph": "⠫⡻",
         "title": "volume layer"
       },
       "fields": {
@@ -3463,35 +4728,35 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
       ],
       "status": "ok",
-      "uid": "ga:layer:dajdeem7xfwvk2gc6rcvqfncr4",
+      "uid": "ga:layer:fn5urcbs2lbflli6rlihq42v24",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.27711549446728356,
-        "mean": 0.16054427260774493,
-        "p50": 0,
-        "p90": 0.5773863896810244,
+        "active_frac": 0.5327299139568666,
+        "mean": 0.4765329957008362,
+        "p50": 0.5067138671875,
+        "p90": 1.0,
         "shape": [
           102,
-          386
+          392
         ],
-        "std": 0.2602930793859472
+        "std": 0.46388643980026245
       },
       "display": {
-        "glyph": "⠪⡾",
-        "title": "tonality layer"
+        "glyph": "⠱⢃",
+        "title": "confidence layer"
       },
       "fields": {
-        "index": 2,
-        "name": "tonality"
+        "index": 3,
+        "name": "confidence"
       },
       "honesty": {
         "claims": [
@@ -3501,20 +4766,64 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.tonality",
+      "legacy_id": "lib-magpie.cube.confidence",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       ],
       "status": "ok",
-      "uid": "ga:layer:fj7dhpgwzzt3bkwz32xbxbya5e",
+      "uid": "ga:layer:ggb2wsrugjaybpv5oziegk4xvu",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.49125365787845376,
+        "mean": 0.35614004731178284,
+        "p50": 0.15795975923538208,
+        "p90": 1.0,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.39765626192092896
+      },
+      "display": {
+        "glyph": "⠲⣫",
+        "title": "confidence layer"
+      },
+      "fields": {
+        "index": 3,
+        "name": "confidence"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.confidence",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:glv2zlgraaulyxx6zq5fd4c3tu",
       "uid_scheme": "ga1"
     },
     {
@@ -3616,55 +4925,6 @@
     },
     {
       "body": {
-        "active_frac": 0.9986737400530504,
-        "frequency_encoding": "log_f0_65_450_hz",
-        "mean": 0.5262491294668373,
-        "measurement_median": 153.84615384615384,
-        "method": "hann_corrected_normalized_autocorrelation_peak",
-        "p50": 0.5284929343407633,
-        "p90": 0.7327222767196152,
-        "shape": [
-          102,
-          386
-        ],
-        "std": 0.15943826450151355,
-        "unit": "Hz",
-        "voiced_fraction": 0.5208081505784838
-      },
-      "display": {
-        "glyph": "⠽⢦",
-        "title": "pitch layer"
-      },
-      "fields": {
-        "index": 5,
-        "name": "pitch"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pitch",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:hwtfmtauopehnvwt4scahnhhpa",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
         "active_frac": 0.387310550122884,
         "mean": 0.21142983423837242,
         "p50": 0,
@@ -3705,6 +4965,54 @@
       ],
       "status": "ok",
       "uid": "ga:layer:ioa3alwffnsfqob27alrsdx5ru",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9984423676012462,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.5704920887947083,
+        "measurement_median": 1293.3378271484175,
+        "method": "log_nyquist_spectral_centroid",
+        "p50": 0.5346872806549072,
+        "p90": 0.8563070297241211,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.18137307465076447,
+        "unit": "Hz"
+      },
+      "display": {
+        "glyph": "⡋⠀",
+        "title": "timbre layer"
+      },
+      "fields": {
+        "index": 1,
+        "name": "timbre"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.timbre",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:jmamrk74l7nlmxre5ehghyv2wu",
       "uid_scheme": "ga1"
     },
     {
@@ -3753,23 +5061,23 @@
     },
     {
       "body": {
-        "active_frac": 0.448689598835887,
-        "mean": 0.24458620424201621,
-        "p50": 0,
-        "p90": 0.5841569603671053,
+        "active_frac": 0.7820066798276654,
+        "mean": 0.2729637324810028,
+        "p50": 0.26316937804222107,
+        "p90": 0.4193059504032135,
         "shape": [
           102,
-          377
+          392
         ],
-        "std": 0.2746879304707444
+        "std": 0.09414372593164444
       },
       "display": {
-        "glyph": "⡕⡤",
-        "title": "tonality layer"
+        "glyph": "⡎⠍",
+        "title": "quality layer"
       },
       "fields": {
-        "index": 2,
-        "name": "tonality"
+        "index": 4,
+        "name": "quality"
       },
       "honesty": {
         "claims": [
@@ -3779,20 +5087,20 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.tonality",
+      "legacy_id": "lib-magpie.cube.quality",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       ],
       "status": "ok",
-      "uid": "ga:layer:kvsmjir2qerqif6tii4xefv5w4",
+      "uid": "ga:layer:jygvadxth4bkub3rwki55r7tdy",
       "uid_scheme": "ga1"
     },
     {
@@ -3841,28 +5149,23 @@
     },
     {
       "body": {
-        "active_frac": 0.840096701778622,
-        "detected_onsets": 662,
-        "frequency_encoding": "time_only_at_f_zero",
-        "mean": 0.3348971341232019,
-        "measurement_median": 2.547554347826087,
-        "method": "spectral_flux_local_onsets",
-        "p50": 0.31844429347826086,
-        "p90": 0.5022321428571429,
+        "active_frac": 0.8590582794828493,
+        "mean": 0.27794721722602844,
+        "p50": 0.26923686265945435,
+        "p90": 0.40598222613334656,
         "shape": [
-          102,
-          386
+          103,
+          280
         ],
-        "std": 0.11309393469596785,
-        "unit": "onsets/s"
+        "std": 0.08408436179161072
       },
       "display": {
-        "glyph": "⡝⠱",
-        "title": "pace layer"
+        "glyph": "⡘⣔",
+        "title": "quality layer"
       },
       "fields": {
-        "index": 6,
-        "name": "pace"
+        "index": 4,
+        "name": "quality"
       },
       "honesty": {
         "claims": [
@@ -3872,20 +5175,20 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pace",
+      "legacy_id": "lib-vibevoice.cube.quality",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
       ],
       "status": "ok",
-      "uid": "ga:layer:luytnfnp6x6nge7rivhgl45iha",
+      "uid": "ga:layer:ldkhiegjmpzlrh2jokglp4sq7a",
       "uid_scheme": "ga1"
     },
     {
@@ -3938,18 +5241,18 @@
     },
     {
       "body": {
-        "active_frac": 0.9321081344547886,
-        "mean": 0.30052048216065197,
-        "p50": 0.29516372570819543,
-        "p90": 0.39605403599772077,
+        "active_frac": 0.8575060684230026,
+        "mean": 0.2834608554840088,
+        "p50": 0.2716512680053711,
+        "p90": 0.4197191596031189,
         "shape": [
-          102,
-          386
+          103,
+          388
         ],
-        "std": 0.07367283078561153
+        "std": 0.09206719696521759
       },
       "display": {
-        "glyph": "⡡⡂",
+        "glyph": "⡞⡩",
         "title": "quality layer"
       },
       "fields": {
@@ -3964,41 +5267,41 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.quality",
+      "legacy_id": "lib-cube-explainer.cube.quality",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       ],
       "status": "ok",
-      "uid": "ga:layer:mfbfsrj6n6fqng2r35spwxcchu",
+      "uid": "ga:layer:lzu55ga6gs3sf6dyrtuyuo2lxi",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 0.9959138187221397,
+        "active_frac": 0.9953407105416424,
         "frequency_encoding": "log_f0_65_450_hz",
-        "mean": 0.5111608788736703,
-        "measurement_median": 150.9433962264151,
+        "mean": 0.5106116533279419,
+        "measurement_median": 150.0,
         "method": "hann_corrected_normalized_autocorrelation_peak",
-        "p50": 0.520124906107715,
-        "p90": 0.7066170808746027,
+        "p50": 0.5173706412315369,
+        "p90": 0.7024131417274475,
         "shape": [
-          102,
-          377
+          103,
+          388
         ],
-        "std": 0.15040247133744647,
+        "std": 0.15009890496730804,
         "unit": "Hz",
-        "voiced_fraction": 0.5481571981266544
+        "voiced_fraction": 0.5540496934494998
       },
       "display": {
-        "glyph": "⡮⢌",
+        "glyph": "⡪⡈",
         "title": "pitch layer"
       },
       "fields": {
@@ -4019,106 +5322,14 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       ],
       "status": "ok",
-      "uid": "ga:layer:n2gmtqjcnavqvvjgyxfgoql4fa",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.1394834291161623,
-        "mean": 0.08898061931511661,
-        "p50": 0.01702994167596071,
-        "p90": 0.2717668996375919,
-        "shape": [
-          102,
-          386
-        ],
-        "std": 0.16496727594190283
-      },
-      "display": {
-        "glyph": "⡩⣬",
-        "title": "signal layer"
-      },
-      "fields": {
-        "index": 0,
-        "name": "signal"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.signal",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:nhwn5fohxh3xccq3keo43ga6ri",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.999771845767739,
-        "frequency_encoding": "measured_bin",
-        "mean": 0.6300737977232191,
-        "measurement_median": 1942.6889878808379,
-        "method": "log_nyquist_spectral_centroid",
-        "p50": 0.6196685742700923,
-        "p90": 0.838247691158755,
-        "shape": [
-          102,
-          377
-        ],
-        "std": 0.14108606548394229,
-        "unit": "Hz"
-      },
-      "display": {
-        "glyph": "⡪⡑",
-        "title": "timbre layer"
-      },
-      "fields": {
-        "index": 1,
-        "name": "timbre"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.timbre",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:nji53qay3adf7yfkhm2a7j46ua",
+      "uid": "ga:layer:njeoyqed5h5aryzmgbjthjjguy",
       "uid_scheme": "ga1"
     },
     {
@@ -4308,23 +5519,28 @@
     },
     {
       "body": {
-        "active_frac": 0.34922005410694756,
-        "mean": 0.2775262355304127,
-        "p50": 0,
-        "p90": 1,
+        "active_frac": 0.979498861047836,
+        "frequency_encoding": "log_f0_65_450_hz",
+        "mean": 0.42163315415382385,
+        "measurement_median": 115.44502617801047,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0.4023417830467224,
+        "p90": 0.5747531056404114,
         "shape": [
           102,
-          386
+          392
         ],
-        "std": 0.4004217552114709
+        "std": 0.11243274062871933,
+        "unit": "Hz",
+        "voiced_fraction": 0.5592356687898089
       },
       "display": {
-        "glyph": "⡺⠧",
-        "title": "confidence layer"
+        "glyph": "⢀⠡",
+        "title": "pitch layer"
       },
       "fields": {
-        "index": 3,
-        "name": "confidence"
+        "index": 5,
+        "name": "pitch"
       },
       "honesty": {
         "claims": [
@@ -4334,64 +5550,20 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-bitdot-braille-vibevoice.cube.confidence",
+      "legacy_id": "lib-magpie.cube.pitch",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
       ],
       "status": "ok",
-      "uid": "ga:layer:pitw3y33xq6c2ri7ck26qjfjoq",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.8621049217990563,
-        "mean": 0.28585581217321604,
-        "p50": 0.276597475550277,
-        "p90": 0.41774575465560143,
-        "shape": [
-          102,
-          377
-        ],
-        "std": 0.09003995274559574
-      },
-      "display": {
-        "glyph": "⢂⠌",
-        "title": "quality layer"
-      },
-      "fields": {
-        "index": 4,
-        "name": "quality"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.quality",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:qigcaa57rduawl5uqcifku7dnq",
+      "uid": "ga:layer:qaqqh5z37eri354d2fwghsj6pq",
       "uid_scheme": "ga1"
     },
     {
@@ -4440,23 +5612,27 @@
     },
     {
       "body": {
-        "active_frac": 0.2025964705877683,
-        "mean": 0.128295844082341,
-        "p50": 0.06559958473946478,
-        "p90": 0.3337031471498502,
+        "active_frac": 1.0,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.6370007991790771,
+        "measurement_median": 1984.119413283528,
+        "method": "log_nyquist_spectral_centroid",
+        "p50": 0.6240763068199158,
+        "p90": 0.8340232372283936,
         "shape": [
-          102,
-          377
+          103,
+          388
         ],
-        "std": 0.17023566377277657
+        "std": 0.13991424441337585,
+        "unit": "Hz"
       },
       "display": {
-        "glyph": "⢌⢺",
-        "title": "signal layer"
+        "glyph": "⢎⢛",
+        "title": "timbre layer"
       },
       "fields": {
-        "index": 0,
-        "name": "signal"
+        "index": 1,
+        "name": "timbre"
       },
       "honesty": {
         "claims": [
@@ -4466,40 +5642,89 @@
         "synthesized_speech": false
       },
       "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.signal",
+      "legacy_id": "lib-cube-explainer.cube.timbre",
       "media": [],
       "provenance": {
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "layer_of": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
+        "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim"
       ],
       "status": "ok",
-      "uid": "ga:layer:rs5ig36zwfydykvrzyxx3gmxvu",
+      "uid": "ga:layer:r2nub7ifnbtah65avps2oow63e",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "active_frac": 1,
-        "frequency_encoding": "measured_bin",
-        "mean": 0.5843085103398553,
-        "measurement_median": 1522.6816909782285,
-        "method": "log_nyquist_spectral_centroid",
-        "p50": 0.5687859718695552,
-        "p90": 0.7712829962346258,
+        "active_frac": 0.9958791208791209,
+        "detected_onsets": 22,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.35512781143188477,
+        "measurement_median": 2.957442679722952,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0.36968034505844116,
+        "p90": 0.4363364279270172,
         "shape": [
           102,
-          386
+          364
         ],
-        "std": 0.11919317129049642,
+        "std": 0.07490900158882141,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⢏⣉",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:r7erylv2jwr2w7bhh6k5em67iy",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 1.0,
+        "frequency_encoding": "measured_bin",
+        "mean": 0.5843092203140259,
+        "measurement_median": 1527.5633470077864,
+        "method": "log_nyquist_spectral_centroid",
+        "p50": 0.569454550743103,
+        "p90": 0.7693237662315369,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.11905517429113388,
         "unit": "Hz"
       },
       "display": {
-        "glyph": "⢗⣅",
+        "glyph": "⢐⠛",
         "title": "timbre layer"
       },
       "fields": {
@@ -4520,14 +5745,14 @@
         "generator": "cube JSON layers block (v0)"
       },
       "relations": {
-        "layer_of": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
       },
       "schema_version": "1.0.0",
       "src": [
-        "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u"
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
       ],
       "status": "ok",
-      "uid": "ga:layer:s7cyivhbuyklpgctnlq6w5rf4q",
+      "uid": "ga:layer:san3wf4s2mzdmc5iffnoj2mriu",
       "uid_scheme": "ga1"
     },
     {
@@ -4572,55 +5797,6 @@
       ],
       "status": "ok",
       "uid": "ga:layer:tgtyn6a6w3j5jscb4miywkqecu",
-      "uid_scheme": "ga1"
-    },
-    {
-      "body": {
-        "active_frac": 0.8167379352474038,
-        "detected_onsets": 397,
-        "frequency_encoding": "time_only_at_f_zero",
-        "mean": 0.3157757727298408,
-        "measurement_median": 2.5201612903225805,
-        "method": "spectral_flux_local_onsets",
-        "p50": 0.31502016129032256,
-        "p90": 0.4410282258064516,
-        "shape": [
-          102,
-          377
-        ],
-        "std": 0.10383786590887412,
-        "unit": "onsets/s"
-      },
-      "display": {
-        "glyph": "⢥⢂",
-        "title": "pace layer"
-      },
-      "fields": {
-        "index": 6,
-        "name": "pace"
-      },
-      "honesty": {
-        "claims": [
-          "library_cube"
-        ],
-        "fixture": false,
-        "synthesized_speech": false
-      },
-      "kind": "layer",
-      "legacy_id": "lib-cube-explainer.cube.pace",
-      "media": [],
-      "provenance": {
-        "generator": "cube JSON layers block (v0)"
-      },
-      "relations": {
-        "layer_of": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      },
-      "schema_version": "1.0.0",
-      "src": [
-        "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi"
-      ],
-      "status": "ok",
-      "uid": "ga:layer:uwbafzvm7nrvbiukz746in56ay",
       "uid_scheme": "ga1"
     },
     {
@@ -4673,6 +5849,280 @@
     },
     {
       "body": {
+        "active_frac": 0.1681340102392734,
+        "mean": 0.10999627411365509,
+        "p50": 0.05840747058391571,
+        "p90": 0.2817799150943756,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.14858809113502502
+      },
+      "display": {
+        "glyph": "⢱⡳",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:wfz5x5qubesykqxc3wbkos2oe4",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.1478713357246205,
+        "mean": 0.1036708652973175,
+        "p50": 0.050816070288419724,
+        "p90": 0.2656910717487335,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.1474931836128235
+      },
+      "display": {
+        "glyph": "⢾⣚",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:x3nmts7sfvxdm4rltabzuhwdie",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9606205250596659,
+        "detected_onsets": 29,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.4121333062648773,
+        "measurement_median": 3.4906914893617023,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0.4363364279270172,
+        "p90": 0.5610039830207825,
+        "shape": [
+          103,
+          280
+        ],
+        "std": 0.09481897205114365,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⢿⢦",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-vibevoice.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:x6tfzlmjz4yfjfieowcpssq6jy",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.9514743340672625,
+        "detected_onsets": 829,
+        "frequency_encoding": "time_only_at_f_zero",
+        "mean": 0.41946351528167725,
+        "measurement_median": 3.4906914893617023,
+        "method": "spectral_flux_local_onsets",
+        "p50": 0.4363364279270172,
+        "p90": 0.5610039830207825,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.12312787026166916,
+        "unit": "onsets/s"
+      },
+      "display": {
+        "glyph": "⢿⣆",
+        "title": "pace layer"
+      },
+      "fields": {
+        "index": 6,
+        "name": "pace"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.pace",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:x7dgbou7dmkecjs5trvwstoqmq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.13922881815869043,
+        "mean": 0.08884477615356445,
+        "p50": 0.017054392024874687,
+        "p90": 0.2711089551448822,
+        "shape": [
+          103,
+          400
+        ],
+        "std": 0.16468018293380737
+      },
+      "display": {
+        "glyph": "⢸⠭",
+        "title": "signal layer"
+      },
+      "fields": {
+        "index": 0,
+        "name": "signal"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-bitdot-braille-vibevoice.cube.signal",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:xawszx6bku6rb5qor6ra5euiry",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.582093588672536,
+        "mean": 0.22507645189762115,
+        "p50": 0.211545929312706,
+        "p90": 0.37980562448501587,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.09328548610210419
+      },
+      "display": {
+        "glyph": "⢸⢂",
+        "title": "quality layer"
+      },
+      "fields": {
+        "index": 4,
+        "name": "quality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.quality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:xcbjfalnlotk5p4vq5oywr2iru",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "active_frac": 0.16835231178457216,
         "mean": 0.11206569146978049,
         "p50": 0.051124385587925265,
@@ -4717,6 +6167,55 @@
     },
     {
       "body": {
+        "active_frac": 0.9878048780487805,
+        "frequency_encoding": "log_f0_65_450_hz",
+        "mean": 0.48096510767936707,
+        "measurement_median": 135.97842835130973,
+        "method": "hann_corrected_normalized_autocorrelation_peak",
+        "p50": 0.4742555618286133,
+        "p90": 0.6085882782936096,
+        "shape": [
+          102,
+          364
+        ],
+        "std": 0.10043367743492126,
+        "unit": "Hz",
+        "voiced_fraction": 0.5631868131868132
+      },
+      "display": {
+        "glyph": "⣇⢜",
+        "title": "pitch layer"
+      },
+      "fields": {
+        "index": 5,
+        "name": "pitch"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-pocket.cube.pitch",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:y6oltq3jp3oa6ocixun2vkuzsy",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "active_frac": 0.5035605766261195,
         "mean": 0.45169555969894826,
         "p50": 0.2915851148923612,
@@ -4757,6 +6256,50 @@
       ],
       "status": "ok",
       "uid": "ga:layer:z27grruphxxfdzhjevwn3kflvq",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "active_frac": 0.4204392793732385,
+        "mean": 0.23318205773830414,
+        "p50": 0.0,
+        "p90": 0.5870080590248108,
+        "shape": [
+          102,
+          392
+        ],
+        "std": 0.2764016389846802
+      },
+      "display": {
+        "glyph": "⣏⠹",
+        "title": "tonality layer"
+      },
+      "fields": {
+        "index": 2,
+        "name": "tonality"
+      },
+      "honesty": {
+        "claims": [
+          "library_cube"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "layer",
+      "legacy_id": "lib-magpie.cube.tonality",
+      "media": [],
+      "provenance": {
+        "generator": "cube JSON layers block (v0)"
+      },
+      "relations": {
+        "layer_of": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      },
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu"
+      ],
+      "status": "ok",
+      "uid": "ga:layer:z44spqlzlzvzd2kgj5nk5iw6mm",
       "uid_scheme": "ga1"
     },
     {
@@ -4982,6 +6525,66 @@
     },
     {
       "body": {
+        "png_url": "/library/library_magpie_spec2d.png",
+        "seconds_per_px": 0.02
+      },
+      "display": {
+        "glyph": "⡇⣼",
+        "title": "2D spectrogram — lib-magpie"
+      },
+      "fields": {
+        "colormap": "ga-ember",
+        "covers_ms": 9100,
+        "db_floor": -80,
+        "duration_ms": 9102,
+        "height_px": 64,
+        "hop_frames": 441,
+        "n_bands": 64,
+        "n_fft": 2048,
+        "sample_rate_hz": 22050,
+        "source_sha256": "ec2998cea5b185466245b819ce23fe7eba6958d39fde48369c5b1943a7259000",
+        "width_px": 455
+      },
+      "honesty": {
+        "claims": [
+          "library_spectrogram"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "spectrogram_2d",
+      "legacy_id": "lib-magpie.spec2d",
+      "media": [
+        {
+          "bytes": 41448,
+          "mime": "image/png",
+          "path": "library_magpie_spec2d.png",
+          "role": "spectrogram_png",
+          "sha256": "2b0ccc8d0904f830b720bf8b333288ebd2a3285080d88f1690072fdc0e29dd5c"
+        }
+      ],
+      "provenance": {
+        "generator": "gen_audio.spectrogram_strip",
+        "params": {
+          "band_spacing": "geometric",
+          "columns_per_second": 50,
+          "f_max_hz": 8000.0,
+          "f_min_hz": 60.0,
+          "seconds_per_px": 0.02,
+          "window": "hann"
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:giospegdodxn4thcktokqdqsiy"
+      ],
+      "status": "ok",
+      "uid": "ga:spectrogram_2d:i76iltpaucsgoud7lc2dxjawri",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
         "png_url": "/library/library_kokoro_spec2d.png",
         "seconds_per_px": 0.1
       },
@@ -5045,21 +6648,21 @@
         "seconds_per_px": 0.1
       },
       "display": {
-        "glyph": "⢠⣢",
+        "glyph": "⢶⢵",
         "title": "2D spectrogram — lib-cube-explainer"
       },
       "fields": {
         "colormap": "ga-ember",
-        "covers_ms": 157100,
+        "covers_ms": 33000,
         "db_floor": -80,
-        "duration_ms": 157134,
+        "duration_ms": 33050,
         "height_px": 64,
         "hop_frames": 2400,
         "n_bands": 64,
         "n_fft": 2048,
         "sample_rate_hz": 24000,
-        "source_sha256": "fefaaf94378f87717a05c7ad97630a3ee527bf37ecfe37f27d8e67913e1473b9",
-        "width_px": 1571
+        "source_sha256": "00ad528e41cc00235011f0a0890d2d8540dfbdc34f52a5cc3f596ab9ad5ebd59",
+        "width_px": 330
       },
       "honesty": {
         "claims": [
@@ -5072,11 +6675,11 @@
       "legacy_id": "lib-cube-explainer.spec2d",
       "media": [
         {
-          "bytes": 153766,
+          "bytes": 31546,
           "mime": "image/png",
           "path": "library_cube_explainer_kokoro_onnx_spec2d.png",
           "role": "spectrogram_png",
-          "sha256": "1b22dccfab6bef6e0cfab1a6438bcaee4a6e8134e4d75fa84652a768d5371d18"
+          "sha256": "b41da3b63be1f9a266ca35b286759439fb2f207db43f93c6ae9acf0cce2385f6"
         }
       ],
       "provenance": {
@@ -5092,10 +6695,130 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [
-        "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy"
+        "ga:audio_clip:zaz26oanrx5vrlzup5sc5a34ge"
       ],
       "status": "ok",
-      "uid": "ga:spectrogram_2d:udrjd5wyfbgssasvbvkgc2tpxy",
+      "uid": "ga:spectrogram_2d:w22sulhzr6q5gob6drejsg5xni",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "png_url": "/library/library_vibevoice_spec2d.png",
+        "seconds_per_px": 0.02
+      },
+      "display": {
+        "glyph": "⢵⣝",
+        "title": "2D spectrogram — lib-vibevoice"
+      },
+      "fields": {
+        "colormap": "ga-ember",
+        "covers_ms": 8920,
+        "db_floor": -80,
+        "duration_ms": 8933,
+        "height_px": 64,
+        "hop_frames": 480,
+        "n_bands": 64,
+        "n_fft": 2048,
+        "sample_rate_hz": 24000,
+        "source_sha256": "e8fb7d041b13ebd0a81ff0722617cf61070b1d3dd8c86205aa25a0b6d5db7fda",
+        "width_px": 446
+      },
+      "honesty": {
+        "claims": [
+          "library_spectrogram"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "spectrogram_2d",
+      "legacy_id": "lib-vibevoice.spec2d",
+      "media": [
+        {
+          "bytes": 41837,
+          "mime": "image/png",
+          "path": "library_vibevoice_spec2d.png",
+          "role": "spectrogram_png",
+          "sha256": "48e03924d17e05d2379fe7cb5b3e3ec40b74ad8b2f86249f6bc3f91c5d424f78"
+        }
+      ],
+      "provenance": {
+        "generator": "gen_audio.spectrogram_strip",
+        "params": {
+          "band_spacing": "geometric",
+          "columns_per_second": 50,
+          "f_max_hz": 8000.0,
+          "f_min_hz": 60.0,
+          "seconds_per_px": 0.02,
+          "window": "hann"
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:7p5jxknfgnguzgv6wqtvegw3om"
+      ],
+      "status": "ok",
+      "uid": "ga:spectrogram_2d:wxosrrtkxu4emgwgvbfedbqlca",
+      "uid_scheme": "ga1"
+    },
+    {
+      "body": {
+        "png_url": "/library/library_pocket_tts_spec2d.png",
+        "seconds_per_px": 0.02
+      },
+      "display": {
+        "glyph": "⢽⣞",
+        "title": "2D spectrogram — lib-pocket"
+      },
+      "fields": {
+        "colormap": "ga-ember",
+        "covers_ms": 7760,
+        "db_floor": -80,
+        "duration_ms": 7760,
+        "height_px": 64,
+        "hop_frames": 480,
+        "n_bands": 64,
+        "n_fft": 2048,
+        "sample_rate_hz": 24000,
+        "source_sha256": "6d12b1e9ccf0922de71df376c7def275fa972360b90a2eae604c6a5683bc401e",
+        "width_px": 388
+      },
+      "honesty": {
+        "claims": [
+          "library_spectrogram"
+        ],
+        "fixture": false,
+        "synthesized_speech": false
+      },
+      "kind": "spectrogram_2d",
+      "legacy_id": "lib-pocket.spec2d",
+      "media": [
+        {
+          "bytes": 35232,
+          "mime": "image/png",
+          "path": "library_pocket_tts_spec2d.png",
+          "role": "spectrogram_png",
+          "sha256": "fec7c3054ae3f9e5f222c42ea1724a8f2f3c4bfd889bd90930f44fb1ba502e44"
+        }
+      ],
+      "provenance": {
+        "generator": "gen_audio.spectrogram_strip",
+        "params": {
+          "band_spacing": "geometric",
+          "columns_per_second": 50,
+          "f_max_hz": 8000.0,
+          "f_min_hz": 60.0,
+          "seconds_per_px": 0.02,
+          "window": "hann"
+        }
+      },
+      "relations": {},
+      "schema_version": "1.0.0",
+      "src": [
+        "ga:audio_clip:ayuzsjyql3x4wsy4id2bs2ilse"
+      ],
+      "status": "ok",
+      "uid": "ga:spectrogram_2d:xxphxuebyqsljkblu6ylag3cku",
       "uid_scheme": "ga1"
     },
     {
@@ -5168,13 +6891,8 @@
     },
     {
       "body": {
-        "availability": {
-          "legacy_clip_id": "lib-pocket",
-          "reason": "pocket_tts not installed; not faking prior wrong-topic teaser",
-          "status": "unavailable"
-        },
         "label": "Pocket TTS (unavailable)",
-        "note": "pocket_tts is not installed in this app. No teaser audio is reused.",
+        "note": "Local Pocket TTS sample rendered with Alba.",
         "synth_adapter": false,
         "unavailable": true,
         "waveform": true
@@ -5209,13 +6927,8 @@
     },
     {
       "body": {
-        "availability": {
-          "legacy_clip_id": "lib-magpie",
-          "reason": "GGUF present on box; magpie-tts.cpp not built; no SMAX runtime",
-          "status": "unavailable"
-        },
         "label": "Magpie (unavailable)",
-        "note": "GGUF may exist on a machine; magpie-tts.cpp is not built here. No fake audio.",
+        "note": "Aria sample rendered with NeMo and NanoCodec.",
         "synth_adapter": false,
         "unavailable": true,
         "waveform": true
@@ -5290,11 +7003,6 @@
     },
     {
       "body": {
-        "availability": {
-          "legacy_clip_id": "lib-vibevoice",
-          "reason": "weights on box but no verified runnable synth harness for this pass",
-          "status": "unavailable"
-        },
         "label": "VibeVoice (unavailable)",
         "note": "No adapter and no verified synth in this app.",
         "synth_adapter": false,
@@ -6364,10 +8072,13 @@
   ],
   "legacy_index": {
     "audio_clip:lib-bitdot-braille-vibevoice": "ga:audio_clip:gq2l5uxxj44uwnok6io3kduf5a",
-    "audio_clip:lib-cube-explainer": "ga:audio_clip:33g2yv7vmahe5hzxn2e6p57fuy",
+    "audio_clip:lib-cube-explainer": "ga:audio_clip:zaz26oanrx5vrlzup5sc5a34ge",
     "audio_clip:lib-kokoro": "ga:audio_clip:suixeici2fik7yjih5qlave3kq",
     "audio_clip:lib-kokoro-onnx": "ga:audio_clip:tlpralovoabmu44zazgsxm62uy",
+    "audio_clip:lib-magpie": "ga:audio_clip:giospegdodxn4thcktokqdqsiy",
     "audio_clip:lib-misaki-kokoro": "ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy",
+    "audio_clip:lib-pocket": "ga:audio_clip:ayuzsjyql3x4wsy4id2bs2ilse",
+    "audio_clip:lib-vibevoice": "ga:audio_clip:7p5jxknfgnguzgv6wqtvegw3om",
     "card:conn-acp": "ga:card:pwlbnygt4dzqdyvwc6fwj6basy",
     "card:conn-claude": "ga:card:tg4uitpjeeazn7rnuxtxyxag2m",
     "card:conn-copilot": "ga:card:oxeufq3ckwj4dxcvnv2uyih7ce",
@@ -6406,29 +8117,32 @@
     "card:profile-optimus": "ga:card:4qprunbbtl3h3teawtaq5agmc4",
     "card:profile-rocky": "ga:card:pj4ogcnj42gzli7ql2daqz53em",
     "card:profile-sable": "ga:card:zfuam4da2ctoumu73x24rqqpn4",
-    "cube_ihdr:lib-bitdot-braille-vibevoice.cube": "ga:cube_ihdr:zhsth5c5mmo4jin3xxmcrqbd4u",
+    "cube_ihdr:lib-bitdot-braille-vibevoice.cube": "ga:cube_ihdr:do6mskckklzldenqov3xtwcv3y",
     "cube_ihdr:lib-bitdot-braille-vibevoice.cube.pipeline_r2": "ga:cube_ihdr:psnp5dni7r7eq6h3irwu4eictq",
-    "cube_ihdr:lib-cube-explainer.cube": "ga:cube_ihdr:mcu5yjmfpuqjnsotfwiyaw3coi",
+    "cube_ihdr:lib-cube-explainer.cube": "ga:cube_ihdr:fsp6x6jd3v7vijdj36nnpgybim",
     "cube_ihdr:lib-kokoro-onnx.cube": "ga:cube_ihdr:ikhkathamrkqnan75x7ffaiifm",
     "cube_ihdr:lib-kokoro.cube": "ga:cube_ihdr:asldntqug4wnx4h5sbbdskxdxu",
+    "cube_ihdr:lib-magpie.cube": "ga:cube_ihdr:n2zwdo5ftvszb2obhafwp23msu",
     "cube_ihdr:lib-misaki-kokoro.cube": "ga:cube_ihdr:p6fugpfqh7h2mvb3jq7a6svoui",
     "cube_ihdr:lib-misaki-kokoro.cube.pipeline_r2": "ga:cube_ihdr:dauacqg67wyxenhkmgfeqtwwtq",
-    "layer:lib-bitdot-braille-vibevoice.cube.confidence": "ga:layer:pitw3y33xq6c2ri7ck26qjfjoq",
-    "layer:lib-bitdot-braille-vibevoice.cube.pace": "ga:layer:luytnfnp6x6nge7rivhgl45iha",
-    "layer:lib-bitdot-braille-vibevoice.cube.pitch": "ga:layer:hwtfmtauopehnvwt4scahnhhpa",
-    "layer:lib-bitdot-braille-vibevoice.cube.quality": "ga:layer:mfbfsrj6n6fqng2r35spwxcchu",
-    "layer:lib-bitdot-braille-vibevoice.cube.signal": "ga:layer:nhwn5fohxh3xccq3keo43ga6ri",
-    "layer:lib-bitdot-braille-vibevoice.cube.timbre": "ga:layer:s7cyivhbuyklpgctnlq6w5rf4q",
-    "layer:lib-bitdot-braille-vibevoice.cube.tonality": "ga:layer:fj7dhpgwzzt3bkwz32xbxbya5e",
-    "layer:lib-bitdot-braille-vibevoice.cube.volume": "ga:layer:dajdeem7xfwvk2gc6rcvqfncr4",
-    "layer:lib-cube-explainer.cube.confidence": "ga:layer:d5ehu3if7ye2ws5tsmflmnjln4",
-    "layer:lib-cube-explainer.cube.pace": "ga:layer:uwbafzvm7nrvbiukz746in56ay",
-    "layer:lib-cube-explainer.cube.pitch": "ga:layer:n2gmtqjcnavqvvjgyxfgoql4fa",
-    "layer:lib-cube-explainer.cube.quality": "ga:layer:qigcaa57rduawl5uqcifku7dnq",
-    "layer:lib-cube-explainer.cube.signal": "ga:layer:rs5ig36zwfydykvrzyxx3gmxvu",
-    "layer:lib-cube-explainer.cube.timbre": "ga:layer:nji53qay3adf7yfkhm2a7j46ua",
-    "layer:lib-cube-explainer.cube.tonality": "ga:layer:kvsmjir2qerqif6tii4xefv5w4",
-    "layer:lib-cube-explainer.cube.volume": "ga:layer:7qjfbezfwifc5g47uohta2qp7u",
+    "cube_ihdr:lib-pocket.cube": "ga:cube_ihdr:psubs3oycxkptst6fsccbx6rh4",
+    "cube_ihdr:lib-vibevoice.cube": "ga:cube_ihdr:ellmadlv3dcfvi2bgl4lgmpze4",
+    "layer:lib-bitdot-braille-vibevoice.cube.confidence": "ga:layer:2zpk7wcuzirz6lcxzncout3sj4",
+    "layer:lib-bitdot-braille-vibevoice.cube.pace": "ga:layer:x7dgbou7dmkecjs5trvwstoqmq",
+    "layer:lib-bitdot-braille-vibevoice.cube.pitch": "ga:layer:beq5mbbgkswydetjgl7sh4ktia",
+    "layer:lib-bitdot-braille-vibevoice.cube.quality": "ga:layer:4cvrpqgpdqto6eaegkcw4zt67q",
+    "layer:lib-bitdot-braille-vibevoice.cube.signal": "ga:layer:xawszx6bku6rb5qor6ra5euiry",
+    "layer:lib-bitdot-braille-vibevoice.cube.timbre": "ga:layer:san3wf4s2mzdmc5iffnoj2mriu",
+    "layer:lib-bitdot-braille-vibevoice.cube.tonality": "ga:layer:3v7uu4gosjnrg245j7eobyinla",
+    "layer:lib-bitdot-braille-vibevoice.cube.volume": "ga:layer:fn5urcbs2lbflli6rlihq42v24",
+    "layer:lib-cube-explainer.cube.confidence": "ga:layer:acoidc6hfpwq3ctgt2er3gairq",
+    "layer:lib-cube-explainer.cube.pace": "ga:layer:76jdwinunjvmtkqwa75locti2q",
+    "layer:lib-cube-explainer.cube.pitch": "ga:layer:njeoyqed5h5aryzmgbjthjjguy",
+    "layer:lib-cube-explainer.cube.quality": "ga:layer:lzu55ga6gs3sf6dyrtuyuo2lxi",
+    "layer:lib-cube-explainer.cube.signal": "ga:layer:ejdcosgu4jmhdi6aqntbk452a4",
+    "layer:lib-cube-explainer.cube.timbre": "ga:layer:r2nub7ifnbtah65avps2oow63e",
+    "layer:lib-cube-explainer.cube.tonality": "ga:layer:exibqk76rfqn7o7idplw7vu4ia",
+    "layer:lib-cube-explainer.cube.volume": "ga:layer:4nl6qo45ysiuenb42izyqfvbme",
     "layer:lib-kokoro-onnx.cube.confidence": "ga:layer:pg7fgzp2iv7zbvcrt3llxzhdda",
     "layer:lib-kokoro-onnx.cube.pace": "ga:layer:3rudmhri3yzpmgnjacf77vasfy",
     "layer:lib-kokoro-onnx.cube.pitch": "ga:layer:5mzy4qlmqlklyv2ajlggwmmlnq",
@@ -6445,6 +8159,14 @@
     "layer:lib-kokoro.cube.timbre": "ga:layer:3r4wtqkvmit3nasmos4s7q4uvm",
     "layer:lib-kokoro.cube.tonality": "ga:layer:qmwzsllfov62erypfntrqmlu7e",
     "layer:lib-kokoro.cube.volume": "ga:layer:beq4jyg3kf7nopf2yexhrtlhku",
+    "layer:lib-magpie.cube.confidence": "ga:layer:ggb2wsrugjaybpv5oziegk4xvu",
+    "layer:lib-magpie.cube.pace": "ga:layer:3wsy5hxlabwu6mekd2nauzfiwi",
+    "layer:lib-magpie.cube.pitch": "ga:layer:qaqqh5z37eri354d2fwghsj6pq",
+    "layer:lib-magpie.cube.quality": "ga:layer:jygvadxth4bkub3rwki55r7tdy",
+    "layer:lib-magpie.cube.signal": "ga:layer:civd3aqxdpjjrubnj4rehphtza",
+    "layer:lib-magpie.cube.timbre": "ga:layer:54f2kjty2xtge5srxgyob5b634",
+    "layer:lib-magpie.cube.tonality": "ga:layer:z44spqlzlzvzd2kgj5nk5iw6mm",
+    "layer:lib-magpie.cube.volume": "ga:layer:denaluzpeaginsoagchv6vnvhq",
     "layer:lib-misaki-kokoro.cube.confidence": "ga:layer:norspakchgri2ddizlgd6jq3ve",
     "layer:lib-misaki-kokoro.cube.pace": "ga:layer:hn6khplyz6urptpb3fevdooc5q",
     "layer:lib-misaki-kokoro.cube.pitch": "ga:layer:cq7zvfvwdxv4f7bpapa5khdam4",
@@ -6453,11 +8175,30 @@
     "layer:lib-misaki-kokoro.cube.timbre": "ga:layer:lwk5nzeg4mn2ujfrjeecanvhbq",
     "layer:lib-misaki-kokoro.cube.tonality": "ga:layer:ioa3alwffnsfqob27alrsdx5ru",
     "layer:lib-misaki-kokoro.cube.volume": "ga:layer:o5vshy2bioi6or6huat4dcxb6u",
+    "layer:lib-pocket.cube.confidence": "ga:layer:cyhnxxjj4xnmbgkgtkh5w4utcq",
+    "layer:lib-pocket.cube.pace": "ga:layer:r7erylv2jwr2w7bhh6k5em67iy",
+    "layer:lib-pocket.cube.pitch": "ga:layer:y6oltq3jp3oa6ocixun2vkuzsy",
+    "layer:lib-pocket.cube.quality": "ga:layer:xcbjfalnlotk5p4vq5oywr2iru",
+    "layer:lib-pocket.cube.signal": "ga:layer:wfz5x5qubesykqxc3wbkos2oe4",
+    "layer:lib-pocket.cube.timbre": "ga:layer:jmamrk74l7nlmxre5ehghyv2wu",
+    "layer:lib-pocket.cube.tonality": "ga:layer:5c4ia4pzvgztuttt7xmot6lmqm",
+    "layer:lib-pocket.cube.volume": "ga:layer:ci4d53l6673lb2q2ufmcrj2z74",
+    "layer:lib-vibevoice.cube.confidence": "ga:layer:glv2zlgraaulyxx6zq5fd4c3tu",
+    "layer:lib-vibevoice.cube.pace": "ga:layer:x6tfzlmjz4yfjfieowcpssq6jy",
+    "layer:lib-vibevoice.cube.pitch": "ga:layer:45msmk4wkx3ng7ovajiknt4umm",
+    "layer:lib-vibevoice.cube.quality": "ga:layer:ldkhiegjmpzlrh2jokglp4sq7a",
+    "layer:lib-vibevoice.cube.signal": "ga:layer:x3nmts7sfvxdm4rltabzuhwdie",
+    "layer:lib-vibevoice.cube.timbre": "ga:layer:cw2gwdkth2zh3rnmnekyuckuce",
+    "layer:lib-vibevoice.cube.tonality": "ga:layer:5huvhhugjttbolaakt7c5gd57y",
+    "layer:lib-vibevoice.cube.volume": "ga:layer:2jjnci2q7oke345anqnvptr7na",
     "spectrogram_2d:lib-bitdot-braille-vibevoice.spec2d": "ga:spectrogram_2d:hf7clfpowg7zajxke6rqhorcve",
-    "spectrogram_2d:lib-cube-explainer.spec2d": "ga:spectrogram_2d:udrjd5wyfbgssasvbvkgc2tpxy",
+    "spectrogram_2d:lib-cube-explainer.spec2d": "ga:spectrogram_2d:w22sulhzr6q5gob6drejsg5xni",
     "spectrogram_2d:lib-kokoro-onnx.spec2d": "ga:spectrogram_2d:54kcseq3lsdqetwmds45vbhhya",
     "spectrogram_2d:lib-kokoro.spec2d": "ga:spectrogram_2d:tpwcmd2fvhizzmdal7gwzdqy5y",
+    "spectrogram_2d:lib-magpie.spec2d": "ga:spectrogram_2d:i76iltpaucsgoud7lc2dxjawri",
     "spectrogram_2d:lib-misaki-kokoro.spec2d": "ga:spectrogram_2d:5m36aynuwitz7oswnkjborm4dy",
+    "spectrogram_2d:lib-pocket.spec2d": "ga:spectrogram_2d:xxphxuebyqsljkblu6ylag3cku",
+    "spectrogram_2d:lib-vibevoice.spec2d": "ga:spectrogram_2d:wxosrrtkxu4emgwgvbfedbqlca",
     "voice_model:kokoro_dayour": "ga:voice_model:25q3qpvjdhltosj3w5sgtxdatm",
     "voice_model:kokoro_onnx": "ga:voice_model:i4uzucqkja4nawtxlnu2m3vcta",
     "voice_model:magpie": "ga:voice_model:o53lz7hkeahddsosxzoua4raim",

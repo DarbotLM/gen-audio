@@ -107,7 +107,7 @@ export function bindStudio(
 
   const finish = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.active && overDrop(drop, event.clientX, event.clientY)) {
+    if (event.type === "pointerup" && drag.active && overDrop(drop, event.clientX, event.clientY)) {
       const title = drag.card.dataset.engineTitle || "Engine";
       const id = drag.card.dataset.engineId || "";
       loaded.textContent = title;
@@ -116,7 +116,7 @@ export function bindStudio(
       loadedId.textContent = id;
       drop.classList.add("is-loaded");
       if (voiceById(id)) voice.value = id;
-      status.textContent = `Loaded voice model ${title} (${id}).`;
+      status.textContent = `Selected voice model ${title} (${id}).`;
       emit();
     }
     drop.classList.remove("is-hot");
@@ -128,6 +128,10 @@ export function bindStudio(
   board.addEventListener("pointercancel", finish);
 
   emitFn = () => {
+    const selected = voiceById(voice.value);
+    loaded.dataset.engineId = selected?.id ?? "";
+    loaded.dataset.engineTitle = selected?.label ?? "";
+    loaded.textContent = selected?.label ?? "Drop an engine card here";
     onChange(readSelection());
   };
   emit();
@@ -173,7 +177,7 @@ export function describeRequest(): string {
   const model = selection.engineTitle || "none";
   return (
     `Podcast request recorded: agents ${personas}, voice model ${voice?.label ?? selection.voice}, ` +
-    `loaded card ${model}, duration ${selection.durationMin} min, files ${names}. ` +
+    `selected card ${model}, duration ${selection.durationMin} min, files ${names}. ` +
     "synthesizedSpeech is false until a synth tool returns audio."
   );
 }

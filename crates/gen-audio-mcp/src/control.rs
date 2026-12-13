@@ -1412,7 +1412,7 @@ fn complete_generate(
         refuse_running(&job, &voice, reason);
         return;
     }
-    let imported = match library_store::import_pipeline(&work, &manifest) {
+    let imported = match library_store::import_generated(&work, &manifest) {
         Ok(imported) => imported,
         Err(err) => {
             refuse_running(&job, &voice, &err);
@@ -1705,6 +1705,47 @@ pub fn library_list() -> Value {
             }
         } else if overlay.get("generated") == Some(&json!(true)) {
             clips.push(overlay);
+        }
+    }
+    // The envelope describes the rendered WAV, independently of cube or strip coverage.
+    let assets = asset_catalog::assets();
+    for clip in &mut clips {
+        let Some(asset) = assets.iter().find(|asset| {
+            asset["kind"] == "audio_clip" && asset["legacy_id"] == clip["id"]
+        }) else {
+            continue;
+        };
+        for (field, key) in [
+            ("duration_ms", "durationMs"),
+            ("sample_rate_hz", "sampleRateHz"),
+            ("channels", "channels"),
+        ] {
+            if let Some(n) = asset["fields"][field].as_u64().filter(|n| *n > 0) {
+                clip[key] = json!(n);
+            }
+        }
+        if let Some(wav) = asset["media"]
+            .as_array()
+            .and_then(|media| media.iter().find(|item| item["role"] == "wav"))
+        {
+            // A WAV's modification time survives caption and visualization updates.
+            if clip["generated"] == true {
+                if let Some(saved) = wav["path"]
+                    .as_str()
+                    .and_then(|path| library_store::open_library_media(path).ok())
+                    .and_then(|(path, _)| path.metadata().ok())
+                    .and_then(|meta| meta.modified().ok())
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                {
+                    clip["savedAt"] = json!(saved.as_millis() as u64);
+                }
+            }
+            if let Some(bytes) = wav["bytes"].as_u64() {
+                clip["wavBytes"] = json!(bytes);
+            }
+            if let Some(hash) = wav["sha256"].as_str() {
+                clip["wavSha256"] = json!(hash);
+            }
         }
     }
     json!({
@@ -2019,6 +2060,9 @@ fn allowlisted_library_file(repo: &Path, web_path: &str) -> Option<PathBuf> {
         "/library/library_kokoro_onnx.synth.json" => {
             "apps/desktop/public/library/library_kokoro_onnx.synth.json"
         }
+        "/library/library_magpie_cube3d.json" => "apps/desktop/public/library/library_magpie_cube3d.json",
+        "/library/library_pocket_tts_cube3d.json" => "apps/desktop/public/library/library_pocket_tts_cube3d.json",
+        "/library/library_vibevoice_cube3d.json" => "apps/desktop/public/library/library_vibevoice_cube3d.json",
         "/library/library_kokoro_onnx_cube3d.json" => {
             "apps/desktop/public/library/library_kokoro_onnx_cube3d.json"
         }
@@ -2094,7 +2138,7 @@ mod tests {
             "{}",
             lonely.1
         );
-        assert!(err(json!({"mode": "compare", "tileId": "lib-magpie"}))
+        assert!(err(json!({"mode": "compare", "tileId": "lib-missing"}))
             .1
             .contains("not a library audio clip"));
         assert_eq!(

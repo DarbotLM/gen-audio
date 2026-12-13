@@ -21,6 +21,16 @@ export function voiceProfiles(directory?: string): Plugin {
       throw new Error("Invalid recorded persona sample: " + personaId);
     }
   }
+  const cubes: Record<string, unknown> = Object.create(null);
+  for (const { alias } of agentVoices.voices) {
+    const cube = JSON.parse(readFileSync(join(sampleRoot, alias + ".cube.json"), "utf8"));
+    if (cube.source_sha256 !== samples[alias].sha256 || cube.full_grid?.shape?.[0] !== 8 ||
+        cube.cube_covers_s !== cube.duration_s || cube.wavUrl !== samples[alias].url) {
+      throw new Error("Rebuild casting cubes with scripts/agentvoice_cubes.py for " + alias);
+    }
+    cubes[alias] = { url: cube.wavUrl, cube: cube.wavUrl.replace(/\.wav$/, ".cube.json"),
+      duration: cube.duration_s, uid: cube.derived_from[0] };
+  }
   const profiles: Record<string, unknown> = Object.create(null);
   const files = new Map<string, Buffer>();
   if (directory) {
@@ -41,7 +51,7 @@ export function voiceProfiles(directory?: string): Plugin {
   }
   return {
     name: "agent-voice-profiles",
-    config: () => ({ define: { __AGENTVOICE_PROFILES__: JSON.stringify(profiles) } }),
+    config: () => ({ define: { __AGENTVOICE_PROFILES__: JSON.stringify(profiles), __AGENTVOICE_CUBES__: JSON.stringify(cubes) } }),
     generateBundle() {
       for (const [url, source] of files) this.emitFile({ type: "asset", fileName: url.slice(1), source });
     },

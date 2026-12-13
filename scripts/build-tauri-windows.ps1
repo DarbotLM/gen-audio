@@ -14,6 +14,8 @@ frontendDist, no installers. Faster, for local checks.
 Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Pass -NoRestore to reuse installed frontend and cached native dependencies.
+-Version major.minor.patch updates the release manifests and workspace lock.
+-Uprev uses the version already set in tauri.conf.json.
 Missing dependencies then fail rather than triggering a restore.
 Every native step is exit-code checked. Before any build step, every library
 WAV named in schemas/asset-object/media.lock.json must be staged with the
@@ -39,6 +41,9 @@ param(
     # locked sha256 are staged; the gate below still refuses anything missing.
     [string]$WavSource,
     [string]$PreviewPython,
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$Version,
+    [switch]$Uprev,
     [string]$VoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES,
     [switch]$NoRestore,
     [switch]$AllowMissingLibraryWavs
@@ -112,6 +117,107 @@ try {
     # Preflight: every file tauri.conf.json points at must exist before cargo
     # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
+    if ($Version) { $Uprev = [switch]$true }
+    $cargoToml = Join-Path $root 'Cargo.toml'
+    $cargoLock = Join-Path $root 'Cargo.lock'
+    $baseVersion = if ($Version) { $Version } else { [string]$conf.version }
+    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Minimum supported desktop version is 1.0.4. Bring the changes forward before building." }
+    if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "tauri.conf.json version '$baseVersion' is not major.minor.patch; pass -Version" }
+    $jsonVersion = '(?m)^(\s*"version"\s*:\s*")([^"]*)(")'
+    $workspaceVersionPattern = '(?ms)(^\[workspace\.package\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'
+    $versionFiles = @(
+        @{ Name = 'docs/_config.yml'; Path = (Join-Path $root 'docs/_config.yml'); Pattern = '(?m)^(release:\s*")([^"]*)(")'; Count = 1 },
+        @{ Name = 'src/gen_audio/__init__.py'; Path = (Join-Path $root 'src/gen_audio/__init__.py'); Pattern = '(?m)^(__version__\s*=\s*")([^"]*)(")'; Count = 1 },
+        @{ Name = 'uv.lock (editable gen-audio)'; Path = (Join-Path $root 'uv.lock'); Pattern = '(?m)^(name = "gen-audio"\r?\nversion = ")([^"]*)("\r?\nsource = \{ editable = "\." \})'; Count = 1 },
+        @{ Name = 'apps/desktop/src-tauri/tauri.conf.json'; Path = (Join-Path $srcTauri 'tauri.conf.json'); Pattern = $jsonVersion; Count = 1 },
+        @{ Name = 'Cargo.toml [workspace.package]'; Path = $cargoToml; Pattern = $workspaceVersionPattern; Count = 1 },
+        @{ Name = 'apps/desktop/package.json'; Path = (Join-Path $desktop 'package.json'); Pattern = $jsonVersion; Count = 1 },
+        # The root entry and packages[""], both ahead of the first dependency.
+        @{ Name = 'apps/desktop/package-lock.json (root)'; Path = (Join-Path $desktop 'package-lock.json'); Pattern = $jsonVersion; Count = 2; Before = '"node_modules/' },
+        @{ Name = 'pyproject.toml [project]'; Path = (Join-Path $root 'pyproject.toml'); Pattern = '(?ms)(^\[project\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'; Count = 1 }
+    )
+    foreach ($file in $versionFiles) {
+        if (-not (Test-Path -LiteralPath $file.Path -PathType Leaf)) {
+            if ($Uprev) { throw "-Uprev: $($file.Name) is missing at $($file.Path)" }
+            Write-Output "VERSION_SKIP $($file.Name) (no file)"
+            continue
+        }
+        $text = [IO.File]::ReadAllText($file.Path)
+        $limit = $text.Length
+        if ($file.ContainsKey('Before') -and $text.IndexOf($file.Before) -ge 0) { $limit = $text.IndexOf($file.Before) }
+        $found = @([regex]::Matches($text, $file.Pattern) | Where-Object { $_.Index -lt $limit } | Select-Object -First $file.Count)
+        if ($found.Count -ne $file.Count) {
+            if ($Uprev) { throw "-Uprev: $($file.Name) has no version field to set" }
+            Write-Output "VERSION_SKIP $($file.Name) (no version field)"
+            continue
+        }
+        $current = @($found | ForEach-Object { $_.Groups[2].Value } | Select-Object -Unique)
+        if ($current.Count -eq 1 -and $current[0] -ceq $baseVersion) {
+            Write-Output "VERSION_OK $($file.Name) $baseVersion"
+            continue
+        }
+        if (-not $Uprev) {
+            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion. Run the build with -Uprev."
+        }
+        # Replace from the last match back, so earlier offsets stay valid.
+        foreach ($match in @($found | Sort-Object Index -Descending)) {
+            $group = $match.Groups[2]
+            $text = $text.Substring(0, $group.Index) + $baseVersion + $text.Substring($group.Index + $group.Length)
+        }
+        [IO.File]::WriteAllText($file.Path, $text, (New-Object Text.UTF8Encoding($false)))
+        Write-Output "VERSION_SET $($file.Name) $($current -join ', ') -> $baseVersion"
+    }
+    if ($Uprev) {
+        $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
+        if ($conf.version -ne $baseVersion) { throw "tauri.conf.json version is $($conf.version) after -Uprev, expected $baseVersion" }
+    }
+
+    # cargo update --workspace --offline touches only our own crate versions.
+    # It runs with -Uprev, or whenever Cargo.lock's workspace entries lag
+    # Cargo.toml; any other lock change restores the lock and fails the build.
+    if ((Test-Path -LiteralPath $cargoToml -PathType Leaf) -and (Test-Path -LiteralPath $cargoLock -PathType Leaf)) {
+        $workspaceVersion = $null
+        if ([IO.File]::ReadAllText($cargoToml) -match $workspaceVersionPattern) { $workspaceVersion = $Matches[2] }
+        if (-not $workspaceVersion) { throw 'Cargo.toml has no [workspace.package] version' }
+        $stalePattern = '(?m)^\[\[package\]\]\r?\nname = "([^"]+)"\r?\nversion = "([^"]+)"(?:\r?\n(?!source = )|\r?\n?\z)'
+        $lockBefore = [IO.File]::ReadAllText($cargoLock)
+        $stale = @([regex]::Matches($lockBefore, $stalePattern) | Where-Object { $_.Groups[2].Value -cne $workspaceVersion } |
+                ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" })
+        if ($stale.Count -gt 0) { Write-Output "LOCK_STALE Cargo.lock workspace entries $($stale -join ', '); Cargo.toml says $workspaceVersion" }
+        if ($Uprev -or $stale.Count -gt 0) {
+            Write-Step 'cargo update --workspace --offline (workspace crate versions only)'
+            Invoke-Checked cargo update --workspace --offline
+            $lockAfter = [IO.File]::ReadAllText($cargoLock)
+            $sides = @{}
+            foreach ($side in @(@('before', $lockBefore), @('after', $lockAfter))) {
+                $entries = @{}
+                foreach ($block in (($side[1] -replace "`r`n", "`n") -split '(?m)^(?=\[\[package\]\]$)')) {
+                    if ($block -notmatch '(?m)^name = "([^"]+)"$') { $entries['(lock header)'] = $block; continue }
+                    $name = $Matches[1]
+                    if ($block -match '(?m)^source = "([^"]+)"$') {
+                        $entries["$name $([regex]::Match($block, '(?m)^version = "([^"]+)"$').Groups[1].Value) $($Matches[1])"] = $block
+                    } else {
+                        $entries["$name (workspace)"] = $block -replace '(?m)^version = "[^"]*"$', 'version = (workspace)'
+                    }
+                }
+                $sides[$side[0]] = $entries
+            }
+            $foreign = New-Object System.Collections.Generic.List[string]
+            foreach ($key in @(@($sides['before'].Keys) + @($sides['after'].Keys) | Sort-Object -Unique)) {
+                if (-not $sides['before'].ContainsKey($key)) { $foreign.Add("LOCK_ADDED $key") }
+                elseif (-not $sides['after'].ContainsKey($key)) { $foreign.Add("LOCK_REMOVED $key") }
+                elseif ($sides['before'][$key] -cne $sides['after'][$key]) { $foreign.Add("LOCK_CHANGED $key") }
+            }
+            if ($foreign.Count -gt 0) {
+                $foreign | ForEach-Object { Write-Output $_ }
+                [IO.File]::WriteAllText($cargoLock, $lockBefore, (New-Object Text.UTF8Encoding($false)))
+                throw "cargo update --workspace --offline changed $($foreign.Count) Cargo.lock entries outside the workspace crates; Cargo.lock was restored. Fix the lock by hand, then rebuild."
+            }
+            $left = @([regex]::Matches($lockAfter, $stalePattern) | Where-Object { $_.Groups[2].Value -cne $workspaceVersion })
+            if ($left.Count -gt 0) { throw "Cargo.lock still has workspace entries other than $workspaceVersion after cargo update --workspace --offline" }
+            Write-Output "LOCK_REFRESHED workspace crates at $workspaceVersion ($(if ($lockAfter -ceq $lockBefore) { 'Cargo.lock unchanged' } else { 'only workspace crate versions changed' }))"
+        }
+    }
     foreach ($icon in @($conf.bundle.icon)) {
         if (-not (Test-Path -LiteralPath (Join-Path $srcTauri $icon))) { throw "tauri.conf.json bundle.icon $icon is missing under $srcTauri" }
     }
@@ -165,7 +271,14 @@ try {
     $port = Get-FreeLoopbackPort
     $addr = "127.0.0.1:$port"
     Write-Step "mcp initialize handshake on $addr"
-    $proc = Start-Process -FilePath $sidecar.FullName -ArgumentList @('--http', $addr) -PassThru -WindowStyle Hidden
+    $descriptor = Join-Path ([IO.Path]::GetTempPath()) ("ga-build-" + [guid]::NewGuid().ToString('N') + '.addr')
+    $previousDescriptor = $env:GEN_AUDIO_MCP_ADDR_FILE
+    try {
+        $env:GEN_AUDIO_MCP_ADDR_FILE = $descriptor
+        $proc = Start-Process -FilePath $sidecar.FullName -ArgumentList @('--http', $addr) -PassThru -WindowStyle Hidden
+    } finally {
+        $env:GEN_AUDIO_MCP_ADDR_FILE = $previousDescriptor
+    }
     try {
         $healthy = $false
         foreach ($attempt in 1..40) {
@@ -194,7 +307,6 @@ try {
         Write-Step 'mcp handshake ok (2025-03-26, gen-audio)'
     } finally {
         if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction Stop }
-        $descriptor = $runtimeConfig.mcpAddressFile
         if (Test-Path -LiteralPath $descriptor) {
             $lines = [IO.File]::ReadAllLines($descriptor)
             if ($lines.Count -ge 2 -and $lines[1] -eq "$($proc.Id)") {
@@ -279,28 +391,33 @@ try {
     $binDir = Join-Path $srcTauri 'binaries'
     New-Item -ItemType Directory -Force -Path $binDir | Out-Null
     $staged = Join-Path $binDir "gen-audio-mcp-$triple.exe"
-    if ([System.IO.Path]::GetFullPath($staged) -eq [System.IO.Path]::GetFullPath($sidecar.FullName)) { throw "refusing to copy $staged onto itself" }
-    Copy-Item -LiteralPath $sidecar.FullName -Destination $staged -Force
-    $stagedHash = Get-Sha256 -LiteralPath $staged
-    if ($stagedHash -ne $sidecarHash) { throw "staged sidecar $staged has sha256 $stagedHash, but cargo's binary has $sidecarHash" }
-    Write-Step "staged sidecar $staged (sha256 $stagedHash, same bytes as cargo's binary)"
     $stagedAcp = Join-Path $binDir "gen-audio-acp-$triple.exe"
-    if ([System.IO.Path]::GetFullPath($stagedAcp) -eq [System.IO.Path]::GetFullPath($acp.FullName)) {
-        throw "refusing to copy $stagedAcp onto itself"
-    }
-    Copy-Item -LiteralPath $acp.FullName -Destination $stagedAcp -Force
-    $stagedAcpHash = Get-Sha256 -LiteralPath $stagedAcp
-    if ($stagedAcpHash -ne $acpHash) {
-        throw "staged sidecar $stagedAcp has sha256 $stagedAcpHash, but cargo's binary has $acpHash"
-    }
-    Write-Step "staged sidecar $stagedAcp (sha256 $stagedAcpHash, same bytes as cargo's binary)"
     $stagedWingen = Join-Path $binDir "wingen.audio-$triple.exe"
-    Copy-Item -LiteralPath $wingen.FullName -Destination $stagedWingen -Force
-    $stagedWingenHash = Get-Sha256 -LiteralPath $stagedWingen
-    if ($stagedWingenHash -ne $wingenHash) {
-        throw "staged wingen.audio $stagedWingen has sha256 $stagedWingenHash, but the published binary has $wingenHash"
+    # Verify each fresh copy before replacing the destination, then verify the installed bytes.
+    foreach ($binary in @(
+        @{ Source = $sidecar.FullName; Target = $staged; Hash = $sidecarHash }
+        @{ Source = $acp.FullName; Target = $stagedAcp; Hash = $acpHash }
+        @{ Source = $wingen.FullName; Target = $stagedWingen; Hash = $wingenHash }
+    )) {
+        if ([IO.Path]::GetFullPath($binary.Target) -eq [IO.Path]::GetFullPath($binary.Source)) {
+            throw "Refusing to copy $($binary.Target) onto itself"
+        }
+        $incoming = Join-Path $binDir ([IO.Path]::GetRandomFileName())
+        [IO.File]::Copy($binary.Source, $incoming)
+        try {
+            if ((Get-Sha256 -LiteralPath $incoming) -ne $binary.Hash) { throw "Copy digest mismatch for $($binary.Source)" }
+            if ([IO.File]::Exists($binary.Target)) {
+                [IO.File]::Replace($incoming, $binary.Target, [System.Management.Automation.Language.NullString]::Value)
+            } else {
+                [IO.File]::Move($incoming, $binary.Target)
+            }
+        } finally {
+            if ([IO.File]::Exists($incoming)) { [IO.File]::Delete($incoming) }
+        }
+        $actual = Get-Sha256 -LiteralPath $binary.Target
+        if ($actual -ne $binary.Hash) { throw "Staged $($binary.Target) has sha256 $actual, expected $($binary.Hash)" }
+        Write-Step "staged $($binary.Target) (sha256 $actual)"
     }
-    Write-Step "staged Windows execution host $stagedWingen (sha256 $stagedWingenHash)"
 
     Write-Step 'stage AgentVoice spectrogram previews for the desktop audio library'
     if (-not $VoiceProfileSource) {
@@ -409,8 +526,8 @@ try {
     foreach ($ref in @([regex]::Matches($html, '(?:src|href)="/(assets/[^"]+)"') | ForEach-Object { $_.Groups[1].Value })) {
         if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $desktop 'dist') $ref) -PathType Leaf)) { throw "dist/index.html references /$ref, which is not in dist" }
     }
-    foreach ($marker in '<title>Darbot WinGEN</title>', 'brand-row', 'id="board"') {
-        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the Darbot WinGEN desktop UI" }
+    foreach ($marker in "<title>$($conf.productName)</title>", 'id="layer-switch"', 'id="board"') {
+        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the $($conf.productName) desktop UI" }
     }
     if ($html -match '/src/main\.ts') { throw 'dist/index.html references /src/main.ts; that is the Vite dev page, not a production build' }
     # Release ships the Library deck only: no dev fixture assets, no example deck chunk.
@@ -536,6 +653,22 @@ try {
         & (Join-Path $PSScriptRoot 'pack-windows-msix-nuget.ps1') @packArgs
     }
 
+    # The two sidecars share a desktop. Credentials stay in the runtime descriptor.
+    $pluginId = $conf.productName.ToLowerInvariant().Replace(' ', '-')
+    $pluginEnv = @{ GEN_AUDIO_REPO = $root }
+    $manifest = [ordered]@{
+        '$schema' = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
+        name = $pluginId
+        version = $conf.version
+        description = "Control the running $($conf.productName) desktop, inspect voice models and recordings, and run audio pipelines."
+        extensions = @{ 'labs.darbot.acp' = @{ command = './gen-audio-acp.exe'; env = $pluginEnv } }
+    }
+    $mcp = [ordered]@{
+        '$schema' = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'
+        mcpServers = @{ $pluginId = @{ type = 'stdio'; command = './gen-audio-mcp.exe'; args = @('--desktop'); env = $pluginEnv } }
+    }
+    [IO.File]::WriteAllText((Join-Path $releaseDir 'plugin.json'), ($manifest | ConvertTo-Json -Depth 8))
+    [IO.File]::WriteAllText((Join-Path $releaseDir 'mcp.json'), ($mcp | ConvertTo-Json -Depth 8))
     Write-Output "BUILD_OK mode=$Mode exe=$($exe.Path) size=$($exe.Length) sha256=$($exe.Sha256) state=$($exe.State) log=$buildLog"
 } catch {
     # Record the failure inside the transcript before it closes, then rethrow.

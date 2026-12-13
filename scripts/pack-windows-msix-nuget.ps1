@@ -230,15 +230,16 @@ $publisher = if ($certificate) { $certificate.Subject } else {
     'CN=DarbotLabs, OID.2.25.311729368913984317654407730594956997722=1'
 }
 $escapeXml = { param($Text) [Security.SecurityElement]::Escape([string]$Text) }
+$id = 'DarbotLabs.GenAudio'
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
+  <Identity Name="$id" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Gen-Audio</DisplayName>
+    <DisplayName>$(& $escapeXml $conf.productName)</DisplayName>
     <PublisherDisplayName>DarbotLabs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -250,7 +251,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Gen-Audio" Description="Gen-Audio desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="$(& $escapeXml $conf.productName)" Description="$(& $escapeXml $conf.productName) desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -281,7 +282,6 @@ if ($certificate) {
 Assert-ArchivePayload -Kind 'msix' -Path $msix -Prefix '' -Binaries $binaries
 Write-Package 'msix' $msix $signed
 
-$id = 'DarbotLabs.GenAudio'
 $nugetDir = Join-Path $bundleDir 'nuget'
 if (Test-Path -LiteralPath $nugetDir) {
     Remove-Item -LiteralPath $nugetDir -Recurse -Force
@@ -294,9 +294,9 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Gen-Audio</title>
+    <title>$(& $escapeXml $conf.productName)</title>
     <authors>DarbotLabs</authors>
-    <description>$(& $escapeXml 'Gen-Audio desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
+    <description>$(& $escapeXml $conf.productName) desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.</description>
     <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -339,7 +339,7 @@ try {
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
   <dc:creator>DarbotLabs</dc:creator>
-  <dc:description>Gen-Audio desktop</dc:description>
+  <dc:description>$(& $escapeXml $conf.productName) desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>

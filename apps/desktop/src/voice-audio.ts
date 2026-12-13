@@ -81,8 +81,18 @@ async function readRange(path: string, start: number, end: number): Promise<Arra
 }
 
 /** Fetch only the requested uncompressed WAV excerpt, even when the server ignores Range. */
-export async function loadVoiceExcerpt(path: string, startSeconds = 0, seconds = 15): Promise<VoiceAudio> {
-  const header = await readRange(path, 0, 65535), view = new DataView(header);
+export async function loadVoiceExcerpt(path: string, startSeconds = 0, seconds = 15, expected?: string): Promise<VoiceAudio> {
+  let verified: ArrayBuffer | undefined;
+  if (expected || path.startsWith("/library/persona-samples/")) {
+    if (!expected || !/^[a-f0-9]{64}$/i.test(expected)) throw new Error("Missing voice sample digest");
+    const response = await fetchVoice(path);
+    if (!response.ok) throw new Error("Voice sample unavailable");
+    verified = await response.arrayBuffer();
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", verified));
+    if (Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("") !== expected.toLowerCase())
+      throw new Error("Voice sample does not match its SHA-256 digest");
+  }
+  const header = verified ?? await readRange(path, 0, 65535), view = new DataView(header);
   const tag = (at: number) => String.fromCharCode(...new Uint8Array(header, at, 4));
   if (header.byteLength < 44 || tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("Expected a recorded WAV sample");
   let format = 0, channels = 0, rate = 0, bits = 0, block = 0, dataStart = 0, dataSize = 0;
@@ -103,7 +113,7 @@ export async function loadVoiceExcerpt(path: string, startSeconds = 0, seconds =
   const frames = Math.min(Math.floor(dataSize / block) - first, Math.floor(Math.min(SAMPLE_SECONDS, seconds) * rate));
   if (frames <= 0) throw new Error("The excerpt starts after the recording ends");
   const start = dataStart + first * block;
-  const bytes = await readRange(path, start, start + frames * block - 1), pcm = new DataView(bytes);
+  const bytes = verified?.slice(start, start + frames * block) ?? await readRange(path, start, start + frames * block - 1), pcm = new DataView(bytes);
   const count = Math.floor(bytes.byteLength / block);
   if (!count) throw new Error("Sample has no audio frames");
   const output = Array.from({ length: Math.min(2, channels) }, () => new Float32Array(count));

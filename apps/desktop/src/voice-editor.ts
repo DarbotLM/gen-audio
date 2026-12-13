@@ -65,7 +65,10 @@ async function personaSample(id: string): Promise<SampleReference | undefined> {
     if (!response.ok) throw new Error("Persona sample catalog unavailable; import or record a sample");
     return await response.json() as Record<string, SampleReference>;
   }).catch(error => { samples = undefined; throw error; }));
-  return catalog[id];
+  const sample = catalog[id];
+  if (sample && (sample.url !== "/library/persona-samples/" + id + ".wav" || sample.kind !== "synthesized" || !sample.sha256))
+    throw new Error("Voice sample identity mismatch for " + id);
+  return sample;
 }
 
 function sessionFor(options: VoiceEditorOptions): Session {
@@ -103,7 +106,7 @@ async function ensureLoaded(session: Session): Promise<void> {
       const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No recorded sample for this voice; record, import, or synthesize one.");
-      const source = await loadVoiceExcerpt(reference.url);
+      const source = await loadVoiceExcerpt(reference.url, 0, 15, reference.sha256);
       if (sourceVersion !== session.sourceVersion) return;
       if (reference.replacesSha256) {
         const rows = await listVoices(session.options.key);
@@ -611,7 +614,7 @@ function openEditor(session: Session): void {
       const reference = session.options.sample?.kind === "synthesized" ? session.options.sample
         : (session.options.personaId ? await personaSample(session.options.personaId) : undefined) ?? session.options.sample;
       if (!reference) throw new Error("No shipped sample for this voice");
-      const audio = await loadVoiceExcerpt(reference.url);
+      const audio = await loadVoiceExcerpt(reference.url, 0, 15, reference.sha256);
       if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: 0 });
     } catch (error) { fail(session, error); }
   });
@@ -623,7 +626,7 @@ function openEditor(session: Session): void {
       try {
         const seconds = Number(start.value); if (!Number.isFinite(seconds) || seconds < 0) throw new Error("Choose a valid excerpt start");
         const version = ++session.sourceVersion;
-        const audio = await loadVoiceExcerpt(reference.url, seconds);
+        const audio = await loadVoiceExcerpt(reference.url, seconds, 15, reference.sha256);
         if (dialog.open && version === session.sourceVersion) await replaceSource(session, audio, { ...reference, startSeconds: seconds });
       } catch (error) { fail(session, error); }
     }));

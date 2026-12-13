@@ -104,6 +104,7 @@ export function setCubeClockClip(clipId: string | null, uid: string | null = nul
   if (timeline) {
     timeline.dataset.captionClip = clipId ? player(clipId)?.dataset.clipId ?? clipId : "";
     document.dispatchEvent(new Event("caption-timelines"));
+    if (document.body.classList.contains("cube-active")) syncFloater();
   }
   if (!clipId) {
     stopLiveCubeClock();
@@ -435,10 +436,36 @@ function describe(button: HTMLButtonElement, label: string): void {
   button.setAttribute("aria-label", label);
 }
 
-function syncFloater(clipId: string): void {
-  const audio = player(clipId);
+export function syncFloater(clipId?: string): void {
   const ui = floater();
-  if (!audio || !ui || clipId !== activeId) return;
+  if (!ui) return;
+  const watch = ui.root.querySelector<HTMLElement>("#fp-watch");
+  if (!clipId) {
+    if (!watch || watch.hidden) return;
+    // A playing clip owns the watch even if another slide is browsing a different recording.
+    if (!anyPlaying()) {
+      const selected = document.body.classList.contains("cube-active") ? cubeClockClip :
+        document.body.matches(".video-active, .studio-active") ?
+          document.querySelector<HTMLInputElement>("[data-video-seek]")?.dataset.captionClip : null;
+      if (selected && player(selected)?.src) activeId = player(selected)!.dataset.clipId ?? selected;
+      if (!activeId || !player(activeId)?.src || player(activeId)?.error) {
+        activeId = null;
+        for (const [id, item] of players) {
+          if (item.src && !item.error && item.dataset.queue === "library") { activeId = id; break; }
+        }
+      }
+    }
+    if (!activeId) {
+      ui.title.textContent = "Select a recording";
+      ui.time.textContent = "No audio loaded";
+      ui.btn.disabled = ui.scrub.disabled = true;
+      return;
+    }
+    clipId = activeId;
+  }
+  const audio = player(clipId);
+  if (!audio || clipId !== activeId) return;
+  ui.btn.disabled = ui.scrub.disabled = false;
   if (ui.scrub.dataset.captionClip !== audio.dataset.clipId) {
     ui.scrub.dataset.captionClip = audio.dataset.clipId ?? "";
     document.dispatchEvent(new Event("caption-timelines"));
@@ -449,6 +476,17 @@ function syncFloater(clipId: string): void {
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration) || 0;
   const cur = audio.currentTime || 0;
   ui.time.textContent = `${formatTime(cur)} / ${formatTime(duration)}`;
+  ui.root.style.setProperty("--progress", (duration ? Math.min(100, cur / duration * 100) : 0) + "%");
+  if (watch?.dataset.view === "data" && !watch.hidden) {
+    const panel = watch.querySelector<HTMLElement>("#fp-data")!;
+    const data = JSON.stringify({
+      widget: "media-player", clipId: audio.dataset.clipId ?? clipId, title: label,
+      state: audio.ended ? "ended" : !audio.paused ? "playing" : cur ? "paused" : "stopped",
+      positionMs: Math.round(cur * 1000), durationMs: duration ? Math.round(duration * 1000) : null,
+      volume: level, muted: muted || level === 0, speed, shuffle: order.shuffle, repeat: order.repeat,
+    }, null, 2);
+    if (panel.textContent !== data) panel.textContent = data;
+  }
   ui.scrub.setAttribute("aria-valuetext", ui.time.textContent);
   if (!ui.scrub.matches(":active")) ui.scrub.value = duration > 0 ? String(Math.round(cur / duration * 1000)) : "0";
   ui.btn.dataset.playing = String(!audio.paused);
@@ -463,7 +501,11 @@ function setPlayingChrome(on: boolean): void {
   document.querySelector(".viewport")?.classList.toggle("is-playing", on);
   const ui = floater();
   if (!ui) return;
-  if (on || !activeId) ui.root.hidden = !on;
+  if (!activeId) {
+    ui.root.style.setProperty("--progress", "0%");
+    ui.root.querySelector<HTMLElement>("#fp-watch")?.setAttribute("hidden", "");
+    ui.root.querySelector("#fp-bubble")?.setAttribute("aria-expanded", "false");
+  }
 }
 
 function anyPlaying(): boolean {
@@ -492,6 +534,20 @@ export function bindFloatingPlayback(): void {
   const volume = ui.root.querySelector<HTMLInputElement>("#fp-volume")!;
   const rate = ui.root.querySelector<HTMLSelectElement>("#fp-rate")!;
   const mute = button("mute"), shuffle = button("shuffle"), repeat = button("repeat");
+  const bubble = button("bubble");
+  const watch = ui.root.querySelector<HTMLElement>("#fp-watch")!;
+  const properties = {
+    widget: { const: "media-player" }, clipId: { type: "string" }, title: { type: "string" },
+    state: { enum: ["playing", "paused", "stopped", "ended"] },
+    positionMs: { type: "integer", minimum: 0 }, durationMs: { type: ["integer", "null"], minimum: 0 },
+    volume: { type: "integer", minimum: 0, maximum: 100 }, muted: { type: "boolean" },
+    speed: { enum: [0.5, 0.75, 1, 1.25, 1.5, 2] }, shuffle: { type: "boolean" },
+    repeat: { enum: ["off", "all", "one"] },
+  };
+  watch.querySelector("#fp-schema")!.textContent = JSON.stringify({
+    $schema: "https://json-schema.org/draft/2020-12/schema", title: "Floating media player",
+    type: "object", properties, required: Object.keys(properties), additionalProperties: false,
+  }, null, 2);
   const output = () => {
     const audio = activeId && player(activeId);
     if (audio) applyOutput(audio, {});
@@ -527,7 +583,38 @@ export function bindFloatingPlayback(): void {
     if (status && status.dataset.control !== "disconnected") status.textContent = "Stopped · " + ui.title.textContent;
   };
   button("stop").onclick = stop;
-  button("close").onclick = () => { stop(); ui.root.hidden = true; };
+  ui.root.onclick = event => {
+    const target = event.target as Element;
+    const control = target.closest("button");
+    if (control === bubble || control === button("close")) {
+      if (control !== bubble) stop();
+      watch.hidden = !watch.hidden;
+      watch.dataset.view = "player";
+      if (!watch.hidden) syncFloater();
+      bubble.setAttribute("aria-expanded", String(!watch.hidden));
+      describe(bubble, watch.hidden ? "Open player" : "Minimize player");
+      if (watch.hidden) bubble.focus({ preventScroll: true });
+      else ui.btn.focus({ preventScroll: true });
+    } else if (control?.dataset.fpView) {
+      const view = control.dataset.fpView;
+      watch.dataset.view = view;
+      for (const tab of watch.querySelectorAll<HTMLButtonElement>(".fp-tabs button")) {
+        tab.setAttribute("aria-pressed", String(tab.dataset.fpView === view));
+        if (tab.dataset.fpView === view) tab.focus({ preventScroll: true });
+      }
+      if (view === "player") button("more").focus({ preventScroll: true });
+      if (view === "data" && activeId) syncFloater(activeId);
+    } else if (control === button("dock")) {
+      const left = ui.root.dataset.side !== "left";
+      ui.root.dataset.side = left ? "left" : "right";
+      describe(control, left ? "Move to right" : "Move to left");
+    } else if (target.id === "fp-ring") {
+      const box = target.getBoundingClientRect();
+      const turn = Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY);
+      ui.scrub.value = String(Math.round(((turn / (2 * Math.PI) + 1) % 1) * 1000));
+      ui.scrub.dispatchEvent(new Event("input"));
+    }
+  };
   ui.btn.onclick = () => {
     if (!activeId) return;
     const audio = player(activeId);
@@ -580,7 +667,7 @@ function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
   audio.addEventListener("ended", () => {
     stop();
     if (audio.ended && activeId === clipId && player(clipId) === audio &&
-        !document.body.matches(".studio-active, .video-active, .cube-active")) advance("ended");
+        !document.querySelector("body.studio-active [data-remove]")) advance("ended");
   });
   audio.addEventListener("timeupdate", () => {
     if (activeId !== clipId || player(clipId) !== audio) return;

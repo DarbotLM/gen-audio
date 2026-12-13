@@ -5,7 +5,7 @@ import { renderTileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
-import { getClipAudio, renderTransport } from "./playback";
+import { getClipAudio, renderTransport, syncFloater } from "./playback";
 import { renderVoiceEditor } from "./voice-editor";
 import { SnapAnimator, WheelGesture, stepIndex, type SlideKey } from "./snap";
 import type { ViewportCard, ViewportDocument } from "./validate";
@@ -1805,6 +1805,7 @@ export function syncSlideChrome(index: number, total: number): void {
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
   window.document.body.classList.toggle("studio-active", layer === "studio");
+  if (window.document.querySelector("#fp-watch:not([hidden])")) syncFloater();
   if (layer !== "studio") window.document.querySelector<HTMLElement>(".st-inspector:popover-open")?.hidePopover();
   syncSidepane(layer);
 

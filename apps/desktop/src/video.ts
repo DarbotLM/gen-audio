@@ -6,7 +6,7 @@ import {
 } from "./cubeview";
 import { waveformSpectrum } from "./video-spectrum";
 import { createTileCube } from "./tile-cube";
-import { applyOutput, getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction, seekClipOutcome } from "./playback";
+import { applyOutput, getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction, seekClipOutcome, syncFloater } from "./playback";
 
 export interface VideoClip {
   id: string;
@@ -521,6 +521,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     captionCount.hidden = true;
     captionData.textContent = captions.textContent = "Loading captions…";
     seek.dataset.captionClip = deckSeek.dataset.captionClip = clip.id;
+    if (document.body.matches(".video-active, .studio-active")) syncFloater();
     document.dispatchEvent(new Event("caption-timelines"));
     void tracks.get(clip.id)!.ready.then(record => {
       if (signal.aborted) return;

@@ -139,7 +139,7 @@ interface GlCache {
   spectrum?: { program: WebGLProgram; buffer: WebGLBuffer; texture: WebGLTexture; data: SpectrumTexture | HTMLImageElement | null };
   opening?: {
     track: CaptionCard[]; texture: WebGLTexture;
-    words: { start: number; end: number; left: number; width: number; row: number }[];
+    words: { start: number; end: number; text: string; left: number; width: number; row: number }[];
     rows: number;
   };
 }
@@ -1570,7 +1570,7 @@ function setShared(view: CubeView, gl: WebGLRenderingContext, program: WebGLProg
   gl.uniform1f(gl.getUniformLocation(program, "u_flat"), view.id === "video" && videoFlat ? 1 : 0);
 }
 
-function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number): void {
+function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, count: number, faces = 0): void {
   if (!buffer || count === 0) return;
   const { gl, lines } = cache;
   gl.useProgram(lines);
@@ -1583,7 +1583,8 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
   gl.enableVertexAttribArray(col);
   gl.vertexAttribPointer(col, 4, gl.FLOAT, false, 28, 12);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.drawArrays(gl.LINES, 0, count);
+  if (faces) gl.drawArrays(gl.TRIANGLES, 0, faces);
+  gl.drawArrays(gl.LINES, faces, count - faces);
   gl.disableVertexAttribArray(col);
 }
 
@@ -1604,11 +1605,12 @@ function drawSpectrum(view: CubeView, cache: GlCache, opening?: CaptionCard[]): 
     const program = link(gl, `
       attribute vec4 a_vertex;
       uniform bool u_card;
+      uniform float u_captionStart;
       varying vec2 v_uv;
       ${SHARED_VS}
       void main() {
         v_uv = a_vertex.zw;
-        gl_Position = place(u_card ? vec3(-1.0, a_vertex.y, a_vertex.x) : vec3(a_vertex.x, -1.0, a_vertex.y));
+        gl_Position = place(u_card ? vec3(u_captionStart, a_vertex.y, a_vertex.x) : vec3(a_vertex.x, -1.0, a_vertex.y));
       }
     `, `
       precision mediump float;
@@ -1637,7 +1639,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, opening?: CaptionCard[]): 
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "u_card"), opening ? 1 : 0);
   if (opening) {
-    // Cache one sheet per recording. Only the word boundary changes during playback.
+    // The opening eight words form one volume. Keep the original text on its first time plane.
     if (cache.opening?.track !== opening) {
       const sheet = document.createElement("canvas");
       sheet.width = 1024;
@@ -1677,7 +1679,7 @@ function drawSpectrum(view: CubeView, cache: GlCache, opening?: CaptionCard[]): 
           const width = ctx.measureText(word).width * scale;
           ctx.strokeText(word, x, y, width);
           ctx.fillText(word, x, y, width);
-          words.push({ start, end, row, left: x / sheet.width, width: width / sheet.width });
+          words.push({ start, end, text: word, row, left: x / sheet.width, width: width / sheet.width });
           x += width + gap * scale;
         }
       }
@@ -1686,13 +1688,69 @@ function drawSpectrum(view: CubeView, cache: GlCache, opening?: CaptionCard[]): 
       cache.opening = { track: opening, texture: ink, words, rows };
     }
     const { texture: ink, rows, words } = cache.opening;
-    gl.bindTexture(gl.TEXTURE_2D, ink);
     const ms = 1000 * (view.id === "video" ? videoSeconds : state.scrub * (primary.meta?.durationS ?? 0));
-    let cursor = words[0];
-    for (const word of words) {
-      if (ms < word.start) break;
-      cursor = word;
+    const span = 1000 * ((view.id !== "video" && state.compare?.axes.timeMaxS) ||
+      view.meta?.coversS || view.meta?.durationS || 0);
+    if (span <= words[0].start) return;
+    const start = 2 * words[0].start / span - 1;
+    const finish = 2 * Math.min(1, words[words.length - 1].end / span) - 1;
+    const inside = ms >= words[0].start && ms < words[words.length - 1].end;
+    const rim = inside ? [.23, 1, .54, .95] : [.25, .68, 1, .77];
+    const glass = [rim[0], rim[1], rim[2], inside ? .16 : .085];
+    const vertices: number[] = [], edges: number[] = [];
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], b = corners[(i + 1) % 4];
+      const p = [start, ...a], q = [start, ...b], r = [finish, ...a], s = [finish, ...b];
+      vertices.push(...p, ...glass, ...q, ...glass, ...r, ...glass, ...r, ...glass, ...q, ...glass, ...s, ...glass);
+      pushSeg(edges, p, q, rim);
+      pushSeg(edges, p, r, rim);
+      pushSeg(edges, r, s, rim);
     }
+    for (const corner of [0, 1, 2, 0, 2, 3]) {
+      vertices.push(finish, ...corners[corner], rim[0], rim[1], rim[2], .045);
+    }
+    // The first word shares the back face. All eight planes follow the recording, including pauses.
+    const pairs = [[.30, .87, .93], [.72, .61, 1], [1, .76, .36], [.35, .93, .62]];
+    let cursor = words[0];
+    for (const [i, word] of words.entries()) {
+      if (word.start >= span) break;
+      if (ms >= word.start) cursor = word;
+      const active = ms >= word.start && ms < word.end;
+      const color = active ? [.15, 1, .45] : pairs[i >> 1];
+      const x = 2 * word.start / span - 1;
+      for (const corner of [0, 1, 2, 0, 2, 3]) {
+        vertices.push(x, ...corners[corner], ...color, active ? .095 : .009);
+      }
+      for (let side = 0; side < 4; side++) {
+        pushSeg(edges, [x, ...corners[side]], [x, ...corners[(side + 1) % 4]],
+          [...color, active ? 1 : .42]);
+      }
+      if (active && view.labels) {
+        const pin = project(view, x, 1, 1);
+        const ctx = view.labels.getContext("2d");
+        if (pin && ctx) {
+          const ratio = dpr();
+          ctx.save();
+          ctx.font = `bold ${15 * ratio}px "Segoe UI", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#45ff91";
+          ctx.shadowBlur = 5 * ratio;
+          ctx.shadowColor = "#000";
+          const wordWidth = Math.min(ctx.measureText(word.text).width, view.labels.width * .40);
+          const left = Math.min(view.labels.width - wordWidth / 2 - 6, Math.max(wordWidth / 2 + 6, pin.px));
+          ctx.fillText(word.text, left, Math.max(12 * ratio, pin.py - 13 * ratio), wordWidth);
+          ctx.restore();
+        }
+      }
+    }
+    // The playhead has already drawn. Reuse its dynamic buffer for the caption volume.
+    gl.bindBuffer(gl.ARRAY_BUFFER, cache.headBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...vertices, ...edges]), gl.DYNAMIC_DRAW);
+    drawLines(view, cache, cache.headBuffer, (vertices.length + edges.length) / 7, vertices.length / 7);
+    gl.useProgram(program);
+    gl.uniform1f(gl.getUniformLocation(program, "u_captionStart"), start);
+    gl.bindTexture(gl.TEXTURE_2D, ink);
     const fill = Math.max(0, Math.min(1, (ms - cursor.start) / (cursor.end - cursor.start)));
     gl.uniform3f(gl.getUniformLocation(program, "u_read"), cursor.left + cursor.width * fill,
       cursor.row / rows, (cursor.row + 1) / rows);

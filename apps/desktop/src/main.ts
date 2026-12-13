@@ -915,6 +915,12 @@ board.addEventListener("click", (event) => {
 
 document.addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement | null;
+  if (target?.closest("#floating-playback")) {
+    if (event.key === "Escape") {
+      document.querySelector<HTMLButtonElement>('#fp-bubble[aria-expanded="true"]')?.click();
+    }
+    return;
+  }
   if (target && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName)) return;
   const move = slideKey(event.key);
   if (move) {

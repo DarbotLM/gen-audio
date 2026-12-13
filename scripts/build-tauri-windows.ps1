@@ -14,6 +14,8 @@ frontendDist, no installers. Faster, for local checks.
 Both modes go through the tauri CLI (pinned), so the release exe always has
 the custom-protocol feature and loads the embedded UI, never devUrl.
 Pass -NoRestore to reuse installed frontend and cached native dependencies.
+-Version major.minor.patch updates the release manifests and workspace lock.
+-Uprev uses the version already set in tauri.conf.json.
 Missing dependencies then fail rather than triggering a restore.
 Every native step is exit-code checked. Before any build step, every library
 WAV named in schemas/asset-object/media.lock.json must be staged with the
@@ -119,10 +121,12 @@ try {
     $cargoToml = Join-Path $root 'Cargo.toml'
     $cargoLock = Join-Path $root 'Cargo.lock'
     $baseVersion = if ($Version) { $Version } else { [string]$conf.version }
+    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Minimum supported desktop version is 1.0.4. Bring the changes forward before building." }
     if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "tauri.conf.json version '$baseVersion' is not major.minor.patch; pass -Version" }
     $jsonVersion = '(?m)^(\s*"version"\s*:\s*")([^"]*)(")'
     $workspaceVersionPattern = '(?ms)(^\[workspace\.package\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'
     $versionFiles = @(
+        @{ Name = 'docs/_config.yml'; Path = (Join-Path $root 'docs/_config.yml'); Pattern = '(?m)^(release:\s*")([^"]*)(")'; Count = 1 },
         @{ Name = 'src/gen_audio/__init__.py'; Path = (Join-Path $root 'src/gen_audio/__init__.py'); Pattern = '(?m)^(__version__\s*=\s*")([^"]*)(")'; Count = 1 },
         @{ Name = 'uv.lock (editable gen-audio)'; Path = (Join-Path $root 'uv.lock'); Pattern = '(?m)^(name = "gen-audio"\r?\nversion = ")([^"]*)("\r?\nsource = \{ editable = "\." \})'; Count = 1 },
         @{ Name = 'apps/desktop/src-tauri/tauri.conf.json'; Path = (Join-Path $srcTauri 'tauri.conf.json'); Pattern = $jsonVersion; Count = 1 },
@@ -153,8 +157,7 @@ try {
             continue
         }
         if (-not $Uprev) {
-            Write-Output "VERSION_DRIFT $($file.Name) has $($current -join ', '); the release base is $baseVersion (tauri.conf.json). -Uprev or -Version rewrites it."
-            continue
+            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion. Run the build with -Uprev."
         }
         # Replace from the last match back, so earlier offsets stay valid.
         foreach ($match in @($found | Sort-Object Index -Descending)) {
@@ -403,7 +406,11 @@ try {
         [IO.File]::Copy($binary.Source, $incoming)
         try {
             if ((Get-Sha256 -LiteralPath $incoming) -ne $binary.Hash) { throw "Copy digest mismatch for $($binary.Source)" }
-            [IO.File]::Move($incoming, $binary.Target, $true)
+            if ([IO.File]::Exists($binary.Target)) {
+                [IO.File]::Replace($incoming, $binary.Target, [System.Management.Automation.Language.NullString]::Value)
+            } else {
+                [IO.File]::Move($incoming, $binary.Target)
+            }
         } finally {
             if ([IO.File]::Exists($incoming)) { [IO.File]::Delete($incoming) }
         }

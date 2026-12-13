@@ -35,7 +35,7 @@
           <label class="field">
             <span><b>V</b> Agent Voice Model</span>
             <select id="voice" aria-label="Agent Voice Model"></select>
-            <p class="field-hint">TTS or G2P model. af_heart is a pack ref on persona Alice, not this list.</p>
+            <p class="field-hint">Choose a model for the selected voices.</p>
           </label>
           <label class="field">
             <span><b>T</b> Duration</span>
@@ -54,7 +54,7 @@
             <input id="source-files" type="file" multiple />
           </label>
           <ul id="file-list" class="file-list"></ul>
-          <textarea id="prompt" rows="3" placeholder="Paste a document or write a prompt (does not claim speech until synthesized)"></textarea>
+          <textarea id="prompt" rows="3" aria-label="Podcast prompt" placeholder="Paste a document or write a prompt"></textarea>
           <button type="button" id="generate-podcast">Generate podcast</button>
         </section>
       </aside>
@@ -72,14 +72,41 @@
             <button type="button" data-layer="studio" role="tab">Studio</button>
           </div>
           <div class="slide-chrome" aria-live="polite">
-            <span id="slide-label">Slide 1/3</span>
-            <div id="slide-dots" class="slide-dots" role="tablist" aria-label="Viewport slides"></div>
+            <span id="slide-label">AgentCard —</span>
+            <div id="slide-dots" class="slide-dots" role="tablist" aria-label="AgentCard positions"></div>
           </div>
-          <span>Live tiles</span>
+          <button type="button" id="wiki-flip" aria-controls="agent-wiki" aria-expanded="false" disabled>
+            Live tiles
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m4-18v20m4-18h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M6 12h12m-3-3 3 3-3 3"/>
+            </svg>
+          </button>
         </div>
         <main id="board" class="board" aria-label="Card viewport"></main>
         <p id="empty" class="empty" hidden>No cards in this viewport. Load the labeled example for engines, connectors, and readiness tiles.</p>
         <p id="status" class="status" role="status"></p>
+      </section>
+      <section id="agent-wiki" aria-label="AgentCard wiki" inert>
+        <nav aria-label="Wiki sections">
+          <h2>AgentCard wiki</h2>
+          <div id="wiki-index"></div>
+        </nav>
+        <article id="wiki-page" aria-labelledby="wiki-title">
+          <header>
+            <span id="wiki-position"></span>
+            <button type="button" id="wiki-return" title="Return to live tiles (Esc)">↶ &nbsp; Live tiles</button>
+          </header>
+          <div id="wiki-reader" tabindex="0" role="region" aria-label="Wiki card" aria-live="polite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+            <h1 id="wiki-title"></h1>
+            <h2></h2>
+            <p></p>
+            <ol><li></li><li></li><li></li></ol>
+            <h3>On this AgentCard</h3>
+            <ul></ul>
+            <button type="button" id="wiki-open"></button>
+          </div>
+        </article>
       </section>
     </div>
     
@@ -140,7 +167,7 @@
       </section>
     </div>
     <footer class="foot">
-      PageUp/Down advance slides. Arrow Left/Right move cards. Voice EQ measures recorded samples; save variations on this device or export WAV. Agent Voice Model selects a speech model.
+      Page Up / Down changes AgentCards. Left / Right moves between tiles. Use the glyph beside Live Tiles to open the wiki.
     </footer>
     <template id="studio-layout">
       <section class="slide studio-slide" data-slide="studio" data-layer="studio">

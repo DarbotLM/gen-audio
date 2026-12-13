@@ -28,6 +28,75 @@ export type SlideSchema = {
 };
 
 /** Viewport tab (data-layer) -> slide id. "clips" is the pre-rename tab id, kept for old callers. */
+export const wikiSections: Record<string, [title: string, heading: string, summary: string, first: string, second: string, third: string, icon: string]> = {
+  models: ["Agent Voice Models", "Choose a voice model",
+    "Each model has its own voice options and runtime requirements. A recorded example lets you hear the sound before generating anything.",
+    "Play a short example to compare the pace and clarity of each model.",
+    "Choose the model in the sidepane and check its status.",
+    "Flip a model tile to inspect the recording and its eight audio layers.",
+    "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"],
+  profiles: ["Voice tools", "Shape a voice",
+    "A voice profile pairs a persona with a recorded sample. Compare the same passage as you adjust the sound.",
+    "Choose a persona and play its original recording.",
+    "Adjust the equalizer and listen to the same phrase again.",
+    "Save a variation or export a WAV when the balance sounds right.",
+    "M5 3v5m0 4v9M12 3v11m0 4v3M19 3v3m0 4v11M2 10h6m1 6h6m1-8h6"],
+  agentvoice: ["AgentVoice", "Trace a speaker",
+    "Each speaker has a voice card. The generated audition and the original recording have separate timelines.",
+    "Play the audition and follow the spectrogram.",
+    "Expand Source recording to hear the original excerpts.",
+    "Flip the tile and inspect the cube alongside the speaker’s appearances.",
+    "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-4 0h8"],
+  library: ["Audio", "Read a recording",
+    "The spectrogram shows frequencies from low to high. Time moves from left to right, and brighter regions show stronger energy.",
+    "Play a clip or select a point on its timeline.",
+    "Use the colored stamps to find the start of a caption card.",
+    "Flip the tile to inspect the same recording in the cube.",
+    "M3 4h18v16H3ZM6 10v4m3-7v10m3-9v8m3-10v12m3-8v4"],
+  "audio-agentvoice": ["Audio · AgentVoice", "Compare speaker recordings",
+    "These tiles group speaker recordings inside Audio. The playback clock belongs to the recording selected on each tile.",
+    "Choose a speaker and listen for a distinctive phrase.",
+    "Seek to the phrase on the playback bar and compare the spectrogram.",
+    "Flip the tile and switch words on or off to see the underlying signal.",
+    "M3 7h10M3 12h7M3 17h10m2-8 6 3-6 3Z"],
+  video: ["Video", "Follow the playback slice",
+    "The selected recording drives the video layers. The moving slice locates the current moment inside the cube.",
+    "Choose a recording and move the playback bar to a phrase.",
+    "Switch between head-on, top-down and rotated views to examine its shape.",
+    "Compare caption cards and 3D words, or turn text off to see the layers.",
+    "M3 5h12v14H3Zm12 5 6-4v12l-6-4Z"],
+  spatial: ["Cube", "Explore eight layers",
+    "The cube maps time, frequency and layer depth. The background and floor show the same recording as a two-dimensional spectrogram.",
+    "Choose From start or From end to look along the time axis.",
+    "Drag to rotate, use the wheel to zoom, or choose Exploded to separate the layers.",
+    "Use Layers to adjust the mix and Metrics to inspect the current time slice.",
+    "M12 2 22 7v10l-10 5-10-5V7Zm0 20V12L2 7m10 5 10-5M2 12l10 5 10-5"],
+  studio: ["Studio", "Work from one clock",
+    "The clip catalog, captions and visual layers share a playback position. Each widget has its own detail view.",
+    "Select a recording in the clip catalog.",
+    "Choose a caption to move the playback position and follow the highlighted words.",
+    "Flip a widget for its details and schema. Use the dock control to move the widget rail.",
+    "M2 4h20v16H2Zm6 0v16m8-16v16M8 14h8M2 9h6m8 1h6"],
+  connectors: ["Plugins", "Run a tool or pipeline",
+    "A plugin card shows connection status and plays its spoken explanation. Regenerate the recording when its status changes.",
+    "Choose Details & tools to check configuration and availability.",
+    "Choose Tools to inspect the input schema and run a single operation.",
+    "Pipeline runs up to 16 calls in order and stops at the first failure. Review each result before retrying.",
+    "M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0Zm7 10v4"],
+  pipeline: ["Pipeline", "Check readiness",
+    "Connection health tells you which services can accept work. A completed job also has an output you can inspect.",
+    "Inspect the local MCP connection and the selected model’s status.",
+    "Review the operation result for an error or a saved recording.",
+    "Open Audio to play the output and verify its duration.",
+    "M3 3h6v6H3Zm12 12h6v6h-6ZM9 6h6a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6"],
+  more: ["More", "Inspect additional tiles",
+    "This AgentCard collects the remaining items in the current workspace.",
+    "Choose a tile to see its current state.",
+    "Use its glyph to inspect the available faces.",
+    "Return to the front to continue working with the tile.",
+    "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm14 0v7m-3-3.5h7"],
+};
+
 export const LAYER_SLIDES: Record<string, string> = {
   models: "models",
   profiles: "profiles",
@@ -123,7 +192,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "profiles",
     title: "Agent Voice Profiles",
-    blurb: "Agent personas. Flip a tile for tone, purpose, domain, accent, traits, and refs.",
+    blurb: "Flip a tile to explore a voice’s tone, accent and references.",
     columns: 3,
     layer: "profiles",
     cardIds: SAMPLED_PERSONA_IDS.map(id => `profile-${id}`),
@@ -131,7 +200,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "agentvoice",
     title: "AgentVoice",
-    blurb: "Yumlog Studio speaker voices: spectrogram on the front, inverse-HDR cube and appearances on the back",
+    blurb: "Flip a speaker tile to explore the inverse-HDR cube and episode appearances.",
     columns: 3,
     layer: "agentvoice",
     cardIds: [],
@@ -140,7 +209,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "library",
     title: "Audio",
-    blurb: "One livetile per clip — real WAVs play when the file loads; unavailable stays honest. AgentVoice tiles follow on the next slide",
+    blurb: "Play a clip to follow its spectrogram. The next AgentCard features AgentVoice recordings.",
     columns: 3,
     layer: "audio",
     cardIds: [
@@ -157,7 +226,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "audio-agentvoice",
     title: "Audio · AgentVoice",
-    blurb: "AgentVoice flipcards beside the clips: each voice's real WAV, spectrogram and cube",
+    blurb: "Listen to each voice and explore its spectrogram and cube.",
     columns: 3,
     layer: "audio",
     cardIds: [],
@@ -181,7 +250,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "pipeline",
     title: "Pipeline / Ready",
-    blurb: "MCP + serve health + compare notes — readiness, not a completed render",
+    blurb: "Check MCP and audio service status before generating a recording.",
     columns: 3,
     layer: "pipeline",
     cardIds: ["conn-mcp"],
@@ -249,7 +318,7 @@ export function renderBoard(
     section.dataset.layer = slide.schema.layer;
     section.dataset.slideIndex = String(slideIndex);
     section.style.setProperty("--cols", String(slide.schema.columns));
-    section.setAttribute("aria-label", `Slide ${slideIndex + 1}: ${slide.schema.title}`);
+    section.setAttribute("aria-label", `AgentCard ${slideIndex + 1}: ${slide.schema.title}`);
 
     const banner = window.document.createElement("div");
     banner.className = "slide-banner";
@@ -413,7 +482,7 @@ function liveLabel(card: ViewportCard): string {
     return card.body.ok === true ? "Up" : "Down";
   }
   if (card.kind === "LibraryClip") {
-    if (card.body.synthesizedSpeech === true) return "Real WAV";
+    if (card.body.synthesizedSpeech === true) return "WAV";
     return String(card.body.status ?? "Status");
   }
   if (card.kind === "VoiceProfile") return "Profile";
@@ -868,7 +937,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     wrap.append(pill(String(body.status), body.status !== "implemented"));
     wrap.append(paragraph(String(body.summary ?? "")));
     if (body.synthesizedSpeech !== true) {
-      wrap.append(paragraph("No synthesized speech claimed — status only."));
+      wrap.append(paragraph("This status check does not generate audio."));
     }
   } else if (kind === "SpectrogramPanel") {
     wrap.append(pill("profile preview", true));
@@ -887,13 +956,13 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     wrap.append(paragraph(String(body.disclaimer ?? "")));
     wrap.append(paragraph(bound
       ? "Open the Cube tab to inspect the measured layers for this clip."
-      : "Visual toy only until a real Library clip binds cube JSON. Not a render pipeline output."));
+      : "Preview only. Select a library clip with cube data to inspect its measured layers."));
     const cube = canvas("cube");
     if (body.cubeJsonUrl) cube.dataset.cubeJsonUrl = String(body.cubeJsonUrl);
     wrap.append(cube);
   } else if (kind === "PodcastCast") {
     wrap.append(pill("script", true));
-    wrap.append(paragraph("Speaker names are personas. af_heart and am_michael are Kokoro pack ids, not the Voice selector. synthesizedSpeech is false here."));
+    wrap.append(paragraph("Speaker names identify personas. Each persona references a voice pack such as af_heart or am_michael."));
     const list = window.document.createElement("ul");
     const speakers = Array.isArray(body.speakers) ? body.speakers : [];
     for (const speaker of speakers) {
@@ -955,9 +1024,9 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
       slot.className = "spec-strip-slot";
       wrap.append(slot);
     } else {
-      wrap.append(paragraph("No WAV — honest empty tile."));
+      wrap.append(paragraph("No recording available."));
       wrap.append(renderTransport(card.id, undefined));
-      wrap.append(emptyStrip("this clip has no WAV, so there is nothing to analyze."));
+      wrap.append(emptyStrip("this clip has no audio file."));
     }
   } else if (kind === "VoiceProfile") {
     wrap.append(pill(String(body.voiceModel ?? "voice"), false));
@@ -1307,18 +1376,18 @@ export function fillModelCubes(board: HTMLElement, catalog: LibraryCatalog | nul
 }
 
 function fallbackBack(kind: string, body: Record<string, unknown>): string {
-  if (kind === "EngineStatus") return `${String(body.engineId ?? "engine")} is ${String(body.status ?? "unknown")}. No speech claim.`;
+  if (kind === "EngineStatus") return `${String(body.engineId ?? "Engine")} is ${String(body.status ?? "unknown")}.`;
   if (kind === "ConnectorStatus") return `${String(body.connectorId ?? "connector")} mode ${String(body.mode ?? "unknown")}.`;
   if (kind === "ServeHealth") return String(body.healthUrl ?? "Health URL is not set.");
-  if (kind === "PodcastCast") return "Cast list. synthesizedSpeech is false.";
+  if (kind === "PodcastCast") return "Speaker assignments for this podcast.";
   if (kind === "BenchmarkCompare") return String(body.sourceNote ?? "Scores were measured outside this window.");
   if (kind === "LibraryClip") {
     if (body.synthesizedSpeech === true) {
-      return "Real clip " + String(body.duration_s ?? "?") + "s — " + String(body.wavUrl ?? "");
+      return "Recording · " + String(body.duration_s ?? "?") + "s · " + String(body.wavUrl ?? "");
     }
-    return String(body.engineId ?? "engine") + ": " + String(body.status ?? "unavailable") + " — no fake audio.";
+    return String(body.engineId ?? "Recording") + " · " + String(body.status ?? "unavailable");
   }
-  return String(body.disclaimer ?? "Back face. Not a podcast render.");
+  return String(body.disclaimer ?? "No additional details available.");
 }
 
 function displayPurpose(body: ViewportCard["body"]): string {
@@ -1399,7 +1468,7 @@ function renderVideoSlide(startIndex: number): HTMLElement {
   video.dataset.slide = "video";
   video.dataset.layer = "video";
   video.dataset.slideIndex = String(startIndex);
-  video.setAttribute("aria-label", `Slide ${startIndex + 1}: Video`);
+  video.setAttribute("aria-label", `AgentCard ${startIndex + 1}: Video`);
   const videoBanner = window.document.createElement("div");
   videoBanner.className = "slide-banner";
   const videoTitle = window.document.createElement("h3");
@@ -1495,7 +1564,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   spatial.dataset.slide = "spatial";
   spatial.dataset.layer = "cube";
   spatial.dataset.slideIndex = String(startIndex + 1);
-  spatial.setAttribute("aria-label", `Slide ${startIndex + 2}: Cube`);
+  spatial.setAttribute("aria-label", `AgentCard ${startIndex + 2}: Cube`);
 
   // The WebGL cube is the whole card. Everything else is a translucent overlay.
   const stage = window.document.createElement("div");
@@ -1726,7 +1795,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const template = window.document.querySelector<HTMLTemplateElement>("#studio-layout")!;
   const studio = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
   studio.dataset.slideIndex = String(startIndex + 2);
-  studio.setAttribute("aria-label", `Slide ${startIndex + 3}: Studio`);
+  studio.setAttribute("aria-label", `AgentCard ${startIndex + 3}: Studio`);
   const rail = studio.querySelector<HTMLElement>("#studio-widgets")!;
   const dock = studio.querySelector<HTMLButtonElement>('[data-st-action="dock"]')!;
   const left = window.localStorage.getItem("gen-audio-widget-dock") === "left";
@@ -2026,7 +2095,7 @@ function buildSlideDots(count: number): void {
     dot.type = "button";
     dot.className = "slide-dot";
     dot.setAttribute("role", "tab");
-    dot.setAttribute("aria-label", `Go to slide ${i + 1}`);
+    dot.setAttribute("aria-label", `Go to AgentCard ${i + 1}`);
     dot.dataset.slideIndex = String(i);
     dot.addEventListener("click", () => {
       const board = window.document.querySelector<HTMLElement>("#board");
@@ -2037,16 +2106,26 @@ function buildSlideDots(count: number): void {
 }
 
 export function syncSlideChrome(index: number, total: number): void {
+  const board = window.document.querySelector<HTMLElement>("#board");
+  const page = board ? slides(board)[index] : undefined;
+  const flip = window.document.querySelector<HTMLButtonElement>("#wiki-flip");
+  if (flip) {
+    const topic = wikiSections[page?.dataset.slide ?? ""] ?? wikiSections.more;
+    flip.disabled = !page;
+    flip.dataset.position = String(index);
+    flip.title = `Flip AgentCard ${index + 1} · ${topic[0]} wiki`;
+    flip.querySelector("path")?.setAttribute("d", topic[6]);
+    flip.setAttribute("aria-label", flip.title);
+  }
   const label = window.document.querySelector<HTMLElement>("#slide-label");
   if (label) {
-    label.textContent = total > 0 ? `Slide ${index + 1}/${total}` : "Slide —";
+    label.textContent = total > 0 ? `AgentCard ${index + 1}/${total}` : "AgentCard —";
   }
   const host = window.document.querySelector<HTMLElement>("#slide-dots");
   host?.querySelectorAll<HTMLButtonElement>(".slide-dot").forEach((dot, i) => {
     dot.setAttribute("aria-selected", i === index ? "true" : "false");
   });
-  const board = window.document.querySelector<HTMLElement>("#board");
-  const layer = board ? slides(board)[index]?.dataset.layer : undefined;
+  const layer = page?.dataset.layer;
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
   window.document.body.classList.toggle("studio-active", layer === "studio");

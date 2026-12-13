@@ -71,6 +71,7 @@ import {
   showRejected,
   slideForLayer,
   slides,
+  wikiSections,
 } from "./render";
 import { slideKey } from "./snap";
 import { applySidepane, bindStudio, promptNote, promptText, readSelection, type StudioSelection } from "./studio";
@@ -332,7 +333,7 @@ function show(documentIn: unknown): void {
   presentAgentVoices();
   const n = slides(board).length;
   if (status.dataset.control !== "disconnected") {
-    status.textContent = `${doc.cards.length} cards · ${n} snap slides · spectrogram follows side pane`;
+    status.textContent = `${doc.cards.length} tiles · ${n} AgentCards`;
   }
   requestAnimationFrame(() => goToSlide(board, 0));
   markBoardReady();
@@ -942,9 +943,101 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
   });
 });
 
-board.addEventListener("click", (event) => {
+(board.closest(".studio") ?? board).addEventListener("click", (event) => {
   const target = event.target as HTMLElement | null;
-  if (!target || target.closest("button, input, audio, select, textarea, a")) return;
+  const action = target?.closest<HTMLButtonElement>("#wiki-flip, #wiki-return, #wiki-open, #wiki-index button");
+  if (action) {
+    const frame = board.closest<HTMLElement>(".studio")!;
+    const wiki = frame.querySelector<HTMLElement>("#agent-wiki")!;
+    const trigger = frame.querySelector<HTMLButtonElement>("#wiki-flip")!;
+    const back = frame.querySelector<HTMLButtonElement>("#wiki-return")!;
+    const list = wiki.querySelector<HTMLElement>("#wiki-index")!;
+    const pages = slides(board);
+    const entering = action === trigger;
+    const leaving = action === back || action.id === "wiki-open";
+    if (entering || leaving) {
+      if (entering) {
+        document.querySelector<HTMLElement>(".st-inspector:popover-open")?.hidePopover();
+        const player = document.querySelector<HTMLButtonElement>('#fp-bubble[aria-expanded="true"]');
+        wiki.toggleAttribute("data-player", !!player);
+        player?.click();
+      }
+      for (const face of frame.querySelectorAll<HTMLElement>(":scope > .sidepane, :scope > .viewport")) face.inert = entering;
+      wiki.inert = leaving;
+      frame.classList.toggle("wiki-open", entering);
+      trigger.setAttribute("aria-expanded", String(entering));
+      if (leaving) {
+        if (wiki.hasAttribute("data-player")) document.querySelector<HTMLButtonElement>('#fp-bubble[aria-expanded="false"]')?.click();
+        trigger.focus({ preventScroll: true });
+        if (action.id === "wiki-open" && action.dataset.page) {
+          goToSlideId(board, action.dataset.page);
+          if (action.dataset.page === "spatial") { ensureDefaultCube(); syncCubeChrome(); }
+        }
+        return;
+      }
+      list.replaceChildren();
+      for (const [i, page] of pages.entries()) {
+        const item = document.createElement("button");
+        const [name, heading, , , , , path] = wikiSections[page.dataset.slide ?? ""] ?? wikiSections.more;
+        item.type = "button";
+        item.dataset.position = String(i);
+        item.setAttribute("aria-expanded", "false");
+        item.setAttribute("aria-controls", "wiki-preview-" + i + " wiki-reader");
+        item.setAttribute("aria-label", name);
+        item.innerHTML = `<span><small>${String(i+1).padStart(2, "0")}</small><b>${name}</b><i aria-hidden="true"></i></span>
+          <span class="wiki-preview" id="wiki-preview-${i}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${path}"/></svg><strong>${heading}</strong></span>`;
+        list.append(item);
+      }
+      back.focus({ preventScroll: true });
+    }
+    const index = Number(entering ? trigger.dataset.position : action.dataset.position);
+    const page = pages[index];
+    const row = list.querySelector<HTMLButtonElement>(`button[data-position="${index}"]`);
+    if (!page || !row) return;
+    const expand = row.getAttribute("aria-expanded") !== "true";
+    for (const item of list.querySelectorAll("button")) {
+      item.setAttribute("aria-expanded", String(item === row && expand));
+      item.toggleAttribute("data-current", item === row);
+    }
+    row.scrollIntoView({ block: "nearest" });
+    const [title, heading, summary, first, second, third, path] = wikiSections[page.dataset.slide ?? ""] ?? wikiSections.more;
+    const reader = wiki.querySelector<HTMLElement>("#wiki-reader")!;
+    wiki.querySelector("#wiki-position")!.textContent = `AgentCard ${index + 1}/${pages.length} · Wiki`;
+    reader.querySelector("path")!.setAttribute("d", path);
+    reader.querySelector("h1")!.textContent = title;
+    reader.querySelector("h2")!.textContent = heading;
+    reader.querySelector("p")!.textContent = summary;
+    const steps = reader.querySelectorAll("li");
+    steps[0].textContent = first;
+    steps[1].textContent = second;
+    steps[2].textContent = third;
+    const contents = reader.querySelector("ul")!;
+    contents.replaceChildren();
+    const names = new Set<string>();
+    for (const entry of page.querySelectorAll<HTMLElement>(".card h2, .agentvoice-slot h3, .studio-console header b, .cube-title, .video-tiles h3")) {
+      const name = entry.textContent?.trim();
+      if (name) names.add(name);
+    }
+    if (!names.size) {
+      for (const entry of page.querySelectorAll<HTMLElement>(".card[aria-label], button:not([hidden])")) {
+        const name = (entry.getAttribute("aria-label") || entry.textContent)?.trim();
+        if (name) names.add(name);
+        if (names.size >= 8) break;
+      }
+    }
+    for (const name of names) {
+      const item = document.createElement("li");
+      item.textContent = name;
+      contents.append(item);
+    }
+    reader.querySelector("h3")!.hidden = !names.size;
+    const open = reader.querySelector<HTMLButtonElement>("#wiki-open")!;
+    open.dataset.page = page.dataset.slide;
+    open.textContent = `Open ${title} →`;
+    reader.scrollTop = 0;
+    return;
+  }
+  if (!target || !board.contains(target) || target.closest("button, input, audio, select, textarea, a")) return;
   const card = target.closest<HTMLElement>(".card");
   if (!card?.dataset.id) return;
   selectTile(card.dataset.id);
@@ -955,6 +1048,13 @@ document.addEventListener("keydown", (event) => {
   if (target?.closest("#floating-playback")) {
     if (event.key === "Escape") {
       document.querySelector<HTMLButtonElement>('#fp-bubble[aria-expanded="true"]')?.click();
+    }
+    return;
+  }
+  if (board.closest(".wiki-open")) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      document.querySelector<HTMLButtonElement>("#wiki-return")?.click();
     }
     return;
   }

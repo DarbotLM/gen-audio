@@ -178,7 +178,7 @@ export function describeRequest(): string {
   return (
     `Podcast request recorded: agents ${personas}, voice model ${voice?.label ?? selection.voice}, ` +
     `selected card ${model}, duration ${selection.durationMin} min, files ${names}. ` +
-    "synthesizedSpeech is false until a synth tool returns audio."
+    "No audio generated yet."
   );
 }
 

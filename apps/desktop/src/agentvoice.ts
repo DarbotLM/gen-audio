@@ -331,7 +331,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
     : __AGENTVOICE_AUDIO__[model.clip.uid]);
   const previewLabel = media?.bitdot ? "Bitdot preview" : "Spectrogram preview";
   const badge = el("span", media ? "live-mark" : "live-mark is-unavailable",
-    media?.preview ? previewLabel : media ? "Real WAV" : "Unavailable");
+    media?.preview ? previewLabel : media ? "Original WAV" : "Unavailable");
   article.dataset.audioSource = media?.preview ? "spectrogram" : media ? "original" : "missing";
   if (model.clip && !media) article.dataset.status = "wav-missing";
   row.append(badge);
@@ -380,8 +380,8 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
     archive.append(el("p", "av-hint", hint), transport);
     archive.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio, media?.preview ? previewLabel : undefined).root : emptyStrip("no spectrogram was computed for this voice."));
   } else {
-    archive.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
-    archive.append(emptyStrip("this voice has no WAV, so there is nothing to analyze."));
+    archive.append(el("p", "av-reason", model.reason));
+    archive.append(emptyStrip("this voice has no recording."));
   }
 
   const back = el("div", "face back");

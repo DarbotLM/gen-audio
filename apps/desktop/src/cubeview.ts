@@ -1191,7 +1191,7 @@ export function rebuildLayerMatrixUi(): void {
   if (layers.length === 0) {
     const empty = document.createElement("p");
     empty.className = "summary";
-    empty.textContent = "No library cube layers loaded. Matrix stays empty (honest).";
+    empty.textContent = "Select a library clip with cube data to view its layers.";
     host.append(empty);
     return;
   }

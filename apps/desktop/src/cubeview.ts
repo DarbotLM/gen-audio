@@ -208,6 +208,8 @@ export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | nu
   const canvas = backdrop?.querySelector("canvas");
   if (!backdrop || !canvas) return;
   backdrop.hidden = true;
+  const studio = video ? document.querySelector<HTMLCanvasElement>(".st-spectrum canvas") : null;
+  if (studio) studio.hidden = true;
   if (!texture) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -224,6 +226,13 @@ export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | nu
     ctx.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
   }
   backdrop.hidden = false;
+  if (studio) {
+    studio.width = canvas.width;
+    studio.height = canvas.height;
+    studio.style.transform = canvas.style.transform;
+    studio.getContext("2d")?.drawImage(canvas, 0, 0);
+    studio.hidden = false;
+  }
   if (!video) syncClockUi();
 }
 

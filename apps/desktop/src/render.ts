@@ -33,6 +33,7 @@ export const LAYER_SLIDES: Record<string, string> = {
   video: "video",
   connectors: "connectors",
   cube: "spatial",
+  studio: "studio",
 };
 
 export function slideForLayer(layer: string | undefined): string {
@@ -48,6 +49,7 @@ export function layerForSlide(slideId: string | undefined): string {
   if (slideId === "video") return "video";
   if (slideId === "connectors") return "connectors";
   if (slideId === "spatial") return "cube";
+  if (slideId === "studio") return "studio";
   return "";
 }
 
@@ -130,14 +132,6 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
     layer: "agentvoice",
     cardIds: [],
     slot: "agentvoice",
-  },
-  {
-    id: "studio",
-    title: "Studio",
-    blurb: "Browser spectrogram of the side-pane personas and voice model — not product speech",
-    columns: 3,
-    layer: "models",
-    cardIds: [],
   },
   {
     id: "library",
@@ -244,7 +238,7 @@ export function renderBoard(
   let globalIndex = 0;
   slides.forEach((slide, index) => {
     if (index === utilityIndex) appendUtilitySlides(board, utilityIndex);
-    const slideIndex = index < utilityIndex ? index : index + 2;
+    const slideIndex = index < utilityIndex ? index : index + 3;
     const section = window.document.createElement("section");
     section.className = "slide";
     section.dataset.slide = slide.schema.id;
@@ -336,7 +330,7 @@ export function renderBoard(
   });
 
   if (utilityIndex === slides.length) appendUtilitySlides(board, utilityIndex);
-  const total = slides.length + 2;
+  const total = slides.length + 3;
   buildSlideDots(total);
   syncSlideChrome(0, total);
   board.scrollTop = 0;
@@ -1461,6 +1455,71 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   stage.append(header, spectrum, workspace, footer);
   spatial.append(stage);
   board.append(spatial);
+
+  const template = window.document.querySelector<HTMLTemplateElement>("#studio-layout")!;
+  const studio = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+  studio.dataset.slideIndex = String(startIndex + 2);
+  studio.setAttribute("aria-label", `Slide ${startIndex + 3}: Studio`);
+  const rail = studio.querySelector<HTMLElement>("#studio-widgets")!;
+  const dock = studio.querySelector<HTMLButtonElement>('[data-st-action="dock"]')!;
+  const left = window.localStorage.getItem("gen-audio-widget-dock") === "left";
+  studio.dataset.dock = left ? "left" : "right";
+  dock.textContent = left ? "Widgets →" : "← Widgets";
+  dock.title = left ? "Move widgets to the right" : "Move widgets to the left";
+  dock.setAttribute("aria-label", dock.title);
+  dock.onclick = () => {
+    const moveLeft = studio.dataset.dock !== "left";
+    studio.dataset.dock = moveLeft ? "left" : "right";
+    dock.textContent = moveLeft ? "Widgets →" : "← Widgets";
+    dock.title = moveLeft ? "Move widgets to the right" : "Move widgets to the left";
+    dock.setAttribute("aria-label", dock.title);
+    window.localStorage.setItem("gen-audio-widget-dock", studio.dataset.dock);
+  };
+  for (const [app, name, help, path] of [
+    ["audio", "Audio", "Play a clip or flip its card to inspect the recording.", "M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"],
+    ["video", "Video", "Switch between the interactive cube and flat spectrogram.", "M3 5h13v14H3z M16 10l5-3v10l-5-3z"],
+    ["cube", "Cube", "Drag to orbit. Shift and drag to pan. Scroll to zoom.", "M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"],
+    ["profiles", "Voice tools", "Choose a voice to tune its EQ and preview a sample.", "M5 3v8m0 4v6m7-18v3m0 4v11m7-18v11m0 4v3M2 11h6v4H2zM9 6h6v4H9zM16 14h6v4h-6z"],
+    ["models", "Models", "Drop a model into the setup pane to select an engine.", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"],
+    ["connectors", "Plugins", "Flip a plugin card to inspect its tools and connection.", "M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0z M12 19v3"],
+  ]) {
+    const widget = window.document.createElement("article");
+    widget.className = "st-widget";
+    widget.setAttribute("aria-label", name);
+    const flip = window.document.createElement("div");
+    flip.className = "flip";
+    const front = button("");
+    front.className = "face front";
+    front.dataset.faceId = "app";
+    front.dataset.stOpen = app;
+    front.title = "Open " + name;
+    const icon = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    const lines = window.document.createElementNS(icon.namespaceURI, "path");
+    lines.setAttribute("d", path);
+    icon.append(lines);
+    const value = window.document.createElement("small");
+    value.dataset.stWidget = app;
+    front.append(icon, name, value);
+    const wiki = button("");
+    wiki.className = "face back";
+    wiki.dataset.faceId = "wiki";
+    const heading = window.document.createElement("b");
+    heading.textContent = "Wiki";
+    wiki.append(heading, help);
+    const turn = button("↻");
+    turn.className = "flip-glyph";
+    flip.append(front, wiki);
+    widget.append(flip, turn);
+    rail.append(widget);
+    setTileFaceState(widget, { ids: ["app", "wiki"], names: [name, "Wiki"] });
+    turn.onclick = wiki.onclick = () => {
+      setTileFaceState(widget, { face_index: widget.dataset.faceId === "app" ? 1 : 0 });
+      turn.focus({ preventScroll: true });
+    };
+  }
+  board.append(studio);
 }
 
 export function goToSlideId(board: HTMLElement, id: string): boolean {
@@ -1603,6 +1662,7 @@ export function syncSlideChrome(index: number, total: number): void {
   const layer = board ? slides(board)[index]?.dataset.layer : undefined;
   window.document.body.classList.toggle("cube-active", layer === "cube");
   window.document.body.classList.toggle("video-active", layer === "video");
+  window.document.body.classList.toggle("studio-active", layer === "studio");
   syncSidepane(layer);
 
   window.document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEach((button) => {
@@ -1624,7 +1684,7 @@ function syncSidepane(layer?: string): void {
       syncSidepane();
     });
   }
-  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" : sidepanePreference === "hidden";
+  const hidden = sidepanePreference === null ? layer === "video" || layer === "cube" || layer === "studio" : sidepanePreference === "hidden";
   pane.hidden = hidden;
   window.document.body.classList.toggle("sidepane-hidden", hidden);
   toggle.setAttribute("aria-expanded", String(!hidden));
@@ -1635,7 +1695,7 @@ function syncSidepane(layer?: string): void {
 function ownsWheel(target: EventTarget | null, deltaY: number): boolean {
   let node = target instanceof Element ? target : null;
   while (node && !node.matches(".slide, .board, .viewport")) {
-    if (node.matches("select, input[type='range'], textarea")) return true;
+    if (node.matches("select, input[type='range'], textarea, #studio-widgets, .st-list")) return true;
     if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1) {
       const overflow = window.getComputedStyle(node).overflowY;
       if (overflow === "auto" || overflow === "scroll") {

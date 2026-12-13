@@ -544,10 +544,11 @@ export function cubeNameFromUrl(url: string): string {
   return file.replace(/\.json$/i, "").replace(/^library_/, "").replace(/_cube3d$/, "");
 }
 
-export function formatClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+export function formatClock(seconds: number, tenths = false): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return tenths ? "0:00.0" : "0:00";
   const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  const time = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return tenths ? time + "." + (Math.floor(seconds * 10) % 10) : time;
 }
 
 /**
@@ -589,6 +590,12 @@ export function getCubeScrub(): number {
 
 /** Readout + coverage badge + covered scrub segment. Classes only (CSP style-src 'self'). */
 function syncClockUi(): void {
+  const plot = document.querySelector<HTMLElement>(".cube-plot");
+  const head = getCubePlayhead();
+  if (plot) {
+    const stamp = !state.semantic && head ? formatClock(head.seconds, true) : "";
+    if (plot.dataset.playhead !== stamp) plot.dataset.playhead = stamp;
+  }
   const backdrop = document.querySelector<HTMLElement>(".cube-stage .cube-spectrum");
   if (backdrop && !backdrop.hidden) {
     // Match the 0.5rem footer inset and the native range thumb's 8px radius.
@@ -611,7 +618,6 @@ function syncClockUi(): void {
     return;
   }
   const meta = primary.meta;
-  const head = getCubePlayhead();
   const compareClock = document.querySelector<HTMLElement>("#cube-compare-clock");
   if (compareClock) {
     const heads = getComparePlayheads();

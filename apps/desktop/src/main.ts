@@ -1139,6 +1139,21 @@ interface SavedVideoClip extends VideoClip {
 let videoPanel: ReturnType<typeof bindVideo> | undefined;
 const savedVideoClips = new Map<string, SavedVideoClip>();
 
+// Normalize asset_resolve, library_list and the bundled catalog to the same WAV facts.
+function audioFacts(record: Record<string, unknown> | undefined) {
+  const fields = record?.fields as Record<string, unknown> | undefined;
+  const media = Array.isArray(record?.media) ? record.media.find(item => item?.role === "wav") : undefined;
+  const ms = Number(fields?.duration_ms ?? record?.durationMs);
+  const engine = fields?.engine ?? record?.engineId;
+  return {
+    duration: Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined,
+    sampleRateHz: Number(fields?.sample_rate_hz ?? record?.sampleRateHz) || undefined,
+    channels: Number(fields?.channels ?? record?.channels) || undefined,
+    engineId: typeof engine === "string" ? engine : undefined,
+    wavBytes: Number(media?.bytes ?? record?.wavBytes) || undefined,
+  };
+}
+
 function refreshVideoTiles(): void {
   const clips = new Map<string, VideoClip>();
   for (const tile of board.querySelectorAll<HTMLElement>('.library-tile[data-has-wav="1"]')) {
@@ -1146,12 +1161,15 @@ function refreshVideoTiles(): void {
     if (!id || !tile.dataset.wavUrl || savedVideoClips.has(id)) continue;
     const uid = clipUid(id);
     const spec = uid && libraryCatalog?.derivedFrom(uid, "spectrogram_2d");
+    const asset = libraryCatalog?.clipForTile(id);
+    const facts = audioFacts({ fields: asset?.fields, media: asset?.media });
     clips.set(id, {
       id,
       title: tileTitle(id),
       spectrum: spec ? mediaUrl(spec, "spectrogram_png") ?? undefined : undefined,
       coverage: spec ? Number(spec.fields.covers_ms) / 1000 : undefined,
-      duration: spec ? Number(spec.fields.duration_ms) / 1000 : undefined,
+      ...facts,
+      duration: facts.duration ?? (Number(getClipAudio(id)?.dataset.duration) || (spec ? Number(spec.fields.duration_ms) / 1000 : undefined)),
       wav: tile.dataset.wavUrl ?? "",
       cube: tile.dataset.cubeJson ?? "",
       poster: tile.querySelector<HTMLImageElement>(".cube-thumb")?.getAttribute("src") ?? undefined,
@@ -1224,7 +1242,14 @@ async function loadSavedVideoClips(): Promise<void> {
   for (const row of catalog.clips) {
     if (row.generated !== true || typeof row.id !== "string" || typeof row.uid !== "string" ||
         typeof row.wavUrl !== "string" || !row.wavUrl.startsWith("/library/generated/")) continue;
+    let facts = audioFacts(row);
+    if (!facts.duration || !facts.sampleRateHz || !facts.channels) {
+      // Older local listeners may only return links in library_list.
+      const resolved = toolBody(await mcpCall("asset_resolve", { uid: row.uid }));
+      if (resolved?.asset && typeof resolved.asset === "object") facts = audioFacts(resolved.asset as Record<string, unknown>);
+    }
     savedVideoClips.set(row.id, {
+      ...facts,
       id: row.id,
       uid: row.uid,
       wav: row.wavUrl,
@@ -1268,6 +1293,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   }
   const legacy = String(resolved.tileId ?? args.legacyId ?? uid);
   const asset = (resolved.asset && typeof resolved.asset === "object" ? resolved.asset : {}) as Record<string, unknown>;
+  const facts = audioFacts(asset);
   const display = (asset.display && typeof asset.display === "object" ? asset.display : {}) as Record<string, unknown>;
   const title = String(display.title ?? "Generated clip");
   let tile = libraryTile(uid) ?? libraryTile(legacy);
@@ -1293,7 +1319,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
     if (blob) {
       tile.dataset.wavUrl = blob;
       tile.dataset.hasWav = "1";
-      tile.append(renderTransport(legacy, blob));
+      tile.append(renderTransport(legacy, blob, facts.duration, { label: title }));
     }
   }
   if (typeof args.cubeUrl === "string" && args.cubeUrl.startsWith("/library/generated/")) {
@@ -1304,6 +1330,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   if (wavPath && tile.dataset.hasWav === "1") {
     const prior = savedVideoClips.get(legacy);
     savedVideoClips.set(legacy, {
+      ...facts,
       id: legacy,
       uid,
       wav: wavPath,

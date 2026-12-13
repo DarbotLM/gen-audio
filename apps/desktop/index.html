@@ -99,7 +99,7 @@
           <section class="st-deck" aria-label="Playback controls">
             <header><b>Now playing</b><span data-st-state>Ready</span></header>
             <div class="st-transport">
-              <strong data-st-title></strong>
+              <div class="st-recording"><strong data-st-title></strong><small data-st-facts></small></div>
               <div class="st-buttons">
                 <button type="button" data-st-action="restart" title="Return to start" aria-label="Return to start">↺</button>
                 <button type="button" data-st-action="play" disabled>Play</button>
@@ -123,7 +123,7 @@
             </button>
           </section>
           <section class="st-output" aria-label="Live spectrogram">
-            <header><b>Spectrogram</b><span data-st-time></span></header>
+            <header><b>Spectrogram</b></header>
             <div class="st-spectrum"><canvas></canvas><span>No spectrogram available</span></div>
           </section>
           <section class="st-sources" aria-label="Library sources">

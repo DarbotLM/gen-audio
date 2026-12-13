@@ -16,6 +16,10 @@ export interface VideoClip {
   spectrum?: string;
   coverage?: number;
   duration?: number;
+  sampleRateHz?: number;
+  channels?: number;
+  engineId?: string;
+  wavBytes?: number;
   saved?: boolean;
   mp4?: string;
 }
@@ -46,6 +50,9 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   const message = desk.querySelector<HTMLOutputElement>("[data-st-message]")!;
   const monitor = desk.querySelector<HTMLCanvasElement>(".st-monitor canvas")!;
   const spectrumPanel = desk.querySelector<HTMLElement>(".st-spectrum")!;
+  const recording = desk.querySelector<HTMLElement>("[data-st-facts]")!;
+  const layers = [spectrumPanel, monitor.parentElement!, desk.querySelector<HTMLElement>(".st-captions")!,
+    section.querySelector<HTMLElement>(".video-stage")!];
   const queue: string[] = [];
   const captions = desk.querySelector<HTMLElement>("[data-st-caption]")!;
   const captionList = desk.querySelector<HTMLElement>(".st-caption-list")!;
@@ -177,6 +184,16 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (audio && !volume.matches(":active")) volume.value = String(Math.round(audio.volume * 100));
     if (audio) rate.value = String(audio.playbackRate);
     spectrumPanel.style.setProperty("--head", progress * 100 + "%");
+    const stamp = current && duration ? formatClock(seconds, true) : "";
+    if (spectrumPanel.dataset.playhead !== stamp) {
+      for (const layer of layers) layer.dataset.playhead = stamp;
+    }
+    if (current && audio && Number.isFinite(audio.duration) && audio.duration > 0 &&
+        (!current.duration || Math.abs(current.duration - audio.duration) > .001)) {
+      current.duration = audio.duration;
+      recording.textContent = clipFacts(current);
+      update(clips, true);
+    }
     if (cards.length && duration && cards[cards.length - 1].at(-1)![1] > Math.ceil(duration * 1000) + 1) {
       cards = [];
       displayed = undefined;
@@ -239,7 +256,6 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (deckClock.dataset.time !== clock.value || deckClock.dataset.mode !== play.textContent) {
       deckClock.dataset.time = clock.value;
       deckClock.dataset.mode = play.textContent;
-      desk.querySelector("[data-st-time]")!.textContent = formatClock(seconds);
       desk.querySelector('[data-st-widget="audio"]')!.textContent = formatClock(seconds);
       desk.querySelector("[data-st-state]")!.textContent = play.disabled ? "No audio" :
         audio?.ended ? "Ended" : !audio?.paused ? "Playing" : seconds ? "Paused" : "Ready";
@@ -250,6 +266,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       const clipId = current?.id ?? "";
       if (key === "deck") {
         Object.assign(payload, { clipId, title: current?.title ?? "", playing: !!audio && !audio.paused,
+          engineId: current?.engineId ?? "", sampleRateHz: current?.sampleRateHz ?? null, channels: current?.channels ?? null,
+          wavBytes: current?.wavBytes ?? null,
           seconds, duration, volume: audio?.volume ?? 0, speed: audio?.playbackRate ?? 1, queue });
       } else if (key === "output") {
         Object.assign(payload, { clipId, seconds, duration, progress,
@@ -282,6 +300,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
         const properties: Record<string, unknown> = {};
         for (const [field, value] of Object.entries(payload)) {
           properties[field] = field === "widget" ? { const: key } :
+            ["sampleRateHz", "channels", "wavBytes"].includes(field) ? { type: ["integer", "null"], minimum: 1 } :
             Array.isArray(value) ? { type: "array", items: { type: "string" } } : { type: typeof value };
         }
         schema.textContent = JSON.stringify({
@@ -312,6 +331,9 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   async function select(clip: VideoClip) {
     if (current?.id === clip.id && current.cube === clip.cube && current.wav === clip.wav && current.spectrum === clip.spectrum) {
       current = clip;
+      desk.querySelector("[data-st-title]")!.textContent = clip.title;
+      recording.textContent = clipFacts(clip);
+      sync();
       download.hidden = !clip.mp4;
       return;
     }
@@ -319,6 +341,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     current = clip;
     selection?.abort();
     desk.querySelector("[data-st-title]")!.textContent = clip.title;
+    recording.textContent = clipFacts(clip);
     update(clips, true);
     selection = new AbortController();
     const { signal } = selection;
@@ -455,7 +478,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     ]);
     if (signal.aborted) return;
     const audio = getClipAudio(clip.id);
-    for (const event of ["loadedmetadata", "play", "pause", "ended", "seeking", "seeked", "timeupdate", "ratechange", "volumechange"]) {
+    for (const event of ["loadedmetadata", "durationchange", "play", "pause", "ended", "seeking", "seeked", "timeupdate", "ratechange", "volumechange"]) {
       audio?.addEventListener(event, sync, { signal });
     }
     audio?.addEventListener("error", () => {
@@ -463,6 +486,13 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     }, { signal });
     status.textContent = `${clip.title} · ${audioStatus || (audio?.src ? cubeStatus : "Audio unavailable.")}`;
     sync();
+  }
+
+  function clipFacts(clip: VideoClip) {
+    const { duration, sampleRateHz, channels, wavBytes } = clip;
+    return [clip.engineId, duration && duration.toFixed(3) + " s", sampleRateHz && sampleRateHz.toLocaleString() + " Hz",
+      channels === 1 ? "Mono" : channels === 2 ? "Stereo" : channels && channels + " channels",
+      wavBytes && (wavBytes / 1048576).toFixed(2) + " MiB"].filter(Boolean).join(" · ");
   }
 
   function update(next: VideoClip[], studioOnly = false) {
@@ -494,7 +524,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
           const load = document.createElement("button");
           load.type = "button";
           load.dataset.load = clip.id;
-          load.title = "Load " + clip.title;
+          load.title = [clip.title, clipFacts(clip)].filter(Boolean).join("\n");
           load.textContent = (kind === "queue" ? (index + 1) + ". " : "") + clip.title;
           load.setAttribute("aria-pressed", String(clip.id === current?.id));
           row.append(load);
@@ -506,7 +536,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
           const duration = document.createElement("span");
           const player = getClipAudio(clip.id);
           const length = clip.duration || Number(player?.dataset.duration) || player?.duration;
-          duration.textContent = length && Number.isFinite(length) ? formatClock(length) : "—";
+          duration.textContent = length && Number.isFinite(length) ? formatClock(length, length < 60) : "—";
+          duration.title = clipFacts(clip);
           const action = document.createElement("button");
           action.type = "button";
           if (kind === "queue") action.dataset.remove = String(index);
@@ -537,6 +568,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       button.type = "button";
       button.className = "video-tile";
       button.dataset.clip = clip.id;
+      button.title = [clip.title, clipFacts(clip)].filter(Boolean).join("\n");
       button.setAttribute("aria-pressed", String(clip.id === selected?.id));
       if (clip.poster) {
         const image = document.createElement("img");
@@ -547,6 +579,11 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
       const label = document.createElement("span");
       label.textContent = clip.title;
       button.append(label);
+      if (clip.duration) {
+        const length = document.createElement("small");
+        length.textContent = formatClock(clip.duration, clip.duration < 60);
+        button.append(length);
+      }
       button.setAttribute("aria-label", `Play or pause ${clip.title}`);
       button.onclick = () => void select(clip).then(() => {
         if (current?.id === clip.id) togglePlayback();

@@ -1707,6 +1707,35 @@ pub fn library_list() -> Value {
             clips.push(overlay);
         }
     }
+    // The envelope describes the rendered WAV, independently of cube or strip coverage.
+    let assets = asset_catalog::assets();
+    for clip in &mut clips {
+        let Some(asset) = assets.iter().find(|asset| {
+            asset["kind"] == "audio_clip" && asset["legacy_id"] == clip["id"]
+        }) else {
+            continue;
+        };
+        for (field, key) in [
+            ("duration_ms", "durationMs"),
+            ("sample_rate_hz", "sampleRateHz"),
+            ("channels", "channels"),
+        ] {
+            if let Some(n) = asset["fields"][field].as_u64().filter(|n| *n > 0) {
+                clip[key] = json!(n);
+            }
+        }
+        if let Some(wav) = asset["media"]
+            .as_array()
+            .and_then(|media| media.iter().find(|item| item["role"] == "wav"))
+        {
+            if let Some(bytes) = wav["bytes"].as_u64() {
+                clip["wavBytes"] = json!(bytes);
+            }
+            if let Some(hash) = wav["sha256"].as_str() {
+                clip["wavSha256"] = json!(hash);
+            }
+        }
+    }
     json!({
         "ok": true,
         "synthesizedSpeech": false,

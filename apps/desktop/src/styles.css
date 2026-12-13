@@ -1155,6 +1155,8 @@ body.studio-active :is(#floating-playback, #status) { display: none; }
 }
 .st-transport > * { flex: none; }
 .st-transport strong { font-size: clamp(.86rem, 1.65cqw, 1.25rem); }
+.st-recording strong, .st-recording small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-recording small { font-size: .69rem; font-variant-numeric: tabular-nums; color: var(--muted); margin-top: .15rem; }
 .st-buttons, .st-mix, .st-mix label { display: flex; align-items: center; gap: .45rem; }
 .st-buttons output { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-buttons [data-st-action="play"]:enabled { background: var(--accent); color: #021d18; font-weight: bold; min-width: 4.6rem; }
@@ -1178,7 +1180,7 @@ body.studio-active :is(#floating-playback, #status) { display: none; }
 }
 .studio-slide canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .st-monitor canvas { object-fit: contain; }
-.st-monitor button span { position: absolute; bottom: .25rem; padding: .12rem .5rem; background: #0a0c10db; color: var(--text); font-size: .7rem; border-radius: .3rem; }
+.st-monitor button span { position: absolute; top: .28rem; right: .28rem; padding: .12rem .36rem; background: #0a0c10ad; color: var(--muted); font-size: .67rem; border-radius: .3rem; }
 .st-spectrum canvas[hidden], .st-spectrum canvas:not([hidden]) + span { display: none; }
 .st-spectrum:has(canvas:not([hidden]))::after {
   content: "";
@@ -1338,6 +1340,7 @@ body.studio-active :is(#floating-playback, #status) { display: none; }
 .video-tile[aria-pressed="true"] { border-color: #3ee0c5; background: #18302f; }
 .video-tile img { width: 1.8rem; aspect-ratio: 1; object-fit: cover; }
 .video-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video-tile small { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; color: var(--muted); }
 .video-stage { grid-row: 1; position: relative; overflow: hidden; min-height: 0; }
 .video-stage canvas { background: transparent; }
 #video-bitcube { cursor: grab; }
@@ -1499,7 +1502,25 @@ body.studio-active :is(#floating-playback, #status) { display: none; }
 [data-video-scale="upper"] { top: 1%; left: 2%; }
 [data-video-scale="lower"] { bottom: 5.5%; left: 2%; }
 [data-video-scale="start"] { bottom: 1%; left: 2%; }
+.video-stage[data-playhead]:not([data-playhead=""]) [data-video-scale="start"] { display: none; }
 [data-video-scale="end"] { bottom: 1%; right: 2%; }
+
+/* A single clock per surface, above every camera and acoustic layer. */
+.spec-strip[data-playhead] { position: relative; }
+[data-playhead]:not([data-playhead=""])::before {
+  content: attr(data-playhead);
+  position: absolute; left: .42rem; bottom: .25rem; z-index: 3;
+  font: 500 .68rem/1.35 "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: .025em;
+  color: rgb(235 245 255 / 60%); background: rgb(4 8 13 / 24%);
+  padding: .03rem .18rem; border-radius: .2rem;
+  text-shadow: 0 1px 3px #030710; pointer-events: none; user-select: none;
+}
+.st-captions[data-face-id="details"][data-playhead]::before { left: calc(clamp(4.2rem, 18cqw, 5.1rem) + .42rem); }
+.st-captions[data-playhead]::before { bottom: .31rem; }
+.av-cube[data-playhead]::before { bottom: 1.15rem; }
+.agentvoice-tile .spec-strip[data-playhead]::before { bottom: 1.1rem; }
+.video-stage[data-playhead]::before, .cube-plot[data-playhead]::before { bottom: .48rem; left: .62rem; }
 
 .video-banner { align-items: center; max-height: none; }
 .video-header-controls { display: flex; flex-wrap: wrap; flex: 0 0 auto; max-width: 100%; align-items: center; gap: 0.35rem; min-width: 0; }

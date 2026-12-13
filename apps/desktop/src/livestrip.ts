@@ -7,18 +7,13 @@
 // "beyond". Clips without data say so; nothing is drawn in their place.
 
 import { createTileCube } from "./tile-cube";
+import { formatClock } from "./cubeview";
 import { getClipAudio } from "./playback";
 import { copyUidButton, glyphMark } from "./glyph";
 import type { AssetEnvelope, LibraryCatalog } from "./library-assets";
 import { mediaUrl } from "./library-assets";
 
 const STRIP_HEIGHT = 48;
-
-function formatClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
 
 function intField(asset: AssetEnvelope, key: string): number {
   const value = asset.fields[key];
@@ -69,6 +64,8 @@ export function spectrogramStrip(spec: AssetEnvelope, clip: AssetEnvelope, audio
   const seconds = () => (audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
 
   const redraw = () => {
+    const stamp = formatClock(seconds(), true);
+    if (root.dataset.playhead !== stamp) root.dataset.playhead = stamp;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const ratio = window.devicePixelRatio || 1;
@@ -186,6 +183,16 @@ export function decorateLibraryTiles(
     if (clip) {
       tile.dataset.clipUid = clip.uid;
       const facts = tile.querySelector<HTMLElement>(".clip-facts");
+      const recording = facts?.querySelector<HTMLElement>("[data-recording]");
+      if (recording) {
+        const ms = intField(clip, "duration_ms");
+        const hz = intField(clip, "sample_rate_hz");
+        const channels = intField(clip, "channels");
+        recording.textContent = [
+          clip.fields.engine, ms && (ms / 1000).toFixed(3) + " s", hz && hz.toLocaleString() + " Hz",
+          channels === 1 ? "Mono" : channels === 2 ? "Stereo" : channels && channels + " channels",
+        ].filter(Boolean).join(" · ");
+      }
       if (facts && !facts.querySelector(".clip-identity")) {
         const identity = clipIdentity(clip.uid, options);
         if (identity) facts.prepend(identity);

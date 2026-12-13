@@ -448,8 +448,12 @@ function clipFacts(card: ViewportCard): HTMLElement {
   semantic.className = "summary semantic-name";
   wrap.append(semantic);
   if (speech) {
-    const dur = typeof body.duration_s === "number" ? body.duration_s.toFixed(1) : "?";
-    wrap.append(paragraph(`Original: ${dur}s · ${String(body.sample_rate ?? "?")} Hz`));
+    const recording = paragraph([
+      typeof body.duration_s === "number" && body.duration_s.toFixed(3) + " s",
+      typeof body.sample_rate === "number" && body.sample_rate.toLocaleString() + " Hz",
+    ].filter(Boolean).join(" · "));
+    recording.dataset.recording = "";
+    wrap.append(recording);
   }
   if (typeof body.inv_hdr === "number") wrap.append(paragraph("Original inv-HDR " + body.inv_hdr.toFixed(3)));
   return wrap;

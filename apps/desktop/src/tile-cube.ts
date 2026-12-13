@@ -1,5 +1,5 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
-import { LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
+import { formatClock, LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
 
 interface TileCubeOptions {
   url: string | null;
@@ -57,6 +57,10 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     if (canvas.height !== height) canvas.height = height;
     if (!meta) return;
     const now = seconds();
+    if (!options.overlay) {
+      const stamp = formatClock(now, true);
+      if (root.dataset.playhead !== stamp) root.dataset.playhead = stamp;
+    }
     const head = playheadAt(meta, now);
     const slice = head?.x ?? (coversS > 0 ? Math.min(1, now / coversS) : 0);
     const position = Math.min(1, now / (meta.durationS || coversS || 1));

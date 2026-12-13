@@ -426,13 +426,33 @@ function refreshCubeFloor(clipId: string, seq: number): void {
   cubeFloorRequest = request;
   const tile = board.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
   const path = savedVideoClips.get(clipId)?.wav ?? tile?.dataset.wavUrl;
-  if (!path || !boundCubeUrl() || isSemanticCube()) return;
+  const uid = clipUid(clipId);
+  const spec = uid && libraryCatalog?.derivedFrom(uid, "spectrogram_2d");
+  const png = spec ? mediaUrl(spec, "spectrogram_png") : null;
+  if (!boundCubeUrl() || isSemanticCube()) return;
   const load = async () => {
+    if (png && spec) {
+      const image = new Image();
+      image.src = png;
+      try {
+        await image.decode();
+        if (request.signal.aborted || seq !== cubeBindSeq || !boundCubeUrl() || isSemanticCube()) return;
+        const coverage = Number(spec.fields.covers_ms) / Number(spec.fields.duration_ms);
+        if (coverage > 0 && Number.isFinite(coverage)) {
+          setCubeSpectrum(image, Math.min(1, coverage));
+          return;
+        }
+      } catch (error) {
+        if (!path) throw error;
+        console.warn("Cube spectrogram image unavailable, measuring WAV", error);
+      }
+    }
+    if (!path || request.signal.aborted || seq !== cubeBindSeq) return;
     const blob = path.startsWith("/library/generated/") ? await nativeLibraryBlob(path)
       : await fetch(path, { signal: request.signal }).then(response => response.ok ? response.blob() : null);
     if (!blob || request.signal.aborted || seq !== cubeBindSeq) return;
     const texture = await waveformSpectrum(await blob.arrayBuffer(), request.signal);
-    if (seq === cubeBindSeq && !request.signal.aborted && !isSemanticCube()) setCubeSpectrum(texture);
+    if (seq === cubeBindSeq && !request.signal.aborted && boundCubeUrl() && !isSemanticCube()) setCubeSpectrum(texture);
   };
   void load().catch(error => { if (!request.signal.aborted) failUi(error, "Cube spectrogram"); });
 }
@@ -819,6 +839,7 @@ async function openCube(url: string, source: string): Promise<void> {
   setCubeClockClip(cubeClipId || null, cubeClipId ? clipUid(cubeClipId) : null);
   const message = await loadCube(url);
   if (seq !== cubeBindSeq) return;
+  refreshCubeFloor(cubeClipId, seq);
   if (caption) caption.textContent = `${source}: ${message}`;
   syncCubeChrome();
   await followCubeMode(cubeClipId);

@@ -199,8 +199,7 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   border-radius: 0;
   display: block;
 }
-.cube-stage canvas#cube-viewport { background: #090b12; }
-.cube-stage canvas.cube-labels { background: transparent; }
+.cube-stage canvas#cube-viewport, .cube-stage canvas.cube-labels { background: transparent; }
 #cube-viewport { touch-action: none; cursor: grab; }
 #cube-viewport:active { cursor: grabbing; }
 .cube-labels { pointer-events: none; }
@@ -832,7 +831,7 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
   border-radius: 0;
   display: block;
 }
-.cube-stage canvas.cube-compare-canvas { background: #090b12; touch-action: none; cursor: grab; }
+.cube-stage canvas.cube-compare-canvas { background: transparent; touch-action: none; cursor: grab; }
 .cube-stage canvas.cube-compare-canvas:active { cursor: grabbing; }
 .cube-stage.is-compare canvas#cube-viewport, .cube-stage.is-compare canvas#cube-labels { right: auto; width: 50%; }
 .cube-stage.is-compare .cube-fallback:not(.cube-compare-fallback) { width: 50%; }
@@ -951,7 +950,29 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
   white-space: normal;
 }
 .spec-strip.is-beyond .spec-strip-label { color: #ff8a3d; }
-/* The live strip replaces the static cube thumbnail on the tile; the cube itself is on the Cube tab. */
+/* The scrubber thumb sits on the upper edge of a single, layered playback surface. */
+.library-tile .front .clip-playback {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  margin: 0 -0.5rem -0.45rem;
+}
+.clip-playback .clip-actor-tracks { padding-inline: 0.5rem; }
+.clip-playback .transport input[type="range"] {
+  position: relative; z-index: 1; margin: 0; height: 1rem; cursor: pointer;
+}
+.clip-playback .spec-strip, .clip-playback .spec-strip-slot {
+  position: relative; flex: 1 1 0; min-height: 2.5rem; margin-top: -0.5rem;
+  background: #070b17; overflow: hidden; isolation: isolate; pointer-events: none;
+}
+.clip-playback .spec-strip-canvas, .clip-playback .av-cube,
+.library-tile .clip-playback .av-cube-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-height: none;
+  border: 0; border-radius: 0;
+}
+.clip-playback .av-cube, .clip-playback .av-cube-canvas { background: transparent; }
+.clip-playback .spec-strip:has(.av-cube[data-state="ready"]) .spec-strip-canvas { opacity: 0.76; }
+.clip-playback .spec-strip-label { margin: 0.65rem; }
+.clip-playback .spec-strip[hidden] { display: none; }
+
 .library-tile .spec-strip[data-state="ready"] ~ .cube-thumb { display: none; }
 
 /* Voice model card back: Status / Cube tabs (E4). */
@@ -1073,6 +1094,33 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+/* Span the workspace and the readouts, ending at the centre of the footer range. */
+.cube-stage .cube-spectrum {
+  position: absolute;
+  grid-row: 2 / 4;
+  inset: 0 0 calc(0.25rem + 0.6rem);
+  overflow: hidden;
+  pointer-events: none;
+}
+.cube-stage .cube-spectrum canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  opacity: 0.52;
+}
+.cube-spectrum::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: var(--head, 0%);
+  width: 2px;
+  transform: translateX(-50%);
+  background: #8deaff;
+  box-shadow: 0 0 7px #29d3ff99;
+}
+.cube-stage .cube-workspace, .cube-stage .cube-footer { position: relative; }
 .cube-workspace {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -1149,7 +1197,9 @@ body.sidepane-hidden .studio { grid-template-columns: minmax(0, 1fr); }
   gap: 0.2rem 0.5rem;
   padding: 0.25rem 0.5rem;
 }
-.cube-stage #cube-scrub { grid-column: 1 / -1; width: 100%; }
+.cube-stage #cube-scrub {
+  grid-column: 1 / -1; width: 100%; padding: 0; border: 0; cursor: pointer;
+}
 
 .video-layers {
   flex: 0 0 100%;

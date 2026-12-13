@@ -1,10 +1,11 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
-import { LAYER_COLORS, parseCubeDoc, type CubePoint } from "./cubeview";
+import { LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
 
 interface TileCubeOptions {
   url: string | null;
   audio: () => HTMLAudioElement | null | undefined;
   uid?: string;
+  overlay?: boolean;
   unavailable?: string;
   open?: () => void;
 }
@@ -30,7 +31,8 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   label.textContent = "Inverse-HDR cube · loading";
   root.dataset.state = "loading"; root.dataset.cubeUrl = url;
   if (options.uid) root.dataset.uid = options.uid;
-  root.append(canvas, legend, label);
+  root.append(canvas);
+  if (!options.overlay) root.append(legend, label);
   if (options.open) {
     const open = document.createElement("button"); open.className = "av-open-cube"; open.type = "button"; open.textContent = "Open in Cube tab";
     open.addEventListener("click", event => { event.stopPropagation(); options.open?.(); });
@@ -39,6 +41,9 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   const lifetime = new AbortController();
   let points: CubePoint[] = [], coversS = 0, timeBins = 0, frame = 0, visible = false;
   let loaded: Promise<void> | undefined;
+  let meta: CubeMeta | null = null;
+  const cloud = document.createElement("canvas");
+  const scrub = options.overlay ? options.audio()?.closest(".transport")?.querySelector<HTMLInputElement>("input[type=range]") : null;
   const seconds = () => {
     const now = options.audio()?.currentTime ?? 0; return Number.isFinite(now) ? now : 0;
   };
@@ -50,30 +55,75 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     const height = Math.max(1, Math.round((canvas.clientHeight || 110) * ratio));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const style = getComputedStyle(root);
-    ctx.fillStyle = style.getPropertyValue("--cp-bg").trim(); ctx.fillRect(0, 0, width, height);
+    if (!meta) return;
+    const now = seconds();
+    const head = playheadAt(meta, now);
+    const slice = head?.x ?? (coversS > 0 ? Math.min(1, now / coversS) : 0);
+    const position = Math.min(1, now / (meta.durationS || coversS || 1));
+    if (scrub && !scrub.matches(":active")) scrub.value = String(Math.round(position * 1000));
     const depthX = width * 0.16, depthY = height * 0.2;
     const spanX = width - depthX - 12 * ratio, spanY = height - depthY - 10 * ratio;
     const project = (t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY];
-    const now = seconds(), slice = coversS > 0 ? Math.min(1, now / coversS) : 0;
-    const near = timeBins > 0 ? 1.5 / timeBins : 0.01, dot = Math.max(1.5, 1.6 * ratio);
-    for (const point of points) {
-      const [x, y] = project(point.t, point.f, point.z);
-      const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
-      const lit = Math.abs(point.t - slice) <= near;
-      const alpha = lit ? 1 : 0.25 + 0.55 * Math.max(0, Math.min(1, point.v));
-      ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
-      ctx.fillRect(x - dot / 2, y - dot / 2, lit ? dot * 1.8 : dot, lit ? dot * 1.8 : dot);
+    const near = timeBins > 0 ? 0.55 / (timeBins - 1 || 1) : 0.01;
+    const dot = Math.max(1.5, 1.6 * ratio);
+
+    // Cache the projected eight-layer cloud. Only the current bin changes during playback.
+    if (cloud.width !== width || cloud.height !== height) {
+      cloud.width = width; cloud.height = height;
+      const ink = cloud.getContext("2d"); if (!ink) return;
+      if (!options.overlay) {
+        ink.fillStyle = getComputedStyle(root).getPropertyValue("--cp-bg").trim() || "#0c111b";
+        ink.fillRect(0, 0, width, height);
+      } else {
+        ink.lineWidth = ratio * 0.75;
+        ink.strokeStyle = "rgba(176,216,255,.35)";
+        for (const z of [0, 1]) {
+          ink.beginPath();
+          const [left, top] = project(0, 1, z);
+          ink.rect(left, top, spanX, spanY);
+          ink.stroke();
+        }
+        for (const f of [0, 1]) for (const t of [0, 1]) {
+          const [x, y] = project(t, f, 0);
+          ink.beginPath(); ink.moveTo(x, y); ink.lineTo(x + depthX, y - depthY); ink.stroke();
+        }
+      }
+      for (const point of points) {
+        const [x, y] = project(point.t, point.f, point.z);
+        const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
+        const alpha = (options.overlay ? 0.38 : 0.25) + 0.55 * point.v;
+        ink.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
+        ink.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+      }
     }
-    ctx.beginPath();
-    [project(slice, 0, 0), project(slice, 1, 0), project(slice, 1, 1), project(slice, 0, 1)].forEach(([x, y], index) => {
-      if (index) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    });
-    ctx.closePath();
-    ctx.globalAlpha = 0.1; ctx.fillStyle = style.getPropertyValue("--cp-text").trim(); ctx.fill();
-    ctx.globalAlpha = 0.75;
-    ctx.strokeStyle = style.getPropertyValue(now > coversS + 0.001 && coversS > 0 ? "--cp-warning" : "--cp-text").trim();
-    ctx.lineWidth = Math.max(1, ratio); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(cloud, 0, 0);
+    const tint = head?.beyond ? "#ffad58" : "#99fcff";
+    const live = now > 0 || options.audio()?.paused === false;
+    if (live || !options.overlay) {
+      ctx.beginPath();
+      [project(slice, 0, 0), project(slice, 1, 0), project(slice, 1, 1), project(slice, 0, 1)].forEach(([x, y], index) => {
+        if (index) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      });
+      ctx.closePath();
+      ctx.globalAlpha = 0.14; ctx.fillStyle = tint; ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = tint;
+      ctx.lineWidth = Math.max(1, ratio); ctx.stroke(); ctx.globalAlpha = 1;
+      if (options.overlay) {
+        const inset = (scrub ? (canvas.clientWidth - scrub.clientWidth) / 2 + 8 : 0) * ratio;
+        const x = inset + position * (width - 2 * inset);
+        ctx.fillStyle = "#f4feff";
+        ctx.fillRect(Math.round(x) - ratio * 0.7, 0, 1.4 * ratio, height);
+      }
+      for (const point of points) {
+        if (Math.abs(point.t - slice) > near) continue;
+        const [x, y] = project(point.t, point.f, point.z);
+        const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
+        ctx.fillStyle = `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+        ctx.fillRect(x - dot, y - dot, dot * 2, dot * 2);
+      }
+    }
+    root.dataset.bin = String(head?.bin ?? 0);
     root.dataset.slice = slice.toFixed(4); root.dataset.seconds = now.toFixed(2);
   };
   const loop = () => {
@@ -90,10 +140,11 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         const parsed = parseCubeDoc(url, data);
         if (typeof parsed === "string") throw new Error(parsed);
         points = [...parsed.points].sort((a, b) => b.z - a.z);
+        meta = parsed.meta; cloud.width = 0;
         coversS = parsed.meta.coversS ?? 0; timeBins = parsed.meta.timeBins;
         root.dataset.state = "ready"; root.dataset.layers = parsed.names.join(" ");
         root.dataset.points = String(points.length); root.dataset.revision = String(parsed.meta.revision ?? "");
-        for (const [id, title] of ACOUSTIC_LAYERS.filter(([id]) => parsed.names.includes(id))) {
+        if (!options.overlay) for (const [id, title] of ACOUSTIC_LAYERS.filter(([id]) => parsed.names.includes(id))) {
           const item = document.createElement("li"); item.dataset.layer = id; item.textContent = title; legend.append(item);
         }
         label.textContent = `Inverse-HDR cube rev ${parsed.meta.revision ?? "?"} · ${parsed.names.length} measured layers · inv_hdr ${parsed.meta.invHdr?.toFixed(4) ?? "?"} · ${points.length} points · ${parsed.meta.freqBins}×${parsed.meta.timeBins} bins · source audio clock`;
@@ -111,12 +162,12 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   });
   visibility.observe(root);
   const resize = new ResizeObserver(draw); resize.observe(canvas);
-  for (const name of ["play", "playing", "seeked", "timeupdate"]) {
+  for (const name of ["play", "playing", "seeking", "seeked", "timeupdate", "pause", "ended", "loadedmetadata"]) {
     document.addEventListener(name, event => { if (event.target === options.audio()) kick(); }, { capture: true, signal: lifetime.signal });
   }
   const view = { root, dispose: () => {
     lifetime.abort(); visibility.disconnect(); resize.disconnect(); cancelAnimationFrame(frame);
-    points = []; views.delete(view);
+    points = []; cloud.width = 0; views.delete(view);
   } };
   views.add(view);
   return { root, start: load };

@@ -164,6 +164,10 @@ export function renderTransport(
   audio.volume = 10 ** (-1.5 / 20);
   audio.preload = "metadata";
   audio.dataset.clipId = clipId;
+  // CEF can report an infinite duration until a WAV finishes buffering.
+  if (durationHint && Number.isFinite(durationHint) && durationHint > 0) {
+    audio.dataset.duration = String(durationHint);
+  }
   if (options.label) audio.dataset.clipTitle = options.label;
   if (wavUrl) audio.src = wavUrl;
   registerPlayer(clipId, audio);
@@ -202,11 +206,12 @@ export function renderTransport(
     setMissing("WAV missing");
   });
   audio.addEventListener("loadedmetadata", () => {
-    time.textContent = `0:00 / ${formatTime(audio.duration)}`;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : durationHint;
+    time.textContent = [formatTime(audio.currentTime), duration ? formatTime(duration) : "–:––"].join(" / ");
     wrap.dataset.missing = "0";
   });
   audio.addEventListener("timeupdate", () => {
-    const duration = audio.duration || durationHint || 0;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : durationHint ?? 0;
     time.textContent = `${formatTime(audio.currentTime)} / ${formatTime(duration)}`;
     if (!scrub.matches(":active") && duration > 0) {
       scrub.value = String(Math.round((audio.currentTime / duration) * 1000));
@@ -232,7 +237,7 @@ export function renderTransport(
     } else pauseClip(clipId);
   });
   scrub.addEventListener("input", () => {
-    const duration = audio.duration || durationHint || 0;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : durationHint ?? 0;
     if (duration > 0 && wrap.dataset.missing !== "1") {
       void seekTo(clipId, audio, (Number(scrub.value) / 1000) * duration).catch((error: unknown) => surfaceUiError(error, "seek"));
     }
@@ -319,7 +324,7 @@ export async function seekClipOutcome(clipId: string, seconds: number): Promise<
 export async function seekClipFraction(clipId: string, fraction: number): Promise<string> {
   const audio = player(clipId);
   if (!audio || !audio.src) return "no wav";
-  const duration = audio.duration;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration);
   if (!Number.isFinite(duration) || duration <= 0) return "no duration";
   // The scrub fraction is on the cube's clock (its WAV duration); convert to seconds on this clip.
   const clock = drivesCube(clipId) ? getCubeMeta()?.durationS ?? duration : duration;
@@ -351,7 +356,7 @@ export async function seekActiveFraction(fraction: number): Promise<string> {
   const clipId = activeId;
   const audio = player(clipId);
   if (!audio || !audio.src) return "no wav";
-  const duration = audio.duration;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration);
   if (!Number.isFinite(duration) || duration <= 0) return "no duration";
   const outcome = await seekTo(clipId, audio, Math.max(0, Math.min(1, fraction)) * duration);
   return outcome.ok ? `seeked ${clipId}` : outcome.status;
@@ -381,7 +386,7 @@ function syncFloater(clipId: string): void {
   if (!audio || !ui) return;
   const tile = document.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(clipId)}"]`);
   ui.title.textContent = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
-  const duration = audio.duration || 0;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration) || 0;
   const cur = audio.currentTime || 0;
   ui.time.textContent = `${formatTime(cur)} / ${formatTime(duration)}`;
   ui.scrub.value = duration > 0 ? String(Math.round((cur / duration) * 1000)) : "0";
@@ -416,9 +421,11 @@ export function bindFloatingPlayback(): void {
   ui.scrub.addEventListener("input", () => {
     if (!activeId) return;
     const audio = player(activeId);
-    if (!audio || !audio.duration) return;
+    if (!audio) return;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration);
+    if (!Number.isFinite(duration) || duration <= 0) return;
     const fraction = Number(ui.scrub.value) / 1000;
-    void seekTo(activeId, audio, fraction * audio.duration).catch((error: unknown) => surfaceUiError(error, "seek"));
+    void seekTo(activeId, audio, fraction * duration).catch((error: unknown) => surfaceUiError(error, "seek"));
   });
   for (const [clipId, audio] of players) {
     audio.addEventListener("play", () => {

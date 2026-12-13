@@ -187,11 +187,30 @@ const videoCamera = { yaw: -0.45, pitch: -0.55, zoom: 1 };
 let videoSeconds = 0;
 let videoFlat = false;
 let videoSpectrum: SpectrumTexture | null = null;
-let cubeSpectrum: SpectrumTexture | null = null;
 
-export function setCubeSpectrum(texture: SpectrumTexture | null): void {
-  cubeSpectrum = texture;
-  draw();
+/** Paint once per binding, independent of camera transforms and WebGL redraws. */
+export function setCubeSpectrum(texture: SpectrumTexture | HTMLImageElement | null, coverage = 1): void {
+  const backdrop = document.querySelector<HTMLElement>(".cube-spectrum");
+  const canvas = backdrop?.querySelector("canvas");
+  if (!backdrop || !canvas) return;
+  backdrop.hidden = true;
+  if (!texture) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  if (texture instanceof HTMLImageElement) {
+    canvas.width = texture.naturalWidth;
+    canvas.height = texture.naturalHeight;
+    canvas.style.transform = "";
+    ctx.drawImage(texture, 0, 0, canvas.width * coverage, canvas.height);
+  } else {
+    canvas.width = texture.width;
+    canvas.height = texture.height;
+    // WAV texture rows start at DC, unlike the catalog PNGs.
+    canvas.style.transform = "scaleY(-1)";
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+  }
+  backdrop.hidden = false;
+  syncClockUi();
 }
 
 export function fitCube(): void {
@@ -506,7 +525,7 @@ export function getCubePlayhead(): CubePlayhead | null {
   return playheadAt(primary.meta, state.scrub * (primary.meta?.durationS ?? 0));
 }
 
-function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
+export function playheadAt(meta: CubeMeta | null, seconds: number): CubePlayhead | null {
   if (!meta || meta.timeBins < 2) return null;
   const duration = meta.durationS ?? 0;
   const binSeconds = meta.binSeconds ?? (duration > 0 ? duration / meta.timeBins : 0);
@@ -536,6 +555,12 @@ export function getCubeScrub(): number {
 
 /** Readout + coverage badge + covered scrub segment. Classes only (CSP style-src 'self'). */
 function syncClockUi(): void {
+  const backdrop = document.querySelector<HTMLElement>(".cube-spectrum");
+  if (backdrop && !backdrop.hidden) {
+    // Match the 0.5rem footer inset and the native range thumb's 8px radius.
+    const fraction = Math.round(state.scrub * 1000) / 1000;
+    backdrop.style.setProperty("--head", `calc(${fraction * 100}% + ${0.5 - fraction}rem + ${8 - 16 * fraction}px)`);
+  }
   if (state.semantic) {
     const clock = document.querySelector<HTMLElement>("#cube-clock");
     if (clock) {
@@ -888,7 +913,7 @@ export function listCubeLayers(): LayerParams[] {
 }
 
 function resetCube(): void {
-  cubeSpectrum = null;
+  setCubeSpectrum(null);
   state.semantic = null;
   state.semanticCaption = "";
   if (state.compare) exitCompare();
@@ -989,7 +1014,7 @@ export async function loadCube(url: string, readJson?: () => Promise<unknown>): 
   state.semanticCaption = "";
   if (state.compare) exitCompare();
   setCompareChrome();
-  cubeSpectrum = null;
+  setCubeSpectrum(null);
   primary.points = parsed.points;
   primary.doc = data;
   state.layerIds = [...parsed.names];
@@ -1413,7 +1438,7 @@ function glCache(view: CubeView): GlCache | null {
   const canvas = view.canvas;
   if (!canvas || view.glLost || view.glFailed) return null;
   if (view.glCache) return view.glCache;
-  const gl = canvas.getContext("webgl", { alpha: false, preserveDrawingBuffer: true, antialias: true });
+  const gl = canvas.getContext("webgl", { alpha: view.id !== "video", preserveDrawingBuffer: true, antialias: true });
   if (!gl) {
     showFallback(view, "WebGL is unavailable in this view.");
     return null;
@@ -1511,8 +1536,7 @@ function drawLines(view: CubeView, cache: GlCache, buffer: WebGLBuffer | null, c
 }
 
 function drawSpectrum(view: CubeView, cache: GlCache): void {
-  const spectrum = view.id === "video" ? (videoLayers.has("spectrum") ? videoSpectrum : null)
-    : view.id === "primary" && !state.semantic && !state.compare ? cubeSpectrum : null;
+  const spectrum = view.id === "video" && videoLayers.has("spectrum") ? videoSpectrum : null;
   if (!spectrum) return;
   const { gl } = cache;
   if (!cache.spectrum) {
@@ -1600,7 +1624,8 @@ function drawView(view: CubeView, slice: SliceHead | null): void {
   const { gl } = cache;
   hideFallback(view);
   gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clearColor(0.035, 0.045, 0.07, 1);
+  if (view.id === "video") gl.clearColor(0.035, 0.045, 0.07, 1);
+  else gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   drawLabels(view, slice);
   if (view.points.length === 0 && !(view.id === "video" && videoSpectrum)) return;

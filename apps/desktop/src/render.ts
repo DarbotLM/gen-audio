@@ -808,10 +808,11 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     }
     wrap.append(table);
   } else if (kind === "LibraryClip") {
-    // Compact front: title, playback and spectrogram. Status, semantic name and
+    // Compact front: title, playback and layered visualization. Status, semantic name and
     // technical facts live on the Tags face (clipFacts).
     const speech = body.synthesizedSpeech === true;
     if (speech) {
+      wrap.className = "clip-playback";
       const dur = typeof body.duration_s === "number" ? body.duration_s : undefined;
       wrap.append(renderClipTracks(card.id, card.title, typeof body.wavUrl === "string" ? body.wavUrl : undefined, dur, actor => {
         wrap.querySelectorAll<HTMLElement>(".spec-strip-slot, .spec-strip, .cube-thumb").forEach(element => { element.hidden = actor; });
@@ -1407,6 +1408,12 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   identity.append(title, badge, legend);
   header.append(identity, picker);
 
+  const spectrum = window.document.createElement("div");
+  spectrum.className = "cube-spectrum";
+  spectrum.hidden = true;
+  spectrum.setAttribute("aria-hidden", "true");
+  spectrum.append(window.document.createElement("canvas"));
+
   const plot = window.document.createElement("div");
   plot.className = "cube-plot";
   plot.append(canvas, labels, fallback, compareCanvas, compareLabels, compareFallback, ...paneHeads, compareClock);
@@ -1423,7 +1430,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
   const footer = window.document.createElement("div");
   footer.className = "cube-footer";
   footer.append(sliceReadoutEl, caption, clock, scrub);
-  stage.append(header, workspace, footer);
+  stage.append(header, spectrum, workspace, footer);
   spatial.append(stage);
   board.append(spatial);
 }

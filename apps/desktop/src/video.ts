@@ -466,6 +466,14 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     }
     if (inspecting) {
       const key = inspecting.dataset.stKey!;
+      const preview = inspecting.querySelector<HTMLElement>('.st-inspector [id$="-cube-panel"]');
+      if (preview && preview.dataset.clip !== (current?.id ?? "")) {
+        preview.dataset.clip = current?.id ?? "";
+        const source = audio;
+        preview.replaceChildren(current?.cube && source ? createTileCube({
+          url: current.cube, interactive: true, audio: () => source,
+        }).root : "Select a recording with a measured cube");
+      }
       const payload: Record<string, string | boolean | number | string[] | Card> = { widget: key };
       const clipId = current?.id ?? "";
       if (key === "deck") {

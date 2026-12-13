@@ -246,6 +246,23 @@ function draw(canvas: HTMLCanvasElement & { frame?: number }, session: Session, 
       }
     }
     canvas.dataset.slice = String(bin);
+    const words = camera.bar.querySelector<HTMLButtonElement>("[data-eq-words]");
+    if (words) {
+      const script = session.sourceInfo?.text?.trim().split(/\s+/).filter(Boolean) ?? [];
+      words.disabled = !script.length;
+      const word = script[Math.min(script.length - 1, Math.floor(progress * script.length))];
+      if (word && words.getAttribute("aria-pressed") === "true") {
+        const [x] = project(progress, .5, .5);
+        ctx.save();
+        ctx.font = "900 " + Math.min(34 * ratio, height * .085) + "px Segoe UI, sans-serif";
+        ctx.lineJoin = "round"; ctx.lineWidth = 5 * ratio; ctx.textAlign = "center";
+        ctx.strokeStyle = "#041720"; ctx.fillStyle = "#60ffaf";
+        const cx = Math.max(.21 * width, Math.min(x, .79 * width));
+        ctx.strokeText(word, cx, height * .205, width * .4);
+        ctx.fillText(word, cx, height * .205, width * .4);
+        ctx.restore();
+      }
+    }
     const stamp = canvas.parentElement?.querySelector<HTMLElement>(".ve-slice");
     if (stamp) stamp.textContent = audio.currentTime.toFixed(2) + " s · Slice " + (bin + 1) + " / " + columns;
     if (!audio.paused && !audio.ended) canvas.frame = requestAnimationFrame(draw.bind(null, canvas, session, camera, audio, original));
@@ -368,7 +385,11 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   audition.setAttribute("aria-pressed", "false");
   const reset = action("Reset", () => { session.settings = defaultVoiceSettings(); schedule(session); });
   buttons.append(audition, reset);
-  if (!expanded) buttons.append(action("Open studio", () => openEditor(session)));
+  if (!expanded) {
+    const open = action("Open studio", () => openEditor(session));
+    open.dataset.voiceOpen = "";
+    buttons.append(open);
+  }
   const presets = node("select"); presets.setAttribute("aria-label", `${session.options.label} voice shaping preset`);
   presets.append(new Option("8 actor presets", ""), ...Object.keys(VOICE_PRESETS).map(name => new Option(name, name)));
   presets.addEventListener("change", () => {
@@ -381,6 +402,14 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const camera = expanded ? tileCamera(canvas, () => draw(canvas, session, camera, audio, original), lifetime.signal) : undefined;
   if (camera) {
     camera.bar.lastElementChild?.remove();
+    const words = action("Words", () => {
+      words.setAttribute("aria-pressed", String(words.getAttribute("aria-pressed") !== "true"));
+      draw(canvas, session, camera, audio, original);
+    });
+    words.dataset.eqWords = "";
+    words.title = "Show script words with estimated timing";
+    words.setAttribute("aria-pressed", "true");
+    camera.bar.append(words);
     heading.insertBefore(camera.bar, sourceKind);
     const stage = node("div", "ve-cube-stage");
     const stamp = node("span", "ve-slice");
@@ -423,6 +452,8 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
       audio.pause();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioUrl = URL.createObjectURL(new Blob([wavBytes(selected)], { type: "audio/wav" }));
+      audio.dataset.speechText = session.sourceInfo?.text ?? "";
+      Object.assign(audio, { voiceBands: original ? session.originalMeasurement : session.measurement });
       installed = selected; audio.src = audioUrl; registerPlayer(clipId, audio);
       transport.dataset.missing = "0";
       const seconds = selected.channels[0].length / selected.sampleRate;

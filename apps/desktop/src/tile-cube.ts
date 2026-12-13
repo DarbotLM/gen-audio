@@ -1,7 +1,8 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { tileCamera } from "./tile-camera";
 import { waveformSpectrum } from "./video-spectrum";
-import { formatClock, LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
+import { captionAxes, formatClock, LAYER_COLORS, parseCubeDoc, playheadAt, type CubeMeta, type CubePoint } from "./cubeview";
+import type { BandMeasurement } from "./voice-dsp";
 
 interface TileCubeOptions {
   url: string | null;
@@ -11,6 +12,7 @@ interface TileCubeOptions {
   floating?: boolean;
   interactive?: boolean;
   spectrumWav?: string;
+  measuredEQ?: boolean;
   unavailable?: string;
   open?: () => void;
 }
@@ -39,11 +41,11 @@ export function releaseDetachedTileCubes(): void {
 export function createTileCube(options: TileCubeOptions): TileCube {
   const root = document.createElement("div"); root.className = "av-cube";
   const label = document.createElement("p"); label.className = "av-cube-label";
-  if (!options.url) {
+  if (!options.url && !options.measuredEQ) {
     root.dataset.state = "none"; label.textContent = options.unavailable ?? "No measured cube JSON available.";
     root.append(label); return { root, start() {} };
   }
-  const url = options.url;
+  const url = options.url ?? "";
   const canvas = document.createElement("canvas"); canvas.className = "av-cube-canvas"; canvas.setAttribute("role", "img");
   const legend = document.createElement("ul"); legend.className = "av-cube-legend";
   label.textContent = "Inverse-HDR cube · loading";
@@ -60,6 +62,11 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   let points: CubePoint[] = [], coversS = 0, timeBins = 0, frame = 0, visible = false;
   let loaded: Promise<void> | undefined;
   let meta: CubeMeta | null = null;
+  let measured: BandMeasurement | undefined;
+  const words = document.createElement("button");
+  words.type = "button";
+  words.textContent = "Words";
+  words.setAttribute("aria-pressed", "true");
   const cloud = document.createElement("canvas");
   let floor: HTMLCanvasElement | undefined;
   const camera = options.interactive || options.floating ? tileCamera(canvas, () => {
@@ -75,6 +82,13 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     canvas.removeAttribute("aria-description");
   } else if (camera) {
     root.classList.add("av-interactive");
+    words.onclick = event => {
+      event.stopPropagation();
+      words.setAttribute("aria-pressed", String(words.getAttribute("aria-pressed") !== "true"));
+      kick();
+    };
+    if (options.measuredEQ) camera.bar.lastElementChild?.remove();
+    camera.bar.append(words);
     root.prepend(camera.bar);
     label.title = canvas.title;
   }
@@ -90,15 +104,34 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     const height = Math.max(1, Math.round((canvas.clientHeight || 110) * ratio));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    if (!meta) return;
+    const media = options.audio() as (HTMLAudioElement & { voiceBands?: BandMeasurement }) | undefined;
+    if (options.measuredEQ && (!media?.voiceBands || measured !== media.voiceBands)) {
+      measured = media?.voiceBands;
+      cloud.width = 0;
+      if (!measured) {
+        ctx.clearRect(0, 0, width, height);
+        label.textContent = "Waiting for the recorded sample";
+        root.dataset.state = "none";
+        return;
+      }
+      root.dataset.state = "ready";
+      timeBins = measured.columns;
+      points = Array.from(measured.levels, (level, index) => {
+        const band = index % 8;
+        const v = Math.max(0, Math.min(1, (level + 80) / 80));
+        return { t: Math.floor(index / 8) / (timeBins - 1), f: band / 7, z: v, v, layer: ACOUSTIC_LAYERS[band][0] };
+      });
+      canvas.setAttribute("aria-label", "Eight frequency bands across 64 time slices, measured from playback");
+    }
+    if (!meta && !measured) return;
     const now = seconds();
     if (!options.overlay) {
       const stamp = formatClock(now, true);
       if (root.dataset.playhead !== stamp) root.dataset.playhead = stamp;
     }
     const length = options.audio()?.duration;
-    const position = Math.min(1, now / (camera && length && Number.isFinite(length) ? length : meta.durationS || coversS || 1));
-    const head = playheadAt(meta, camera && meta.durationS ? position * meta.durationS : now);
+    const position = Math.min(1, now / (camera && length && Number.isFinite(length) ? length : meta?.durationS || coversS || 1));
+    const head = meta && playheadAt(meta, camera && meta.durationS ? position * meta.durationS : now);
     const slice = head?.x ?? position;
     if (scrub && !scrub.matches(":active")) scrub.value = String(Math.round(position * 1000));
     const depthX = width * 0.16, depthY = height * 0.2;
@@ -198,7 +231,35 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         ctx.fillRect(x - dot, y - dot, dot * 2, dot * 2);
       }
     }
-    root.dataset.bin = String(head?.bin ?? 0);
+    if (camera && !options.floating) {
+      const track = captionAxes.clips.get(media?.dataset.clipId ?? "");
+      const ms = now * 1000;
+      const timed = track?.length && length && track.at(-1)!.at(-1)![1] <= Math.ceil(length * 1000) + 1;
+      const script = media?.dataset.speechText?.trim().split(/\s+/).filter(Boolean) ?? [];
+      const index = Math.min(script.length - 1, Math.floor(position * script.length));
+      const cue = timed ? track.find(card => card.at(-1)![1] > ms) ?? track.at(-1) : undefined;
+      const text = cue?.find(word => word[1] > ms)?.[2] ?? cue?.at(-1)?.[2] ?? script[index];
+      words.disabled = !text;
+      words.title = timed ? "Toggle timed captions" : text ? "Toggle script words · estimated timing" : "No matching transcript";
+      if (text && words.getAttribute("aria-pressed") === "true") {
+        const [cx, cy] = project(slice, .5, .5);
+        ctx.save();
+        const size = Math.min(height * .19, width * .115, 34 * ratio);
+        ctx.font = "900 " + size + "px Segoe UI, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        const w = Math.min(width * .72, ctx.measureText(text).width);
+        const x = Math.max(w / 2 + 4, Math.min(width - w / 2 - 4, cx));
+        const y = Math.max(size, Math.min(height - size, cy));
+        ctx.lineJoin = "round"; ctx.lineWidth = size * .16;
+        ctx.strokeStyle = "#00141e"; ctx.fillStyle = "#138970";
+        ctx.strokeText(text, x, y + 2 * ratio, w);
+        ctx.fillText(text, x, y + 2 * ratio, w);
+        ctx.fillStyle = "#58ffac";
+        ctx.fillText(text, x, y, w);
+        ctx.restore();
+      }
+    }
+    root.dataset.bin = String(head?.bin ?? Math.round(position * (timeBins - 1)));
     root.dataset.slice = slice.toFixed(4); root.dataset.seconds = now.toFixed(2);
   };
   const loop = () => {
@@ -218,6 +279,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     kick();
   }
   const load = () => {
+    if (options.measuredEQ) { kick(); return; }
     if (!loaded && options.spectrumWav) {
       void measureFloor(options.spectrumWav).catch(error => {
         if (!lifetime.signal.aborted) console.warn("Casting spectrogram unavailable", error);
@@ -271,6 +333,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     else { cancelAnimationFrame(frame); frame = 0; }
   });
   visibility.observe(root);
+  if (options.interactive) document.addEventListener("caption-timelines", kick, { signal: lifetime.signal });
   const resize = new ResizeObserver(draw); resize.observe(canvas);
   for (const name of ["play", "playing", "seeking", "seeked", "timeupdate", "pause", "ended", "loadedmetadata"]) {
     document.addEventListener(name, event => { if (event.target === options.audio()) kick(); }, { capture: true, signal: lifetime.signal });
@@ -284,6 +347,6 @@ export function createTileCube(options: TileCubeOptions): TileCube {
 }
 
 export function renderTileCube(url: string | undefined, audio: TileCubeOptions["audio"], id: string): HTMLElement {
-  const cube = createTileCube({ url: url ?? null, audio, open: url ? () => openLibraryCube(url, id) : undefined });
+  const cube = createTileCube({ url: url ?? null, audio, interactive: true, open: url ? () => openLibraryCube(url, id) : undefined });
   cube.root.classList.add("library-bitcube"); return cube.root;
 }

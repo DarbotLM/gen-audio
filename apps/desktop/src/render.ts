@@ -1,7 +1,10 @@
 import { ACOUSTIC_LAYERS } from "./acoustic-layers";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { loadLibraryAudio, renderClipTracks } from "./clip-tracks";
-import { renderTileCube } from "./tile-cube";
+import { createTileCube, renderTileCube } from "./tile-cube";
+import { backTransport } from "./agentvoice";
+import { measureVoice } from "./voice-dsp";
+import { decodeVoice } from "./voice-audio";
 import { copyUidButton, flipGlyph, flipGlyphLabel, glyphMark } from "./glyph";
 import type { LibraryCatalog, ModelCubes } from "./library-assets";
 import { emptyStrip } from "./livestrip";
@@ -112,7 +115,7 @@ export const SLIDE_SCHEMAS: SlideSchema[] = [
   {
     id: "models",
     title: "Agent Voice Models",
-    blurb: "TTS and G2P models. Magpie, VibeVoice, and Pocket stay unavailable.",
+    blurb: "Inspect each model’s status and audition its recorded outputs.",
     columns: 3,
     layer: "models",
     cardIds: ["engine-kokoro", "engine-kokoro-dayour", "engine-misaki", "engine-vibevoice", "engine-magpie", "engine-pocket"],
@@ -266,6 +269,7 @@ export function renderBoard(
       article.dataset.slideIndex = String(slideIndex);
       if (card.kind === "LibraryClip") {
         article.classList.add("library-tile");
+        article.dataset.engineId = String(card.body.engineId ?? "");
         if (card.body.synthesizedSpeech === true) article.dataset.hasWav = "1";
         article.dataset.wavUrl = typeof card.body.wavUrl === "string" ? card.body.wavUrl : "";
         article.dataset.cubeJson = typeof card.body.cubeJsonUrl === "string" ? card.body.cubeJsonUrl : "";
@@ -329,6 +333,16 @@ function mountFaces(article: HTMLElement, card: ViewportCard, onFlip: () => void
   flip.className = "flip";
   const faces = facesForCard(card);
   flip.append(...faces.map((face, index) => cardFace(card, face, index)));
+  const audio = flip.querySelector<HTMLAudioElement>(".front .transport audio");
+  const panel = flip.querySelector<HTMLElement>('.profile-back, [data-face-id="details"] .plugin-control');
+  if (audio && panel) {
+    const cube = createTileCube({ url: null, audio: () => audio, interactive: true, measuredEQ: true });
+    panel.prepend(cube.root, backTransport(audio, card.title, 0));
+  }
+  if (audio && card.kind === "LibraryClip") {
+    for (const cube of flip.querySelectorAll(".back .library-bitcube"))
+      cube.after(backTransport(audio, card.title, Number(card.body.duration_s) || 0));
+  }
   article.append(flip);
   const glyph = flipGlyph(card.uid, onFlip);
   if (glyph) article.append(glyph);
@@ -699,7 +713,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         group.scrollTop = Math.max(0, run.getBoundingClientRect().top - group.getBoundingClientRect().top + group.scrollTop);
       }
     };
-  } else if (card.kind === "EngineStatus" && definition.id === "cubes") {
+  } else if (card.kind === "EngineStatus" && (definition.id === "cubes" || card.body.engineId === "misaki")) {
     face.append(engineBack(card));
   } else if (card.kind === "VoiceProfile" && definition.id === "persona") {
     face.append(voiceProfileBack(card));
@@ -1010,7 +1024,10 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
         const text = summary + " " + (condition[mode] ?? "Current status is " + mode.replaceAll("_", " ") + ". Check Details.");
         message.textContent = "Rendering locally…";
         const { blob } = await synthesize({ plugin: id, regenerate, text, personaId: "alice", engine: "kokoro_onnx", energy: 0, delivery: "neutral" });
+        const voiceBands = measureVoice(await decodeVoice(blob));
         if (!wrap.isConnected) return;
+        Object.assign(audio, { voiceBands });
+        audio.dataset.speechText = text;
         if (audio.src.startsWith("blob:")) { audio.pause(); URL.revokeObjectURL(audio.src); }
         audio.src = URL.createObjectURL(blob);
         registerPlayer(clip, audio);
@@ -1145,7 +1162,7 @@ function engineBack(card: ViewportCard | { id: string; title: string; tabs: [str
     cube.className = "model-cubes";
     cube.dataset.modelCubes = String(card.body.engineId ?? card.id);
     cube.append(paragraph("pending"));
-    content.push(["Status", adaptiveFace(card)], ["Cube", cube]);
+    content.push(["Cube", cube], ["Status", adaptiveFace(card)]);
   }
   content.forEach(([label, panel], index) => {
     const id = `${card.id}-tab-${label.toLowerCase()}`;
@@ -1190,12 +1207,47 @@ export function fillModelCubes(board: HTMLElement, catalog: LibraryCatalog | nul
     const view: ModelCubes = catalog ? catalog.modelCubes(panel.dataset.modelCubes ?? "") : { state: "unknown" };
     panel.dataset.state = view.state;
     panel.replaceChildren();
+    const engine = panel.dataset.modelCubes;
+    const choices = new Map<string, { title: string; url: string }>();
+    for (const clip of board.querySelectorAll<HTMLElement>(".library-tile[data-cube-json]")) {
+      const id = clip.dataset.id!;
+      if (!clip.dataset.cubeJson || !engine) continue;
+      if (clip.dataset.engineId === engine || (view.state === "g2p" && view.clips.some(c => c.clipId === id)) ||
+          (view.state === "cubes" && view.rows.some(c => c.clipId === id))) {
+        choices.set(id, { title: clip.dataset.faceName ?? id, url: clip.dataset.cubeJson });
+      }
+    }
+    if (view.state === "cubes") for (const row of view.rows) {
+      if (row.jsonUrl && !choices.has(row.clipId) && getClipAudio(row.clipId))
+        choices.set(row.clipId, { title: row.clipTitle, url: row.jsonUrl });
+    }
+    if (choices.size) {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Recorded model output");
+      for (const [id, entry] of choices) {
+        const audio = getClipAudio(id);
+        if (!audio) continue;
+        select.add(new Option(entry.title, id));
+        const preview = document.createElement("div");
+        preview.dataset.previewId = id;
+        preview.hidden = select.options.length !== 1;
+        preview.append(renderTileCube(entry.url, () => audio, id), backTransport(audio, entry.title, 0));
+        panel.append(preview);
+      }
+      select.onchange = () => {
+        for (const preview of panel.querySelectorAll<HTMLElement>("[data-preview-id]")) {
+          if (!preview.hidden && preview.dataset.previewId !== select.value) getClipAudio(preview.dataset.previewId!)?.pause();
+          preview.hidden = preview.dataset.previewId !== select.value;
+        }
+      };
+      panel.prepend(select);
+    }
     if (view.state === "unknown") {
-      panel.append(paragraph("pending"));
+      if (!choices.size) panel.append(paragraph("Waiting for the recording catalog"));
     } else if (view.state === "none") {
-      panel.append(paragraph("no cube: no Library clip from this engine yet"));
+      if (!choices.size) panel.append(paragraph("No recording from this engine yet"));
     } else if (view.state === "unavailable") {
-      panel.append(paragraph(`no cube: engine unavailable (${view.reason})`));
+      panel.append(paragraph(`Engine unavailable (${view.reason})`));
     } else if (view.state === "g2p") {
       const first = view.clips[0];
       panel.append(paragraph(first ? `G2P only, see ${first.clipTitle}` : "G2P only: no clip yet"));
@@ -1307,12 +1359,6 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
   schema.download = "avp.wingent.audio.schema.json";
   schema.textContent = "Download Agent Voice Profile schema";
   wrap.append(list, schema);
-  // Persona config, not audio evidence (H): no spectrogram area and no cube
-  // link. The voice model row is the honest relation; that engine's own
-  // clips and cubes are on the Library slide.
-  const none = paragraph("No audio of this persona yet");
-  none.dataset.field = "no-audio";
-  wrap.append(none);
   wrap.append(paragraph(String(body.disclaimer ?? "")));
   return wrap;
 }
@@ -1831,7 +1877,7 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
       continue;
     }
     back.append(heading, close, engineBack({
-      id, title: name, tabs: [["Guide", paragraph(widget.dataset.guide!)], ["Data", data], ["Schema", schema]],
+      id, title: name, tabs: [["Cube", paragraph("Select a recording")], ["Guide", paragraph(widget.dataset.guide!)], ["Data", data], ["Schema", schema]],
     }));
     const turn = button("↻");
     turn.className = "flip-glyph";

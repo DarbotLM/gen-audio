@@ -1093,6 +1093,22 @@ body[data-mini-player] #floating-playback #fp-resize {
 .back-tabs [role="tab"][aria-selected="true"] { background: #143528; border-color: var(--accent); color: var(--accent); }
 .engine-back [role="tabpanel"][hidden] { display: none; }
 .model-cubes { overflow: auto; min-height: 0; }
+.model-cubes > select { width: 100%; padding: .16rem .4rem; font-size: .74rem; }
+.card:is(.profile-tile,.engine-source) .face.back { overflow-y: auto; overscroll-behavior: contain; }
+.card:is(.profile-tile,.engine-source) .face.back > * { flex-shrink: 0; }
+.card:is(.profile-tile,.engine-source) .face.back > .kind { display: none; }
+.card:is(.profile-tile,.engine-source) .face.back > h2 { font-size: .9rem; margin: 0 1.6rem .2rem 0; }
+.face.back :is(.model-cubes,.profile-back,.plugin-control,.st-inspector) .av-cube,
+.face.back .library-bitcube, .st-inspector .av-cube { height: clamp(10rem, 22vh, 17rem); flex: none; }
+.face.back .av-camera button[aria-pressed=true], .ve-heading .av-camera button[aria-pressed=true] { background: #103f39; border-color: #46e3c6; color: #b1fff1; }
+.face.back .av-camera button:disabled { opacity: .48; }
+.face.back .av-camera select { width: auto; padding: .1rem; }
+.face.back .av-camera { flex-wrap: wrap; }
+.face.back .av-camera :is(button,select) { font-size: .68rem; }
+.face.back .av-cube[data-state=none] .av-cube-canvas { display: none; }
+.face.back .av-cube + .transport { margin: .15rem 0; }
+.face.back .av-cube + .transport input { min-width: 0; }
+.face.back .av-cube .av-open-cube { font-size: .66rem; padding: .12rem .36rem; }
 .model-cube-table { font-size: 0.64rem; }
 .model-cube-table .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
 .model-cube-table button { padding: 0.08rem 0.4rem; font-size: 0.64rem; }

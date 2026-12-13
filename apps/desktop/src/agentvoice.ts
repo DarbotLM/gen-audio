@@ -206,7 +206,7 @@ function timeline(model: AgentVoiceModel): HTMLElement {
 }
 
 /** Mirror the existing media element. Moving or cloning the element would restart playback. */
-function backTransport(audio: HTMLAudioElement, label: string, hint: number) {
+export function backTransport(audio: HTMLAudioElement, label: string, hint: number) {
   const key = audio.dataset.clipId!;
   const row = el("div", "transport");
   const toggle = el("button", "", "Play");
@@ -232,6 +232,14 @@ function backTransport(audio: HTMLAudioElement, label: string, hint: number) {
   }
   sync();
   row.append(toggle, time, scrub);
+  const editor = audio.closest(".voice-editor")?.querySelector<HTMLButtonElement>("[data-voice-open]");
+  if (editor) {
+    const eq = el("button", "", "EQ");
+    eq.type = "button";
+    eq.title = "Open the full 3D equalizer";
+    eq.onclick = event => { event.stopPropagation(); editor.click(); };
+    row.append(eq);
+  }
   return row;
 }
 

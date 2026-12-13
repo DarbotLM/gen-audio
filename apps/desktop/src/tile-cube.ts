@@ -8,6 +8,7 @@ interface TileCubeOptions {
   audio: () => HTMLAudioElement | null | undefined;
   uid?: string;
   overlay?: boolean;
+  floating?: boolean;
   interactive?: boolean;
   spectrumWav?: string;
   unavailable?: string;
@@ -61,19 +62,23 @@ export function createTileCube(options: TileCubeOptions): TileCube {
   let meta: CubeMeta | null = null;
   const cloud = document.createElement("canvas");
   let floor: HTMLCanvasElement | undefined;
-  const camera = options.interactive ? tileCamera(canvas, () => {
+  const camera = options.interactive || options.floating ? tileCamera(canvas, () => {
     cloud.width = 0;
     for (const button of legend.querySelectorAll<HTMLButtonElement>("button")) {
       button.setAttribute("aria-pressed", String(!camera?.hidden.has(button.value)));
     }
     kick();
   }, lifetime.signal) : undefined;
-  if (camera) {
+  if (options.floating) {
+    canvas.removeAttribute("tabindex");
+    canvas.removeAttribute("title");
+    canvas.removeAttribute("aria-description");
+  } else if (camera) {
     root.classList.add("av-interactive");
     root.prepend(camera.bar);
     label.title = canvas.title;
   }
-  const scrub = options.overlay ? options.audio()?.closest(".transport")?.querySelector<HTMLInputElement>("input[type=range]") : null;
+  const scrub = options.overlay && !options.floating ? options.audio()?.closest(".transport")?.querySelector<HTMLInputElement>("input[type=range]") : null;
   const seconds = () => {
     const now = options.audio()?.currentTime ?? 0; return Number.isFinite(now) ? now : 0;
   };
@@ -101,7 +106,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
     const project = camera?.projection(width, height) ??
       ((t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY]);
     const near = timeBins > 0 ? 0.55 / (timeBins - 1 || 1) : 0.01;
-    const dot = Math.max(1.5, 1.6 * ratio);
+    const dot = options.floating ? ratio : Math.max(1.5, 1.6 * ratio);
 
     // Cache the projected eight-layer cloud. Only the current bin changes during playback.
     if (cloud.width !== width || cloud.height !== height) {
@@ -110,7 +115,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
       if (!options.overlay) {
         ink.fillStyle = getComputedStyle(root).getPropertyValue("--cp-bg").trim() || "#0c111b";
         ink.fillRect(0, 0, width, height);
-      } else {
+      } else if (!options.floating) {
         ink.lineWidth = ratio * 0.75;
         ink.strokeStyle = "rgba(176,216,255,.35)";
         for (const z of [0, 1]) {
@@ -140,7 +145,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
           ink.drawImage(floor, 0, 0, 1, 1);
           ink.restore();
         }
-        ink.strokeStyle = "rgba(184,219,255,.40)";
+        ink.strokeStyle = options.floating ? "rgba(185,237,255,.78)" : "rgba(184,219,255,.40)";
         ink.lineWidth = .8 * ratio;
         ink.beginPath();
         for (const t of [0,1]) for (const f of [0,1]) for (const z of [0,1]) {
@@ -179,7 +184,7 @@ export function createTileCube(options: TileCubeOptions): TileCube {
         ctx.fillStyle = "#a1fffcaa";
         ctx.fillRect(Math.round(position * (width - ratio)), 0, ratio, height);
       }
-      if (options.overlay) {
+      if (options.overlay && !options.floating) {
         const inset = (scrub ? (canvas.clientWidth - scrub.clientWidth) / 2 + 8 : 0) * ratio;
         const x = inset + position * (width - 2 * inset);
         ctx.fillStyle = "#f4feff";

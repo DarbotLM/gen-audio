@@ -390,12 +390,25 @@ function floater(): {
 const order = new PlaybackOrder();
 let level = 100, muted = false, speed = 1;
 
-function applyOutput(audio: HTMLAudioElement): void {
+export function applyOutput(audio: HTMLAudioElement, change?: { level?: number; speed?: number }): void {
+  if (change?.level !== undefined) { level = change.level; muted = false; }
+  if (change?.speed !== undefined) speed = change.speed;
   // Reserve 1.5 dB for reconstructed inter-sample peaks on the output device.
   audio.volume = (level / 100) * 10 ** (-1.5 / 20);
   audio.muted = muted;
   audio.defaultPlaybackRate = speed;
   audio.playbackRate = speed;
+  if (change) {
+    const ui = floater();
+    if (!ui) return;
+    const volume = ui.root.querySelector<HTMLInputElement>("#fp-volume")!;
+    const mute = ui.root.querySelector<HTMLButtonElement>("#fp-mute")!;
+    volume.value = String(level);
+    volume.title = "Volume " + level + "%";
+    mute.setAttribute("aria-pressed", String(muted || level === 0));
+    describe(mute, muted || level === 0 ? "Unmute" : "Mute");
+    ui.root.querySelector<HTMLSelectElement>("#fp-rate")!.value = String(speed);
+  }
 }
 
 function queueFor(audio: HTMLAudioElement): string[] {
@@ -469,11 +482,7 @@ export function bindFloatingPlayback(): void {
   const mute = button("mute"), shuffle = button("shuffle"), repeat = button("repeat");
   const output = () => {
     const audio = activeId && player(activeId);
-    if (audio) applyOutput(audio);
-    volume.value = String(level);
-    volume.title = "Volume " + level + "%";
-    mute.setAttribute("aria-pressed", String(muted || level === 0));
-    describe(mute, muted || level === 0 ? "Unmute" : "Mute");
+    if (audio) applyOutput(audio, {});
   };
   volume.oninput = () => { level = volume.valueAsNumber; muted = false; output(); };
   mute.onclick = () => {
@@ -545,7 +554,8 @@ function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
   audio.addEventListener("pause", stop);
   audio.addEventListener("ended", () => {
     stop();
-    if (audio.ended && activeId === clipId && player(clipId) === audio) advance("ended");
+    if (audio.ended && activeId === clipId && player(clipId) === audio &&
+        !document.body.matches(".studio-active, .video-active, .cube-active")) advance("ended");
   });
   audio.addEventListener("timeupdate", () => {
     if (activeId !== clipId || player(clipId) !== audio) return;

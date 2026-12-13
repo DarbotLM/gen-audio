@@ -5,7 +5,8 @@ import {
   type CameraPreset,
 } from "./cubeview";
 import { waveformSpectrum } from "./video-spectrum";
-import { getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction, seekClipOutcome } from "./playback";
+import { createTileCube } from "./tile-cube";
+import { applyOutput, getClipAudio, isClipPlaying, pauseClip, playClip, seekClipFraction, seekClipOutcome } from "./playback";
 
 export interface VideoClip {
   id: string;
@@ -106,6 +107,39 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   let frame = 0;
   let lastTime = -1;
 
+  // The rail follows the actual audio element, including playback started on another slide.
+  const cubeButton = desk.querySelector<HTMLButtonElement>('[data-st-open="cube"]')!;
+  const live = cubeButton.querySelector<HTMLElement>(".st-cube-live")!;
+  let liveAudio: HTMLAudioElement | undefined;
+  for (const name of ["playing", "pause", "ended", "emptied", "error"]) {
+    document.addEventListener(name, event => {
+      const audio = event.target;
+      if (!(audio instanceof HTMLAudioElement) || !audio.dataset.clipId) return;
+      if (name !== "playing") {
+        if (audio === liveAudio && (audio.paused || audio.ended || audio.error)) {
+          cubeButton.classList.remove("is-live");
+          cubeButton.title = "Open Cube";
+        }
+        return;
+      }
+      if (audio.paused || audio.ended) return;
+      const clip = clips.find(item => item.id === audio.dataset.clipId);
+      const url = audio.dataset.cubeUrl || clip?.cube;
+      if (!url) {
+        cubeButton.classList.remove("is-live");
+        cubeButton.title = "Open Cube";
+        return;
+      }
+      if (liveAudio !== audio || live.firstElementChild?.getAttribute("data-cube-url") !== url) {
+        liveAudio = audio;
+        const cube = createTileCube({ url, overlay: true, floating: true, audio: () => audio });
+        live.replaceChildren(cube.root);
+      }
+      cubeButton.title = "Open Cube · " + (clip?.title || audio.dataset.clipTitle || "Now playing");
+      cubeButton.classList.add("is-live");
+    }, { capture: true, signal: events.signal });
+  }
+
   const preset = section.querySelector<HTMLSelectElement>("[data-video-preset]")!;
   const backdrop = section.querySelector<HTMLElement>(".cube-spectrum")!;
   const cameras = section.querySelectorAll<HTMLButtonElement>("[data-video-camera]");
@@ -183,7 +217,7 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
     if (!deckSeek.matches(":active")) deckSeek.value = seek.value;
     deckClock.value = clock.value;
     volume.disabled = rate.disabled = !audio;
-    if (audio && !volume.matches(":active")) volume.value = String(Math.round(audio.volume * 100));
+    if (audio && !volume.matches(":active")) volume.value = String(audio.muted ? 0 : Math.round(audio.volume * 100 / 10 ** (-1.5 / 20)));
     if (audio) rate.value = String(audio.playbackRate);
     spectrumPanel.style.setProperty("--head", progress * 100 + "%");
     const stamp = current && duration ? formatClock(seconds, true) : "";
@@ -634,8 +668,8 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   desk.addEventListener("input", event => {
     const audio = current && getClipAudio(current.id);
     if (event.target === search) update(clips, true);
-    if (event.target === volume && audio) audio.volume = volume.valueAsNumber / 100;
-    if (event.target === rate && audio) audio.playbackRate = Number(rate.value);
+    if (event.target === volume && audio) applyOutput(audio, { level: volume.valueAsNumber });
+    if (event.target === rate && audio) applyOutput(audio, { speed: Number(rate.value) });
     if (event.target === deckSeek && current) void seekClipFraction(current.id, deckSeek.valueAsNumber / 1000);
   }, { signal: events.signal });
   desk.addEventListener("click", async event => {

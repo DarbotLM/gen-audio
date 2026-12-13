@@ -382,6 +382,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   header.append(el("strong", "", model.alias));
   const source = el("div", "av-back-panel");
   const originalCube = miniCube(model, audio, id, options);
+  if (audio && originalCube.root.dataset.cubeUrl) audio.dataset.cubeUrl = originalCube.root.dataset.cubeUrl;
   source.append(originalCube.root);
   if (audio) source.append(backTransport(audio, model.alias + " source", model.totalS));
   source.append(appearanceList(model, id));
@@ -391,6 +392,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   if (sample) {
     const casting = el("div", "av-back-panel");
     const track = editor.querySelector("audio")!;
+    track.dataset.cubeUrl = sample.cube;
     const key = track.dataset.clipId!;
     const player = backTransport(track, model.alias + " casting", sample.duration);
     const castingCube = createTileCube({

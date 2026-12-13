@@ -1531,7 +1531,16 @@ function appendUtilitySlides(board: HTMLElement, startIndex: number): void {
     icon.append(lines);
     const value = window.document.createElement("small");
     value.dataset.stWidget = app;
-    front.append(icon, name, value);
+    if (app === "cube") {
+      const idle = window.document.createElement("span");
+      idle.className = "st-cube-idle";
+      idle.append(icon, name, value);
+      const live = window.document.createElement("span");
+      live.className = "st-cube-live";
+      live.setAttribute("aria-hidden", "true");
+      front.append(idle, live);
+      front.setAttribute("aria-label", "Open Cube");
+    } else front.append(icon, name, value);
     widget.dataset.stKey = app;
     widget.dataset.guide = help;
     flip.append(front);

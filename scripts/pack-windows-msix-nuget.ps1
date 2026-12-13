@@ -42,13 +42,11 @@ $bundleDir = Join-Path $releaseDir 'bundle'
 $confPath = Join-Path $root 'apps\desktop\src-tauri\tauri.conf.json'
 $conf = Get-Content -LiteralPath $confPath -Raw | ConvertFrom-Json
 $version = [string]$conf.version
-if ([version]$version -lt [version]'1.0.4') { throw 'Packaging requires version 1.0.4 or later.' }
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$version'. Expected major.minor.patch." }
+if ([version]$version -lt [version]'1.0.4') { throw "Desktop version $version is below the minimum 1.0.4." }
 foreach ($binaryName in 'gen-audio.exe','wingen.audio.exe') {
     $product = (Get-Item -LiteralPath (Join-Path $releaseDir $binaryName) -ErrorAction Stop).VersionInfo.ProductVersion
-    if (($product -split '\+', 2)[0] -ne $version) { throw "$binaryName is $product, expected $version. Rebuild before packaging." }
-}
-if ($version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "tauri.conf.json version '$version' is not major.minor.patch"
+    if (($product -split '\+', 2)[0] -ne $version) { throw "$binaryName is $product, expected $version." }
 }
 
 function Get-SdkTool([string]$Name) {

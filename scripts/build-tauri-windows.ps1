@@ -114,15 +114,13 @@ try {
     }
     Import-VsDevEnv
 
-    # Preflight: every file tauri.conf.json points at must exist before cargo
-    # runs. A missing icon must fail here, before cargo starts.
     $conf = Get-Content -LiteralPath (Join-Path $srcTauri 'tauri.conf.json') -Raw | ConvertFrom-Json
     if ($Version) { $Uprev = [switch]$true }
     $cargoToml = Join-Path $root 'Cargo.toml'
     $cargoLock = Join-Path $root 'Cargo.lock'
     $baseVersion = if ($Version) { $Version } else { [string]$conf.version }
-    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Minimum supported desktop version is 1.0.4. Bring the changes forward before building." }
-    if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "tauri.conf.json version '$baseVersion' is not major.minor.patch; pass -Version" }
+    if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$baseVersion'. Expected major.minor.patch." }
+    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Desktop version $baseVersion is below the minimum 1.0.4." }
     $jsonVersion = '(?m)^(\s*"version"\s*:\s*")([^"]*)(")'
     $workspaceVersionPattern = '(?ms)(^\[workspace\.package\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'
     $versionFiles = @(
@@ -157,7 +155,7 @@ try {
             continue
         }
         if (-not $Uprev) {
-            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion. Run the build with -Uprev."
+            throw "VERSION_DRIFT $($file.Name) has $($current -join ', '), expected $baseVersion."
         }
         # Replace from the last match back, so earlier offsets stay valid.
         foreach ($match in @($found | Sort-Object Index -Descending)) {
@@ -211,7 +209,7 @@ try {
             if ($foreign.Count -gt 0) {
                 $foreign | ForEach-Object { Write-Output $_ }
                 [IO.File]::WriteAllText($cargoLock, $lockBefore, (New-Object Text.UTF8Encoding($false)))
-                throw "cargo update --workspace --offline changed $($foreign.Count) Cargo.lock entries outside the workspace crates; Cargo.lock was restored. Fix the lock by hand, then rebuild."
+                throw "Workspace update changed $($foreign.Count) external dependencies. Cargo.lock was restored."
             }
             $left = @([regex]::Matches($lockAfter, $stalePattern) | Where-Object { $_.Groups[2].Value -cne $workspaceVersion })
             if ($left.Count -gt 0) { throw "Cargo.lock still has workspace entries other than $workspaceVersion after cargo update --workspace --offline" }
@@ -257,10 +255,6 @@ try {
         $dotnetRestoreArgs += '--no-restore'
     }
 
-    # Sidecar freshness is cargo's fingerprint verdict plus a content hash, never
-    # the file mtime: a no-op rebuild does not rewrite gen-audio-mcp.exe, so the
-    # old mtime check called an up-to-date binary stale (SMAX had to run a scoped
-    # clean of the two crates to get past it).
     Write-Step 'build gen-audio-mcp sidecar'
     $artifact = Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp -ExtraArgs $cargoBuildArgs
     $sidecar = Get-Item -LiteralPath $artifact.Executable
@@ -461,10 +455,6 @@ try {
         Remove-Item Env:VITE_GEN_AUDIO_FIXTURES
     }
 
-    # Outputs are judged by content, never mtime: a no-op rebuild leaves an
-    # up-to-date gen-audio.exe with its old mtime, which the old mtime check
-    # called stale. Fingerprint them before the build, compare after.
-    # Installers are this build's version (tauri.conf.json), not the newest file.
     $installerGlob = @{ nsis = "*_$($conf.version)_*-setup.exe"; msi = "*_$($conf.version)_*.msi" }
     $indexPath = Join-Path $desktop 'dist\index.html'
     $exePath = Join-Path $releaseDir 'gen-audio.exe'
@@ -527,7 +517,7 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $desktop 'dist') $ref) -PathType Leaf)) { throw "dist/index.html references /$ref, which is not in dist" }
     }
     foreach ($marker in "<title>$($conf.productName)</title>", 'id="layer-switch"', 'id="board"') {
-        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html has no '$marker'; rebuild the $($conf.productName) desktop UI" }
+        if ($html -notmatch [regex]::Escape($marker)) { throw "dist/index.html is missing '$marker' for $($conf.productName)." }
     }
     if ($html -match '/src/main\.ts') { throw 'dist/index.html references /src/main.ts; that is the Vite dev page, not a production build' }
     # Release ships the Library deck only: no dev fixture assets, no example deck chunk.

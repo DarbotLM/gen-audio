@@ -359,6 +359,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .engine-source { outline: 2px solid rgba(62, 224, 197, 0.85); outline-offset: 1px; }
 
 .viewport {
+  container: agentcard / inline-size;
   margin: 0;
   padding: 0.45rem 0.55rem 0.55rem;
   border: 3px solid var(--accent);
@@ -501,7 +502,13 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 #wiki-reader ul li { border-radius: .35rem; padding: .22rem .55rem; background: #18293b; color: #acd6fc; font-size: .78rem; }
 #wiki-open { display: block; margin-top: 1.7rem; background: #143633; color: var(--accent); padding: .52rem 1rem; border-color: #37766e; }
 #wiki-open:hover, #wiki-return:hover { background: #1a4943; }
-@media (max-width: 1120px) {
+.studio:not(.wiki-open) ~ .foot span:last-child,
+.studio.wiki-open ~ .foot span:first-child { display: none; }
+@container agentcard (max-width: 65rem) {
+  .viewport-chrome { gap: .45rem; }
+  .layer-switch button { padding-inline: .28rem; }
+}
+@container agentcard (max-width: 58rem) {
   .viewport-chrome { display: grid; gap: .4rem; grid-template-columns: auto 1fr auto; }
   .slide-chrome { justify-self: center; }
   .layer-switch { grid-column: 1/-1; grid-row: 2; justify-content: center; }

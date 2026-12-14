@@ -264,7 +264,7 @@ Describe 'build and packaging contracts' {
         )
         $expectedMatch.Success | Should -BeTrue
         $expected = $expectedMatch.Groups[1].Value
-        ([version]$expected -ge [version]'1.0.4') | Should -BeTrue
+        ([version]$expected -ge [version]'1.5.0') | Should -BeTrue
         Get-Content -LiteralPath (Join-Path $script:RepoRoot 'docs/_config.yml') | Should -Contain ('release: "' + $expected + '"')
 
         $versions = @{

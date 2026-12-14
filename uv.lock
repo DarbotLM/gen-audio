@@ -223,7 +223,7 @@ wheels = [
 
 [[package]]
 name = "gen-audio"
-version = "1.0.4"
+version = "1.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },

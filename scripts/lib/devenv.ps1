@@ -61,7 +61,7 @@ function Get-StreamSha256 {
     param([Parameter(Mandatory = $true)][IO.Stream]$Stream)
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        return [Convert]::ToHexString($sha.ComputeHash($Stream)).ToLowerInvariant()
+        return [BitConverter]::ToString($sha.ComputeHash($Stream)).Replace('-', '').ToLowerInvariant()
     } finally {
         $sha.Dispose()
     }

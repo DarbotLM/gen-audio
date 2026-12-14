@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $version = (Get-Content -LiteralPath (Join-Path $RepoRoot 'apps/desktop/src-tauri/tauri.conf.json') -Raw | ConvertFrom-Json).version
-if ([version]$version -lt [version]'1.0.4') { throw "Unsupported checkout version $version." }
+if ([version]$version -lt [version]'1.5.0') { throw "Unsupported checkout version $version." }
 if ($ReleaseTag -and $ReleaseTag -cne "v$version") { throw "Expected release v$version." }
 $ReleaseTag = "v$version"
 $BinDir = Join-Path $InstallDir 'bin'

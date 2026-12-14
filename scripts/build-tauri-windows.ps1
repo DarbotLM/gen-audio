@@ -118,7 +118,7 @@ try {
     $cargoLock = Join-Path $root 'Cargo.lock'
     $baseVersion = if ($Version) { $Version } else { [string]$conf.version }
     if ($baseVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$baseVersion'. Expected major.minor.patch." }
-    if ([version]$baseVersion -lt [version]'1.0.4') { throw "Desktop version $baseVersion is below the minimum 1.0.4." }
+    if ([version]$baseVersion -lt [version]'1.5.0') { throw "Desktop version $baseVersion is below the minimum 1.5.0." }
     $jsonVersion = '(?m)^(\s*"version"\s*:\s*")([^"]*)(")'
     $workspaceVersionPattern = '(?ms)(^\[workspace\.package\][ \t]*\r?$(?:(?!^\[).)*?^version\s*=\s*")([^"]*)(")'
     $versionFiles = @(
@@ -431,7 +431,7 @@ try {
     } elseif ($NoRestore) {
         throw 'A configured Python environment with NumPy and Pillow is required with -NoRestore.'
     } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
-        Invoke-Checked uv run --no-project --with numpy --with pillow --with soundfile python $previewScript $library $previewOutput --bitdot-host $stagedWingen
+        Invoke-Checked uv run --no-project --with numpy --with scipy --with pillow --with soundfile python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     } else {
         Invoke-Checked python $previewScript $library $previewOutput --bitdot-host $stagedWingen
     }

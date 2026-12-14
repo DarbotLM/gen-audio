@@ -43,7 +43,7 @@ $confPath = Join-Path $root 'apps\desktop\src-tauri\tauri.conf.json'
 $conf = Get-Content -LiteralPath $confPath -Raw | ConvertFrom-Json
 $version = [string]$conf.version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$version'. Expected major.minor.patch." }
-if ([version]$version -lt [version]'1.0.4') { throw "Desktop version $version is below the minimum 1.0.4." }
+if ([version]$version -lt [version]'1.5.0') { throw "Desktop version $version is below the minimum 1.5.0." }
 foreach ($binaryName in 'gen-audio.exe','wingen.audio.exe') {
     $product = (Get-Item -LiteralPath (Join-Path $releaseDir $binaryName) -ErrorAction Stop).VersionInfo.ProductVersion
     if (($product -split '\+', 2)[0] -ne $version) { throw "$binaryName is $product, expected $version." }

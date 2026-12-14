@@ -57,6 +57,22 @@ export type VoiceFetch = (path: string, range?: string) => Promise<Response>;
 let fetchVoice: VoiceFetch = (path, range) => fetch(path, { headers: range ? { Range: range } : {} });
 export function setVoiceFetch(next: VoiceFetch): void { fetchVoice = next; }
 
+export async function loadVerifiedVoiceSample(path: string, sha256: string, size: number): Promise<VoiceAudio> {
+  if (!/^\/library\/voice-samples\/designed-actors\/[a-z][a-z0-9_]{0,63}\/[a-z0-9-]+\.wav$/.test(path))
+    throw new Error("Generated performance path is invalid");
+  if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(size) || size < 44 || size > 64 * 1024 * 1024)
+    throw new Error("Generated performance identity is invalid");
+  const response = await fetchVoice(path);
+  if (!response.ok) throw new Error(`Generated performance unavailable (HTTP ${response.status})`);
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== size) throw new Error("Generated performance byte count differs from its catalog");
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(n => n.toString(16).padStart(2, "0")).join("");
+  if (digest !== sha256) throw new Error("Generated performance failed audio integrity verification");
+  const audio = await decodeVoice(new Blob([bytes], { type: "audio/wav" }));
+  if (audio.channels.some(channel => channel.some(sample => !Number.isFinite(sample)))) throw new Error("Generated performance has invalid audio samples");
+  return audio;
+}
+
 async function readRange(path: string, start: number, end: number): Promise<ArrayBuffer> {
   const response = await fetchVoice(path, `bytes=${start}-${end}`);
   if (!response.ok) throw new Error(`Sample unavailable (HTTP ${response.status})`);

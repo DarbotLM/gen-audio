@@ -14,6 +14,7 @@ from gen_audio.artifacts import publish_copy
 from gen_audio.assets import asset_object, sha256_file
 from gen_audio.pipeline import cube_document
 from gen_audio.audio_io import read_wav, write_wav
+from gen_audio.audio_metadata import tag_wav
 from gen_audio.cast import load_cast_map, read_script
 from gen_audio.media_presets import resolve as resolve_media_preset
 from gen_audio.library_manifest import OUTSIDE, WRITE_HINT, file_facts, label_work_dir_paths, outside_repo_label
@@ -41,11 +42,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--text", help="Actual sample text, up to 500 characters; requires --persona")
     parser.add_argument("--persona", help="Existing persona id for an individual voice sample")
     parser.add_argument("--actor-tracks", action="store_true", help="Render all actor versions of exact library transcripts; -o is the external track directory")
+    parser.add_argument("--actor-performances", action="store_true",
+                        help="Generate or verify eight Qwen voice-design performances per actor")
     parser.add_argument("--speed", type=float, default=1.0, help="Persona sample synthesis speed, 0.5 to 2")
     parser.add_argument("--delivery", choices=("neutral", "happy", "tired", "energetic"), default="neutral")
     parser.add_argument("--energy", type=float, default=0.0, help="Sample delivery pacing intensity, -1 to 1")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="output WAV path, or external voice-samples/actor-tracks directory with --actor-tracks")
-    parser.add_argument("--model", help="path to the kokoro ONNX model (or GEN_AUDIO_KOKORO_MODEL)")
+    parser.add_argument("-o", "--output", type=Path, required=True,
+                        help="Output WAV or external voice-samples/actor-tracks or voice-samples/designed-actors directory")
+    parser.add_argument("--model", help="Kokoro ONNX file or local Qwen model directory with --actor-performances")
     parser.add_argument("--voices", help="path to the kokoro voices bin (or GEN_AUDIO_KOKORO_VOICES)")
     parser.add_argument(
         "--duration-preset",
@@ -120,6 +124,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.actor_performances:
+            overrides = [name for name, value in vars(args).items()
+                         if name not in {"actor_performances", "output", "model"} and value != parser.get_default(name)]
+            if overrides:
+                raise ValueError("Actor performances use the validated local Qwen design plan without synthesis overrides")
+            from gen_audio.voice_design import generate_performances
+
+            generate_performances(args.output, Path(args.model) if args.model else None)
+            return 0
         if args.actor_tracks:
             overrides = [name for name, value in vars(args).items()
                          if name not in {"actor_tracks", "output", "engine"} and value != parser.get_default(name)]
@@ -337,6 +350,9 @@ except (ValueError, OSError, ImportError) as exc:
             }
         # Analyze the final encoded WAV so the cube follows any trimming and quantization.
         measured, hz = read_wav(args.output)
+        names = [speaker["persona"] for speaker in payload["agentProfile"]["speakers"] if speaker.get("persona")]
+        if names:
+            payload["metadata"] = tag_wav(args.output, names)
         clip = asset_object(args.output, kind="wav", derived_from=[], engine=args.engine,
                             sample_rate=hz, n_frames=len(measured))
         cube_path = args.output.with_suffix(".cube.json")

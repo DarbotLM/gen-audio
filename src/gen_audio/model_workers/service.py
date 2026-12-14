@@ -184,6 +184,12 @@ class WorkerService:
         return candidate
 
     def _request(self, body: dict) -> Request:
+        from gen_audio.audio_metadata import agent_metadata
+
+        try:
+            metadata = agent_metadata(body.get("agentNames", []))
+        except ValueError as exc:
+            raise WorkerError("invalid_agents", str(exc)) from exc
         output_raw = body.get("output")
         if not output_raw:
             output_raw = (
@@ -219,7 +225,7 @@ class WorkerService:
             cfg_scale=float(body.get("cfgScale", 1.3)),
             inference_steps=int(body.get("inferenceSteps", 10)),
             execution=self.execution,
-            agent_names=tuple(body.get("agentNames", [])),
+            agent_names=tuple(metadata.get("agentNames", [])),
             device_index=int(self.execution.get("device_index", 0)),
         )
 

@@ -1,0 +1,70 @@
+import hashlib
+import json
+import struct
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import soundfile as sf
+
+from gen_audio.audio_io import read_wav, write_wav
+from gen_audio.audio_metadata import agent_metadata, read_artist, tag_wav
+from gen_audio.cli.improve import main
+from gen_audio.model_workers.contracts import Request
+from gen_audio.model_workers.runtime import publish
+
+
+class AudioMetadataTests(unittest.TestCase):
+    def test_tags_preserve_exact_pcm_and_replace_artist_without_growth(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "sample.wav"
+        samples = np.sin(np.arange(2400) * 0.05).astype(np.float32) * 0.1
+        write_wav(path, samples, 24000)
+        before, rate = read_wav(path)
+        metadata = tag_wav(path, ["Alice", "Frank", "Alice"])
+        self.assertEqual(metadata, {
+            "artist": "Alice; Frank",
+            "artists": ["Alice", "Frank"],
+            "agentNames": ["Alice", "Frank"],
+        })
+        self.assertEqual(read_artist(path), "Alice; Frank")
+        after, after_rate = read_wav(path)
+        self.assertEqual(after_rate, rate)
+        np.testing.assert_array_equal(after, before)
+        tag_wav(path, ["José"])
+        size = path.stat().st_size
+        tag_wav(path, ["José"])
+        self.assertEqual(path.stat().st_size, size)
+        self.assertEqual(read_artist(path), "José")
+
+    def test_bad_artist_names_are_rejected(self):
+        for names in [[""], ["Alice\nOther"], [" Alice"], ["x" * 129], ["Agent"] * 9]:
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                agent_metadata(names)
+
+    def test_model_worker_publishes_artist_before_hashing(self):
+        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        output = tmp_path / "voice.wav"
+        request = Request(engine="vibevoice", model_dir=tmp_path, output=output, agent_names=("Alice", "Frank"))
+        receipt = publish(request, np.sin(np.arange(2400) * 0.05).astype(np.float32) * 0.1, {})
+        manifest = json.loads(output.with_suffix(".synth.json").read_text(encoding="utf-8"))
+        self.assertEqual(read_artist(output), "Alice; Frank")
+        self.assertEqual(receipt["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+        self.assertEqual(manifest["metadata"], receipt["metadata"])
+
+    def test_truncated_chunks_are_rejected_without_modifying_the_input(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "broken.wav"
+        raw = b"RIFF" + struct.pack("<I", 14) + b"WAVE" + b"LIST" + struct.pack("<I", 100) + b"xx"
+        path.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            tag_wav(path, ["Alice"])
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_rf64_input_remains_supported_by_the_publish_chain(self):
+        tmp_path = Path(self.enterContext(TemporaryDirectory()))
+        source, output = tmp_path / "source.wav", tmp_path / "published.wav"
+        sf.write(source, np.sin(np.arange(2400) * 0.05) * 0.1, 24000, format="RF64", subtype="PCM_16")
+        self.assertEqual(source.read_bytes()[:4], b"RF64")
+        self.assertIsNone(read_artist(source))
+        self.assertEqual(main([str(source), "-o", str(output)]), 0)
+        self.assertGreater(read_wav(output)[0].size, 0)

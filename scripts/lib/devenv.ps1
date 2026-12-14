@@ -55,6 +55,18 @@ function Get-Sha256 {
     return (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
 }
 
+function Get-StreamSha256 {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][IO.Stream]$Stream)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        return [Convert]::ToHexString($sha.ComputeHash($Stream)).ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+
 function Get-LibraryWavProblem {
     # The locked library WAVs (Git LFS) against schemas/asset-object/media.lock.json:
     # one line per WAV that is missing, has the wrong byte count, or the wrong

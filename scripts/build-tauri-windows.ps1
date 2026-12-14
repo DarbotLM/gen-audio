@@ -72,21 +72,6 @@ function Get-FreeLoopbackPort {
     try { return $listener.LocalEndpoint.Port } finally { $listener.Stop() }
 }
 
-function Invoke-Checked {
-    # Simple function on purpose. A param() block with [Parameter()] is an
-    # advanced function, so PowerShell binds a single-dash token itself:
-    # -p is -PipelineVariable on Windows PowerShell 5.1 (cargo never sees the
-    # package) and is ambiguous with -ProgressAction on PowerShell 7.4+
-    # (the call throws before cargo starts). $args forwards every token.
-    if ($args.Count -lt 1) { throw "Invoke-Checked requires a command" }
-    $file = [string]$args[0]
-    $commandArgs = [string[]]@($args | Select-Object -Skip 1)
-    & $file @commandArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "$file $($commandArgs -join ' ') failed with exit $LASTEXITCODE"
-    }
-}
-
 # The whole run, native tool output included (Invoke-Checked and
 # Invoke-CargoBinBuild send it through the host), is saved to
 # target/logs/build-<HEAD sha>-<timestamp>.log for the stamp trail. The

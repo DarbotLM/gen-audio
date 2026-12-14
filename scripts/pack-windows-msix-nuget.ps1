@@ -61,22 +61,6 @@ function Get-SdkTool([string]$Name) {
     return $found[-1].FullName
 }
 
-function Invoke-Native([string]$File, [string[]]$Arguments) {
-    & $File @Arguments | Out-Host
-    if ($LASTEXITCODE -ne 0) {
-        throw "$([IO.Path]::GetFileName($File)) failed with exit code $LASTEXITCODE"
-    }
-}
-
-function Get-StreamSha256([IO.Stream]$Stream) {
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        return ([BitConverter]::ToString($sha.ComputeHash($Stream))).Replace('-', '').ToLowerInvariant()
-    } finally {
-        $sha.Dispose()
-    }
-}
-
 function Assert-ArchivePayload(
     [string]$Kind,
     [string]$Path,
@@ -270,7 +254,7 @@ if (-not $makeappx) {
     throw 'makeappx.exe was not found; install the Windows 10/11 SDK'
 }
 $msix = Join-Path $msixDir "$($conf.productName)_$($version)_x64.msix"
-Invoke-Native $makeappx @('pack', '/d', $layout, '/p', $msix, '/o')
+Invoke-Checked $makeappx pack /d $layout /p $msix /o
 Remove-Item -LiteralPath $layout -Recurse -Force
 if ($certificate) {
     $signtool = Get-SdkTool 'signtool.exe'
@@ -280,7 +264,7 @@ if ($certificate) {
     $signArgs = @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, '/tr', $TimestampUrl, '/td', 'SHA256')
     if ($certificateStore -eq 'LocalMachine') { $signArgs += '/sm' }
     $signArgs += $msix
-    Invoke-Native $signtool $signArgs
+    Invoke-Checked $signtool @signArgs
 }
 Assert-ArchivePayload -Kind 'msix' -Path $msix -Prefix '' -Binaries $binaries
 Write-Package 'msix' $msix $signed
@@ -380,7 +364,7 @@ if ($certificate) {
         '--timestamper', $TimestampUrl,
         '--overwrite'
     )
-    Invoke-Native $dotnet.Source $nugetSignArgs
+    Invoke-Checked $dotnet.Source @nugetSignArgs
 }
 Assert-ArchivePayload -Kind 'nupkg' -Path $nupkg -Prefix 'tools/' -Binaries $binaries
 Write-Package 'nupkg' $nupkg $signed

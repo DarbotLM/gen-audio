@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from threading import Lock
 
@@ -55,7 +56,25 @@ def transcribe(path: Path | str) -> str:
             raise AsrError(f"VibeVoice ASR failed: {exc}") from exc
     model_id = os.environ.get("GEN_AUDIO_NEMOTRON_ASR_MODEL")
     if model_id:
-        return run_nemotron(wav, model_id, encoder=os.environ.get("GEN_AUDIO_NEMOTRON_ASR_ENCODER"))
+        encoder = os.environ.get("GEN_AUDIO_NEMOTRON_ASR_ENCODER")
+        if not encoder and "nemotron-3.5-asr-streaming" in Path(model_id).name.lower() and wav.suffix.lower() == ".wav":
+            import numpy as np
+            import soundfile as sf
+
+            # Flush the streaming decoder's last word on short clips during text scoring.
+            try:
+                with sf.SoundFile(wav) as source:
+                    rate = source.samplerate
+                    if 0 < source.frames <= 30 * rate and rate <= 192000 and source.channels <= 2:
+                        audio = source.read(dtype="float32", always_2d=True)
+                        if np.any(audio[-(rate // 2):]):
+                            with tempfile.TemporaryDirectory(prefix="gen-audio-asr-") as scratch:
+                                probe = Path(scratch) / "input.wav"
+                                sf.write(probe, np.pad(audio, ((0, rate // 2), (0, 0))), rate, subtype="FLOAT")
+                                return run_nemotron(probe, model_id)
+            except (OSError, sf.SoundFileError, ValueError) as exc:
+                raise AsrError(f"Could not prepare Nemotron input: {exc}") from exc
+        return run_nemotron(wav, model_id, encoder=encoder)
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:

@@ -1,13 +1,16 @@
 import hashlib
 import json
+import os
 import struct
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 import numpy as np
 import soundfile as sf
 
+from gen_audio.asr_wer import transcribe
 from gen_audio.audio_io import read_wav, write_wav
 from gen_audio.audio_metadata import agent_metadata, read_artist, tag_wav
 from gen_audio.cli.improve import main
@@ -36,6 +39,18 @@ class AudioMetadataTests(unittest.TestCase):
         tag_wav(path, ["José"])
         self.assertEqual(path.stat().st_size, size)
         self.assertEqual(read_artist(path), "José")
+
+        tagged = path.read_bytes()
+        with mock.patch.dict(os.environ, {"GEN_AUDIO_NEMOTRON_ASR_MODEL": "nemotron-3.5-asr-streaming-0.6b.gguf"},
+                             clear=True), mock.patch("gen_audio.asr_wer.run_nemotron", return_value="roof") as decode:
+            self.assertEqual(transcribe(path), "roof")
+            probe = decode.call_args.args[0]
+            self.assertNotEqual(probe, path)
+            self.assertFalse(probe.exists())
+            self.assertEqual(path.read_bytes(), tagged)
+            write_wav(path, np.pad(samples, (0, 12000)), rate)
+            transcribe(path)
+            self.assertEqual(decode.call_args.args[0], path)
 
     def test_bad_artist_names_are_rejected(self):
         for names in [[""], ["Alice\nOther"], [" Alice"], ["x" * 129], ["Agent"] * 9]:

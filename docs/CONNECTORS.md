@@ -99,6 +99,10 @@ For a local test, select **synth**, choose a preset, change the text and press *
 | `magpie` | `aria` | NeMo Speech with Magpie and NanoCodec |
 | `vibevoice` | `alice` | VibeVoice 1.5B with the bundled synthetic Alice reference |
 
+For VibeVoice on CPU, the worker reserves 2 GiB beyond the model estimate. It uses FP32 by default. If FP32 would exceed available memory and PyTorch reports native AVX-512 BF16 support, it tries BF16 and checks memory again. Set `GEN_AUDIO_VIBEVOICE_DTYPE` to `fp32` or `bf16` to request a specific precision. The memory check still applies.
+
+For local transcript scoring, set `GEN_AUDIO_NEMO_SPEECH` to the NeMo Speech executable and `GEN_AUDIO_NEMOTRON_ASR_MODEL` to the Nemotron 3.5 ASR streaming model. For mono or stereo WAVs up to 30 seconds at up to 192 kHz with audio in the final half second, the scorer appends half a second of silence to a temporary copy so the decoder can finish the last word. The saved recording, cube and timed captions retain their original duration.
+
 These presets accept one line of up to 500 characters at the default delivery, energy and speed. The CLI loads workers from its own `gen_audio` package. Point `GEN_AUDIO_PYTHON` at the application interpreter and `GEN_AUDIO_MODEL_DIR` at the local model directory. Install the engines and weights separately.
 
 | Runtime | Local settings |

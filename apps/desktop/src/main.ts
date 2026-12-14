@@ -1381,6 +1381,7 @@ if ("__TAURI_INTERNALS__" in window) {
     }
     const blob = await nativeLibraryBlob(body.wavUrl);
     if (!blob) throw new Error("The engine produced a sample but its recorded audio could not be loaded");
+    if (body.librarySaved === true) await loadSavedVideoClips();
     if (key) {
       try { localStorage.setItem(key, JSON.stringify({ text: request.text, url: body.wavUrl })); }
       catch { /* This playback still works without a persistent cache. */ }

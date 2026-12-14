@@ -13,6 +13,11 @@ import wave
 from importlib import metadata
 from pathlib import Path
 
+from .checkpoints import (
+    combine_headers,
+    validate_shapes,
+    vibevoice_architecture,
+)
 from .contracts import (
     GIB,
     MAX_JSON_BYTES,
@@ -76,7 +81,22 @@ def _runtime_versions(spec: dict) -> dict[str, str]:
 def read_json(path: Path) -> dict:
     path = local_file(path, max_bytes=MAX_JSON_BYTES)
     try:
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        def unique_object(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise WorkerError("invalid_asset", f"Duplicate JSON key: {key}")
+                result[key] = value
+            return result
+
+        def reject_constant(value):
+            raise WorkerError("invalid_asset", f"Nonfinite JSON constant: {value}")
+
+        value = json.loads(
+            path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=unique_object,
+            parse_constant=reject_constant,
+        )
     except json.JSONDecodeError as exc:
         raise WorkerError("invalid_asset", f"Invalid JSON in {path}: {exc.msg}") from exc
     if not isinstance(value, dict):
@@ -240,25 +260,112 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
             raise WorkerError("missing_voice", "PersonaPlex requires one raw WAV voice reference")
 
 
-def _safetensors_header(path: Path) -> dict:
+def safetensors_header(path: Path) -> dict:
     path = local_file(path)
+    size = path.stat().st_size
     with path.open("rb") as handle:
         raw = handle.read(8)
         if len(raw) != 8:
             raise WorkerError("invalid_weights", f"Truncated safetensors header: {path}")
         length = struct.unpack("<Q", raw)[0]
-        if not 2 <= length <= MAX_JSON_BYTES or length + 8 > path.stat().st_size:
-            raise WorkerError("invalid_weights", f"Invalid safetensors header: {path}")
-        header = json.loads(handle.read(length))
-    if not isinstance(header, dict) or not any(key != "__metadata__" for key in header):
-        raise WorkerError("invalid_weights", f"Empty safetensors checkpoint: {path}")
-    return {"path": str(path), "bytes": path.stat().st_size, "tensor_count": len(header) - 1}
+        if not 2 <= length <= MAX_JSON_BYTES or length + 8 > size:
+            raise WorkerError("invalid_weights", f"Invalid safetensors header (or LFS pointer): {path}")
+        header = read_json_bytes(handle.read(length), path)
+    if not isinstance(header, dict):
+        raise WorkerError("invalid_weights", f"Invalid safetensors object: {path}")
+    widths = {
+        "F64": 8,
+        "F32": 4,
+        "F16": 2,
+        "BF16": 2,
+        "I64": 8,
+        "I32": 4,
+        "I16": 2,
+        "I8": 1,
+        "U8": 1,
+        "BOOL": 1,
+    }
+    intervals = []
+    fp32_bytes = 0
+    tensors = {}
+    for name, entry in header.items():
+        if name == "__metadata__":
+            continue
+        if not isinstance(entry, dict):
+            raise WorkerError("invalid_weights", f"Invalid tensor metadata: {path}")
+        shape, offsets, dtype = (
+            entry.get("shape"),
+            entry.get("data_offsets"),
+            entry.get("dtype"),
+        )
+        if (
+            not isinstance(shape, list)
+            or len(shape) > 8
+            or any(type(item) is not int or item < 0 for item in shape)
+            or not isinstance(offsets, list)
+            or len(offsets) != 2
+            or any(type(item) is not int or item < 0 for item in offsets)
+            or dtype not in widths
+        ):
+            raise WorkerError("invalid_weights", f"Unsupported tensor metadata: {path}")
+        elements = math.prod(shape)
+        if offsets[1] - offsets[0] != elements * widths[dtype]:
+            raise WorkerError("invalid_weights", f"Inconsistent tensor size: {path}")
+        intervals.append(tuple(offsets))
+        fp32_bytes += elements * max(4, widths[dtype])
+        tensors[name] = entry
+    end = 0
+    for start, stop in sorted(intervals):
+        if start != end:
+            raise WorkerError("invalid_weights", f"Overlapping or sparse tensor offsets: {path}")
+        end = stop
+    if not tensors or end != size - length - 8:
+        raise WorkerError("invalid_weights", f"Truncated or inconsistent checkpoint: {path}")
+    return {
+        "path": str(path),
+        "bytes": size,
+        "fp32_bytes": fp32_bytes,
+        "tensor_count": len(tensors),
+        "tensors": tensors,
+    }
+
+
+def read_json_bytes(raw: bytes, path: Path) -> dict:
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise WorkerError("invalid_weights", f"Duplicate safetensors key: {key}")
+            result[key] = value
+        return result
+
+    try:
+        return json.loads(
+            raw,
+            object_pairs_hook=unique_object,
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                WorkerError("invalid_weights", f"Nonfinite safetensors constant: {value}")
+            ),
+        )
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise WorkerError("invalid_weights", f"Invalid safetensors header JSON: {path}: {exc}") from exc
+
+
+def contained_file(root: Path, name: str) -> Path:
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        raise WorkerError("invalid_asset", "Asset index contains an invalid local path")
+    root = root.resolve()
+    path = (root / name).resolve()
+    if path != root and root not in path.parents:
+        raise WorkerError("invalid_asset", "Asset index escapes the model directory")
+    return local_file(path)
 
 
 def _vibevoice_assets(request: Request) -> tuple[dict, list[dict]]:
     root = request.model_dir.resolve()
     config = read_json(root / "config.json")
     processor = read_json(root / "preprocessor_config.json")
+    architecture = vibevoice_architecture(config)
     decoder = config.get("decoder_config")
     if (
         config.get("model_type") != "vibevoice"
@@ -282,24 +389,29 @@ def _vibevoice_assets(request: Request) -> tuple[dict, list[dict]]:
         if not isinstance(mapping, dict) or not mapping:
             raise WorkerError("invalid_weights", "VibeVoice shard index is empty")
         names = set(mapping.values())
-        if any(not isinstance(name, str) or Path(name).is_absolute() for name in names):
-            raise WorkerError("invalid_weights", "VibeVoice shard paths must be local filenames")
-        headers = [_safetensors_header(root / name) for name in sorted(names)]
+        headers = [safetensors_header(contained_file(root, name)) for name in sorted(names)]
+        for name in names:
+            expected = {key for key, shard in mapping.items() if shard == name}
+            header = next(item for item in headers if item["path"] == str(contained_file(root, name)))
+            if expected != set(header["tensors"]):
+                raise WorkerError("invalid_weights", f"VibeVoice shard keys do not match index: {name}")
     else:
-        headers = [_safetensors_header(root / "model.safetensors")]
+        headers = [safetensors_header(local_file(root / "model.safetensors"))]
+    validate_shapes(combine_headers(headers), architecture["shapes"], architecture["aliases"])
     return {
         "config": config,
         "processor_config": processor,
         "tokenizer": str(tokenizer),
         "model_precision": config["torch_dtype"],
+        "architecture_fp32_bytes": architecture["fp32_bytes"],
     }, headers
 
 
 def _personaplex_assets(request: Request) -> tuple[dict, list[dict]]:
     root = request.model_dir.resolve()
     headers = [
-        _safetensors_header(root / "model.safetensors"),
-        _safetensors_header(root / "tokenizer-e351c8d8-checkpoint125.safetensors"),
+        safetensors_header(local_file(root / "model.safetensors")),
+        safetensors_header(local_file(root / "tokenizer-e351c8d8-checkpoint125.safetensors")),
     ]
     tokenizer = (request.tokenizer or root / "tokenizer_spm_32k_3.model").resolve()
     local_file(tokenizer, max_bytes=MAX_JSON_BYTES)

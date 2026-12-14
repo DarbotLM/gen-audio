@@ -13,7 +13,8 @@ from pathlib import Path
 import psutil
 
 from .contracts import MAX_REFERENCE_SECONDS, SAMPLE_RATE, Request, WorkerError
-from .execution import max_memory
+from .checkpoints import current_headers, validate_meta_model, vibevoice_architecture
+from .execution import attention_context, max_memory
 from .preflight import normalized_script
 from .runtime import check_deadline, checked_audio, read_pcm
 
@@ -93,6 +94,12 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     with init_empty_weights(include_buffers=False), no_init_weights():
         shape_model = VibeVoiceForConditionalGenerationInference(config)
     shape_model.tie_weights()
+    architecture = vibevoice_architecture(assets["config"])
+    expected_bytes = validate_meta_model(
+        shape_model,
+        current_headers(assets["weights"]),
+        architecture["aliases"],
+    )
     del shape_model
     check_deadline(deadline)
     offload = Path(
@@ -120,6 +127,9 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     if any(loading.get(key) for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")):
         raise WorkerError("invalid_weights", "VibeVoice checkpoint did not load completely")
     model.eval()
+    from .attention import configure
+
+    configure(model, execution)
     if any(parameter.is_meta for parameter in model.parameters()):
         raise WorkerError("invalid_weights", "VibeVoice left unloaded meta parameters")
     if execution["mode"] == "hybrid" and strategy == "streaming_offload":
@@ -248,6 +258,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
         "placement_strategy": strategy,
         "cpu_threads": torch.get_num_threads(),
+        "expected_checkpoint_bytes": expected_bytes,
     }
 
 
@@ -301,7 +312,7 @@ def generate(
         check_deadline(deadline)
         return False
 
-    with torch.inference_mode():
+    with torch.inference_mode(), attention_context(report["execution"]):
         outputs = model.generate(
             **inputs,
             max_new_tokens=token_cap,

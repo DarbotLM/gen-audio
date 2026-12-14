@@ -272,6 +272,7 @@ pub fn tool_defs() -> Vec<Value> {
         tool("cube_revision", "Run the Python inverse-HDR cube revision sketch on a work-directory WAV."),
         tool("serve_health", "Probe a configured genaid-audio host. With no host the result is unconfigured and is not a live probe."),
         tool("connector_health", "Health for one connector id or the full roster of seven."),
+        tool("connector_agent", "Run a live vendor connector against real Gen-Audio validators. Copilot checks media paths, Claude checks speaker scripts, GPT checks frame timing, and Gemini checks ga1 asset UIDs. Requires that connector's own credential and GEN_AUDIO_CONNECTOR_LIVE=1."),
         tool("list_connectors", "List connector ids and modes."),
         tool("list_engines", "List compare-list engines and whether this repo can synthesize with them."),
         tool("model_status", "Read one resident VibeVoice/PersonaPlex 7B hybrid worker status."),
@@ -434,6 +435,14 @@ fn tool(name: &str, description: &str) -> Value {
             json!({"seq": {"type": "integer", "minimum": 1}, "requested_t": {"type": "number"}, "landed_t": {"type": ["number", "null"]}, "ok": {"type": "boolean"}, "reason": {"type": "string", "maxLength": 240}}),
             json!(["seq", "requested_t", "landed_t", "ok", "reason"]),
         ),
+        "connector_agent" => (
+            json!({
+                "id": {"type": "string", "enum": ["copilot", "claude", "gpt", "gemini"]},
+                "focus": {"type": "string", "maxLength": 400},
+                "maxRounds": {"type": "integer", "minimum": 1, "maximum": 5}
+            }),
+            json!(["id"]),
+        ),
         "asset_resolve" | "asset_glyph" => (json!({"uid": UID_PROP.clone()}), json!(["uid"])),
         "asset_list" => (
             json!({"kind": {"type": "string"}, "cursor": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
@@ -523,6 +532,28 @@ pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
         "cube_revision" => python_tool(server, PythonTool::Cube, &args)?,
         "serve_health" => serve_health(&args)?,
         "connector_health" => connector_health(&args)?,
+        "connector_agent" => {
+            let id = args
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or((-32602, "id is required".to_string()))?;
+            let rounds = match args.get("maxRounds") {
+                None => 3,
+                Some(value) => value
+                    .as_u64()
+                    .and_then(|number| u32::try_from(number).ok())
+                    .ok_or((-32602, "maxRounds must be an integer".to_string()))?,
+            };
+            let report = gen_audio_connectors::agent::run(
+                id,
+                args.get("focus").and_then(Value::as_str),
+                rounds,
+            )
+            .map_err(|error| (-32602, error.to_string()))?;
+            let mut value = json!(report);
+            value["synthesizedSpeech"] = json!(false);
+            value
+        }
         "list_connectors" => json!({"connectors": health_all()}),
         "model_status" => model_worker::call("status", &args).map_err(|error| (-32602, error))?,
         "model_preflight" => {
@@ -531,7 +562,16 @@ pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
         "model_load" => model_worker::call("load", &args).map_err(|error| (-32602, error))?,
         "model_unload" => model_worker::call("unload", &args).map_err(|error| (-32602, error))?,
         "model_generate" => {
-            model_worker::call("generate", &args).map_err(|error| (-32602, error))?
+            let mut result =
+                model_worker::call("generate", &args).map_err(|error| (-32602, error))?;
+            if result["synthesizedSpeech"] == true {
+                let saved = gen_audio_core::library_store::save_worker_synthesized(&result)
+                    .map_err(|error| (-32603, error))?;
+                result["assetUid"] = saved["uid"].clone();
+                result["librarySaved"] = json!(true);
+                result["wavUrl"] = saved["wavUrl"].clone();
+            }
+            result
         }
         "list_engines" => {
             json!({"liveSynth": false, "weightsBundled": false, "engines": engines::engines()})
@@ -628,6 +668,7 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
             "inferenceSteps",
         ],
         "connector_health" => &["id"],
+        "connector_agent" => &["id", "focus", "maxRounds"],
         "list_connectors"
         | "list_engines"
         | "fixture_tone"
@@ -734,6 +775,36 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                 );
                 let mut ran = bridge::run_plan(&plan).map_err(|message| (-32603, message))?;
                 let speech = ran.get("synthesizedSpeech").and_then(Value::as_bool) == Some(true);
+                if speech {
+                    let output = plan
+                        .speech
+                        .as_ref()
+                        .ok_or((-32603, "verified synthesis output is missing".to_string()))?;
+                    server
+                        .scratch
+                        .adopt_new_files()
+                        .map_err(|message| (-32603, message))?;
+                    let wav_name = output
+                        .wav
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .ok_or((-32603, "synthesis WAV has no file name".to_string()))?;
+                    let manifest_name = output
+                        .manifest
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .ok_or((-32603, "synthesis manifest has no file name".to_string()))?;
+                    let evidence = ran["speechEvidence"].clone();
+                    let bytes = std::fs::read(&output.wav)
+                        .map_err(|err| (-32603, err.to_string()))?;
+                    ran["wav"] = json!(wav_name);
+                    ran["manifest"] = json!(manifest_name);
+                    ran["engine"] = evidence["engine"].clone();
+                    ran["sample_rate"] = evidence["sampleRate"].clone();
+                    ran["samples"] = evidence["frames"].clone();
+                    ran["sha256"] =
+                        json!(gen_audio_core::asset::sha256_hex(&bytes));
+                }
                 let phase = if speech { "ok" } else { "refused" };
                 let detail = if speech {
                     "synth reported speech"
@@ -790,7 +861,13 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                         .map_err(|err| (-32603, err.to_string()))?).map_err(|err| (-32603, err.to_string()))?;
                     ran["wavUrl"] = json!(format!("/library/voice-samples/{digest}.wav"));
                     ran["voiceSample"] = manifest["voiceSample"].clone();
-                    ran["sha256"] = json!(digest);
+                }
+                if speech {
+                    let saved =
+                        gen_audio_core::library_store::save_synthesized(&server.scratch, &ran)
+                            .map_err(|error| (-32603, error))?;
+                    ran["assetUid"] = saved["uid"].clone();
+                    ran["librarySaved"] = json!(true);
                 }
                 ran["progress"] = control::note_progress(engine, phase, detail, speech);
                 Ok(ran)

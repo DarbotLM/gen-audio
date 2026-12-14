@@ -1753,7 +1753,7 @@ pub fn library_list() -> Value {
         "synthesizedSpeech": false,
         "openedFiles": false,
         "clips": clips,
-        "note": "Catalog plus clips landed by generate. WAV bytes are not opened here."
+        "note": "Catalog plus verified direct syntheses and generated clips. WAV bytes are not opened here."
     })
 }
 

@@ -12,7 +12,8 @@ use std::sync::Mutex;
 
 use serde_json::{json, Value};
 
-use crate::asset::{self, glyph_from_uid, sha256_hex, MediaDigest};
+use crate::asset::{self, glyph_from_uid, sha256_hex, EnvelopeParts, MediaDigest};
+use crate::paths::Scratch;
 use crate::paths::find_repo_root;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -350,6 +351,258 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
             .unwrap_or(0.0),
         clip_in_src,
     })
+}
+
+/// Persist a verified direct or resident-worker synthesis in the same user
+/// catalog used by `ui_generate`. The receipt never makes the speech claim:
+/// the returned WAV and manifest are independently parsed and re-hashed here.
+pub fn save_synthesized(scratch: &Scratch, result: &Value) -> Result<Value, String> {
+    save_synthesized_at(user_library_dir()?, Some(scratch), result)
+}
+
+/// Persist a receipt returned by a loopback resident worker. Worker output
+/// paths are trusted only as resolved local artifacts; callers cannot provide
+/// arbitrary paths as file requests.
+pub fn save_worker_synthesized(result: &Value) -> Result<Value, String> {
+    save_synthesized_at(user_library_dir()?, None, result)
+}
+
+fn save_synthesized_at(
+    root: PathBuf,
+    scratch: Option<&Scratch>,
+    result: &Value,
+) -> Result<Value, String> {
+    if result["synthesizedSpeech"] != true {
+        return Err("Only independently verified generated speech can be saved".into());
+    }
+    let (wav_path, manifest_path) = synthesis_artifact_paths(scratch, result)?;
+    let wav_bytes = fs::read(&wav_path).map_err(|err| format!("generated WAV: {err}"))?;
+    if wav_bytes.len() as u64 > asset::MAX_MEDIA_BYTES {
+        return Err("Generated WAV exceeds the media limit".into());
+    }
+    let manifest_bytes = fs::read(&manifest_path)
+        .map_err(|err| format!("generation manifest: {err}"))?;
+    if manifest_bytes.len() > 512 * 1024 {
+        return Err("Generation manifest exceeds 512 KiB".into());
+    }
+    let manifest: Value =
+        serde_json::from_slice(&manifest_bytes).map_err(|_| "Generation manifest is invalid")?;
+    if !manifest.is_object() {
+        return Err("Generation manifest must be an object".into());
+    }
+    let wav = crate::mix_render::wav(&wav_bytes)?;
+    if wav.channels != 1 || wav.bits != 16 || wav.format != 1 || wav.rate == 0 {
+        return Err("Generated audio must be mono PCM16 WAV".into());
+    }
+    let sample_rate = wav.rate;
+    let samples = wav.frames;
+    let wav_sha = sha256_hex(&wav_bytes);
+    if result["sha256"].as_str().is_some_and(|value| value != wav_sha) {
+        return Err("Generated WAV changed before publication".into());
+    }
+    if result["samples"]
+        .as_u64()
+        .is_some_and(|reported| reported != samples)
+    {
+        return Err("Generated WAV sample count changed before publication".into());
+    }
+    if result["sample_rate"]
+        .as_u64()
+        .is_some_and(|reported| reported != sample_rate)
+    {
+        return Err("Generated WAV sample rate changed before publication".into());
+    }
+    let engine = result
+        .get("engine")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("kokoro_onnx");
+    let complete = result
+        .get("complete")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let fields = json!({
+        "engine": engine,
+        "sample_rate_hz": sample_rate,
+        "duration_ms": samples.saturating_mul(1000) / sample_rate,
+        "channels": 1
+    });
+    let voice_model = crate::asset_catalog::uid_for_legacy("voice_model", engine);
+    let sources: Vec<String> = voice_model.iter().cloned().collect();
+    let provisional = asset::mint(
+        "audio_clip",
+        &fields,
+        &[MediaDigest {
+            role: "wav".into(),
+            sha256: wav_sha.clone(),
+        }],
+        &sources,
+    )
+    .map_err(|err| err.to_string())?;
+    let legacy = legacy_for(&provisional.uid);
+    let prefix = format!("generated/{legacy}");
+    let wav_rel = format!("{prefix}/fitted.wav");
+    let manifest_sha = sha256_hex(&manifest_bytes);
+    let mut provenance = serde_json::Map::new();
+    provenance.insert("generator".into(), json!("verified_synthesis"));
+    provenance.insert("engine".into(), json!(engine));
+    provenance.insert(
+        "params".into(),
+        json!({
+            "generation_complete": complete,
+            "manifest_sha256": manifest_sha,
+            "manifest_bytes": manifest_bytes.len(),
+            "transcript_verified": false
+        }),
+    );
+    if let Some(uid) = &voice_model {
+        provenance.insert("voice_model".into(), json!(uid));
+    }
+    let envelope = asset::build_envelope(EnvelopeParts {
+        kind: "audio_clip",
+        legacy_id: Some(legacy.clone()),
+        title: format!("{engine} generation"),
+        summary: Some(
+            "Locally generated audio with verified WAV bytes; transcript not verified".into(),
+        ),
+        status: "ok",
+        fields,
+        media: vec![json!({
+            "role": "wav",
+            "path": wav_rel,
+            "mime": "audio/wav",
+            "sha256": wav_sha,
+            "bytes": wav_bytes.len()
+        })],
+        src: sources,
+        relations: serde_json::Map::new(),
+        honesty: json!({
+            "synthesized_speech": true,
+            "fixture": false,
+            "not_podcast": false,
+            "claims": ["real_wav", "synthesized_speech"]
+        }),
+        provenance,
+        body: json!({
+            "wav_url": format!("/library/{prefix}/fitted.wav"),
+            "duration_s": samples as f64 / sample_rate as f64
+        }),
+    })
+    .map_err(|err| err.to_string())?;
+    asset::validate_envelope(&envelope).map_err(|err| err.to_string())?;
+    let uid = envelope
+        .get("uid")
+        .and_then(Value::as_str)
+        .ok_or("minted generation UID is missing")?
+        .to_string();
+    if uid != provisional.uid {
+        return Err("saved generation UID changed after cataloguing media".into());
+    }
+    let folder = root.join("generated").join(&legacy);
+    fs::create_dir_all(&folder).map_err(|err| format!("generation folder: {err}"))?;
+    let folder = folder
+        .canonicalize()
+        .map_err(|err| format!("generation folder: {err}"))?;
+    if !folder.starts_with(&root) {
+        return Err("generation folder escaped the library root".into());
+    }
+    copy_new_bytes(&folder.join("fitted.wav"), &wav_bytes)?;
+    let runs = folder.join("runs");
+    fs::create_dir_all(&runs).map_err(|err| format!("generation receipts: {err}"))?;
+    refuse_symlink(&runs)?;
+    copy_new_bytes(&runs.join(format!("{manifest_sha}.json")), &manifest_bytes)?;
+    upsert(&root, vec![envelope])?;
+    Ok(json!({
+        "uid": uid,
+        "assetUid": uid,
+        "saved": true,
+        "complete": complete,
+        "wavUrl": format!("/library/{prefix}/fitted.wav"),
+        "manifestSha256": manifest_sha
+    }))
+}
+
+fn synthesis_artifact_paths(
+    scratch: Option<&Scratch>,
+    result: &Value,
+) -> Result<(PathBuf, PathBuf), String> {
+    if let Some(scratch) = scratch {
+        let wav = result["wav"]
+            .as_str()
+            .ok_or("verified synthesis result is missing its WAV name")?;
+        let manifest = result["manifest"]
+            .as_str()
+            .ok_or("verified synthesis result is missing its manifest name")?;
+        return Ok((scratch.open_input(wav)?, scratch.open_input(manifest)?));
+    }
+    let wav = PathBuf::from(
+        result["output"]
+            .as_str()
+            .ok_or("resident worker result is missing its output path")?,
+    );
+    let manifest = PathBuf::from(
+        result["manifest"]
+            .as_str()
+            .ok_or("resident worker result is missing its manifest path")?,
+    );
+    if !wav.is_absolute() || !manifest.is_absolute() {
+        return Err("resident worker output paths must be absolute".into());
+    }
+    if wav.extension().and_then(|value| value.to_str()) != Some("wav")
+        || manifest.extension().and_then(|value| value.to_str()) != Some("json")
+    {
+        return Err("resident worker returned unexpected artifact types".into());
+    }
+    refuse_symlink(&wav)?;
+    refuse_symlink(&manifest)?;
+    let wav = wav
+        .canonicalize()
+        .map_err(|err| format!("resident worker WAV: {err}"))?;
+    let manifest = manifest
+        .canonicalize()
+        .map_err(|err| format!("resident worker manifest: {err}"))?;
+    if !wav.is_file() || !manifest.is_file() || wav.parent() != manifest.parent() {
+        return Err("resident worker artifacts are not a paired local output".into());
+    }
+    Ok((wav, manifest))
+}
+
+fn copy_new_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    refuse_symlink(path)?;
+    match fs::OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(mut file) => {
+            if let Err(error) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+                drop(file);
+                let _ = fs::remove_file(path);
+                return Err(format!("library publication: {error}"));
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            if !path.symlink_metadata().is_ok_and(|meta| meta.is_file())
+                || fs::read(path).map_err(|err| err.to_string())? != bytes
+            {
+                return Err(format!(
+                    "refusing to replace a different saved file: {}",
+                    path.file_name().and_then(|value| value.to_str()).unwrap_or("artifact")
+                ));
+            }
+            Ok(())
+        }
+        Err(error) => Err(format!("library publication: {error}")),
+    }
+}
+
+fn refuse_symlink(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            Err(format!("refusing library symlink {}", path.display()))
+        }
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("library path {}: {error}", path.display())),
+    }
 }
 
 #[derive(Debug)]
@@ -873,6 +1126,66 @@ mod tests {
         let err = user_library_dir().unwrap_err();
         assert!(err.contains("repository"), "{err}");
         set_root_override_for_test(None);
+    }
+
+    #[test]
+    fn verified_synthesis_is_published_to_the_runtime_catalog() {
+        let root = std::env::temp_dir().join(format!(
+            "ga-synth-library-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        set_root_override_for_test(Some(root.clone()));
+        let work = Scratch::create().unwrap();
+        let wav_path = work.prepare_output("verified.wav").unwrap();
+        let manifest_path = work.prepare_output("verified.synth.json").unwrap();
+        let sample_rate = 24_000_u32;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&38_u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16_u32.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&sample_rate.to_le_bytes());
+        wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        wav.extend_from_slice(&2_u16.to_le_bytes());
+        wav.extend_from_slice(&16_u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&2_u32.to_le_bytes());
+        wav.extend_from_slice(&240_i16.to_le_bytes());
+        fs::write(&wav_path, &wav).unwrap();
+        fs::write(&manifest_path, br#"{"synthesizedSpeech":true,"receipt":"test"}"#)
+            .unwrap();
+        let receipt = json!({
+            "synthesizedSpeech": true,
+            "engine": "kokoro_onnx",
+            "wav": "verified.wav",
+            "manifest": "verified.synth.json",
+            "sha256": sha256_hex(&wav),
+            "samples": 1,
+            "sample_rate": sample_rate
+        });
+        let saved = save_synthesized(&work, &receipt).unwrap();
+        let uid = saved["uid"].as_str().unwrap();
+        assert_eq!(saved["saved"], true);
+        assert!(saved["wavUrl"]
+            .as_str()
+            .unwrap()
+            .starts_with("/library/generated/gen-"));
+        assert!(runtime_assets().iter().any(|asset| asset["uid"] == uid));
+        assert!(list_overlays().iter().any(|clip| {
+            clip["uid"] == uid
+                && clip["wavSha256"] == receipt["sha256"]
+                && clip["generated"] == true
+        }));
+        assert_eq!(save_synthesized(&work, &receipt).unwrap()["uid"], uid);
+        set_root_override_for_test(None);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

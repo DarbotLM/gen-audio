@@ -787,10 +787,16 @@ function Invoke-FrameworkBuild {
     Invoke-External $python @('-m', 'pip', 'check') $RepoRoot
     Invoke-External (Get-Tool @('npm.cmd')) @('ci') (Join-Path $RepoRoot 'apps\desktop')
     Invoke-External (Get-Tool @('npm.cmd')) @('run', 'build') (Join-Path $RepoRoot 'apps\desktop')
-    Invoke-External (Get-Tool @('cargo.exe')) @(
-        'build', '--locked', '--release',
-        '-p', 'gen-audio-mcp', '-p', 'gen-audio-acp', '-p', 'gen-audio-harness'
-    ) $RepoRoot
+    $previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
+    try {
+        $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/toolbox.ps1'
+        Invoke-External (Get-Tool @('cargo.exe')) @(
+            'build', '--locked', '--release',
+            '-p', 'gen-audio-mcp', '-p', 'gen-audio-acp', '-p', 'gen-audio-harness'
+        ) $RepoRoot
+    } finally {
+        $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
+    }
     Write-ToolboxLog 'OK' 'Python, npm, MCP, ACP, and harness builds completed.'
 }
 

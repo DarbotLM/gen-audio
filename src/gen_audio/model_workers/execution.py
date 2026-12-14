@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 
 from .contracts import GIB, WorkerError
@@ -77,6 +78,11 @@ def resolve(options: Execution) -> dict:
         precision = "float32" if options.precision == "auto" else options.precision
         if precision == "float16":
             raise WorkerError("unsupported_precision", "CPU workers require float32 or bfloat16")
+        if options.attention == "efficient":
+            raise WorkerError(
+                "unsupported_attention",
+                "CPU workers require automatic or math attention",
+            )
         return {
             "schema_version": "1.0",
             "mode": "cpu",
@@ -158,4 +164,18 @@ def max_memory(execution: dict) -> dict[int | str, int]:
 
 def execution_json(execution: dict) -> str:
     return json.dumps(execution["requested"], sort_keys=True, separators=(",", ":"))
+
+
+def attention_context(execution: dict):
+    policy = execution.get("attention", "auto")
+    if policy == "auto":
+        return nullcontext()
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    return sdpa_kernel(
+        {
+            "math": SDPBackend.MATH,
+            "efficient": SDPBackend.EFFICIENT_ATTENTION,
+        }[policy]
+    )
 

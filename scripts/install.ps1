@@ -256,7 +256,14 @@ if ($Mode -eq 'Release') {
     try {
         if (Get-Command cargo.exe -ErrorAction SilentlyContinue) {
             Write-Information -InformationAction Continue -MessageData "Building Rust workspace (cargo build --release)..."
-            cargo build --release
+            $previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
+            try {
+                $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/install.ps1'
+                cargo build --release
+                if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed with exit $LASTEXITCODE" }
+            } finally {
+                $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
+            }
             foreach ($exe in (Get-ChildItem -Path $TargetReleaseDir -Filter 'gen-audio-*.exe' -ErrorAction SilentlyContinue)) {
                 Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $BinDir $exe.Name) -Force
             }

@@ -25,6 +25,22 @@ from gen_audio.guards import enforce_text_limit
 from gen_audio.speakers import concatenate_turns, roster
 
 _KOKORO_TORCH_LOCK = threading.Lock()
+POCKET_REPO = "kyutai/pocket-tts-without-voice-cloning"
+POCKET_REVISION = "a7056f505a4a8ca72d8b5fb1440071d6f1a35739"
+_WORKER_TIMEOUT_S = 1_800
+_TURN_GAP_S = 0.15
+_CHILD_ENV_DROP = (
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "COPILOT_GITHUB_TOKEN",
+    "HF_TOKEN",
+    "GEN_AUDIO_MCP_TOKEN",
+    "GEN_AUDIO_MCP_BOOT_NONCE",
+)
 
 
 class EngineRefusal(RuntimeError):
@@ -141,6 +157,34 @@ def _module_present(name: str) -> bool:
         return importlib.util.find_spec(name) is not None
     except (ModuleNotFoundError, ValueError):
         return False
+
+
+def _setting(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def _child_env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key not in _CHILD_ENV_DROP}
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
+    return env
+
+
+def _pocket_model_dir() -> Path | None:
+    explicit = _setting("GEN_AUDIO_POCKET_MODEL_DIR")
+    if explicit:
+        return Path(explicit)
+    base = _setting("GEN_AUDIO_MODEL_DIR")
+    return Path(base) / POCKET_REPO.split("/", 1)[1] / POCKET_REVISION if base else None
+
+
+def _remove_or_raise(engine: str, path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise EngineRefusal(engine, [f"temporary render {path.name} could not be removed: {exc}"]) from exc
 
 
 def _plugin(engine: str, action: str, request: dict | None = None, output: Path | None = None) -> dict:
@@ -388,8 +432,22 @@ def _missing_kokoro() -> list[str]:
 
 def _missing_pocket() -> list[str]:
     missing: list[str] = []
-    if not _module_present("pocket_tts"):
-        missing.append("pocket-tts package is not installed")
+    python = _setting("GEN_AUDIO_POCKET_PYTHON")
+    if not python:
+        missing.append(
+            "GEN_AUDIO_POCKET_PYTHON is unset (expected an isolated pocket-tts interpreter)"
+        )
+    elif not Path(python).is_file():
+        missing.append("GEN_AUDIO_POCKET_PYTHON does not name an interpreter file")
+    model_dir = _pocket_model_dir()
+    if model_dir is None:
+        missing.append("GEN_AUDIO_POCKET_MODEL_DIR and GEN_AUDIO_MODEL_DIR are unset")
+    else:
+        for name in ("model.safetensors", "tokenizer.json"):
+            if not (model_dir / name).is_file():
+                missing.append(
+                    f"Pocket TTS {name} ({POCKET_REPO}@{POCKET_REVISION[:8]}) is not present"
+                )
     return missing
 
 
@@ -543,48 +601,113 @@ def _synth_kokoro(turns: list[Turn], cast: CastMap, output: Path) -> dict:
 
 
 def _synth_pocket(turns: list[Turn], cast: CastMap, output: Path) -> dict:
+    speakers, index_of = roster(turns, cast)
+    model_dir = _pocket_model_dir()
+    if model_dir is None:
+        raise EngineRefusal("pocket_tts", ["Pocket TTS model directory is not configured"])
+    lines = []
+    for turn in turns:
+        voice = resolve_turn(turn, cast).voice
+        embedding = model_dir / "embeddings" / f"{voice}.safetensors"
+        if not embedding.is_file():
+            raise EngineRefusal(
+                "pocket_tts",
+                [f"Pocket TTS voice embedding {voice}.safetensors is not present"],
+            )
+        lines.append(
+            {
+                "speaker_idx": index_of[str(turn.speaker_id)],
+                "voice": voice,
+                "text": turn.text,
+            }
+        )
+    staged = output.with_name(f"{output.stem}.pocket-render.wav")
+    _remove_or_raise("pocket_tts", staged)
+    request = {
+        "model_dir": str(model_dir),
+        "output": str(staged),
+        "gap_s": _TURN_GAP_S,
+        "turns": lines,
+    }
+    worker = Path(__file__).resolve().parent / "pocket_worker.py"
     try:
-        from pocket_tts import TTSModel
-    except ImportError as exc:
-        raise EngineRefusal("pocket_tts", ["pocket-tts package is not installed"]) from exc
-    try:
-        model = TTSModel.load_model()
-    except Exception as exc:
-        raise EngineRefusal("pocket_tts", [f"Pocket TTS model failed to load: {exc}"]) from exc
-    rate = int(model.sample_rate)
-    voice_states = {}
-
-    def render(turn, voice):
-        if voice.voice not in voice_states:
-            voice_states[voice.voice] = _pocket_voice_state(model, voice.voice)
-        audio = model.generate_audio(voice_states[voice.voice], turn.text)
-        return _as_float_mono("pocket_tts", audio), rate
-
-    return _render_turns("pocket_tts", turns, cast, output, render)
-
-
-def _pocket_voice_state(model, voice: str):
-    """Resolve a Pocket TTS voice. Named presets are tried before a wav prompt path."""
-    preset_dirs = []
-    voices_root = os.environ.get("GEN_AUDIO_POCKET_VOICES", "").strip()
-    if voices_root:
-        preset_dirs.append(Path(voices_root))
-    # Built-in voice names used by kyutai/pocket-tts. A missing preset is a refusal.
-    try:
-        if hasattr(model, "get_state_for_audio_prompt"):
-            candidate = voice
-            for root in preset_dirs:
-                wav = root / f"{voice}.wav"
-                if wav.is_file():
-                    candidate = str(wav)
-                    break
-            return model.get_state_for_audio_prompt(candidate)
-    except Exception as exc:
+        ran = subprocess.run(
+            [_setting("GEN_AUDIO_POCKET_PYTHON"), "-I", str(worker)],
+            input=json.dumps(request),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=_WORKER_TIMEOUT_S,
+            env=_child_env(),
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        _remove_or_raise("pocket_tts", staged)
         raise EngineRefusal(
             "pocket_tts",
-            [f"Pocket TTS voice {voice!r} could not be loaded: {exc}"],
+            [f"Pocket TTS worker did not finish: {exc}"],
         ) from exc
-    raise EngineRefusal("pocket_tts", ["TTSModel.get_state_for_audio_prompt is missing"])
+    reply_line = ran.stdout.strip().splitlines()[-1] if ran.stdout.strip() else ""
+    try:
+        reply = json.loads(reply_line) if reply_line else {}
+    except ValueError:
+        reply = {}
+    if ran.returncode != 0 or reply.get("ok") is not True:
+        _remove_or_raise("pocket_tts", staged)
+        detail = reply.get("message") or (ran.stderr.strip().splitlines() or ["no output"])[-1]
+        raise EngineRefusal("pocket_tts", [f"Pocket TTS worker failed: {detail}"])
+    try:
+        sample_rate = int(reply["sample_rate"])
+        sample_count = int(reply["samples"])
+        segments = reply["segments"]
+    except (KeyError, TypeError, ValueError) as exc:
+        _remove_or_raise("pocket_tts", staged)
+        raise EngineRefusal(
+            "pocket_tts",
+            ["Pocket TTS worker returned an invalid receipt"],
+        ) from exc
+    if (
+        sample_rate <= 0
+        or sample_count <= 0
+        or not isinstance(segments, list)
+        or len(segments) != len(turns)
+        or any(
+            not isinstance(segment, dict)
+            or not isinstance(segment.get("speaker_idx"), int)
+            or not isinstance(segment.get("start_sample"), int)
+            or not isinstance(segment.get("end_sample"), int)
+            for segment in segments
+        )
+    ):
+        _remove_or_raise("pocket_tts", staged)
+        raise EngineRefusal("pocket_tts", ["Pocket TTS worker returned invalid audio timing"])
+    audio, rate = read_wav(staged)
+    _remove_or_raise("pocket_tts", staged)
+    if int(rate) != sample_rate or int(audio.size) != sample_count:
+        raise EngineRefusal("pocket_tts", ["Pocket TTS WAV does not match the worker report"])
+    write_wav(
+        output,
+        audio,
+        int(rate),
+        subtype="FLOAT",
+        agent_names=[item["persona"] for item in speakers],
+    )
+    return {
+        "engine": "pocket_tts",
+        "sample_rate": int(rate),
+        "samples": int(audio.size),
+        "turns": len(turns),
+        "metadata": {
+            "model": f"{POCKET_REPO}@{POCKET_REVISION}",
+            "license": "CC-BY-4.0",
+            "agentNames": [item["persona"] for item in speakers],
+        },
+        "speech": {
+            "speakers": speakers,
+            "segments": segments,
+            "sample_rate": int(rate),
+        },
+    }
 
 
 def vibevoice_profile(size: str | None = None) -> dict:

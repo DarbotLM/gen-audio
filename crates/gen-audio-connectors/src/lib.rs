@@ -3,6 +3,8 @@
 //! MCP, ACP, and the harness are local. Copilot, Claude, GPT, and Gemini
 //! refuse requests unless a credential is set AND `GEN_AUDIO_CONNECTOR_LIVE=1`.
 
+pub mod agent;
+
 #[cfg(test)]
 use std::cell::RefCell;
 use std::collections::BTreeMap;

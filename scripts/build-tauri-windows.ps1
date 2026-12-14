@@ -52,6 +52,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $previousVoiceProfileSource = $env:GEN_AUDIO_VOICE_PROFILES
 $previousCargoOffline = $env:CARGO_NET_OFFLINE
+$previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
+$previousBuildNonce = $env:GEN_AUDIO_BUILD_NONCE
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'lib\devenv.ps1')
 
@@ -95,6 +97,18 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-N
 Start-Transcript -LiteralPath $buildLog -Force | Out-Null
 Write-Output "BUILD_LOG $buildLog"
 try {
+    $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/build-tauri-windows.ps1'
+    $env:GEN_AUDIO_BUILD_NONCE = [guid]::NewGuid().ToString('N')
+    $stampPath = [IO.Path]::ChangeExtension($buildLog, '.stamp.json')
+    [ordered]@{
+        script = $env:GEN_AUDIO_BUILD_SCRIPT
+        nonce = $env:GEN_AUDIO_BUILD_NONCE
+        mode = $Mode
+        uprev = [bool]$Uprev
+        started = (Get-Date).ToString('o')
+        log = $buildLog
+    } | ConvertTo-Json | Set-Content -LiteralPath $stampPath -Encoding UTF8
+    Write-Step "build stamp $stampPath"
     Write-Step "build-tauri-windows.ps1 -Mode $Mode (PowerShell $($PSVersionTable.PSVersion))"
     if ($Mode -eq 'Full') {
         $sevenZip = Get-SevenZip
@@ -657,6 +671,8 @@ try {
 } finally {
     $env:GEN_AUDIO_VOICE_PROFILES = $previousVoiceProfileSource
     $env:CARGO_NET_OFFLINE = $previousCargoOffline
+    $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
+    $env:GEN_AUDIO_BUILD_NONCE = $previousBuildNonce
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }

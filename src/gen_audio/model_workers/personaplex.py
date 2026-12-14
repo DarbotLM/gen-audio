@@ -23,8 +23,35 @@ from .contracts import (
     Request,
     WorkerError,
 )
-from .execution import max_memory
+from .checkpoints import current_headers
+from .execution import attention_context, max_memory
 from .runtime import check_deadline, checked_audio, read_pcm
+
+
+class PrecisionCodec:
+    """Keep codec attention math-safe when the language model uses a fused policy."""
+
+    def __init__(self, model, execution: dict):
+        self.model = model
+        self.execution = {
+            **execution,
+            "attention": (
+                "math"
+                if execution.get("attention") == "efficient"
+                else execution.get("attention", "auto")
+            ),
+        }
+
+    def __getattr__(self, name):
+        return getattr(self.model, name)
+
+    def encode(self, *args, **kwargs):
+        with attention_context(self.execution):
+            return self.model.encode(*args, **kwargs)
+
+    def decode(self, *args, **kwargs):
+        with attention_context(self.execution):
+            return self.model.decode(*args, **kwargs)
 
 
 def _voice_cache_path(voice_ref: Path, output: Path | None) -> Path:
@@ -144,6 +171,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         dtype=dtype,
         cpu_offload=False,
     )
+    current_headers(report["assets"]["weights"])
     check_deadline(deadline)
     memory = max_memory(execution)
     # Reserve part of the explicit GPU budget for Mimi's FP32 codec and stream state.
@@ -317,7 +345,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         allocated = reserved = 0
     return {
         "lm": lm,
-        "mimi": mimi,
+        "mimi": PrecisionCodec(mimi, execution),
         "tokenizer": tokenizer,
         "frame_size": int(mimi.sample_rate / mimi.frame_rate),
         "model_dir": root,
@@ -402,7 +430,7 @@ def generate(
     started = time.perf_counter()
     first_audio = None
     total = 0
-    with torch.inference_mode(), no_compile(), no_cuda_graph(), mimi.streaming(1), generator.streaming(1):
+    with torch.inference_mode(), no_compile(), no_cuda_graph(), attention_context(report["execution"]), mimi.streaming(1), generator.streaming(1):
         for _ in range(4):
             check_deadline(deadline)
             chunk = torch.zeros(1, 1, frame_size, dtype=torch.float32, device=report["device"])
@@ -466,6 +494,7 @@ def generate(
         "voice_format": "raw_pcm_wav",
         "stream_steps": steps,
         "codec_precision": "float32",
+        "codec_attention": runtime["mimi"].execution["attention"],
         "generated_text": "".join(generated_text),
         "generated_text_semantics": "model_response_not_input_transcription",
         "generation_seconds": generation_seconds,

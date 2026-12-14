@@ -19,7 +19,7 @@ pwsh -NoProfile -File scripts\pack-windows-msix-nuget.ps1
 [CmdletBinding()]
 param(
     [string]$CertificateThumbprint,
-    [string]$TimestampUrl = 'https://timestamp.digicert.com',
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [ValidateRange(0, 65535)]
     [int]$MsixRevision = 0,
     [string]$ExpectedExeSha256,

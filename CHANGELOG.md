@@ -1,6 +1,13 @@
 # Changelog
 
-All notable changes to **DarbotLM Gen-Audio** are documented in this file.
+## [1.5.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0) · 2026-12-14
+
+- Saved speech clips cycle through all five faces. The flip button announces the next face.
+- Eight-layer audio analysis follows playback and seeking. WAV reprocessing keeps speaker attribution.
+- Voice design validates 29 actors with eight performances each and preserves edited profiles.
+- Windows builds and the Python SDK use 1.5.0. Worker controls report the running process and confirm load and unload requests.
+
+See the [release notes](docs/RELEASES.md) for the playback walkthrough and local voice model requirements.
 
 ## [0.9.4] - 2026-12-02
 

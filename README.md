@@ -1,15 +1,17 @@
-# Darbot WinGEN
+# Gen-Audio
 
 The canonical public repository is
 [`DarbotLM/gen-audio`](https://github.com/DarbotLM/gen-audio).
 
-Darbot WinGEN is the desktop app in the gen-audio repository. Use [Studio](#studio-playback) to queue clips, follow word-timed captions and inspect a recording in 2D and 3D. The repository also provides a Python SDK for multi-speaker podcasts, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness and connectors for Copilot, Claude, GPT and Gemini.
+Use [Studio](#studio-playback) to queue clips, follow word-timed captions and inspect a recording in 2D and 3D. The repository also provides a Python SDK for multi-speaker podcasts, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness and connectors for Copilot, Claude, GPT and Gemini.
 
 [genaid](https://github.com/darbotlabs/genaid) is a separate JavaScript prompting framework. This repository does not vendor that code.
 
-This repo does not ship model weights, voice binaries, API keys, or podcast renders. The setup pane previews a voice profile with a browser formant map. The demo pipeline cube uses a sine tone. For measurements from a recording, select a library clip with analysis data in **Cube**, **Video** or **Studio**.
+The setup pane previews a voice profile with a browser formant map. The demo pipeline cube uses a sine tone. To inspect measured audio, open a recording in **Studio → Library → Saved** and flip the card through **Clip**, **Cube**, **Layers**, **Spectrogram** and **Tags**.
 
 ## Releases
+
+See the [1.5.0 downloads](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0) and [voice setup instructions](docs/RELEASES.md#voices-and-workers). The SDK uses `GEN_AUDIO_REPO` to find the actor catalog in a local checkout.
 
 The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) lists the Windows installers, tools NuGet package, Python wheel and source archive. The desktop uses DarbotLM’s Tauri 3 CEF runtime, Vite and .NET 11. It includes the five reference WAVs from the Git LFS library. Model weights are installed separately. For local development, use Node 26 and Python 3.15.2.
 

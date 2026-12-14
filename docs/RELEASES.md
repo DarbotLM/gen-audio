@@ -1,6 +1,28 @@
 # Releases
 
-## 1.0.4 desktop
+## Gen-Audio 1.5.0
+
+[Download 1.5.0 for Windows x64 and the Python SDK](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0). Compare the SHA-256 hash of the file you downloaded with its entry in `SHA256SUMS.txt`. PowerShell users can run `Get-FileHash -Algorithm SHA256` followed by the file path.
+
+### Explore a saved recording
+
+1. Open **Studio → Library → Saved** and play a speech clip. Seek to a caption and compare the timestamp with the highlighted words.
+2. Use the clip’s flip button to cycle through **Clip**, **Cube**, **Layers**, **Spectrogram** and **Tags**. The next flip returns to the front. **Tags** also contains the clip identifier.
+3. Open **Cube** or **Video** and seek again. The time slice follows the playhead through the [eight acoustic layers](EIGHT_LAYER_AUDIO.md).
+
+### Voices and workers
+
+The editor recognizes eight performances per actor and keeps edited profiles when stock presets change. The worker controls check the process ID after loading and refresh the status when you return to the window. Reprocessing a tagged WAV retains the speaker names in its Artist field.
+
+For local voice design, set `GEN_AUDIO_REPO` to your 1.5.0 checkout, `GEN_AUDIO_LIBRARY` to your external audio library, and `GEN_AUDIO_QWEN_MODEL_DIR` to the installed Qwen VoiceDesign directory with its verified `download.json`. Fresh synthesis requires the separate `qwen-tts==0.1.1` runtime and model weights. With the SDK installed, run the following command.
+
+```powershell
+gen-audio-synth --actor-performances -o (Join-Path $env:GEN_AUDIO_LIBRARY 'voice-samples\designed-actors')
+```
+
+The generator checks the saved plan, WAV hashes, and cube data before resuming. The desktop reads `generation-state.json` in the output directory. Keep that directory outside the checkout.
+
+### Desktop controls
 
 - The glyph beside **Live Tiles** flips the entire AgentCard into a wiki. Expand a section to preview it. **Open** takes you to that AgentCard. **Esc** returns to the original position.
 - **Studio → Library → Saved** lists generated recordings. New local speech recordings keep the original sample count and a verified eight-layer cube. The time slice follows playback and seeking in **Video** and **Cube**.

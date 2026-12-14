@@ -76,12 +76,13 @@ class ModelWorkerPreflightTests(unittest.TestCase):
             "GEN_AUDIO_VIBEVOICE_PYTHON": "vibe-python",
             "GEN_AUDIO_VIBEVOICE_MODEL_DIR": "vibe-models",
             "GEN_AUDIO_VIBEVOICE_TOKENIZER": "tokenizer",
+            "GEN_AUDIO_VIBEVOICE_DTYPE": "bf16",
         }
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, settings, clear=True):
             for engine, voice, keys in (
                 ("pocket_tts", "alba", {"GEN_AUDIO_POCKET_PYTHON"}),
                 ("magpie", "aria", {"GEN_AUDIO_NEMO_SPEECH", "NEMO_SPEECH_MODEL_DIR"}),
-                ("vibevoice", "alice", {"GEN_AUDIO_VIBEVOICE_TOKENIZER"}),
+                ("vibevoice", "alice", {"GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_DTYPE"}),
             ):
                 with self.subTest(engine=engine), mock.patch.object(
                     subprocess, "run", side_effect=OSError("stop before inference")
@@ -101,6 +102,7 @@ class ModelWorkerPreflightTests(unittest.TestCase):
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_MODEL"], "vibe-models")
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_SIZE"], "1.5B")
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_DEVICE"], "cpu")
+                        self.assertEqual(env["GEN_AUDIO_VIBEVOICE_DTYPE"], "bf16")
 
     def test_cpu_worker_rejects_fused_only_attention(self):
         with self.assertRaises(WorkerError):

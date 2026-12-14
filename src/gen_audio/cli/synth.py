@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             settings = {
                 "pocket_tts": {"GEN_AUDIO_POCKET_PYTHON", "GEN_AUDIO_POCKET_MODEL_DIR"},
                 "magpie": {"GEN_AUDIO_NEMO_SPEECH", "NEMO_SPEECH_MODEL_DIR", "GEN_AUDIO_MAGPIE_MODEL"},
-                "vibevoice": {"GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_MODEL"},
+                "vibevoice": {"GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_MODEL", "GEN_AUDIO_VIBEVOICE_DTYPE"},
             }[args.engine]
             env = {k: v for k, v in os.environ.items() if k.upper() in {
                 "PATH", "TEMP", "TMP", "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
@@ -319,12 +319,9 @@ except (ValueError, OSError, ImportError) as exc:
                 inputs["casting_config"] = REPO_ROOT / sample["castingConfig"]
         if args.vocab:
             inputs["vocab"] = Path(args.vocab)
-        payload = sidecar_payload(manifest, subtype, inputs, REPO_ROOT)
-        if sample is not None:
-            payload["voiceSample"] = sample
         speakers = manifest.get("speakers")
         segments = manifest.get("segments")
-        payload["agentProfile"] = {
+        agent_profile = {
             "speakers": [
                 {"persona": sample["personaId"], "voice": sample.get("voice")}
             ] if sample else [
@@ -338,6 +335,14 @@ except (ValueError, OSError, ImportError) as exc:
                 if isinstance(entry, dict)
             ],
         }
+        names = [speaker["persona"] for speaker in agent_profile["speakers"] if speaker.get("persona")]
+        metadata = tag_wav(args.output, names) if names else None
+        payload = sidecar_payload(manifest, subtype, inputs, REPO_ROOT)
+        payload["agentProfile"] = agent_profile
+        if metadata is not None:
+            payload["metadata"] = metadata
+        if sample is not None:
+            payload["voiceSample"] = sample
         if preset:
             actual_seconds = samples / sample_rate
             target_seconds = preset["duration"]["seconds"]
@@ -350,9 +355,6 @@ except (ValueError, OSError, ImportError) as exc:
             }
         # Analyze the final encoded WAV so the cube follows any trimming and quantization.
         measured, hz = read_wav(args.output)
-        names = [speaker["persona"] for speaker in payload["agentProfile"]["speakers"] if speaker.get("persona")]
-        if names:
-            payload["metadata"] = tag_wav(args.output, names)
         clip = asset_object(args.output, kind="wav", derived_from=[], engine=args.engine,
                             sample_rate=hz, n_frames=len(measured))
         cube_path = args.output.with_suffix(".cube.json")

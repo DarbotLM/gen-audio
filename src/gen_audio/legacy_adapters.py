@@ -815,6 +815,7 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     device = _vibevoice_device()
     tokenizer = _setting("GEN_AUDIO_VIBEVOICE_TOKENIZER")
     local_cpu = profile["id"] == "1.5B" and device == "cpu"
+    dtype_name = _vibevoice_dtype_name(device)
     if local_cpu:
         import psutil
         from gen_audio.model_workers.contracts import GIB, Request
@@ -826,11 +827,28 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
         decoder = assets["config"]["decoder_config"]
         if (decoder["hidden_size"], decoder["num_hidden_layers"]) != (1536, 28):
             raise EngineRefusal("vibevoice", ["Expected a VibeVoice 1.5B checkpoint for CPU synthesis"])
-        required = assets["architecture_fp32_bytes"] + 2 * GIB
+        fp32_bytes = assets["architecture_fp32_bytes"]
+        minimum = (fp32_bytes + 1) // 2 + 2 * GIB
+        if psutil.virtual_memory().available < minimum:
+            raise EngineRefusal("vibevoice", [
+                f"VibeVoice 1.5B CPU needs at least {minimum/GIB:.1f} GiB free for 16-bit weights"
+            ])
+        try:
+            import torch
+        except ImportError as exc:
+            raise EngineRefusal("vibevoice", [f"PyTorch import failed: {exc}"]) from exc
         available = psutil.virtual_memory().available
+        native_bf16 = getattr(getattr(torch, "cpu", None), "_is_avx512_bf16_supported", None)
+        if (not os.environ.get("GEN_AUDIO_VIBEVOICE_DTYPE", "").strip()
+                and available < fp32_bytes + 2 * GIB
+                and callable(native_bf16) and native_bf16()):
+            dtype_name = "bfloat16"
+        dtype = _vibevoice_torch_dtype(torch, dtype_name)
+        required = (fp32_bytes + 3) // 4 * torch.empty((), dtype=dtype).element_size() + 2 * GIB
         if available < required:
             raise EngineRefusal("vibevoice", [
-                f"VibeVoice 1.5B CPU needs {required/GIB:.1f} GiB free, {available/GIB:.1f} GiB available"
+                f"VibeVoice 1.5B CPU {dtype_name} needs {required/GIB:.1f} GiB free, "
+                f"{available/GIB:.1f} GiB available"
             ])
     try:
         import torch
@@ -857,7 +875,6 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
             )
         else:
             processor = VibeVoiceProcessor.from_pretrained(model_dir)
-        dtype_name = _vibevoice_dtype_name(device)
         load_kwargs = {
             "torch_dtype": _vibevoice_torch_dtype(torch, dtype_name),
             "attn_implementation": "sdpa",

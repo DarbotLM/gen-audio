@@ -260,8 +260,11 @@ through `src`.
     Unicode string is the text form.
   - The hue is a fixed CSS class per kind (`ga-kind-<kind>`, plus
     `ga-kind-unknown`), never derived from the hash.
-  - The SVG is `aria-hidden`; the badge's `aria-label` and tooltip carry the
-    kind and the uid (copy on click).
+  - The SVG is `aria-hidden`. The flip button announces the current face
+    number, the total, and the next face. On a saved speech clip it cycles
+    through Clip, Cube, Layers, Spectrogram, and Tags, then returns to Clip.
+    Use **Copy clip uid** under Tags or **Copy cube uid** beside the cube
+    mark to copy an identifier.
   - No style attributes are used (CSP `style-src 'self'`).
 
 ## 4. Kinds and back-compat

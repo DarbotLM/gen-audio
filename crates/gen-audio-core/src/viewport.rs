@@ -2550,6 +2550,14 @@ mod tests {
             .filter_map(|card| card["id"].as_str().map(str::to_string))
             .collect();
         cards.sort();
+        assert!(cards.iter().any(|id| id == "lib-misaki-kokoro"));
+        let assets = crate::asset_catalog::assets();
+        for id in [
+            "spec-fixture", "cube-fixture", "serve-node", "serve-gateway", "bench-ref", "cast-sample",
+        ] {
+            assert!(assets.iter().all(|asset| asset["legacy_id"] != id), "{id}");
+            assert!(document["cards"].as_array().unwrap().iter().all(|card| card["id"] != id), "{id}");
+        }
         let doc = Viewport::release().snapshot();
         let mut views: Vec<String> = doc["views"]
             .as_array()
@@ -2599,7 +2607,8 @@ mod tests {
     /// catalog `engine_id`, reports a different list.
     #[test]
     fn release_face_lists_follow_the_omission_rule() {
-        let doc = Viewport::release().snapshot();
+        let mut vp = Viewport::release();
+        let doc = vp.snapshot();
         let faces = &doc["ui"]["faces"];
         let expected: &[(&str, &[&str])] = &[
             (
@@ -2676,6 +2685,17 @@ mod tests {
                 ids.first().copied(),
                 "{view}"
             );
+            for step in 1..=ids.len() {
+                let event = vp.apply(Action::Flip {
+                    view: (*view).to_owned(),
+                    to: FlipTo::Next,
+                }).unwrap();
+                let i = step % ids.len();
+                assert_eq!(event["face_index"], i, "{view}");
+                assert_eq!(event["face_id"], ids[i], "{view}");
+                assert_eq!(event["flipped"], i != 0, "{view}");
+                assert!(vp.face_index.iter().all(|(id, index)| id == *view || *index == 0));
+            }
         }
     }
 

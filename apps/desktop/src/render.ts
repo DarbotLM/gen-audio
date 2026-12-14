@@ -417,7 +417,7 @@ function mountFaces(article: HTMLElement, card: ViewportCard, onFlip: () => void
   if (glyph) article.append(glyph);
   setArticleFaceState(article, {
     face_index: 0, face_count: faces.length,
-    ids: faces.map(face => face.id), names: faces.map(face => face.name),
+    ids: faces.map(face => face.id), names: faces.map(face => faceLabel(card, face)),
   });
 }
 
@@ -428,7 +428,8 @@ export function mountSavedClip(article: HTMLElement, card: ViewportCard): void {
   article.dataset.faceName = card.title;
   article.setAttribute("aria-label", "Saved recording: " + card.title);
   mountFaces(article, card, () => {
-    setArticleFaceState(article, { face_id: article.dataset.faceId === "clip" ? "relations" : "clip" });
+    const next = (Number(article.dataset.faceIndex) + 1) % Number(article.dataset.faceCount);
+    setArticleFaceState(article, { face_index: next });
   });
 }
 

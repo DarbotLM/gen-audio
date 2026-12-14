@@ -81,7 +81,7 @@ def _verify_performances(folder: Path, plan_sha: str, performances: dict, seen: 
 
 def generate_performances(output: Path, model_path: Path | None = None) -> None:
     import soundfile as sf
-    from gen_audio.model_workers.preflight import read_json
+    from gen_audio.model_workers.preflight import read_json, read_json_bytes
     from gen_audio.prompt_script import PERSONAS
 
     output = output.resolve()
@@ -91,16 +91,21 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
         (REPO_ROOT / "runtimes" / "voice-models.json").read_text(encoding="utf-8")
     )["models"]["qwen_voice_design"]
     model_root = Path(os.environ.get("GEN_AUDIO_MODEL_DIR") or REPO_ROOT / "models")
-    model_path = (model_path or model_root / Path(model_catalog["directory"]).name).resolve(strict=True)
+    model_path = Path(model_path or os.environ.get("GEN_AUDIO_QWEN_MODEL_DIR")
+                      or model_root / Path(model_catalog["directory"]).name)
     if model_path.is_symlink() or not model_path.is_dir():
         raise ValueError("Qwen model directory must be a regular local directory")
+    model_path = model_path.resolve(strict=True)
     lock_path = model_path / "download.json"
     if lock_path.is_symlink() or not lock_path.is_file():
         raise ValueError("Qwen model download.json is missing or is a symlink")
-    lock_bytes = lock_path.read_bytes()
+    with lock_path.open("rb") as stream:
+        lock_bytes = stream.read(512 * 1024 + 1)
     if len(lock_bytes) > 512 * 1024:
         raise ValueError("Qwen model lock exceeds 512 KiB")
-    lock = read_json(lock_path)
+    lock = read_json_bytes(lock_bytes, lock_path)
+    if not isinstance(lock, dict):
+        raise ValueError("Qwen download.json must contain a model manifest")
     if (lock.get("repository"), lock.get("revision"), lock.get("license")) != (
         model_catalog["repository"],
         model_catalog["revision"],
@@ -126,8 +131,8 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
             or hashlib.sha256(lock_bytes).hexdigest() != pinned_lock):
         raise ValueError("Qwen download.json does not match GEN_AUDIO_QWEN_LOCK_SHA256")
     for name, item in indexed.items():
-        path = (model_path / name).resolve(strict=True)
-        if model_path not in path.parents or path.is_symlink() or not path.is_file():
+        path = model_path / name
+        if path.is_symlink() or path.resolve(strict=True) != path or not path.is_file():
             raise ValueError(f"Local Qwen model file escapes its root: {item['file']}")
         if path.stat().st_size != item["bytes"] or sha256_file(path) != item["sha256"]:
             raise ValueError(f"Local Qwen model verification failed: {item['file']}")
@@ -159,16 +164,17 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
                 digest.update(b"\0")
                 digest.update(path.read_bytes())
             code_sha = digest.hexdigest()
-    try:
-        runtime_version = metadata.version(model_catalog["runtime"])
-    except metadata.PackageNotFoundError as exc:
-        raise ValueError(
-            f"Install the isolated {model_catalog['runtime']}=={model_catalog['runtime_version']} runtime"
-        ) from exc
-    if runtime_version != model_catalog["runtime_version"]:
-        raise ValueError(
-            f"Qwen runtime must be {model_catalog['runtime_version']}; found {runtime_version}"
-        )
+    if code_sha:
+        try:
+            runtime_version = metadata.version(model_catalog["runtime"])
+        except metadata.PackageNotFoundError as exc:
+            raise ValueError(
+                f"Install the isolated {model_catalog['runtime']}=={model_catalog['runtime_version']} runtime"
+            ) from exc
+        if runtime_version != model_catalog["runtime_version"]:
+            raise ValueError(
+                f"Qwen runtime must be {model_catalog['runtime_version']}; found {runtime_version}"
+            )
     labels = {actor: persona["name"] for actor, persona in PERSONAS.items()}
     labels.update({row["alias"]: row["alias"].replace("_", " ").title() for row in imported})
     model = None

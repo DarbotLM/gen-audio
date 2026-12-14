@@ -91,7 +91,7 @@ Synth from MCP reads `GEN_AUDIO_KOKORO_MODEL` and `GEN_AUDIO_KOKORO_VOICES` from
 
 Open **Plugins**, then **Details & tools** on a card. **Details** checks local configuration. **Tools** exposes the desktop MCP registry, including input schemas. Each card starts with its own connector ID. The other tools operate on the shared desktop session. **Pipeline** accepts a JSON array of one to sixteen tool calls and stops at the first failed call. A queued UI action can finish later. Check the viewport or job state before depending on its output.
 
-For a local test, select **synth**, choose a preset, change the text and press **Run tool**. Use a fresh WAV name every time. A successful text sample is saved under `voice-samples` in the user library. The player retrieves the recording through the desktop listener.
+For a local test, select **synth**, choose a preset, change the text and press **Run tool**. Use a fresh WAV name each time. The player uses the preview in `voice-samples`. A successful save returns `librarySaved` and `assetUid`. Reopen that recording from **Studio → Library → Saved**. A later `library_list` call returns the saved WAV and cube URLs, duration in milliseconds, sample rate, channels and byte count.
 
 | Engine | personaId | Runtime |
 | --- | --- | --- |
@@ -99,7 +99,15 @@ For a local test, select **synth**, choose a preset, change the text and press *
 | `magpie` | `aria` | NeMo Speech with Magpie and NanoCodec |
 | `vibevoice` | `alice` | VibeVoice 1.5B with the bundled synthetic Alice reference |
 
-These presets accept one line of text up to 500 characters with default delivery, energy and speed. The Windows launcher supplies `GEN_AUDIO_PYTHON`, `GEN_AUDIO_MODEL_DIR`, `GEN_AUDIO_POCKET_PYTHON`, `GEN_AUDIO_VIBEVOICE_PYTHON`, `GEN_AUDIO_VIBEVOICE_MODEL_DIR` and `GEN_AUDIO_VIBEVOICE_TOKENIZER`. Set `GEN_AUDIO_WORKER_ROOT` to the trusted local worker distribution containing the compatible `gen_audio` package, including `adapters`, `pocket_worker`, and `model_workers`. This installation uses the preserved local 7c884fb checkout with its worker changes. Weights, worker distribution and Python environments are installed separately.
+These presets accept one line of up to 500 characters at the default delivery, energy and speed. The CLI loads workers from its own `gen_audio` package. Point `GEN_AUDIO_PYTHON` at the application interpreter and `GEN_AUDIO_MODEL_DIR` at the local model directory. Install the engines and weights separately.
+
+| Runtime | Local settings |
+| --- | --- |
+| Pocket TTS | Set `GEN_AUDIO_POCKET_PYTHON` to the interpreter with Pocket TTS and the Alba preset. |
+| Magpie | Set `GEN_AUDIO_NEMO_SPEECH` to the executable and `NEMO_SPEECH_MODEL_DIR` to its model directory. |
+| VibeVoice | Set `GEN_AUDIO_VIBEVOICE_PYTHON`, `GEN_AUDIO_VIBEVOICE_MODEL_DIR` and `GEN_AUDIO_VIBEVOICE_TOKENIZER`. The 1.5B CPU adapter checks the checkpoint and available memory before loading weights. The resident 7B worker has separate requirements. |
+
+The vendor tool `connector_agent` sends validation cases to the selected provider. It requires that provider’s credential and `GEN_AUDIO_CONNECTOR_LIVE=1`. Keep live requests disabled for local playback and synthesis checks.
 
 The Windows build emits [Agent Plugins 1.0](https://agent-plugins.org/specification) metadata in `target/release/plugin.json` and [MCP configuration](https://agent-plugins.org/plugin-authors/mcp-servers) in `target/release/mcp.json`. Launch the matching app first. The stdio server uses `--desktop` and the matching repository's owner-restricted session file. Keep the files local to the install and regenerate them if the checkout moves.
 

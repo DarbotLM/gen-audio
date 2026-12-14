@@ -218,11 +218,25 @@ npm run build
 npm run dev   # browser preview on :1420, or `cargo tauri dev` inside src-tauri
 ```
 
-The board sits inside a viewport border beside a blue setup pane. Drag a green engine card into the upper half of that pane to load the voice model. **Agent** is a voice persona (Anton, Alice, Khortana, Rocky, and the rest of the catalog, up to 8 on a track). **Voice** is the TTS or G2P model (kokoro-onnx, DarbotLM Kokoro, misaki, and the unavailable slots). Copilot, Claude, GPT, and Gemini stay on the Connectors slide. `af_heart` is a Kokoro pack id referenced by persona Alice, not a Voice option. The `+` next to Agent adds another persona. Duration and a pasted prompt sit under that. Those controls redraw the spectrogram panel for that profile. The map is not speech.
+### AgentCards and live tiles
 
-**AgentVoice** shows one flipcard per Yumlog Studio speaker voice imported with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`. The front shows the name, appearance count, total time, timeline, playback controls and spectrogram. Flip it for the inverse-HDR cube and appearance list.
+An **AgentCard** is one full dashboard page. The eight tabs run from **Agent Voice Models** through **Voice tools**, **AgentVoice**, **Audio**, **Video**, **Cube**, **Studio** and **Plugins**. The default dashboard has ten positions. Audio spans two AgentCards, **Audio** and **Audio · AgentVoice**. **Pipeline** follows Plugins and has its own position dot.
 
-**Audio** (`slide:library`, alias `slide:audio`) holds the library clip tiles and the same AgentVoice flipcards. Play, pause or scrub a clip with a working `wavUrl`. The transport reports missing files. Playing a recording is independent of installing its [synthesis engine](#synthesis-engines). Flip a voice-profile tile for tone, purpose, domain, accent, traits, references, a 2D browser map and a 3D view when a library cube JSON exists. Renaming a clip changes the semantic name and the face name in the window only.
+Use the position dots, scroll one page at a time, or press **Page Up** or **Page Down**. **Home** and **End** jump to the first and last AgentCards. **Left** and **Right** move between tiles on the current page when the dashboard has focus.
+
+Choose the glyph beside **Live Tiles** to flip the whole dashboard to the wiki. Its index starts on the current AgentCard. Expand a section to see its rectangular preview and read the full wiki card alongside it. **Open Studio**, for example, takes you to Studio. **Esc** or **Live tiles** returns to the page you were using. A tile’s own **Flip** control changes that tile alone.
+
+Automation still uses `ui_navigate` with `slide:<slug>`. See the [AgentCard navigation table](docs/ASSET_OBJECT_MODEL.md#agentcard-navigation) for the position and protocol names.
+
+### Voices and recordings
+
+In the setup pane, **Agent Voice Profile** selects a persona. Use **+** to add up to eight personas to a track. **Agent Voice Model** selects the speech or pronunciation model. For example, `af_heart` is Alice’s Kokoro voice pack. Set the duration and paste a prompt below these controls.
+
+Check the model’s status before generating speech. For a recorded example, flip the model tile and choose **Cube** when available. A stored recording can play even when the [synthesis engine](#synthesis-engines) is unavailable locally.
+
+**AgentVoice** shows one tile per imported Yumlog Studio speaker. Import voices with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`. Expand **Source recording + analysis** to check for an original WAV or a reconstructed preview. Flip the tile to inspect the inverse-HDR cube and speaker appearances.
+
+**Audio** holds library clips and a second page of speaker tiles. Play, pause or scrub a clip with an available WAV. Renaming a clip changes its semantic and display names in the current window. In **Voice tools**, flip a profile tile to inspect its tone, accent, traits and references.
 
 Persona and AgentVoice tiles also expose a **flat bitcube voice EQ** measured
 from actual sample audio: eight bands at 80, 160, 315, 630, 1250, 2000, 3200,
@@ -287,7 +301,7 @@ editor. Casting aliases such as `thoughtful_guide` are also accepted. The native
 `synth` tool accepts `text`, `personaId`, `delivery`, `energy`, and `speed`; its
 response exposes `wavUrl` only after validating and persisting actual speech.
 
-Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. The workspace opens directly on the viewport controls; connection and operation messages appear at its lower edge when needed. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture" to the viewport controls; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
+Connection and operation messages appear at the lower edge of the viewport. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add **Load labeled example** and **Run Python improve on fixture** to the viewport controls. Release builds omit those controls and the `viewport_example` and `run_fixture_improve` commands.
 
 When the original AgentVoice WAV is missing, the catalog still records its SHA-256. Use that hash to identify an exact copy. To hear the frequency and timing information retained by the library images, run this command from an installed Gen-Audio Python environment:
 

@@ -1,5 +1,14 @@
 # Releases
 
+## 1.0.4 desktop
+
+- The glyph beside **Live Tiles** flips the entire AgentCard into a wiki. Expand a section to preview it. **Open** takes you to that AgentCard. **Esc** returns to the original position.
+- **Studio → Library → Saved** lists generated recordings. New local speech recordings keep the original sample count and a verified eight-layer cube. The time slice follows playback and seeking in **Video** and **Cube**.
+- The [plugin tools](CONNECTORS.md#desktop-plugins) run Pocket TTS, Magpie and VibeVoice through the local Python package. Each engine needs its own runtime and model files.
+- Windows source installs and toolbox builds use `scripts/build-tauri-windows.ps1` for the desktop, MCP, ACP and harness binaries.
+
+For a playback check, generate a short line, reopen it from **Saved** after restarting the app and compare the timestamp, waveform duration and last cube frame. See [Eight acoustic layers](EIGHT_LAYER_AUDIO.md) for what each layer measures.
+
 ## v0.9.6
 
 - Removed the purple header toolbar and Clear viewport control (from SWE Studio); status sits at the viewport's lower edge.

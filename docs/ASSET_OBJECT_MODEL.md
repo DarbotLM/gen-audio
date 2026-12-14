@@ -282,17 +282,13 @@ through `src`.
       - `absWav`, `wav` and `synth_wall_s` are dropped.
     - its nested `cube` → a separate `cube_ihdr` with `src:[clip]`, plus 4
       `layer` assets.
-  - Unavailable "clips" (Magpie, VibeVoice, Pocket) are **not** audio_clips:
-    they fold into `voice_model.body.availability`, so "no fake audio" is
-    structural.
-  - A voice model is `status: ok` only when Generate can produce it here
-    (`synth_adapter`, today `kokoro_onnx` and `kokoro_dayour`). A model with
-    no in-app adapter whose clips were rendered elsewhere (VibeVoice and the
-    G2P-only `misaki`) gets `availability {status: "offline_only", reason}` and
-    status `unavailable`; its historical clip provenance can still say "offline
-    run". Kokoro's historical clips keep that provenance, but its current voice
-    model is `ok` because this checkout can render new clips. Tested in
-    `asset_v1.rs` and the npm E test.
+  - An `audio_clip` describes an existing recording. The release catalog includes
+    Magpie, VibeVoice and Pocket TTS recordings. Playback requires access to
+    the corresponding WAV.
+  - A `voice_model` reports synthesis availability separately. A model marked
+    `unavailable` can have a playable clip and cube. Check the current runtime
+    status on **Agent Voice Models** before requesting new speech. Misaki
+    supplies pronunciation data to a speech engine.
   - VoiceProfile → `voice_profile`:
     - `fields` hold the persona text plus the voice_model uid.
     - `body` is the VoiceProfile document itself.
@@ -430,11 +426,10 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
   - A kind/identity mismatch in stored data is `-32603`.
 - **Existing UI tools** keep `tileId`/`clipId` and accept an optional `uid`.
   If both are given, they must name the same asset.
-- **`ui_navigate {slide}` (C5)** takes the converged slide id
-  `slide:<slug>` (for example `slide:library`, `slide:spatial`). A bare slug
-  is a deprecated alias: it still resolves, the MCP server logs a deprecation
-  line on stderr, and the result carries `deprecation`. The queued event
-  always carries the canonical `slide:<slug>`; the UI accepts both forms.
+- **`ui_navigate {slide}` (C5)** takes a [navigation ID](#agentcard-navigation)
+  such as `slide:library` or `slide:spatial`. The server accepts a bare slug,
+  logs a deprecation warning to stderr and returns a `deprecation` field.
+  The queued event carries the canonical `slide:<slug>`.
 - **Play origin (C1).** TS does not decide focus
   and never rebinds the Cube tab or the shared clock on Play. A UI Play click
   (tile or Cube tab) plays locally and posts MCP `ui_playback
@@ -489,5 +484,34 @@ assets. WAVs (`agentvoice/<set>/<alias>.wav`) come from a real meeting
 recording and are not committed. `python -m gen_audio.cli.agent_voices check`
 re-mints every uid and glyph and checks counts and media hashes.
 
-The Audio slide keeps `slide:library`; `slide:audio` is an alias, and the
-AgentVoice slide is `slide:agentvoice`.
+## AgentCard navigation
+
+An AgentCard is a dashboard page. The page number describes its position in
+the rendered dashboard. Assets retain their UIDs and individual tiles retain
+their IDs and face state when the dashboard flips to the wiki.
+
+The default desktop has eight tabs and ten AgentCards. Use the `slide` field
+with `ui_navigate` for automation. For example, `{"slide":"slide:spatial"}`
+opens Cube. Position numbers can change when the viewport document changes.
+
+| Position | AgentCard | Tab | MCP navigation ID |
+| --- | --- | --- | --- |
+| 1 | Agent Voice Models | Agent Voice Models | `slide:models` |
+| 2 | Voice tools | Voice tools | `slide:profiles` |
+| 3 | AgentVoice | AgentVoice | `slide:agentvoice` |
+| 4 | Audio | Audio | `slide:library` |
+| 5 | Audio · AgentVoice | Audio | Desktop only |
+| 6 | Video | Video | `slide:video` |
+| 7 | Cube | Cube | `slide:spatial` |
+| 8 | Studio | Studio | `slide:studio` |
+| 9 | Plugins | Plugins | `slide:connectors` |
+| 10 | Pipeline | Position dot | `slide:pipeline` |
+
+The Audio tab opens the library. Use the next position dot, **Page Down** or
+**Open Audio · AgentVoice** in the wiki to reach the second Audio page.
+The viewport reducer recognizes `slide:audio` as an alias, but MCP validates
+its input against the catalog first. Send `slide:library` to `ui_navigate`.
+
+The [AgentCard wiki](livetile-faces-contract.md#agentcard-wiki) reads the
+current page’s tile and recording titles. A recorded model output can be
+available for playback independently of the model’s current synthesis status.

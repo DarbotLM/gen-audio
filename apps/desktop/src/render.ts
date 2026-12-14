@@ -1043,8 +1043,16 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
       wrap.append(emptyStrip("this clip has no audio file."));
     }
   } else if (kind === "VoiceProfile") {
-    wrap.append(pill(String(body.voiceModel ?? "voice"), false));
-    wrap.append(paragraph(String(body.tone ?? "")));
+    const model = pill(String(body.voiceModel ?? "voice"), false);
+    const tone = paragraph(String(body.tone ?? ""));
+    wrap.append(model);
+    wrap.addEventListener("voice-source", event => {
+      const source = (event as CustomEvent<{ engine?: string; kind: string; delivery?: string; instruction?: string }>).detail;
+      model.textContent = source.engine ?? source.kind;
+      tone.textContent = source.engine === "qwen_voice_design" ? source.delivery ?? "Designed actor" : String(body.tone ?? "");
+      tone.title = source.instruction ?? "";
+    });
+    wrap.append(tone);
     wrap.append(paragraph(displayPurpose(body)));
     const personaId = String(body.personaId ?? "");
     wrap.append(renderVoiceEditor({ key: `persona:${personaId}`, label: card.title, personaId }));
@@ -1417,6 +1425,13 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
   const wrap = window.document.createElement("div");
   wrap.className = "profile-back";
   const body = card.body;
+  const persona = personaById(String(body.personaId ?? ""));
+  if (persona) {
+    const use = button("Use in Studio");
+    use.dataset.studioPersona = persona.id;
+    use.title = "Select " + persona.name + " as the only speaker and keep the current engine and prompt";
+    wrap.append(use);
+  }
   const rows: Array<[string, string]> = [
     ["Agent", String(body.agentName ?? "")],
     ["Voice model", String(body.voiceModel ?? "")],

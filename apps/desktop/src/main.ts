@@ -80,7 +80,7 @@ import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type 
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
 import { waveformSpectrum } from "./video-spectrum";
 import { bindVideo, type VideoClip } from "./video";
-import { releaseDetachedVoiceEditors, setVoiceSynthesizer } from "./voice-editor";
+import { releaseDetachedVoiceEditors, setPerformanceCatalogLoader, setVoiceSynthesizer } from "./voice-editor";
 import { setVoiceFetch } from "./voice-audio";
 
 function required(id: string): HTMLElement {
@@ -266,10 +266,14 @@ setFaceRequester((tileId, face) => { void applyFlipTool(tileId, face).catch(() =
 let modelRevision = 0;
 const worker = document.querySelector<HTMLButtonElement>("#model-worker")!;
 const receipt = document.querySelector<HTMLElement>("#loaded-model-id")!;
-bindStudio(board, status, async function updateSelection(next: StudioSelection, action?: string) {
+async function updateSelection(input: StudioSelection | FocusEvent, action?: "model_load" | "model_unload" | "model_status") {
+  const refresh = "type" in input;
+  if (refresh && (worker.hidden || worker.disabled || document.hidden)) return;
+  const next = refresh ? selection : input;
+  if (refresh) action = "model_status";
   const changed = !!action || !modelRevision || next.voice !== selection.voice || receipt.textContent === next.voice;
   selection = next;
-  if (paintProfile()) status.textContent = activePreview.caption;
+  if (!action && paintProfile()) status.textContent = activePreview.caption;
   if (!changed) return;
   const revision = ++modelRevision;
   const engine = next.voice;
@@ -278,8 +282,7 @@ bindStudio(board, status, async function updateSelection(next: StudioSelection, 
   worker.textContent = "Check worker";
   worker.disabled = true;
   const command = action ?? (resident ? "model_status" : "list_engines");
-  if (revision !== modelRevision) return;
-  worker.disabled = true;
+  receipt.removeAttribute("title");
   receipt.textContent = command === "model_load" ? "Loading worker…" : command === "model_unload" ? "Unloading worker…" : "Checking runtime…";
   try {
     const result = toolBody(await mcpCall(command, resident ? { engine } : {}));
@@ -290,22 +293,35 @@ bindStudio(board, status, async function updateSelection(next: StudioSelection, 
         row.status === "external" ? "External engine · runs on request" : row.status === "implemented" ? "Local adapter · runs on request" : row.status;
       return;
     }
-    if (!result || result.engine !== engine || typeof result.loaded !== "boolean" || result.ok === false)
-      throw new Error("Worker unavailable");
+    if (!result || result.engine !== engine || typeof result.loaded !== "boolean" || result.ok === false ||
+        (command === "model_load" && !result.loaded) || (command === "model_unload" && result.loaded)) {
+      if (Array.isArray(result?.errors)) {
+        for (const error of result.errors) {
+          if (typeof error?.message === "string" && error.message.trim()) throw new Error(error.message.trim().slice(0, 240));
+        }
+      }
+      throw new Error(command === "model_status" ? "Worker unavailable · check local service" :
+        command === "model_load" ? "Model load was not confirmed" : "Model unload was not confirmed");
+    }
+    if (result.loaded && (!Number.isSafeInteger(result.pid) || Number(result.pid) <= 0))
+      throw new Error("Worker did not confirm a valid model process");
     const exec = result.execution as {backend?: string; precision?: string; hardware?: {name?: string}; torch_device?: string} | undefined;
     const details = [exec?.backend, exec?.precision, exec?.hardware?.name ?? exec?.torch_device].filter(value => typeof value === "string").join(" · ");
-    receipt.textContent = result.loaded ? "Loaded" + (details ? " · " + details : "") : "Worker connected · " + String(result.phase ?? "unloaded");
+    receipt.textContent = result.loaded ? "Loaded · PID " + result.pid + (details ? " · " + details : "") : "Worker connected · " + String(result.phase ?? "unloaded");
     worker.textContent = result.loaded ? "Unload model" : "Load model";
     worker.onclick = () => { void updateSelection(selection, result.loaded ? "model_unload" : "model_load"); };
-  } catch {
+  } catch (error) {
     if (revision !== modelRevision) return;
-    receipt.textContent = resident ? "Worker unavailable · check local service" : "Runtime status unavailable";
+    receipt.textContent = resident && error instanceof Error ? error.message.slice(0, 240) : "Runtime status unavailable";
+    receipt.title = receipt.textContent;
     worker.textContent = "Retry";
     worker.onclick = () => { void updateSelection(selection, "model_status"); };
   } finally {
     if (revision === modelRevision) worker.disabled = false;
   }
-});
+}
+bindStudio(board, status, updateSelection);
+window.addEventListener("focus", updateSelection);
 
 function show(documentIn: unknown): void {
   const error = validateViewport(documentIn, "release");
@@ -948,6 +964,13 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
 
 (board.closest(".studio") ?? board).addEventListener("click", (event) => {
   const target = event.target as HTMLElement | null;
+  const persona = target?.closest<HTMLButtonElement>(".profile-back button[data-studio-persona]")?.dataset.studioPersona;
+  if (persona) {
+    applySidepane({ agents: [persona] });
+    goToSlideId(board, "studio");
+    document.querySelector<HTMLTextAreaElement>("#prompt")?.focus({ preventScroll: true });
+    return;
+  }
   const action = target?.closest<HTMLButtonElement>("#wiki-flip, #wiki-return, #wiki-open, #wiki-index button");
   if (action) {
     const frame = board.closest<HTMLElement>(".studio")!;
@@ -1361,6 +1384,7 @@ async function nativeLibraryBlob(path: string): Promise<Blob | null> {
 
 if ("__TAURI_INTERNALS__" in window) {
   setActorTrackLoader(nativeLibraryBlob);
+  setPerformanceCatalogLoader(nativeLibraryBlob);
   setSavedCubeLoader(nativeLibraryBlob);
   setVoiceFetch(async path => {
     // CEF's embedded asset protocol does not serve HTTP byte ranges.
@@ -1375,10 +1399,11 @@ if ("__TAURI_INTERNALS__" in window) {
     if (key && !request.regenerate) {
       try {
         const cached = JSON.parse(localStorage.getItem(key) ?? "null");
-        if (cached?.text === request.text && /^\/library\/voice-samples\/[a-zA-Z0-9_.-]+\.wav$/.test(cached.url)) {
-          const blob = await nativeLibraryBlob(cached.url);
+        const hash = /^\/library\/voice-samples\/([a-f0-9]{64})\.wav$/.exec(cached?.url)?.[1];
+        if (hash && cached.text === request.text && cached.engine === request.engine && cached.personaId === request.personaId) {
+          const blob = await verifiedMediaBlob(cached.url, { wavSha256: hash });
           if (blob && blob.size > 44) return { blob, info: {
-            label: request.personaId, kind: "synthesized", text: request.text, engine: request.engine,
+            label: request.personaId, kind: "synthesized", text: request.text, engine: request.engine, sha256: hash,
           } };
         }
       } catch { /* Rebuild a missing or stale local sample. */ }
@@ -1392,11 +1417,15 @@ if ("__TAURI_INTERNALS__" in window) {
     if (body?.synthesizedSpeech !== true || typeof body.wavUrl !== "string") {
       throw new Error(String(body?.stderr || body?.reason || body?.speechRefusal || "Speech synthesis unavailable"));
     }
-    const blob = await nativeLibraryBlob(body.wavUrl);
+    if (body.engine !== request.engine || typeof body.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(body.sha256) ||
+        body.wavUrl !== "/library/voice-samples/" + body.sha256 + ".wav") {
+      throw new Error("The voice sample does not match its synthesis receipt");
+    }
+    const blob = await verifiedMediaBlob(body.wavUrl, { wavSha256: body.sha256 });
     if (!blob) throw new Error("The engine produced a sample but its recorded audio could not be loaded");
     if (body.librarySaved === true) await loadSavedVideoClips();
     if (key) {
-      try { localStorage.setItem(key, JSON.stringify({ text: request.text, url: body.wavUrl })); }
+      try { localStorage.setItem(key, JSON.stringify({ text: request.text, url: body.wavUrl, engine: request.engine, personaId: request.personaId })); }
       catch { /* This playback still works without a persistent cache. */ }
     }
     const sample = body.voiceSample as { voice?: string; identityNote?: string } | undefined;

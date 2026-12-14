@@ -388,6 +388,7 @@ fn tool(name: &str, description: &str) -> Value {
                 "inputAudio": {"type": "string"},
                 "persona": {"type": "string", "maxLength": 8192},
                 "voiceRefs": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+                "agentNames": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 128}, "maxItems": 8},
                 "output": {"type": "string", "description": "Absolute or relative path under the configured durable output root."},
                 "maxNewTokens": {"type": "integer", "minimum": 1, "maximum": 1024},
                 "maxSeconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 60},
@@ -562,9 +563,15 @@ pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
         "model_load" => model_worker::call("load", &args).map_err(|error| (-32602, error))?,
         "model_unload" => model_worker::call("unload", &args).map_err(|error| (-32602, error))?,
         "model_generate" => {
+            let names: Vec<String> = serde_json::from_value(args.get("agentNames").cloned().unwrap_or_else(|| json!([])))
+                .map_err(|_| (-32602, "agentNames must be an array of names".to_string()))?;
+            let expected = gen_audio_core::audio_metadata::for_agents(&names).map_err(|error| (-32602, error))?;
             let mut result =
                 model_worker::call("generate", &args).map_err(|error| (-32602, error))?;
             if result["synthesizedSpeech"] == true {
+                if result.get("metadata").cloned().unwrap_or_else(|| json!({})) != expected {
+                    return Err((-32603, "Worker attribution differs from the requested speakers".to_string()).into());
+                }
                 let saved = gen_audio_core::library_store::save_worker_synthesized(&result)
                     .map_err(|error| (-32603, error))?;
                 result["assetUid"] = saved["uid"].clone();
@@ -660,6 +667,7 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
             "inputAudio",
             "persona",
             "voiceRefs",
+            "agentNames",
             "output",
             "maxNewTokens",
             "maxSeconds",

@@ -107,6 +107,7 @@ def publish(request: Request, audio, provenance: dict) -> dict:
     import numpy as np
 
     from gen_audio.assets import asset_object
+    from gen_audio.audio_metadata import tag_wav
     from gen_audio.full_cube import full_cube
 
     if request.output is None:
@@ -157,6 +158,7 @@ def publish(request: Request, audio, provenance: dict) -> dict:
             handle.setsampwidth(2)
             handle.setframerate(SAMPLE_RATE)
             handle.writeframes(pcm.tobytes())
+        receipt["metadata"] = tag_wav(staged_wav, request.agent_names)
         with wave.open(str(staged_wav), "rb") as handle:
             if handle.getnframes() != pcm.size or handle.getframerate() != SAMPLE_RATE:
                 raise WorkerError("publication_failed", "Written WAV failed verification")

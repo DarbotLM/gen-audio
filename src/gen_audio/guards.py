@@ -22,6 +22,7 @@ DEFAULT_MAX_SEGMENT_CHARS = 4_000
 DEFAULT_MAX_SCRIPT_SEGMENTS = 64
 DEFAULT_VLLM_TIMEOUT_S = 120.0
 MAX_VLLM_TIMEOUT_S = 600.0
+HARD_MAX_FILE_BYTES = 256 * 1024 * 1024
 
 _OUTPUT_FORMATS = {"wav", "mp3"}
 _VOICE_SUFFIXES = {".wav"}
@@ -44,6 +45,10 @@ def _positive_int(name: str, default: int, ceiling: int) -> int:
     if value < 1:
         return default
     return min(value, ceiling)
+
+
+def max_audio_file_bytes() -> int:
+    return _positive_int("GENAID_MAX_AUDIO_FILE_BYTES", HARD_MAX_FILE_BYTES, HARD_MAX_FILE_BYTES)
 
 
 def max_tts_text_chars() -> int:

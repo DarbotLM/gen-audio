@@ -308,11 +308,30 @@ Describe 'build and packaging contracts' {
 
     It 'stores build transcripts and closes them in finally' {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
-        $text | Should -Match 'Write-Output "BUILD_OK [^"]*log=\$buildLog'
-        $start = $text.IndexOf('Start-Transcript')
-        $body = $text.Substring($start)
-        $body | Should -Match '\}\s*finally\s*\{[\s\S]*?Stop-Transcript'
-        $text.IndexOf('Write-Step "build-tauri-windows.ps1 -Mode') | Should -BeGreaterThan $start
+        $tokens = $null
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$parseErrors)
+        $parseErrors | Should -BeNullOrEmpty
+        $start = @($ast.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.PipelineAst] -and
+                $_.PipelineElements[0] -is [System.Management.Automation.Language.CommandAst] -and
+                $_.PipelineElements[0].GetCommandName() -eq 'Start-Transcript'
+        })
+        $start | Should -HaveCount 1
+        $build = @($ast.EndBlock.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.TryStatementAst] -and
+                $_.Body.Extent.Text -match 'Write-Output "BUILD_OK [^"]*log=\$buildLog'
+        })
+        $build | Should -HaveCount 1
+        $build[0].Extent.StartOffset | Should -BeGreaterThan $start[0].Extent.EndOffset
+        $build[0].Body.Extent.Text | Should -Match 'Write-Step "build-tauri-windows\.ps1 -Mode'
+        $build[0].Finally | Should -Not -BeNullOrEmpty
+        $stops = @($build[0].Finally.Statements | Where-Object {
+            $_ -is [System.Management.Automation.Language.PipelineAst] -and
+                $_.PipelineElements[0] -is [System.Management.Automation.Language.CommandAst] -and
+                $_.PipelineElements[0].GetCommandName() -eq 'Stop-Transcript'
+        })
+        $stops | Should -HaveCount 1
         foreach ($old in @('Assert-Fresh', 'LastWriteTime', '$runStart')) {
             $text | Should -Not -Match ([regex]::Escape($old))
         }

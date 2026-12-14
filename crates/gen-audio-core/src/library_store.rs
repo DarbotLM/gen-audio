@@ -414,6 +414,14 @@ fn save_synthesized_at(
     if result["sha256"] != wav_sha {
         return Err("Generated WAV changed before publication".into());
     }
+    if let Some(metadata) = manifest.get("metadata") {
+        let names: Vec<String> = serde_json::from_value(metadata.get("agentNames").cloned().unwrap_or_else(|| json!([])))
+            .map_err(|_| "Invalid agent names in recording manifest")?;
+        crate::audio_metadata::verify(&wav_bytes, metadata, &names)?;
+    }
+    if scratch.is_none() && result.get("metadata") != manifest.get("metadata") {
+        return Err("Worker and recording manifest attribution differ".into());
+    }
     if result["samples"] != samples || manifest["samples"] != samples {
         return Err("Generated WAV sample count changed before publication".into());
     }
@@ -523,7 +531,8 @@ fn save_synthesized_at(
         body: json!({
             "wav_url": format!("/library/{prefix}/fitted.wav"),
             "duration_s": samples as f64 / sample_rate as f64,
-            "agentProfile": manifest.get("agentProfile")
+            "agentProfile": manifest.get("agentProfile"),
+            "metadata": manifest.get("metadata")
         }),
     })
     .map_err(|err| err.to_string())?;
@@ -704,6 +713,7 @@ pub fn list_overlays() -> Vec<Value> {
                 "synthesizedSpeech": asset.pointer("/honesty/synthesized_speech").cloned().unwrap_or(json!(false)),
                 "wavUrl": wav,
                 "agentProfile": asset.pointer("/body/agentProfile"),
+                "metadata": asset.pointer("/body/metadata"),
                 "wavSha256": wav_sha,
                 "cubeJsonUrl": learner_cube_url(legacy, wav_sha).or_else(|| derived_url("cube.json")),
                 "videoUrl": derived_url("clip.mp4"),

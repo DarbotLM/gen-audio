@@ -264,6 +264,13 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
         voice_model.as_deref(),
         &cube_doc,
     )?;
+    if let Some(metadata) = manifest.get("metadata").filter(|value| !value.is_null()) {
+        let names: Vec<String> = serde_json::from_value(metadata["agentNames"].clone())
+            .map_err(|_| "Invalid agent names in recording manifest")?;
+        let bytes = fs::read(folder.join("fitted.wav")).map_err(|e| e.to_string())?;
+        crate::audio_metadata::verify(&bytes, metadata, &names)?;
+        recording["body"]["metadata"] = metadata.clone();
+    }
     recording["body"]["agentProfile"] = manifest
         .get("agentProfile")
         .or_else(|| wav.get("agentProfile"))

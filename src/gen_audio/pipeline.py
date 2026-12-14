@@ -15,6 +15,7 @@ import numpy as np
 from gen_audio.asr_wer import AsrError, recognizer_name, transcribe, word_error_rate
 from gen_audio.assets import asset_object, sha256_file
 from gen_audio.audio_io import read_wav, write_wav
+from gen_audio.audio_metadata import tag_wav
 from gen_audio.cube_layers import write_cube_png
 from gen_audio.full_cube import full_cube
 from gen_audio.cube_revision import bandwidth_95, measure
@@ -57,7 +58,7 @@ def run_pipeline(
     out_dir: Path,
     engine: str,
     reference_text: str,
-    duration_target_s: float,
+    duration_target_s: float | None,
     script_asset: dict,
     speech: SpeechTimeline | None = None,
     cleanup_profile: str = "agentvoice_24k",
@@ -76,13 +77,18 @@ def run_pipeline(
     )
 
     raw_quality = measure_audio_quality(raw_audio, raw_sr)
-    improved = improve(raw_audio, raw_sr, profile=cleanup_profile)
+    natural = duration_target_s is None
+    improved = improve(raw_audio, raw_sr, profile=cleanup_profile, trim=not natural)
     speech_timeline = _timeline_after_improve(speech, raw_sr, improved)
     speech_s = duration_seconds(improved.audio, improved.sample_rate)
-    fitted, padded = fit_duration(improved.audio, improved.sample_rate, duration_target_s)
+    if duration_target_s is None:
+        fitted, padded = improved.audio, False
+    else:
+        fitted, padded = fit_duration(improved.audio, improved.sample_rate, duration_target_s)
     duration_s = duration_seconds(fitted, improved.sample_rate)
     fitted_path = out_dir / "fitted.wav"
     write_wav(fitted_path, fitted, improved.sample_rate, subtype="PCM_16")
+    metadata = tag_wav(fitted_path, [speaker["persona"] for speaker in speech.speakers]) if natural and speech else None
     # Re-read so the stored duration matches the file on disk, including PCM rounding.
     written_len = int(fitted.size)
     fitted, fitted_sr = read_wav(fitted_path)
@@ -256,8 +262,9 @@ def run_pipeline(
         "sha256": wav_asset["sha256"],
         "duration_s": duration_s,
         "speech_s": speech_s,
-        "durationTarget_s": float(duration_target_s),
-        "durationHonoured": (not padded) and abs(duration_s - float(duration_target_s)) < 0.05,
+        "durationTarget_s": duration_target_s,
+        "durationHonoured": None if natural else (not padded) and abs(duration_s - float(duration_target_s)) < 0.05,
+        **({"durationMode": "natural", "metadata": metadata} if natural else {}),
         "sample_rate": fitted_sr,
         "engine": engine,
         "cleanup": {

@@ -298,6 +298,18 @@ pub fn validate_track(agents: &[Value], voice: &str) -> Result<(), (i32, String)
     if agents.is_empty() || agents.len() > MAX_AGENTS_PER_TRACK {
         return Err((-32602, "agents must contain 1 to 8 persona ids".into()));
     }
+    let preset = match voice {
+        "vibevoice" => Some("alice"),
+        "magpie" => Some("aria"),
+        "pocket_tts" => Some("alba"),
+        _ => None,
+    };
+    if let Some(expected) = preset {
+        if agents.len() == 1 && agents[0].as_str() == Some(expected) {
+            return Ok(());
+        }
+        return Err((-32602, format!("Use {expected} as the only speaker for {voice}")));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for agent in agents {
         let id = agent
@@ -1109,6 +1121,12 @@ pub fn ui_generate(args: &Value) -> Result<Value, (i32, String)> {
     let mut normalized = args.clone();
     let voice = canonical_voice(args.get("voice").and_then(Value::as_str).unwrap_or(""));
     normalized["voice"] = json!(voice);
+    if matches!(voice.as_str(), "vibevoice" | "magpie" | "pocket_tts") {
+        let text = args.get("prompt").and_then(Value::as_str).unwrap_or("");
+        if text.trim().is_empty() || text.contains(['\r', '\n']) || text.trim().chars().count() > 500 {
+            return Err((-32602, format!("{voice} requires one line of 1 to 500 characters")));
+        }
+    }
     let side = ui_set_sidepane(&normalized)?;
     let model = catalog::voice_model(&voice);
     let adapter = model.map(|item| item.synth_adapter).unwrap_or(false);
@@ -1344,7 +1362,11 @@ fn start_generate(
     running["voice"] = json!(&voice);
     running["synthesizedSpeech"] = json!(false);
     let job_seq = publish("job", &running);
-    let timeout = generate_timeout(duration_s);
+    let timeout = if matches!(voice.as_str(), "vibevoice" | "magpie" | "pocket_tts") {
+        Duration::from_secs(600)
+    } else {
+        generate_timeout(duration_s)
+    };
     let job_thread = job.clone();
     let voice_thread = voice.clone();
     if let Err(err) = std::thread::Builder::new()
@@ -1492,16 +1514,14 @@ fn complete_generate(
             publish_job(&voice, video, true);
         }
     }
-    let honoured = manifest["durationHonoured"].as_bool().unwrap_or(false);
     let speech_s = manifest["speech_s"]
         .as_f64()
         .unwrap_or(imported.clip_duration_s);
-    let _ = note_progress(
-        &voice,
-        "ok",
-        &format!("clip landed. speech_s {speech_s:.3}. durationHonoured {honoured}."),
-        true,
-    );
+    let detail = match manifest["durationHonoured"].as_bool() {
+        Some(honoured) => format!("clip landed. speech_s {speech_s:.3}. durationHonoured {honoured}."),
+        None => format!("Clip saved at its recorded length of {speech_s:.3} s."),
+    };
+    let _ = note_progress(&voice, "ok", &detail, true);
 }
 
 fn publish_job(voice: &str, mut body: Value, speech: bool) {
@@ -2110,6 +2130,15 @@ mod tests {
         assert_eq!(profile["synthesizedSpeech"], false);
         assert!(profile.get("wavUrl").is_none());
         assert!(validate_track(&[json!("not-a-persona")], "kokoro_onnx").is_err());
+        for (voice, speaker) in [("vibevoice", "alice"), ("magpie", "aria"), ("pocket_tts", "alba")] {
+            let model = catalog::voice_model(voice).unwrap();
+            assert!(model.synth_adapter && !model.unavailable);
+            assert!(validate_track(&[json!(speaker)], voice).is_ok());
+            assert!(validate_track(&[json!("anton")], voice).is_err());
+            assert!(validate_track(&[json!(speaker), json!("frank")], voice).is_err());
+            assert!(ui_generate(&json!({"voice": voice, "agents": [speaker], "prompt": "a\nb"})).is_err());
+        }
+        assert!(validate_track(&[json!("aria")], "kokoro_onnx").is_err());
     }
 
     /// Stateless half of the ui_cube contract (the stateful round trip, with

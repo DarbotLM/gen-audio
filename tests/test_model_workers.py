@@ -1,3 +1,4 @@
+import hashlib
 import json
 import io
 import os
@@ -6,11 +7,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from gen_audio.cli import synth
+import numpy as np
+import soundfile as sf
+
+from gen_audio.audio_metadata import read_artist
+from gen_audio.cli import generate, synth
+from gen_audio.pipeline import AsrError, VideoError
 from gen_audio.legacy_adapters import EngineRefusal, _child_env, _missing_pocket, _synth_vibevoice
 from gen_audio.model_workers.contracts import WorkerError
 from gen_audio.model_workers.execution import Execution, resolve
@@ -103,6 +109,52 @@ class ModelWorkerPreflightTests(unittest.TestCase):
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_SIZE"], "1.5B")
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_DEVICE"], "cpu")
                         self.assertEqual(env["GEN_AUDIO_VIBEVOICE_DTYPE"], "bf16")
+                    prompt = Path(directory, "prompt.txt")
+                    prompt.write_text("Test", encoding="utf-8")
+                    command = ["--prompt-file", str(prompt), "--out-dir", directory, "--engine", engine, "--personas"]
+                    with redirect_stdout(io.StringIO()) as reply:
+                        self.assertEqual(generate.main(command + [voice]), 0)
+                    self.assertIn("stop before inference", json.loads(reply.getvalue())["reason"])
+                    self.assertEqual(launch.call_count, 2)
+                    self.assertEqual(json.loads(launch.call_args.kwargs["input"])[:3], json.loads(request["input"])[:3])
+                    for wrong in ("frank", voice + ",frank"):
+                        with redirect_stdout(io.StringIO()) as reply:
+                            self.assertEqual(generate.main(command + [wrong]), 0)
+                        self.assertFalse(json.loads(reply.getvalue())["synthesizedSpeech"])
+                    self.assertEqual(launch.call_count, 2)
+
+        for engine, voice in (("pocket_tts", "alba"), ("magpie", "aria"), ("vibevoice", "alice")):
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                prompt = root / "prompt.txt"
+                prompt.write_text("Short line.", encoding="utf-8")
+                samples = np.pad(0.2 * np.sin(np.arange(12000) * 2 * np.pi * 330 / 24000), 6000)
+                sf.write(root / "raw.wav", samples, 24000)
+                command = ["--prompt-file", str(prompt), "--out-dir", directory, "--engine", engine, "--personas", voice]
+                if engine == "pocket_tts":
+                    command += ["--duration-s", "60"]
+                with mock.patch.object(synth, "main", return_value=0) as render, redirect_stdout(io.StringIO()) as reply, \
+                     mock.patch("gen_audio.pipeline.compare_clip", side_effect=AsrError("offline")), \
+                     mock.patch("gen_audio.pipeline.render_clip_mp4", side_effect=VideoError("offline")):
+                    self.assertEqual(generate.main(command), 0)
+                render.assert_called_once()
+                self.assertTrue(render.call_args.kwargs["raw_sample"])
+                self.assertTrue(json.loads(reply.getvalue())["ok"], reply.getvalue())
+                manifest = json.loads((root / "manifest.json").read_bytes())
+                self.assertEqual(manifest["spokenText"], "Short line.")
+                self.assertEqual(manifest["duration_s"], 1.0)
+                self.assertEqual(manifest["speech_s"], 1.0)
+                self.assertIsNone(manifest["durationTarget_s"])
+                self.assertIsNone(manifest["durationHonoured"])
+                self.assertEqual(manifest["metadata"]["agentNames"], [voice.title()])
+                fitted = root / "fitted.wav"
+                self.assertEqual(read_artist(fitted), voice.title())
+                self.assertEqual(sf.info(fitted).frames, len(samples))
+                digest = hashlib.sha256(fitted.read_bytes()).hexdigest()
+                self.assertEqual(manifest["assets"]["wav"]["sha256"], digest)
+                cube = json.loads((root / "cube.json").read_bytes())
+                self.assertEqual(cube["source_sha256"], digest)
+                self.assertEqual(cube["full_grid"]["shape"][0], 8)
 
     def test_cpu_worker_rejects_fused_only_attention(self):
         with self.assertRaises(WorkerError):

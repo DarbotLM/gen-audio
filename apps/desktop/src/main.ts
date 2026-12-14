@@ -75,6 +75,7 @@ import {
 } from "./render";
 import { slideKey } from "./snap";
 import { applySidepane, bindStudio, promptNote, promptText, readSelection, type StudioSelection } from "./studio";
+import { voiceById } from "./catalog";
 import { drawCube, drawSpectrogram, makeFixture, play } from "./signal";
 import { CUBE_CONTROL_OP, createCubeModeController, type CubeCompareState, type ToolReply } from "./cube-mode";
 import { CONNECTOR_MODES, validateViewport, type ViewportDocument } from "./validate";
@@ -277,12 +278,16 @@ async function updateSelection(input: StudioSelection | FocusEvent, action?: "mo
   if (!changed) return;
   const revision = ++modelRevision;
   const engine = next.voice;
-  const resident = engine === "vibevoice" || engine === "personaplex";
+  const resident = engine === "personaplex";
   worker.hidden = !resident;
   worker.textContent = "Check worker";
   worker.disabled = true;
   const command = action ?? (resident ? "model_status" : "list_engines");
   receipt.removeAttribute("title");
+  if (voiceById(engine)?.preset) {
+    receipt.textContent = engine === "vibevoice" ? "Local CPU · The 7B worker is separate." : "Local preset · Runs on request";
+    return;
+  }
   receipt.textContent = command === "model_load" ? "Loading worker…" : command === "model_unload" ? "Unloading worker…" : "Checking runtime…";
   try {
     const result = toolBody(await mcpCall(command, resident ? { engine } : {}));
@@ -966,6 +971,11 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
   const target = event.target as HTMLElement | null;
   const persona = target?.closest<HTMLButtonElement>(".profile-back button[data-studio-persona]")?.dataset.studioPersona;
   if (persona) {
+    const current = voiceById(readSelection().voice);
+    if (current?.preset && current.preset !== persona) {
+      status.textContent = current.note + " Select a Kokoro model to change speakers.";
+      return;
+    }
     applySidepane({ agents: [persona] });
     goToSlideId(board, "studio");
     document.querySelector<HTMLTextAreaElement>("#prompt")?.focus({ preventScroll: true });
@@ -1105,12 +1115,18 @@ document.addEventListener("keydown", (event) => {
 
 async function submitGenerate(): Promise<void> {
   const selectionNow = readSelection();
+  const preset = voiceById(selectionNow.voice)?.preset;
+  const text = promptText();
+  if (preset && (!text.trim() || Array.from(text.trim()).length > 500 || /[\r\n]/.test(text))) {
+    status.textContent = "Enter one line of 1–500 characters to generate a clip.";
+    document.querySelector<HTMLTextAreaElement>("#prompt")?.focus();
+    return;
+  }
   const recorded = await mcpCall("ui_generate", {
     agents: selectionNow.agents,
     voice: selectionNow.voice,
-    durationMin: selectionNow.durationMin,
-    duration_s: selectionNow.durationMin * 60,
-    prompt: promptText(),
+    ...(preset ? {} : { durationMin: selectionNow.durationMin, duration_s: selectionNow.durationMin * 60 }),
+    prompt: preset ? text.trim() : text,
     promptNote: promptNote(),
   });
   if (!recorded) {

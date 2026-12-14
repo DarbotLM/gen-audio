@@ -1,4 +1,4 @@
-"""CLI: synthesize a Speaker script with kokoro-onnx."""
+"""Synthesize a Speaker script or a local single-voice sample."""
 
 from __future__ import annotations
 
@@ -100,6 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 # Default repo root for the sidecar's input paths: the checkout this module runs from.
 REPO_ROOT = Path(os.environ.get("GEN_AUDIO_REPO") or Path(__file__).resolve().parents[3]).resolve()
+NATIVE_VOICES = {"vibevoice": "Alice", "pocket_tts": "alba", "magpie": "Aria"}
 
 def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_root: Path) -> dict:
     """The JSON written next to the WAV: the synth result, the WAV subtype, and
@@ -120,7 +121,7 @@ def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_
     return payload
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, raw_sample: bool = False) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
@@ -145,15 +146,15 @@ def main(argv: list[str] | None = None) -> int:
         preset = resolve_media_preset(args.duration_preset) if args.duration_preset else None
         sample = None
         sample_controls = {}
-        presets = {"vibevoice": "alice", "pocket_tts": "alba", "magpie": "aria"}
-        external = args.engine in presets and args.text is not None
+        external = args.engine in NATIVE_VOICES and args.text is not None
         if external:
             import subprocess
             import tempfile
             import soundfile as sf
 
-            if args.script or args.cast_map or args.persona != presets[args.engine]:
-                raise ValueError(f"Use --persona {presets[args.engine]} and --text without a script or cast map")
+            persona = NATIVE_VOICES[args.engine].lower()
+            if args.script or args.cast_map or args.persona != persona:
+                raise ValueError(f"Use --persona {persona} and --text without a script or cast map")
             if args.speed != 1 or args.delivery != "neutral" or args.energy or args.improve:
                 raise ValueError("Native voice samples require default delivery, speed and energy without improve")
             if not 1 <= len(args.text.strip()) <= 500 or "\n" in args.text or "\r" in args.text:
@@ -173,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
             with tempfile.TemporaryDirectory(prefix="ga-native-") as temp:
                 wav = Path(temp) / "voice.wav"
                 python = sys.executable
-                voice = "Aria" if args.engine == "magpie" else "alba"
+                voice = NATIVE_VOICES[args.engine]
                 if args.engine == "vibevoice":
                     ref = REPO_ROOT / "apps/desktop/public/library/persona-samples/alice.wav"
                     voice = str(ref.resolve(strict=True))
@@ -211,6 +212,9 @@ except (ValueError, OSError, ImportError) as exc:
                 sample_rate, samples, subtype = info.samplerate, info.frames, info.subtype
                 with args.output.open("xb") as dest:
                     dest.write(wav.read_bytes())
+            if raw_sample:
+                # Generate publishes the fitted WAV and its analysis through run_pipeline.
+                return 0
             turn_count = 1
             sample = {"engine": args.engine, "personaId": args.persona, "text": args.text}
             manifest = {"engine": args.engine, "turns": 1, "sample_rate": sample_rate, "samples": samples,
@@ -369,6 +373,8 @@ except (ValueError, OSError, ImportError) as exc:
         durable_wav = publish_copy(args.output, args.artifact_dir)
         durable_manifest = publish_copy(manifest_path, args.artifact_dir)
     except (EngineRefusal, OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
+        if raw_sample:
+            raise
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(

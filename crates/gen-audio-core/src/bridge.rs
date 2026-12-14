@@ -380,11 +380,15 @@ pub fn plan_generate(
         personas.join(","),
         "--engine".into(),
         engine.to_string(),
-        "--duration-s".into(),
-        format!("{duration_s}"),
         "--out-dir".into(),
         work_canon.to_string_lossy().to_string(),
     ];
+    if !matches!(engine, "vibevoice" | "magpie" | "pocket_tts")
+        || options.get("duration_s").is_some()
+        || options.get("durationMin").is_some()
+    {
+        args.extend(["--duration-s".into(), duration_s.to_string()]);
+    }
     if let Some(provider) = options.get("provider").and_then(Value::as_str) {
         if provider.len() > 80
             || !provider.ends_with("ExecutionProvider")

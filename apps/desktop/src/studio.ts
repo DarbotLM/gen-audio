@@ -129,6 +129,17 @@ export function bindStudio(
 
   emitFn = () => {
     const selected = voiceById(voice.value);
+    const fixed = Boolean(selected?.preset);
+    required("#agents").parentElement!.style.display = fixed ? "none" : "";
+    duration.parentElement!.style.display = fixed ? "none" : "";
+    fileInput.parentElement!.style.display = fixed ? "none" : "";
+    fileList.style.display = fixed ? "none" : "";
+    required("#voice-hint").textContent = selected?.preset
+      ? selected.note + " Duration follows the recording."
+      : "Choose a model for the selected voices.";
+    required("#generate-podcast").textContent = fixed ? "Generate clip" : "Generate podcast";
+    prompt.placeholder = fixed ? "Enter one line of 1–500 characters" : "Paste a document or write a prompt";
+    prompt.setAttribute("aria-label", fixed ? "Clip text, one line of 1–500 characters" : "Podcast prompt");
     loaded.dataset.engineId = selected?.id ?? "";
     loaded.dataset.engineTitle = selected?.label ?? "";
     loaded.textContent = selected?.label ?? "Drop an engine card here";
@@ -142,7 +153,8 @@ export function bindStudio(
 }
 
 export function applySidepane(next: { agents?: string[]; voice?: string; durationMin?: number }): void {
-  if (next.agents && next.agents.length > 0) {
+  const fixed = voiceById(next.voice ?? selectValue("#voice"))?.preset;
+  if (!fixed && next.agents && next.agents.length > 0) {
     const ids = next.agents.filter((id) => personaById(id)).slice(0, MAX_AGENTS);
     if (ids.length > 0) renderAgents(ids);
   }
@@ -150,7 +162,7 @@ export function applySidepane(next: { agents?: string[]; voice?: string; duratio
     const voice = document.querySelector<HTMLSelectElement>("#voice");
     if (voice) voice.value = next.voice;
   }
-  if (typeof next.durationMin === "number") {
+  if (!fixed && typeof next.durationMin === "number") {
     const duration = document.querySelector<HTMLSelectElement>("#duration");
     if (duration) duration.value = String(next.durationMin);
   }
@@ -160,11 +172,13 @@ export function applySidepane(next: { agents?: string[]; voice?: string; duratio
 export function readSelection(): StudioSelection {
   const loaded = document.querySelector<HTMLElement>("#loaded-model");
   const duration = Number(selectValue("#duration"));
+  const voice = selectValue("#voice") || "kokoro_onnx";
+  const preset = voiceById(voice)?.preset;
   return {
     engineId: loaded?.dataset.engineId || "",
     engineTitle: loaded?.dataset.engineTitle || "",
-    agents: readAgents(),
-    voice: selectValue("#voice") || "kokoro_onnx",
+    agents: preset ? [preset] : readAgents(),
+    voice,
     durationMin: Number.isFinite(duration) ? duration : 3,
   };
 }
@@ -174,6 +188,7 @@ export function describeRequest(): string {
   const names = files.map((file) => file.name).join(", ") || "no files";
   const personas = selection.agents.map((id) => personaById(id)?.name ?? id).join(", ");
   const voice = voiceById(selection.voice);
+  if (voice?.preset) return voice.note + " Duration follows the recording.";
   const model = selection.engineTitle || "none";
   return (
     `Podcast request recorded: agents ${personas}, voice model ${voice?.label ?? selection.voice}, ` +

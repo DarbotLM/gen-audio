@@ -290,7 +290,7 @@ pub fn tool_defs() -> Vec<Value> {
         tool("ui_seek_report", "Desktop window only: report where a queued ui_playback seek (bus seq) landed. Records the result ui_playback returns."),
         tool("ui_cube", "Set the Cube tab mode: single, or compare (the clip's Library cube beside the same WAV's pipeline_r2 cube, one playback slice). compare takes tileId or uid. The desktop Compare button posts this same tool."),
         tool("ui_set_sidepane", "Queue Agent personas (max 8) and a Voice TTS model. Connector ids are rejected."),
-        tool("ui_generate", "Start generation and return a job id. The clip lands in the library when the job reaches done. Unset model env vars refuse and invent no speech. cancel=true stops a running job."),
+        tool("ui_generate", "Generate a library clip and return a job id. For a single line of 1 to 500 characters use voice vibevoice with agents [\"alice\"], magpie with [\"aria\"], or pocket_tts with [\"alba\"]. Omit duration for natural speech length. The clip is saved when the job reaches done. cancel=true stops a running job."),
         tool("ui_compare", "Set the A/B compare list (max 2). Optional select is a user Play: focus and clock.source follow that side."),
         tool("viewport_get", "Return the reduced viewport: slides, views, focus, clock source, jobs, plus the Cube tab mode: cube_mode (single or compare) and cube_compare {tileId, clip_uid, left_method, right_method, left_cube_uid, right_cube_uid} or null. No webview."),
         tool("card_export", "Export facts() as an Adaptive Card 1.5 JSON document. The webview does not template cards."),

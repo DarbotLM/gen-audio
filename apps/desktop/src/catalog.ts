@@ -26,6 +26,7 @@ export interface VoiceModel {
   waveform: boolean;
   synthAdapter: boolean;
   unavailable: boolean;
+  preset?: "alice" | "aria" | "alba";
   /** No in-app adapter; library clips were rendered elsewhere (availability offline_only). */
   offlineReason?: string;
   note: string;
@@ -275,27 +276,30 @@ export const VOICE_MODELS: VoiceModel[] = [
   },
   {
     id: "vibevoice",
-    label: "VibeVoice (unavailable)",
+    label: "VibeVoice 1.5B",
     waveform: true,
-    synthAdapter: false,
-    unavailable: true,
-    note: "No adapter and no verified synth in this app.",
+    synthAdapter: true,
+    unavailable: false,
+    preset: "alice",
+    note: "Alice uses the local 1.5B CPU adapter and a synthetic reference.",
   },
   {
     id: "magpie",
-    label: "Magpie (unavailable)",
+    label: "Magpie",
     waveform: true,
-    synthAdapter: false,
-    unavailable: true,
-    note: "Aria sample rendered with NeMo and NanoCodec.",
+    synthAdapter: true,
+    unavailable: false,
+    preset: "aria",
+    note: "Aria uses NeMo Speech with Magpie and NanoCodec.",
   },
   {
     id: "pocket_tts",
-    label: "Pocket TTS (unavailable)",
+    label: "Pocket TTS",
     waveform: true,
-    synthAdapter: false,
-    unavailable: true,
-    note: "Local Pocket TTS sample rendered with Alba.",
+    synthAdapter: true,
+    unavailable: false,
+    preset: "alba",
+    note: "Alba uses the local Pocket TTS runtime and voice embedding.",
   },
 ];
 

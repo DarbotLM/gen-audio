@@ -2186,8 +2186,8 @@
         },
         "body": {
           "engineId": "kokoro_onnx",
-          "status": "weights_absent",
-          "summary": "The Python SDK can synthesize when GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES point at local files. Those weights are not in this repo."
+          "status": "implemented",
+          "summary": "Kokoro ONNX uses a local model and voice packs. GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES select the files for generation."
         },
         "id": "engine-kokoro",
         "kind": "EngineStatus",
@@ -6891,24 +6891,22 @@
     },
     {
       "body": {
-        "label": "Pocket TTS (unavailable)",
-        "note": "Local Pocket TTS sample rendered with Alba.",
-        "synth_adapter": false,
-        "unavailable": true,
+        "label": "Pocket TTS",
+        "note": "Alba uses the local Pocket TTS runtime and voice embedding.",
+        "synth_adapter": true,
+        "unavailable": false,
         "waveform": true
       },
       "display": {
         "glyph": "⡨⡊",
-        "title": "Pocket TTS (unavailable)"
+        "title": "Pocket TTS"
       },
       "fields": {
         "model_id": "pocket_tts",
         "waveform": true
       },
       "honesty": {
-        "claims": [
-          "engine_unavailable"
-        ],
+        "claims": [],
         "fixture": false,
         "synthesized_speech": false
       },
@@ -6921,30 +6919,28 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [],
-      "status": "unavailable",
+      "status": "ok",
       "uid": "ga:voice_model:nbfj44zyxrspqqmflqnnevxiku",
       "uid_scheme": "ga1"
     },
     {
       "body": {
-        "label": "Magpie (unavailable)",
-        "note": "Aria sample rendered with NeMo and NanoCodec.",
-        "synth_adapter": false,
-        "unavailable": true,
+        "label": "Magpie",
+        "note": "Aria uses NeMo Speech with Magpie and NanoCodec.",
+        "synth_adapter": true,
+        "unavailable": false,
         "waveform": true
       },
       "display": {
         "glyph": "⡷⡶",
-        "title": "Magpie (unavailable)"
+        "title": "Magpie"
       },
       "fields": {
         "model_id": "magpie",
         "waveform": true
       },
       "honesty": {
-        "claims": [
-          "engine_unavailable"
-        ],
+        "claims": [],
         "fixture": false,
         "synthesized_speech": false
       },
@@ -6957,7 +6953,7 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [],
-      "status": "unavailable",
+      "status": "ok",
       "uid": "ga:voice_model:o53lz7hkeahddsosxzoua4raim",
       "uid_scheme": "ga1"
     },
@@ -7003,24 +6999,22 @@
     },
     {
       "body": {
-        "label": "VibeVoice (unavailable)",
-        "note": "No adapter and no verified synth in this app.",
-        "synth_adapter": false,
-        "unavailable": true,
+        "label": "VibeVoice 1.5B",
+        "note": "Alice uses the local 1.5B CPU adapter and a synthetic reference.",
+        "synth_adapter": true,
+        "unavailable": false,
         "waveform": true
       },
       "display": {
         "glyph": "⢶⡮",
-        "title": "VibeVoice (unavailable)"
+        "title": "VibeVoice 1.5B"
       },
       "fields": {
         "model_id": "vibevoice",
         "waveform": true
       },
       "honesty": {
-        "claims": [
-          "engine_unavailable"
-        ],
+        "claims": [],
         "fixture": false,
         "synthesized_speech": false
       },
@@ -7033,7 +7027,7 @@
       "relations": {},
       "schema_version": "1.0.0",
       "src": [],
-      "status": "unavailable",
+      "status": "ok",
       "uid": "ga:voice_model:wzxiin3qxxx7jeg3q66opnrnnu",
       "uid_scheme": "ga1"
     },

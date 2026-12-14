@@ -12,9 +12,10 @@ from pathlib import Path
 from gen_audio.adapters import EngineRefusal, synthesize
 from gen_audio.assets import asset_object
 from gen_audio.cast import load_cast_map, read_script
+from gen_audio.cli import synth
 from gen_audio.pipeline import run_pipeline
-from gen_audio.prompt_script import PromptError, prepare_prompt, write_prepared
-from gen_audio.speakers import SpeakerError, timeline_from_dict
+from gen_audio.prompt_script import PreparedScript, PromptError, prepare_prompt, write_prepared
+from gen_audio.speakers import SpeakerError, SpeechSegment, SpeechTimeline, roster, timeline_from_dict
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--personas", help="Comma-separated persona ids, at most 8")
     group.add_argument("--cast-map", type=Path, help="Authored cast map inside the work directory")
     parser.add_argument("--engine", required=True)
-    parser.add_argument("--duration-s", type=float, required=True)
+    parser.add_argument("--duration-s", type=float, help="Target seconds for timed scripts. Native presets keep their spoken length.")
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument(
         "--cleanup-profile",
@@ -68,7 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     personas = [part.strip() for part in (args.personas or "").split(",") if part.strip()]
     try:
         prompt = prompt_path.read_text(encoding="utf-8")
-        if not 0.5 <= args.duration_s <= 7200:
+        native_voice = synth.NATIVE_VOICES.get(args.engine) if args.cast_map is None else None
+        if args.duration_s is None and not native_voice:
+            raise ValueError("--duration-s is required for timed scripts")
+        if args.duration_s is not None and not 0.5 <= args.duration_s <= 7200:
             raise ValueError("duration must be from 0.5 to 7200 seconds")
         if args.cast_map:
             cast_path = args.cast_map.resolve()
@@ -76,7 +80,21 @@ def main(argv: list[str] | None = None) -> int:
             script_path = prompt_path
             prepared = None
         else:
-            prepared = prepare_prompt(prompt, personas, args.engine, args.duration_s)
+            if native_voice:
+                if args.personas != native_voice.lower():
+                    raise PromptError(f"{args.engine} requires exactly one persona: {native_voice.lower()}")
+                text = prompt.strip()
+                if not 1 <= len(text) <= 500 or len(text.splitlines()) != 1:
+                    raise PromptError("Use a single line of 1 to 500 characters")
+                name = native_voice.title()
+                prepared = PreparedScript(
+                    script_text=f"Speaker 1 ({name}): {text}\n",
+                    cast={"engine": args.engine, "default_lang": "en", "default_speed": 1.0,
+                          "speakers": {"1": {"name": name, "voice": native_voice}}},
+                    spoken_text=text, duration_s=0.0, speed=1.0,
+                )
+            else:
+                prepared = prepare_prompt(prompt, personas, args.engine, args.duration_s)
             script_path = out_dir / "scripts" / "script.txt"
             cast_path = out_dir / "cast.json"
             write_prepared(prepared, script_path, cast_path)
@@ -85,15 +103,26 @@ def main(argv: list[str] | None = None) -> int:
         cast = load_cast_map(cast_path)
         spoken_text = " ".join(turn.text for turn in turns)
         raw_path = out_dir / "raw.wav"
-        with redirect_stdout(sys.stderr):
-            rendered = synthesize(args.engine, turns, cast, raw_path)
-        speech = timeline_from_dict(rendered["speech"]) if isinstance(rendered, dict) and rendered.get("speech") else None
+        if native_voice:
+            import soundfile as sf
+
+            rendered = None
+            with redirect_stdout(sys.stderr):
+                synth.main(["--engine", args.engine, "--persona", personas[0], f"--text={spoken_text}",
+                            "-o", str(raw_path)], raw_sample=True)
+            recording = sf.info(raw_path)
+            speakers, _ = roster(turns, cast)
+            speech = SpeechTimeline(speakers, [SpeechSegment(0, 0, recording.frames)], recording.samplerate)
+        else:
+            with redirect_stdout(sys.stderr):
+                rendered = synthesize(args.engine, turns, cast, raw_path)
+            speech = timeline_from_dict(rendered["speech"]) if isinstance(rendered, dict) and rendered.get("speech") else None
         manifest = run_pipeline(
             raw_path,
             out_dir=out_dir,
             engine=args.engine,
             reference_text=spoken_text,
-            duration_target_s=args.duration_s,
+            duration_target_s=None if native_voice else args.duration_s,
             script_asset=script_asset,
             speech=speech,
             cleanup_profile=args.cleanup_profile,
@@ -107,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                 manifest["onnxProviders"] = rendered["providers"]
             if rendered.get("phoneme_timings"):
                 manifest["phonemeTimings"] = rendered["phoneme_timings"]
-    except (PromptError, SpeakerError, EngineRefusal, OSError, ValueError, KeyError, RuntimeError) as exc:
+    except (PromptError, SpeakerError, EngineRefusal, OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
         _emit(out_dir, {
             "ok": False,
             "synthesizedSpeech": False,

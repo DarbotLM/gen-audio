@@ -3,12 +3,15 @@
 :root {
   --playback-border: #cc5500;
   color-scheme: dark;
-  --bg: #0b0d12;
-  --card: #151922;
-  --line: #2a3142;
+  --bg: #000;
+  --card: #070b0f;
+  --surface-flat: #000;
+  --line: #1b5574;
   --text: #e7ecf5;
   --muted: #9aa6bd;
-  --accent: #3ee0c5;
+  --accent: #45ff91;
+  --blue: #52acff;
+  --green: #45ff91;
   --warn: #e2b15a;
   --focus: #8af3e2;
   --chrome-h: 4.2rem;
@@ -25,9 +28,7 @@ html, body {
 }
 
 body {
-  background:
-    radial-gradient(1200px 400px at 10% -10%, rgba(62, 224, 197, 0.08), transparent 50%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -99,9 +100,9 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  border: 3px solid #4aa3d8;
+  border: 1px solid var(--blue);
   border-radius: 18px;
-  background: #0c1c2c;
+  background: var(--surface-flat);
   overflow: hidden;
 }
 
@@ -109,14 +110,14 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   flex: 0 0 auto;
   min-height: 4.2rem;
   padding: 0.55rem 0.7rem;
-  background: #163528;
-  border-bottom: 2px solid #4aa3d8;
+  background: var(--surface-flat);
+  border-bottom: 1px solid var(--green);
   color: #d7f8ee;
 }
 .model-drop.is-hot,
 .model-drop.is-loaded {
-  background: #1e6b4a;
-  box-shadow: inset 0 0 0 3px #3ee0c5;
+  background: var(--surface-flat);
+  box-shadow: inset 0 0 0 2px var(--green);
 }
 .pane-kicker {
   margin: 0;
@@ -136,7 +137,7 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   display: grid;
   gap: 0.35rem;
   padding: 0.5rem 0.65rem;
-  background: #10283d;
+  background: var(--surface-flat);
   overflow: hidden;
   flex: 0 0 auto;
 }
@@ -145,7 +146,7 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   display: inline-block;
   min-width: 1.1rem;
   margin-right: 0.25rem;
-  color: #ff8fb8;
+  color: var(--blue);
 }
 .field select,
 .perspective-slot,
@@ -317,8 +318,8 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
   display: grid;
   gap: 0.3rem;
   padding: 0.5rem 0.65rem 0.6rem;
-  background: #0a2744;
-  border-top: 2px solid #4aa3d8;
+  background: var(--surface-flat);
+  border-top: 1px solid var(--blue);
   overflow: hidden;
   flex: 1 1 auto;
   min-height: 0;
@@ -364,12 +365,8 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   padding: 0.45rem 0.55rem 0.55rem;
   border: 3px solid var(--accent);
   border-radius: 22px;
-  background:
-    linear-gradient(180deg, rgba(62, 224, 197, 0.12), transparent 28%),
-    #0c1018;
-  box-shadow:
-    0 0 0 1px #06332c,
-    inset 0 0 0 1px rgba(138, 243, 226, 0.35);
+  background: var(--surface-flat);
+  box-shadow: none;
   min-height: 0;
   height: 100%;
   display: flex;
@@ -471,8 +468,8 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .wiki-preview {
   display: flex; flex-direction: column; justify-content: space-between;
   margin: 0 .75rem .8rem; padding: .7rem; aspect-ratio: 16/9;
-  color: var(--text); border: 1px solid #32776f; border-radius: .5rem;
-  background: linear-gradient(112deg, #0c1723 40%, #133944), #0c1723;
+  color: var(--text); border: 1px solid var(--green); border-radius: .5rem;
+  background: var(--surface-flat);
 }
 .wiki-preview strong { font-size: .82rem; line-height: 1.25; max-width: 19ch; }
 #agent-wiki svg {
@@ -480,7 +477,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   fill: none; stroke-linecap: round; stroke-linejoin: round;
 }
 #agent-wiki #wiki-page {
-  border-color: var(--accent); background: radial-gradient(ellipse at top right, #113137, transparent 62%), #0c111b;
+  border-color: var(--accent); background: var(--surface-flat);
 }
 #wiki-page header { background: #0c222a; border-color: #26424b; }
 #wiki-position { font-weight: 600; color: var(--accent); letter-spacing: .04em; }
@@ -624,16 +621,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .face.front { z-index: 1; }
 /* A face the reducer (or setTileFaceState) hides must not paint: .face sets display:flex. */
 .card > .flip > .face[hidden] { display: none; }
-.face.front::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(110deg, transparent 30%, rgba(62, 224, 197, 0.16), transparent 70%);
-  transform: translateX(-120%);
-  animation: livetile-sheen 7s ease-in-out infinite;
-}
+.face.front::after { display: none; }
 .face.back {
   background: #101820;
   border-color: var(--accent);
@@ -812,8 +800,8 @@ th, td { text-align: left; padding: 0.12rem 0.25rem; border-bottom: 1px solid va
 .viewport.is-playing {
   padding: calc(0.45rem + 2px) calc(0.55rem + 2px) calc(0.55rem + 2px);
   border: 1px solid var(--playback-border);
-  box-shadow: 0 0 14px rgb(204 85 0 / 16%);
-  background: linear-gradient(180deg, rgb(204 85 0 / 10%), transparent 28%), #0c1018;
+  box-shadow: none;
+  background: var(--surface-flat);
 }
 .viewport.is-playing .viewport-chrome { color: #ff914d; }
 
@@ -1481,7 +1469,7 @@ body.studio-active #status { display: none; }
 .st-widget .face.front { padding: .65rem .1rem .1rem; }
 .st-widget svg { width: 27cqw; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .st-widget:nth-child(3n+2) svg { stroke: #89bcff; }
-.st-widget:nth-child(3n) svg { stroke: #c7aaff; }
+.st-widget:nth-child(3n) svg { stroke: var(--green); }
 .st-widget small { color: var(--muted); font-size: .68rem; }
 .st-cube-idle, .st-cube-live {
   position: absolute; inset: 0; display: flex; flex-direction: column;
@@ -1494,7 +1482,7 @@ body.studio-active #status { display: none; }
 .st-cube-live .av-cube { flex: none; width: 94%; height: 88%; opacity: .88; }
 .st-cube-live .av-cube-canvas { width: 100%; height: 100%; min-height: 0; }
 [data-st-open="cube"].is-live:has([data-state="ready"]) {
-  background: radial-gradient(ellipse at 50% 60%, #46769045, #12182b55);
+  background: var(--surface-flat);
 }
 .is-live:has(.st-cube-live [data-state="ready"]) > .st-cube-idle { transform: perspective(360px) rotateY(180deg); }
 .is-live > .st-cube-live:has([data-state="ready"]) { transform: perspective(360px) rotateY(0); }

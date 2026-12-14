@@ -1624,17 +1624,18 @@ async function applyJob(args: Record<string, unknown>): Promise<void> {
     return;
   }
   const target = typeof args.target === "string" ? args.target : "";
-  if (phase === "done" && target.startsWith("ga:audio_clip:")) {
+  if (phase !== "done") return;
+  const audioClip = /^ga:audio_clip:[^:]+$/.test(target);
+  if (audioClip) {
     await insertGeneratedTile(target, args);
-    await loadSavedVideoClips();
   }
-  if (phase === "done" && target.endsWith(":spectrogram")) {
+  if (target.endsWith(":spectrogram")) {
     setDerived(target.slice(0, -":spectrogram".length), "spectrogram", String(args.honesty ?? "real"));
   }
-  if (phase === "done" && target.endsWith(":cube")) {
+  if (target.endsWith(":cube")) {
     setDerived(target.slice(0, -":cube".length), "cube", String(args.honesty ?? "real"));
   }
-  if (phase === "done" && (args.cubeUrl || args.videoUrl) && !target.startsWith("ga:audio_clip:")) {
+  if (audioClip || args.cubeUrl || args.videoUrl) {
     await loadSavedVideoClips();
   }
 }

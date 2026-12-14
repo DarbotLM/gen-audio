@@ -316,6 +316,7 @@ button:focus-visible, .card:focus-visible, .slide-dot:focus-visible {
 
 .prompt-box {
   display: grid;
+  align-content: start;
   gap: 0.3rem;
   padding: 0.5rem 0.65rem 0.6rem;
   background: var(--surface-flat);

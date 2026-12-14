@@ -1458,7 +1458,7 @@ function voiceProfileBack(card: ViewportCard): HTMLElement {
   schema.download = "avp.wingent.audio.schema.json";
   schema.textContent = "Download Agent Voice Profile schema";
   wrap.append(list, schema);
-  wrap.append(paragraph(String(body.disclaimer ?? "")));
+  wrap.append(paragraph("This voice profile describes the speaker settings. It is not a podcast recording."));
   return wrap;
 }
 

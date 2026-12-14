@@ -15,8 +15,8 @@
       },
       "body": {
         "engineId": "kokoro_onnx",
-        "status": "weights_absent",
-        "summary": "The Python SDK can synthesize when GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES point at local files. Those weights are not in this repo."
+        "status": "implemented",
+        "summary": "Kokoro ONNX uses a local model and voice packs. GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES select the files for generation."
       },
       "id": "engine-kokoro",
       "kind": "EngineStatus",

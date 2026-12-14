@@ -1146,13 +1146,11 @@ function showRun(voice: string, phase: string, detail: string, speech: boolean):
       node.className = "run-state";
       tile.querySelector(".face.front")?.prepend(node);
     }
-    node.textContent = speech
-      ? `${safePhase}: a synth result claimed speech.`
-      : `${safePhase}: synthesizedSpeech is false. ${detail}`;
+    node.textContent = speech && safePhase === "ok" ? "Speech generated" :
+      safePhase === "running" ? "Generating speech…" : [safePhase, detail].filter(Boolean).join(" · ");
   });
-  status.textContent = speech
-    ? `${safePhase} for ${voice}.`
-    : `${safePhase} for ${voice}. synthesizedSpeech is false. ${detail}`;
+  status.textContent = speech && safePhase === "ok" ? `Speech generated with ${voice}.` :
+    [voice, safePhase, detail].filter(Boolean).join(" · ");
 }
 
 async function mcpCall(name: string, args: Record<string, unknown>): Promise<unknown | null> {

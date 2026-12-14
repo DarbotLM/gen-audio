@@ -214,7 +214,8 @@ export function backTransport(audio: HTMLAudioElement, label: string, hint: numb
   const scrub = el("input", "");
   scrub.type = "range"; scrub.min = "0"; scrub.max = "1000"; scrub.value = "0";
   scrub.setAttribute("aria-label", "Scrub " + label);
-  const duration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : hint;
+  const duration = () => Number.isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : Number(audio.dataset.duration) || hint;
   const sync = () => {
     toggle.textContent = audio.paused ? "Play" : "Pause";
     toggle.disabled = scrub.disabled = !audio.src || !!audio.error;

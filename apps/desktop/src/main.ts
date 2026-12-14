@@ -837,6 +837,9 @@ function bindRename(): void {
             return;
           }
           status.textContent = `Attached clip:${id} to persona ${personaId}. Audio was not decoded. synthesizedSpeech is false.`;
+          if (body.attached === true && tile.dataset.wavUrl && !tile.dataset.sidecarUrl) {
+            void harvestNames(tile.dataset.wavUrl, undefined, { speakers: [{ persona: personaId }] });
+          }
           if (body.profile && typeof body.profile === "object") {
             applyProfileUpdate(board, body.profile as Record<string, unknown>);
           }
@@ -1290,6 +1293,7 @@ export async function mediaBlob(urlPath: string): Promise<string | null> {
 }
 
 interface SavedVideoClip extends VideoClip {
+  agentProfile?: Record<string, unknown>;
   uid: string;
   wav: string;
 }
@@ -1438,6 +1442,7 @@ async function loadSavedVideoClips(): Promise<void> {
     }
     savedVideoClips.set(row.id, {
       ...facts,
+      agentProfile: row.agentProfile && typeof row.agentProfile === "object" ? row.agentProfile : undefined,
       id: row.id,
       uid: row.uid,
       savedAt: typeof row.savedAt === "number" && row.savedAt > 0 ? row.savedAt : undefined,
@@ -1520,6 +1525,9 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
     const recording = await verifiedMediaBlob(wavPath, facts);
     if (recording) {
       const blob = URL.createObjectURL(recording);
+      const metadata = asset.body as Record<string, unknown> | undefined;
+      const profile = metadata?.agentProfile ?? prior?.agentProfile;
+      if (profile && typeof profile === "object") await harvestNames(blob, undefined, profile as Record<string, unknown>);
       tile.dataset.wavUrl = blob;
       tile.dataset.hasWav = "1";
       const honesty = asset.honesty as Record<string, unknown> | undefined;
@@ -1539,6 +1547,7 @@ export async function insertGeneratedTile(uid: string, args: Record<string, unkn
   setDerived(uid, "cube", honestyOf(args.cube) || "pending");
   if (wavPath && tile.dataset.hasWav === "1") {
     savedVideoClips.set(legacy, {
+      agentProfile: prior?.agentProfile,
       ...facts,
       id: legacy,
       savedAt: prior?.savedAt,

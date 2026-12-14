@@ -253,7 +253,7 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
             )?);
         }
     }
-    envelopes.push(envelope(
+    let mut recording = envelope(
         wav,
         &format!("{prefix}/fitted.wav"),
         "audio/wav",
@@ -263,7 +263,13 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
         Some(engine),
         voice_model.as_deref(),
         &cube_doc,
-    )?);
+    )?;
+    recording["body"]["agentProfile"] = manifest
+        .get("agentProfile")
+        .or_else(|| wav.get("agentProfile"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    envelopes.push(recording);
     let spec_uid = if let Some(spec) = assets.get("spectrogram") {
         let env = envelope(
             spec,
@@ -485,7 +491,8 @@ fn save_synthesized_at(
         provenance,
         body: json!({
             "wav_url": format!("/library/{prefix}/fitted.wav"),
-            "duration_s": samples as f64 / sample_rate as f64
+            "duration_s": samples as f64 / sample_rate as f64,
+            "agentProfile": manifest.get("agentProfile")
         }),
     })
     .map_err(|err| err.to_string())?;
@@ -663,6 +670,7 @@ pub fn list_overlays() -> Vec<Value> {
                 "status": asset.get("status").cloned().unwrap_or(json!("ok")),
                 "synthesizedSpeech": asset.pointer("/honesty/synthesized_speech").cloned().unwrap_or(json!(false)),
                 "wavUrl": wav,
+                "agentProfile": asset.pointer("/body/agentProfile"),
                 "wavSha256": wav_sha,
                 "cubeJsonUrl": learner_cube_url(legacy, wav_sha).or_else(|| derived_url("cube.json")),
                 "videoUrl": derived_url("clip.mp4"),
@@ -1244,6 +1252,7 @@ mod tests {
         .unwrap();
         assert!(cube.uid.starts_with("ga:cube_ihdr:"));
         let manifest = json!({
+            "agentProfile": {"speakers": [{"persona": "Alice", "voice": "af_heart"}], "segments": []},
             "duration_s": 1.0,
             "engine": "kokoro_onnx",
             "synthesizedSpeech": true,
@@ -1265,6 +1274,9 @@ mod tests {
         let imported = import_pipeline(&work, &manifest).expect("import");
         let repeated = import_pipeline(&work, &manifest).expect("repeat import");
         assert_eq!(repeated.wav_uid, imported.wav_uid);
+        assert!(list_overlays().iter().any(|clip| {
+            clip["uid"] == imported.wav_uid && clip["agentProfile"] == manifest["agentProfile"]
+        }));
         fs::write(work.join("fitted.wav"), b"changed recording").unwrap();
         assert!(import_pipeline(&work, &manifest).err().unwrap().contains("WAV changed"));
         let saved = open_library_media(imported.wav_url.strip_prefix("/library/").unwrap()).unwrap().0;

@@ -110,9 +110,6 @@ def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_
     outside = {labels[name]: file_facts(Path(path)) for name, path in inputs.items() if labels[name].startswith(OUTSIDE + "/")}
     if outside:
         payload["outside_repo"] = dict(sorted(outside.items()))
-    # C1: the writer holds the same rule the sync does: every recorded path
-    # resolves from the repo root or is a label with facts. Its advice is for
-    # write time: fix what is recorded, not rerun the sync.
     problems = label_work_dir_paths(payload, Path(repo_root), None, {}, "sidecar", hint=WRITE_HINT)
     if problems:
         raise ValueError("; ".join(problems))
@@ -306,6 +303,22 @@ synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
         payload = sidecar_payload(manifest, subtype, inputs, REPO_ROOT)
         if sample is not None:
             payload["voiceSample"] = sample
+        speakers = manifest.get("speakers")
+        segments = manifest.get("segments")
+        payload["agentProfile"] = {
+            "speakers": [
+                {"persona": sample["personaId"], "voice": sample.get("voice")}
+            ] if sample else [
+                {"persona": entry.get("persona"), "voice": entry.get("voice")}
+                for entry in (speakers if isinstance(speakers, list) else [])
+                if isinstance(entry, dict)
+            ],
+            "segments": [
+                {key: entry.get(key) for key in ("speaker_idx", "start_s", "end_s")}
+                for entry in (segments if isinstance(segments, list) else [])
+                if isinstance(entry, dict)
+            ],
+        }
         if preset:
             actual_seconds = samples / sample_rate
             target_seconds = preset["duration"]["seconds"]

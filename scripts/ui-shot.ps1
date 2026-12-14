@@ -3,9 +3,9 @@
 Capture the Gen-Audio window to a PNG with Win32 PrintWindow.
 
 .DESCRIPTION
-PrintWindow only (PW_RENDERFULLCONTENT). No input injection, no focus change,
-no screen scraping fallback. The window must be visible (not hidden to the
-tray); drive the app state first with scripts/mcp-call.ps1.
+Find the visible Gen-Audio window by title, including packaged builds that
+use gen-audio.exe. Use scripts/mcp-call.ps1 to set the app state first.
+PrintWindow uses PW_RENDERFULLCONTENT without changing focus.
 Fails if the capture is blank. Prints `SHOT path=... sha256=... size=WxH`.
 Works on Windows PowerShell 5.1 and PowerShell 7 (Windows only).
 
@@ -15,7 +15,7 @@ pwsh -NoProfile -File scripts/ui-shot.ps1 -Out C:\shots\library.png
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Out,
-    [string]$ProcessName = 'gen-audio'
+    [string[]]$ProcessName = @('gen-audio')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,8 +42,10 @@ public static extern bool IsIconic(System.IntPtr hWnd);
 }
 Add-Type -AssemblyName System.Drawing
 
-$process = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero }) | Select-Object -First 1
-if (-not $process) { throw "no visible window for process '$ProcessName' (not running, or hidden to the tray)" }
+$process = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object {
+    $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle -eq 'Gen-Audio'
+} | Select-Object -First 1
+if (-not $process) { throw "No visible Gen-Audio window found for $ProcessName. Open the app from the tray or Start menu." }
 $hwnd = $process.MainWindowHandle
 if (-not [GenAudioShot.Native]::IsWindowVisible($hwnd)) { throw "window of $ProcessName ($($process.Id)) is not visible" }
 if ([GenAudioShot.Native]::IsIconic($hwnd)) { throw "window of $ProcessName ($($process.Id)) is minimized" }

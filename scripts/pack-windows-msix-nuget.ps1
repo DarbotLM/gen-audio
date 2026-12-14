@@ -264,6 +264,16 @@ if ($certificate) {
     $signArgs = @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, '/tr', $TimestampUrl, '/td', 'SHA256')
     if ($certificateStore -eq 'LocalMachine') { $signArgs += '/sm' }
     $signArgs += $msix
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            $handle = [IO.File]::Open($msix, 'Open', 'ReadWrite', 'None')
+            $handle.Dispose()
+            break
+        } catch [IO.IOException] {
+            if ($attempt -eq 5) { throw }
+            Start-Sleep -Seconds $attempt
+        }
+    }
     Invoke-Checked $signtool @signArgs
 }
 Assert-ArchivePayload -Kind 'msix' -Path $msix -Prefix '' -Binaries $binaries
@@ -358,7 +368,7 @@ if ($certificate) {
     }
     $nugetSignArgs = @(
         'nuget', 'sign', $nupkg,
-        '--certificate-fingerprint', $certificate.Thumbprint,
+        '--certificate-fingerprint', $certificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256),
         '--certificate-store-name', 'My',
         '--certificate-store-location', $certificateStore,
         '--timestamper', $TimestampUrl,

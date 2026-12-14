@@ -111,6 +111,7 @@ def run_pipeline(
         engine=engine,
         sample_rate=fitted_sr,
         n_frames=int(fitted.size),
+        fields={"channels": 1},
     )
 
     spec_png = out_dir / "spectrogram.png"

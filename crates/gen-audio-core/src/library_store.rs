@@ -264,6 +264,10 @@ pub fn import_pipeline(work: &Path, manifest: &Value) -> Result<Imported, String
         voice_model.as_deref(),
         &cube_doc,
     )?;
+    if wav["fields"]["channels"].is_null() {
+        let header = crate::bridge::read_wav_header(&folder.join("fitted.wav"))?;
+        recording["body"]["channels"] = json!(header.channels);
+    }
     if let Some(metadata) = manifest.get("metadata").filter(|value| !value.is_null()) {
         let names: Vec<String> = serde_json::from_value(metadata["agentNames"].clone())
             .map_err(|_| "Invalid agent names in recording manifest")?;
@@ -721,6 +725,7 @@ pub fn list_overlays() -> Vec<Value> {
                 "wavUrl": wav,
                 "agentProfile": asset.pointer("/body/agentProfile"),
                 "metadata": asset.pointer("/body/metadata"),
+                "channels": asset.pointer("/fields/channels").or_else(|| asset.pointer("/body/channels")),
                 "wavSha256": wav_sha,
                 "cubeJsonUrl": learner_cube_url(legacy, wav_sha).or_else(|| derived_url("cube.json")),
                 "videoUrl": derived_url("clip.mp4"),

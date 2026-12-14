@@ -269,6 +269,7 @@ const worker = document.querySelector<HTMLButtonElement>("#model-worker")!;
 const receipt = document.querySelector<HTMLElement>("#loaded-model-id")!;
 async function updateSelection(input: StudioSelection | FocusEvent, action?: "model_load" | "model_unload" | "model_status") {
   const refresh = "type" in input;
+  if (refresh && !document.hidden && videoPanel) reportAsync(loadSavedVideoClips(), "saved clips");
   if (refresh && (worker.hidden || worker.disabled || document.hidden)) return;
   const next = refresh ? selection : input;
   if (refresh) action = "model_status";
@@ -1350,6 +1351,7 @@ const savedVideoClips = new Map<string, SavedVideoClip>();
 // Normalize asset_resolve, library_list and the bundled catalog to the same WAV facts.
 function audioFacts(record: Record<string, unknown> | undefined) {
   const fields = record?.fields as Record<string, unknown> | undefined;
+  const body = record?.body as Record<string, unknown> | undefined;
   const media = Array.isArray(record?.media) ? record.media.find(item => item?.role === "wav") : undefined;
   const ms = Number(fields?.duration_ms ?? record?.durationMs);
   const engine = fields?.engine ?? record?.engineId;
@@ -1357,7 +1359,7 @@ function audioFacts(record: Record<string, unknown> | undefined) {
   return {
     duration: Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined,
     sampleRateHz: Number(fields?.sample_rate_hz ?? record?.sampleRateHz) || undefined,
-    channels: Number(fields?.channels ?? record?.channels) || undefined,
+    channels: Number(fields?.channels ?? body?.channels ?? record?.channels) || undefined,
     engineId: typeof engine === "string" ? engine : undefined,
     wavBytes: Number(media?.bytes ?? record?.wavBytes) || undefined,
     wavSha256: typeof hash === "string" && hash ? hash : undefined,

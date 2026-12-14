@@ -1,4 +1,4 @@
-use gen_audio_core::library_store::{import_generated, verify_full_cube};
+use gen_audio_core::library_store::{import_generated, list_overlays, verify_full_cube};
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
@@ -37,4 +37,8 @@ fn import_real_pipeline_into_isolated_library() {
     let result = import_generated(&work, &manifest).expect("generated clip");
     assert!(result.clip_in_src);
     assert!(dest.join("catalog.json").is_file());
+    let clips = list_overlays();
+    assert_eq!(clips.len(), 1);
+    assert_eq!(clips[0]["uid"], result.wav_uid);
+    assert_eq!(clips[0]["channels"], 1);
 }

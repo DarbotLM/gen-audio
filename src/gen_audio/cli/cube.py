@@ -1,6 +1,10 @@
 """CLI for the inverse-HDR cube.
 
-Two commands share this entry point (scripts/cube_revision.py):
+Commands in scripts/cube_revision.py
+
+- ``cube_revision.py agentvoice [--write]`` checks the packaged casting samples.
+- ``cube_revision.py saved LIBRARY [--write]`` checks saved recordings.
+  Both commands create only missing cubes when explicitly asked to write.
 
 - ``cube_revision.py INPUT -o OUTPUT [...]`` runs the revision sketch and writes
   WAV, JSON and an optional plot (unchanged).
@@ -69,7 +73,7 @@ def build_layers_parser() -> argparse.ArgumentParser:
     parser.add_argument("out", type=Path, help="output cube JSON, e.g. apps/desktop/public/library/library_<stem>_cube3d.json")
     parser.add_argument("--stem", required=True, help="clip file stem; sets wavUrl, pngUrl and source_wav")
     parser.add_argument("--engine", required=True, help="engine id recorded in the cube JSON")
-    parser.add_argument("--label", help="clip name in the title, e.g. misaki\u2192kokoro (default: the stem; library_r5)")
+    parser.add_argument("--label", help="clip name in the title, e.g. misaki to kokoro (default: the stem; library_r5)")
     parser.add_argument("--png", type=Path, help="also write the 3D scatter PNG here")
     parser.add_argument(
         "--method",
@@ -170,6 +174,106 @@ def main(argv: list[str] | None = None) -> int:
         return layers_main(argv[1:])
     if argv and argv[0] == "manifest":
         return manifest_main(argv[1:])
+    if argv and argv[0] in ("agentvoice", "saved"):
+        import os
+        import tempfile
+
+        casting = argv[0] == "agentvoice"
+        parser = argparse.ArgumentParser(
+            prog=f"cube_revision.py {argv[0]}", allow_abbrev=False,
+            description="Check recordings and their eight-layer cubes without modifying the audio.",
+        )
+        if not casting:
+            parser.add_argument("library", type=Path, help="Library containing catalog.json")
+        parser.add_argument("--write", action="store_true", help="Create missing cubes only")
+        args = parser.parse_args(argv[1:])
+
+        from gen_audio.assets import asset_object, sha256_file
+        from gen_audio.audio_io import read_wav
+        from gen_audio.cube_layers import LIBRARY_LAYER_NAMES
+        from gen_audio.pipeline import cube_document
+
+        try:
+            root = (LIBRARY_MANIFEST.parent if casting else args.library).resolve(strict=True)
+            if casting:
+                cast = json.loads((root / "persona-samples/manifest.json").read_bytes())
+                entries = json.loads((root / "agentvoice/assets.json").read_bytes())["voices"]
+            else:
+                entries = json.loads((root / "catalog.json").read_bytes())["assets"]
+            if not isinstance(entries, list) or (casting and not entries):
+                raise ValueError("Invalid recording catalog")
+        except (KeyError, OSError, TypeError, ValueError) as error:
+            print(f"Catalog check failed: {error}", file=sys.stderr)
+            return 1
+
+        failed = False
+        for entry in entries:
+            clip = "unknown"
+            try:
+                if casting:
+                    clip = entry["alias"]
+                    expected = f"persona-samples/{clip}.wav"
+                    fields = cast[clip]
+                    if not clip.isidentifier() or fields["url"] != f"/library/{expected}":
+                        raise ValueError("Unexpected casting sample path")
+                    media = fields
+                else:
+                    clip = entry.get("legacy_id", "")
+                    if entry.get("kind") != "audio_clip" or not clip.startswith("gen-"):
+                        continue
+                    expected = f"generated/{clip}/fitted.wav"
+                    media = next(m for m in entry["media"] if m["role"] == "wav")
+                    if media["path"] != expected or Path(clip).name != clip:
+                        raise ValueError("Unexpected WAV path")
+                    fields = entry["fields"]
+                wav = (root / expected).resolve(strict=True)
+                if wav.relative_to(root).as_posix() != expected:
+                    raise ValueError("WAV resolves outside its recording directory")
+                digest = sha256_file(wav)
+                if digest != media["sha256"] or (not casting and wav.stat().st_size != media["bytes"]):
+                    raise ValueError("Recording does not match the catalog")
+                samples, rate = read_wav(wav)
+                duration = len(samples) / rate
+                if not casting and (rate != fields["sample_rate_hz"] or abs(duration * 1000 - fields["duration_ms"]) > 1):
+                    raise ValueError("Inconsistent audio metadata")
+                output = wav.with_suffix(".cube.json") if casting else wav.with_name("cube.json")
+                if output.is_symlink():
+                    raise ValueError("Linked cube file")
+                if output.exists():
+                    doc = json.loads(output.read_bytes())
+                    if (doc["source_sha256"] != digest or set(doc["layers"]) != set(LIBRARY_LAYER_NAMES)
+                            or not doc["points_preview"] or doc["full_grid"]["shape"][0] != 8
+                            or abs(doc["cube_covers_s"] - duration) > 1 / rate):
+                        raise ValueError("Existing cube needs review")
+                    print(clip, "verified")
+                    continue
+                if not args.write:
+                    failed = True
+                    print(clip, "missing")
+                    continue
+                engine = fields["engine"]
+                asset = asset_object(wav, kind="wav", derived_from=[], engine=engine,
+                                     sample_rate=rate, n_frames=len(samples)) if casting else entry
+                doc = cube_document(samples, rate, duration_s=duration, engine=engine,
+                                    derived_from=[asset["uid"]], source_sha256=digest)
+                if casting:
+                    doc["title"] = clip + " · casting sample"
+                    doc["wavUrl"] = fields["url"]
+                if len(doc["layers"]) != 8 or not doc["points_preview"]:
+                    raise ValueError("Incomplete measurements")
+                data = json.dumps(doc, allow_nan=False, separators=(",", ":")).encode()
+                with tempfile.TemporaryDirectory(dir=wav.parent) as scratch:
+                    staged = Path(scratch) / "cube.json"
+                    staged.write_bytes(data)
+                    if sha256_file(wav) != digest:
+                        raise ValueError("Recording changed during analysis")
+                    os.link(staged, output)
+                print(clip, "created")
+            except (AttributeError, IndexError, KeyError, OSError, RuntimeError, StopIteration, TypeError, ValueError) as error:
+                failed = True
+                print(clip, "check failed", error, file=sys.stderr)
+        return int(failed)
+
     from gen_audio.artifacts import publish_copy
     from gen_audio.audio_io import read_wav, write_wav
     from gen_audio.cube_revision import DEFAULT_MAX_STEPS, revise, write_cube_plot

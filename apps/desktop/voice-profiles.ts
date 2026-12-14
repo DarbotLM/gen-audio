@@ -26,7 +26,7 @@ export function voiceProfiles(directory?: string): Plugin {
     const cube = JSON.parse(readFileSync(join(sampleRoot, alias + ".cube.json"), "utf8"));
     if (cube.source_sha256 !== samples[alias].sha256 || cube.full_grid?.shape?.[0] !== 8 ||
         cube.cube_covers_s !== cube.duration_s || cube.wavUrl !== samples[alias].url) {
-      throw new Error("Rebuild casting cubes with scripts/agentvoice_cubes.py for " + alias);
+      throw new Error("Check casting cubes with python scripts/cube_revision.py agentvoice for " + alias);
     }
     cubes[alias] = { url: cube.wavUrl, cube: cube.wavUrl.replace(/\.wav$/, ".cube.json"),
       duration: cube.duration_s, uid: cube.derived_from[0] };

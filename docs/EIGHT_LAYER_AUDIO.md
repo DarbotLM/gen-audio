@@ -23,7 +23,7 @@ The cube measures the original casting WAV. The time slice follows the fraction 
 
 Drag to orbit, Shift-drag to pan and use the wheel over the plot to zoom. With the plot focused, the arrow keys rotate, Shift and arrows pan, plus and minus zoom, and Home resets the view. Choose **Top down**, **Head on**, **Rotated** or **Exploded** from the camera menu. **Fit** resets the camera. Select a layer to hide or restore it, Shift-click to isolate one, or choose **All** to restore every layer.
 
-**Source** retains the imported cube and speaker appearances. Some archives have four measured layers and a spectrogram reconstruction for playback. The casting sample and archived source are different recordings. Rebuild the packaged casting data with `python scripts/agentvoice_cubes.py` after changing sample WAVs and their manifest.
+**Source** retains the imported cube and speaker appearances. Some archives have four measured layers and a spectrogram reconstruction for playback. The casting sample and archived source are different recordings.
 
 ## Full recording grids
 
@@ -35,13 +35,18 @@ The `full_grid` object stores all eight decimated matrices in layer, frequency, 
 
 Open a saved recording in Studio to load its tile on **Audio**. The tile measures its spectrogram from the WAV. If the recording has a matching cube, the tile also draws the eight layers. Flip the tile to read recording details under **Tags**.
 
-For older libraries, run the following from the repository root with the Gen-Audio Python dependencies installed. Supply the folder containing `catalog.json` and `generated`.
+### Check or fill missing cubes
+
+From the checkout root, use the Python environment containing the audio dependencies. The first command checks the packaged AgentVoice samples. For the second, replace `<library>` with the folder containing `catalog.json` and `generated`.
 
 ```sh
-python scripts/backfill_saved_cubes.py "<library>"
+python scripts/cube_revision.py agentvoice
+python scripts/cube_revision.py saved "<library>"
 ```
 
-The default check reads the catalog and saved WAVs, reports missing cubes and checks existing cubes for a matching source hash and eight layers. Add `--write` to create missing `cube.json` files alongside verified recordings. Publishing uses a hard link on the same filesystem. Existing cubes, WAVs and captions stay in place. Restart Gen-Audio to refresh the library. Review mismatches before changing any existing files.
+Both commands are read-only by default. They check the WAV against its catalog and verify the source hash, eight layers, preview and time coverage of each cube. A missing or invalid cube reports the recording identifier and returns a nonzero exit code.
+
+Append `--write` to create missing `persona-samples/<alias>.cube.json` or `generated/<id>/cube.json` files. The command checks the source hash again before publishing each cube with a hard link on the same filesystem. It leaves existing cubes, WAVs and captions untouched. Restart the desktop app to refresh the library.
 
 ## Inspect a Recording
 

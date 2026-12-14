@@ -38,7 +38,7 @@ body {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-*::-webkit-scrollbar {
+:where(:not(#wiki-index, #wiki-reader))::-webkit-scrollbar {
   width: 0 !important;
   height: 0 !important;
   display: none !important;
@@ -511,7 +511,11 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   #agent-wiki nav h2 { min-height: 2rem; }
   .wiki-preview { max-width: 11rem; }
   .slide-chrome { flex-direction: column; gap: .3rem; }
-  #wiki-flip { font-size: 0; gap: 0; }
+  #wiki-flip { font-size: 0; gap: 0; min-width: 2rem; min-height: 2rem; justify-content: center; }
+}
+@media (max-width: 360px) {
+  .viewport-chrome { gap: .25rem; margin-inline: 0; }
+  .slide-dots { gap: .15rem; }
 }
 
 /* Snap board: scroll for slide advance, scrollbar invisible */

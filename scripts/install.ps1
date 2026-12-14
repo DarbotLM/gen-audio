@@ -161,7 +161,7 @@ if ($Mode -eq 'Release') {
     Write-Information -InformationAction Continue -MessageData "  2. Download wheels from DarbotLM/fonnx ($FonnxTag), DarbotLM/kokoro-onnx, DarbotLM/gen-audio"
     Write-Information -InformationAction Continue -MessageData "  3. Download & stage Windows executables (gen-audio-mcp-x86_64-pc-windows-msvc.exe / gen-audio-mcp.exe, acp, harness)"
 } else {
-    Write-Information -InformationAction Continue -MessageData "  2. Build local Rust binaries (cargo build --release), desktop UI, and editable Python package from $RepoRoot"
+    Write-Information -InformationAction Continue -MessageData "  2. Build desktop and native tools with build-tauri-windows.ps1 and install the editable Python package from $RepoRoot"
 }
 Write-Information -InformationAction Continue -MessageData "  4. Provision Python 3.15 virtual environments (.venv and .venv-kokoro-onnx) and verify runtime"
 
@@ -224,34 +224,9 @@ if ($Mode -eq 'Release') {
     Write-Step "Step 2: Building native components from local source ($RepoRoot)"
     Push-Location $RepoRoot
     try {
-        if (Get-Command cargo.exe -ErrorAction SilentlyContinue) {
-            Write-Information -InformationAction Continue -MessageData "Building Rust workspace (cargo build --release)..."
-            $previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
-            try {
-                $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/install.ps1'
-                cargo build --release --locked -p gen-audio-mcp -p gen-audio-acp -p gen-audio-harness
-                if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed with exit $LASTEXITCODE" }
-            } finally {
-                $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
-            }
-            foreach ($file in 'gen-audio-mcp.exe', 'gen-audio-acp.exe', 'gen-audio-harness.exe') {
-                Copy-Item -LiteralPath (Join-Path $TargetReleaseDir $file) -Destination (Join-Path $BinDir $file) -Force
-            }
-        } else {
-            throw "Source mode requires cargo.exe. Install Rustup to build the native binaries."
-        }
-        $desktopDir = Join-Path $RepoRoot 'apps\desktop'
-        if ((Test-Path -LiteralPath $desktopDir) -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
-            Write-Information -InformationAction Continue -MessageData "Building desktop frontend..."
-            Push-Location $desktopDir
-            try {
-                npm ci --no-audit --no-fund
-                if ($LASTEXITCODE) { throw 'npm ci failed.' }
-                npm run build
-                if ($LASTEXITCODE) { throw 'Desktop build failed.' }
-            } finally {
-                Pop-Location
-            }
+        & (Join-Path $PSScriptRoot 'build-tauri-windows.ps1') -Mode NoBundle
+        foreach ($file in 'gen-audio-mcp.exe', 'gen-audio-acp.exe', 'gen-audio-harness.exe') {
+            Copy-Item -LiteralPath (Join-Path $TargetReleaseDir $file) -Destination (Join-Path $BinDir $file) -Force -ErrorAction Stop
         }
         $localWheelhouse = Join-Path (Split-Path -Parent $RepoRoot) 'dist\wheels-cp315'
         if (Test-Path -LiteralPath $localWheelhouse) {

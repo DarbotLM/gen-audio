@@ -998,11 +998,13 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
     const row = list.querySelector<HTMLButtonElement>(`button[data-position="${index}"]`);
     if (!page || !row) return;
     const expand = row.getAttribute("aria-expanded") !== "true";
+    const changingSection = !row.hasAttribute("data-current");
     for (const item of list.querySelectorAll("button")) {
       item.setAttribute("aria-expanded", String(item === row && expand));
       item.toggleAttribute("data-current", item === row);
     }
     row.scrollIntoView({ block: "nearest" });
+    if (!expand) return;
     const [title, heading, summary, first, second, third, path] = wikiSections[page.dataset.slide ?? ""] ?? wikiSections.more;
     const reader = wiki.querySelector<HTMLElement>("#wiki-reader")!;
     wiki.querySelector("#wiki-position")!.textContent = `AgentCard ${index + 1}/${pages.length} · Wiki`;
@@ -1017,11 +1019,11 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
     const contents = reader.querySelector("ul")!;
     contents.replaceChildren();
     const names = new Set<string>();
-    for (const entry of page.querySelectorAll<HTMLElement>(".card h2, .agentvoice-slot h3, .studio-console header b, .cube-title, .video-tiles h3")) {
+    for (const entry of page.querySelectorAll<HTMLElement>(".card h2, .studio-console header b, .cube-title, .video-tiles .video-tile > span")) {
       const name = entry.textContent?.trim();
       if (name) names.add(name);
     }
-    if (!names.size) {
+    if (!names.size && page.dataset.slide !== "video") {
       for (const entry of page.querySelectorAll<HTMLElement>(".card[aria-label], button:not([hidden])")) {
         const name = (entry.getAttribute("aria-label") || entry.textContent)?.trim();
         if (name) names.add(name);
@@ -1037,7 +1039,7 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
     const open = reader.querySelector<HTMLButtonElement>("#wiki-open")!;
     open.dataset.page = page.dataset.slide;
     open.textContent = `Open ${title} →`;
-    reader.scrollTop = 0;
+    if (changingSection) reader.scrollTop = 0;
     return;
   }
   if (!target || !board.contains(target) || target.closest("button, input, audio, select, textarea, a")) return;
@@ -1048,7 +1050,7 @@ document.querySelectorAll<HTMLButtonElement>("#layer-switch [data-layer]").forEa
 
 document.addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement | null;
-  if (target?.closest("#floating-playback")) {
+  if (target?.closest("#floating-playback") && !target.closest('#fp-bubble[aria-expanded="false"]')) {
     if (event.key === "Escape") {
       document.querySelector<HTMLButtonElement>('#fp-bubble[aria-expanded="true"]')?.click();
     }
@@ -1061,7 +1063,7 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
-  if (target && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName)) return;
+  if (target && target.id !== "wiki-flip" && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName)) return;
   const move = slideKey(event.key);
   if (move) {
     event.preventDefault();
@@ -1176,6 +1178,13 @@ function applyControl(event: { seq?: number; op?: string; args?: Record<string, 
     seenControl.add(event.seq);
   }
   const args = event.args ?? {};
+  if (board.closest(".wiki-open") && (
+    (event.op === "navigate" && typeof args.slide === "string") ||
+    (event.op === "select" && typeof args.tileId === "string") ||
+    (event.op === "focus" && typeof args.uid === "string")
+  )) {
+    document.querySelector<HTMLButtonElement>("#wiki-return")?.click();
+  }
   if (event.op === "navigate" && typeof args.slide === "string") {
     // C5: MCP sends the canonical "slide:<slug>"; a bare slug is the deprecated alias.
     const slug = args.slide.startsWith("slide:") ? args.slide.slice("slide:".length) : args.slide;

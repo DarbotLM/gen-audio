@@ -382,11 +382,17 @@ fn save_synthesized_at(
         return Err("Only independently verified generated speech can be saved".into());
     }
     let (wav_path, manifest_path) = synthesis_artifact_paths(scratch, result)?;
-    let wav_bytes = fs::read(&wav_path).map_err(|err| format!("generated WAV: {err}"))?;
+    use std::io::Read;
+    let mut wav_bytes = Vec::new();
+    fs::File::open(&wav_path)
+        .and_then(|file| file.take(asset::MAX_MEDIA_BYTES + 1).read_to_end(&mut wav_bytes))
+        .map_err(|err| format!("generated WAV: {err}"))?;
     if wav_bytes.len() as u64 > asset::MAX_MEDIA_BYTES {
         return Err("Generated WAV exceeds the media limit".into());
     }
-    let manifest_bytes = fs::read(&manifest_path)
+    let mut manifest_bytes = Vec::new();
+    fs::File::open(&manifest_path)
+        .and_then(|file| file.take(512 * 1024 + 1).read_to_end(&mut manifest_bytes))
         .map_err(|err| format!("generation manifest: {err}"))?;
     if manifest_bytes.len() > 512 * 1024 {
         return Err("Generation manifest exceeds 512 KiB".into());
@@ -397,32 +403,57 @@ fn save_synthesized_at(
         return Err("Generation manifest must be an object".into());
     }
     let wav = crate::mix_render::wav(&wav_bytes)?;
-    if wav.channels != 1 || wav.bits != 16 || wav.format != 1 || wav.rate == 0 {
-        return Err("Generated audio must be mono PCM16 WAV".into());
+    if wav.channels != 1 || wav.rate == 0 || wav.frames == 0
+        || !matches!((wav.format, wav.bits), (1, 16) | (3, 32))
+    {
+        return Err("Generated audio must be mono PCM16 or float32 WAV".into());
     }
     let sample_rate = wav.rate;
     let samples = wav.frames;
     let wav_sha = sha256_hex(&wav_bytes);
-    if result["sha256"].as_str().is_some_and(|value| value != wav_sha) {
+    if result["sha256"] != wav_sha {
         return Err("Generated WAV changed before publication".into());
     }
-    if result["samples"]
-        .as_u64()
-        .is_some_and(|reported| reported != samples)
-    {
+    if result["samples"] != samples || manifest["samples"] != samples {
         return Err("Generated WAV sample count changed before publication".into());
     }
-    if result["sample_rate"]
-        .as_u64()
-        .is_some_and(|reported| reported != sample_rate)
-    {
+    if result["sample_rate"] != sample_rate || manifest["sample_rate"] != sample_rate {
         return Err("Generated WAV sample rate changed before publication".into());
     }
     let engine = result
         .get("engine")
         .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .unwrap_or("kokoro_onnx");
+        .filter(|value| !value.is_empty() && manifest["engine"] == *value)
+        .ok_or("Generation engine is missing or differs from the manifest")?;
+    let path = wav_path.with_extension("cube.json");
+    let name = path.file_name().and_then(|s| s.to_str()).ok_or("Invalid cube name")?;
+    let cube = &manifest["cube"];
+    if cube["name"] != name || cube["source_sha256"] != wav_sha {
+        return Err("Generation manifest does not identify the measured cube and WAV".into());
+    }
+    let cube_path = if let Some(scratch) = scratch {
+        scratch.open_input(name)?
+    } else {
+        if manifest["synthesizedSpeech"] != true || manifest["sha256"] != wav_sha {
+            return Err("Resident worker manifest does not match the generated WAV".into());
+        }
+        refuse_symlink(&path)?;
+        if !path.is_file() {
+            return Err("Resident worker cube is missing".into());
+        }
+        path
+    };
+    let mut cube_bytes = Vec::new();
+    fs::File::open(cube_path)
+        .and_then(|file| file.take(8 * 1024 * 1024 + 1).read_to_end(&mut cube_bytes))
+        .map_err(|err| format!("generated cube: {err}"))?;
+    if cube_bytes.len() > 8 * 1024 * 1024 || cube["sha256"] != result["cubeSha256"]
+        || cube["sha256"] != sha256_hex(&cube_bytes)
+    {
+        return Err("Generated cube exceeds the size limit or changed before publication".into());
+    }
+    let doc = serde_json::from_slice(&cube_bytes).map_err(|_| "Invalid generated cube JSON")?;
+    verify_full_cube(&doc, &wav_sha, sample_rate, samples)?;
     let complete = result
         .get("complete")
         .and_then(Value::as_bool)
@@ -430,7 +461,7 @@ fn save_synthesized_at(
     let fields = json!({
         "engine": engine,
         "sample_rate_hz": sample_rate,
-        "duration_ms": samples.saturating_mul(1000) / sample_rate,
+        "duration_ms": asset::ms_from_frames(samples, sample_rate),
         "channels": 1
     });
     let voice_model = crate::asset_catalog::uid_for_legacy("voice_model", engine);
@@ -514,6 +545,7 @@ fn save_synthesized_at(
         return Err("generation folder escaped the library root".into());
     }
     copy_new_bytes(&folder.join("fitted.wav"), &wav_bytes)?;
+    copy_new_bytes(&folder.join("cube.json"), &cube_bytes)?;
     let runs = folder.join("runs");
     fs::create_dir_all(&runs).map_err(|err| format!("generation receipts: {err}"))?;
     refuse_symlink(&runs)?;
@@ -525,6 +557,7 @@ fn save_synthesized_at(
         "saved": true,
         "complete": complete,
         "wavUrl": format!("/library/{prefix}/fitted.wav"),
+        "cubeJsonUrl": format!("/library/{prefix}/cube.json"),
         "manifestSha256": manifest_sha
     }))
 }
@@ -1138,6 +1171,8 @@ mod tests {
 
     #[test]
     fn verified_synthesis_is_published_to_the_runtime_catalog() {
+        use base64::Engine;
+        use std::io::Write;
         let root = std::env::temp_dir().join(format!(
             "ga-synth-library-{}-{}",
             std::process::id(),
@@ -1167,17 +1202,81 @@ mod tests {
         wav.extend_from_slice(&2_u32.to_le_bytes());
         wav.extend_from_slice(&240_i16.to_le_bytes());
         fs::write(&wav_path, &wav).unwrap();
-        fs::write(&manifest_path, br#"{"synthesizedSpeech":true,"receipt":"test"}"#)
-            .unwrap();
-        let receipt = json!({
+        let mut worker = json!({
             "synthesizedSpeech": true,
             "engine": "kokoro_onnx",
-            "wav": "verified.wav",
-            "manifest": "verified.synth.json",
+            "output": wav_path,
+            "manifest": manifest_path,
             "sha256": sha256_hex(&wav),
             "samples": 1,
             "sample_rate": sample_rate
         });
+        fs::write(&manifest_path, serde_json::to_vec(&worker).unwrap()).unwrap();
+        assert!(save_worker_synthesized(&worker).is_err());
+        let layers = ["signal", "timbre", "tonality", "confidence", "quality", "pitch", "pace", "volume"];
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        let raw = [0_u8; 32];
+        encoder.write_all(&raw).unwrap();
+        let seconds = 1.0 / f64::from(sample_rate);
+        let mut doc = json!({
+            "source_sha256": sha256_hex(&wav), "sample_rate": sample_rate,
+            "duration_s": seconds, "cube_covers_s": seconds, "bin_seconds": seconds,
+            "cube_shape_f_t": [1, 1], "points_preview": [[0, 0, 0]],
+            "full_grid": {
+                "data": base64::engine::general_purpose::STANDARD.encode(encoder.finish().unwrap()),
+                "encoding": "zlib+base64/f32le", "layers": layers, "shape": [8, 1, 1],
+                "samples": 1, "sha256": sha256_hex(&raw)
+            }
+        });
+        for layer in layers {
+            doc["layers"][layer] = json!({"shape": [1, 1]});
+        }
+        let cube_path = work.prepare_output("verified.cube.json").unwrap();
+        let worker_cube = serde_json::to_vec(&doc).unwrap();
+        fs::write(&cube_path, &worker_cube).unwrap();
+        worker["cubeSha256"] = json!(sha256_hex(&worker_cube));
+        worker["cube"] = json!({
+            "name": "verified.cube.json", "sha256": sha256_hex(&worker_cube),
+            "source_sha256": sha256_hex(&wav), "covers_s": seconds
+        });
+        fs::write(&manifest_path, serde_json::to_vec(&worker).unwrap()).unwrap();
+        let resident = save_worker_synthesized(&worker).unwrap();
+        assert!(resident["cubeJsonUrl"].is_string());
+        assert!(list_overlays().iter().any(|clip| {
+            clip["uid"] == resident["uid"] && clip["wavUrl"] == resident["wavUrl"]
+                && clip["cubeJsonUrl"] == resident["cubeJsonUrl"]
+        }));
+        let frames = 12_u32;
+        let seconds = f64::from(frames) / f64::from(sample_rate);
+        wav[4..8].copy_from_slice(&(36 + frames * 4).to_le_bytes());
+        wav[20..22].copy_from_slice(&3_u16.to_le_bytes());
+        wav[28..32].copy_from_slice(&(sample_rate * 4).to_le_bytes());
+        wav[32..34].copy_from_slice(&4_u16.to_le_bytes());
+        wav[34..36].copy_from_slice(&32_u16.to_le_bytes());
+        wav[40..44].copy_from_slice(&(frames * 4).to_le_bytes());
+        wav.truncate(44);
+        wav.extend_from_slice(&0.25_f32.to_le_bytes().repeat(frames as usize));
+        fs::write(&wav_path, &wav).unwrap();
+        doc["full_grid"]["samples"] = json!(frames);
+        for key in ["duration_s", "cube_covers_s", "bin_seconds"] {
+            doc[key] = json!(seconds);
+        }
+        doc["source_sha256"] = json!(sha256_hex(&wav));
+        let cube = serde_json::to_vec(&doc).unwrap();
+        fs::write(&cube_path, &cube).unwrap();
+        let receipt = json!({
+            "synthesizedSpeech": true, "engine": "kokoro_onnx", "wav": "verified.wav",
+            "manifest": "verified.json", "sha256": sha256_hex(&wav), "samples": frames,
+            "sample_rate": sample_rate, "cubeSha256": sha256_hex(&cube)
+        });
+        let manifest = json!({
+            "engine": "kokoro_onnx", "sample_rate": sample_rate, "samples": frames,
+            "cube": {
+                "name": "verified.cube.json", "sha256": sha256_hex(&cube),
+                "source_sha256": sha256_hex(&wav), "covers_s": seconds
+            }
+        });
+        fs::write(work.prepare_output("verified.json").unwrap(), serde_json::to_vec(&manifest).unwrap()).unwrap();
         let saved = save_synthesized(&work, &receipt).unwrap();
         let uid = saved["uid"].as_str().unwrap();
         assert_eq!(saved["saved"], true);
@@ -1185,13 +1284,23 @@ mod tests {
             .as_str()
             .unwrap()
             .starts_with("/library/generated/gen-"));
-        assert!(runtime_assets().iter().any(|asset| asset["uid"] == uid));
+        assert!(runtime_assets().iter().any(|asset| {
+            asset["uid"] == uid && asset["fields"]["duration_ms"] == 1
+        }));
         assert!(list_overlays().iter().any(|clip| {
             clip["uid"] == uid
                 && clip["wavSha256"] == receipt["sha256"]
+                && clip["wavUrl"] == saved["wavUrl"]
+                && clip["cubeJsonUrl"] == saved["cubeJsonUrl"]
                 && clip["generated"] == true
         }));
+        for (key, bytes) in [("wavUrl", &wav), ("cubeJsonUrl", &cube)] {
+            let url = saved[key].as_str().unwrap().strip_prefix("/library/").unwrap();
+            assert_eq!(&fs::read(open_library_media(url).unwrap().0).unwrap(), bytes);
+        }
         assert_eq!(save_synthesized(&work, &receipt).unwrap()["uid"], uid);
+        fs::write(&cube_path, b"{}").unwrap();
+        assert!(save_synthesized(&work, &receipt).is_err());
         set_root_override_for_test(None);
         fs::remove_dir_all(root).unwrap();
     }

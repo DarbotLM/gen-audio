@@ -106,11 +106,15 @@ def _replace_staged(staged: Path, destination: Path) -> None:
 def publish(request: Request, audio, provenance: dict) -> dict:
     import numpy as np
 
+    from gen_audio.assets import asset_object
+    from gen_audio.full_cube import full_cube
+
     if request.output is None:
         raise WorkerError("missing_output", "Generation requires an output WAV")
     output = request.output
     manifest = output.with_suffix(".synth.json")
-    for destination in (output, manifest):
+    cube_path = output.with_suffix(".cube.json")
+    for destination in (output, manifest, cube_path):
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(f"Refusing to overwrite {destination}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +125,7 @@ def publish(request: Request, audio, provenance: dict) -> dict:
     token = uuid4().hex
     staged_wav = output.with_name(f".{output.name}.{token}.partial")
     staged_manifest = manifest.with_name(f".{manifest.name}.{token}.partial")
+    staged_cube = cube_path.with_name(f".{cube_path.name}.{token}.partial")
     receipt = {
         "schema_version": "1.0",
         "ok": True,
@@ -155,16 +160,44 @@ def publish(request: Request, audio, provenance: dict) -> dict:
         with wave.open(str(staged_wav), "rb") as handle:
             if handle.getnframes() != pcm.size or handle.getframerate() != SAMPLE_RATE:
                 raise WorkerError("publication_failed", "Written WAV failed verification")
-        receipt["sha256"] = hashlib.sha256(staged_wav.read_bytes()).hexdigest()
-        record["sha256"] = receipt["sha256"]
+            measured = np.frombuffer(handle.readframes(pcm.size), dtype="<i2")
+            if not np.array_equal(measured, pcm):
+                raise WorkerError("publication_failed", "Written PCM samples failed verification")
+        clip = asset_object(
+            staged_wav, kind="wav", derived_from=[], engine=request.engine,
+            sample_rate=SAMPLE_RATE, n_frames=int(measured.size),
+        )
+        cube, _ = full_cube(
+            measured.astype(np.float32) / 32768.0, SAMPLE_RATE,
+            stem=output.stem, engine=request.engine, source_sha256=clip["sha256"],
+        )
+        cube["derived_from"] = [clip["uid"]]
+        cube["source_wav"] = output.name
+        cube.pop("wavUrl", None)
+        cube.pop("pngUrl", None)
+        encoded = json.dumps(cube, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > 8 * 1024 * 1024:
+            raise WorkerError("publication_failed", "Generated cube exceeds the library size limit")
+        staged_cube.write_bytes(encoded)
+        receipt["sha256"] = clip["sha256"]
+        receipt["cubeSha256"] = hashlib.sha256(encoded).hexdigest()
+        receipt["cube"] = {
+            "name": cube_path.name,
+            "sha256": receipt["cubeSha256"],
+            "source_sha256": clip["sha256"],
+            "covers_s": cube["cube_covers_s"],
+        }
+        record.update(receipt)
         staged_manifest.write_text(
             json.dumps(record, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
         )
         _replace_staged(staged_wav, output)
+        _replace_staged(staged_cube, cube_path)
         _replace_staged(staged_manifest, manifest)
     finally:
         staged_wav.unlink(missing_ok=True)
+        staged_cube.unlink(missing_ok=True)
         staged_manifest.unlink(missing_ok=True)
     return receipt
 

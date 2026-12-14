@@ -15,13 +15,10 @@ fn main() {
     let release = std::env::var("PROFILE").as_deref() == Ok("release");
     let stamped = matches!(
         std::env::var("GEN_AUDIO_BUILD_SCRIPT"),
-        Ok(value) if !value.trim().is_empty()
+        Ok(value) if value == "scripts/build-tauri-windows.ps1"
     );
-    if release && !stamped {
-        panic!(
-            "release builds go only through scripts\\build-tauri-windows.ps1; \
-             GEN_AUDIO_BUILD_SCRIPT is unset"
-        );
+    if cfg!(windows) && release && !stamped {
+        panic!("Use scripts\\build-tauri-windows.ps1 for Windows release builds");
     }
     // Release embeds only capabilities/default.json. An empty capabilities
     // list would embed every file in capabilities/, including dev.json and

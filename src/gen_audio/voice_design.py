@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+from importlib import metadata
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -28,6 +29,7 @@ PERFORMANCE_NAMES = {
 
 
 def _write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     pending = path.with_suffix(".partial")
     if pending.is_symlink():
         raise ValueError(f"Invalid performance staging path: {pending.name}")
@@ -89,23 +91,48 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
         (REPO_ROOT / "runtimes" / "voice-models.json").read_text(encoding="utf-8")
     )["models"]["qwen_voice_design"]
     model_root = Path(os.environ.get("GEN_AUDIO_MODEL_DIR") or REPO_ROOT / "models")
-    model_path = (model_path or model_root / Path(model_catalog["directory"]).name).resolve()
-    lock = read_json(model_path / "download.json")
+    model_path = (model_path or model_root / Path(model_catalog["directory"]).name).resolve(strict=True)
+    if model_path.is_symlink() or not model_path.is_dir():
+        raise ValueError("Qwen model directory must be a regular local directory")
+    lock_path = model_path / "download.json"
+    if lock_path.is_symlink() or not lock_path.is_file():
+        raise ValueError("Qwen model download.json is missing or is a symlink")
+    lock_bytes = lock_path.read_bytes()
+    if len(lock_bytes) > 512 * 1024:
+        raise ValueError("Qwen model lock exceeds 512 KiB")
+    lock = read_json(lock_path)
     if (lock.get("repository"), lock.get("revision"), lock.get("license")) != (
         model_catalog["repository"],
         model_catalog["revision"],
         model_catalog["license"],
     ):
         raise ValueError("Local Qwen model identity does not match the runtime catalog")
-    if (len(lock["files"]) != len(model_catalog["files"])
-            or {item.get("file") for item in lock["files"]} != set(model_catalog["files"])):
-        raise ValueError("Local Qwen model manifest files do not match the runtime catalog")
+    if not isinstance(lock.get("files"), list):
+        raise ValueError("Qwen model lock has no bounded file manifest")
+    indexed = {}
     for item in lock["files"]:
-        path = (model_path / item["file"]).resolve()
-        if model_path not in path.parents:
+        name = item.get("file") if isinstance(item, dict) else None
+        if (not isinstance(name, str) or name in indexed or Path(name).is_absolute()
+                or any(part in {"", ".", ".."} for part in Path(name).parts)
+                or type(item.get("bytes")) is not int or item["bytes"] <= 0
+                or not isinstance(item.get("sha256"), str)
+                or re.fullmatch(r"[a-f0-9]{64}", item["sha256"]) is None):
+            raise ValueError("Qwen model lock contains an invalid file record")
+        indexed[name] = item
+    if set(indexed) != set(model_catalog["files"]):
+        raise ValueError("Local Qwen model manifest files do not match the runtime catalog")
+    pinned_lock = os.environ.get("GEN_AUDIO_QWEN_LOCK_SHA256", "").strip().lower()
+    if pinned_lock and (re.fullmatch(r"[a-f0-9]{64}", pinned_lock) is None
+            or hashlib.sha256(lock_bytes).hexdigest() != pinned_lock):
+        raise ValueError("Qwen download.json does not match GEN_AUDIO_QWEN_LOCK_SHA256")
+    for name, item in indexed.items():
+        path = (model_path / name).resolve(strict=True)
+        if model_path not in path.parents or path.is_symlink() or not path.is_file():
             raise ValueError(f"Local Qwen model file escapes its root: {item['file']}")
         if path.stat().st_size != item["bytes"] or sha256_file(path) != item["sha256"]:
             raise ValueError(f"Local Qwen model verification failed: {item['file']}")
+    if output.name != "designed-actors" or output.parent.name != "voice-samples":
+        raise ValueError("Output must be an external voice-samples/designed-actors directory")
     config = json.loads((REPO_ROOT / "voices" / "designed_actors.json").read_text(encoding="utf-8"))
     library = REPO_ROOT / "apps" / "desktop" / "public" / "library"
     imported = json.loads((library / "agentvoice" / "assets.json").read_text(encoding="utf-8"))["voices"]
@@ -114,22 +141,47 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
         raise ValueError("Designed casting must cover every catalog actor with eight performances")
     if any(re.fullmatch(r"[a-z][a-z0-9_]{0,63}", actor) is None for actor in expected):
         raise ValueError("Designed casting contains an unsafe actor id")
+    text = config.get("text")
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 500:
+        raise ValueError("Designed actor text must contain 1 to 500 characters")
+    if type(config.get("version")) is not int or config["version"] < 1:
+        raise ValueError("Designed actor configuration version is invalid")
     runtime = find_spec("qwen_tts")
     code_sha = None
     if runtime and runtime.origin:
         sources = sorted(Path(runtime.origin).parent.rglob("*.py"))
         if sources:
-            code_sha = hashlib.sha256(b"".join(path.read_bytes() for path in sources)).hexdigest()
+            digest = hashlib.sha256()
+            for path in sources:
+                if path.is_symlink():
+                    raise ValueError(f"Qwen runtime source may not be a symlink: {path}")
+                digest.update(path.name.encode())
+                digest.update(b"\0")
+                digest.update(path.read_bytes())
+            code_sha = digest.hexdigest()
+    try:
+        runtime_version = metadata.version(model_catalog["runtime"])
+    except metadata.PackageNotFoundError as exc:
+        raise ValueError(
+            f"Install the isolated {model_catalog['runtime']}=={model_catalog['runtime_version']} runtime"
+        ) from exc
+    if runtime_version != model_catalog["runtime_version"]:
+        raise ValueError(
+            f"Qwen runtime must be {model_catalog['runtime_version']}; found {runtime_version}"
+        )
     labels = {actor: persona["name"] for actor, persona in PERSONAS.items()}
     labels.update({row["alias"]: row["alias"].replace("_", " ").title() for row in imported})
     model = None
     output.mkdir(parents=True, exist_ok=True)
     state = output / "generation-state.json"
     previous = read_json(state)["actors"] if not code_sha and state.is_file() else {}
-    manifest = {"schemaVersion": 1, "complete": False, "engine": "qwen_voice_design",
+    manifest = {"schemaVersion": 1, "complete": False, "expectedActors": len(expected),
+                "engine": "qwen_voice_design",
                 "model": {key: model_catalog[key] for key in ("repository", "revision", "license")}, "actors": {}}
     seen = set()
     for actor, description in config["actors"].items():
+        if not isinstance(description, str) or not 1 <= len(description) <= 1000:
+            raise ValueError(f"Invalid designed actor description: {actor}")
         seed = int(hashlib.sha256(actor.encode()).hexdigest()[:8], 16)
         folder = output / actor
         if folder.resolve() != folder:
@@ -224,6 +276,5 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
             "durations": {name: sample["duration"] for name, sample in record["performances"].items()},
             "wallSeconds": time.perf_counter() - started}), flush=True)
     manifest["complete"] = True
-    _write_json(library / "actor-performances.json", manifest)
     _write_json(state, manifest)
     print(f"DESIGNED_PERFORMANCES_VERIFIED actors={len(expected)} performances={len(seen)}", flush=True)

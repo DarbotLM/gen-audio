@@ -51,6 +51,9 @@ class AudioMetadataTests(unittest.TestCase):
         self.assertEqual(read_artist(output), "Alice; Frank")
         self.assertEqual(receipt["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
         self.assertEqual(manifest["metadata"], receipt["metadata"])
+        improved = tmp_path / "improved.wav"
+        self.assertEqual(main([str(output), "-o", str(improved)]), 0)
+        self.assertEqual(read_artist(improved), "Alice; Frank")
 
     def test_truncated_chunks_are_rejected_without_modifying_the_input(self):
         path = Path(self.enterContext(TemporaryDirectory())) / "broken.wav"

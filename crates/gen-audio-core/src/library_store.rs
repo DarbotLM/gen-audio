@@ -1336,7 +1336,7 @@ mod tests {
         let work = std::env::temp_dir().join(format!("ga-lib-cube-work-{}", std::process::id()));
         let _ = fs::remove_dir_all(&work);
         fs::create_dir_all(&work).unwrap();
-        let wav_bytes = b"RIFF-library-clip";
+        let wav_bytes = &crate::fixture::encode_wav(&vec![0.125; 24_000], 24_000)[..];
         let hash = "ab".repeat(32);
         let json_bytes = format!(
             r#"{{"speakers":"unresolved","duration_s":1.0,"provenance":{{"generator":"src/gen_audio/cube_layers.py","generator_sha256":"{hash}","layer_method":"library_r3","params":{{"n_fft":1024,"hop":256}}}}}}"#
@@ -1407,6 +1407,7 @@ mod tests {
         assert_eq!(repeated.wav_uid, imported.wav_uid);
         assert!(list_overlays().iter().any(|clip| {
             clip["uid"] == imported.wav_uid && clip["agentProfile"] == manifest["agentProfile"]
+                && clip["channels"] == 1
         }));
         fs::write(work.join("fitted.wav"), b"changed recording").unwrap();
         assert!(import_pipeline(&work, &manifest).err().unwrap().contains("WAV changed"));

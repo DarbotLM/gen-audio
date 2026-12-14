@@ -53,7 +53,7 @@ pub fn write_fixture_tone(scratch: &Scratch) -> Result<FixtureTone, String> {
     })
 }
 
-fn encode_wav(samples: &[f32], sample_rate: u32) -> Vec<u8> {
+pub(crate) fn encode_wav(samples: &[f32], sample_rate: u32) -> Vec<u8> {
     let mut pcm = Vec::with_capacity(samples.len() * 2);
     for sample in samples {
         let clamped = sample.clamp(-1.0, 1.0);

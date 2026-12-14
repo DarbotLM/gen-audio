@@ -110,9 +110,6 @@ def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_
     outside = {labels[name]: file_facts(Path(path)) for name, path in inputs.items() if labels[name].startswith(OUTSIDE + "/")}
     if outside:
         payload["outside_repo"] = dict(sorted(outside.items()))
-    # C1: the writer holds the same rule the sync does: every recorded path
-    # resolves from the repo root or is a label with facts. Its advice is for
-    # write time: fix what is recorded, not rerun the sync.
     problems = label_work_dir_paths(payload, Path(repo_root), None, {}, "sidecar", hint=WRITE_HINT)
     if problems:
         raise ValueError("; ".join(problems))
@@ -140,7 +137,6 @@ def main(argv: list[str] | None = None) -> int:
         if external:
             import subprocess
             import tempfile
-            import sys
             import soundfile as sf
 
             if args.script or args.cast_map or args.persona != presets[args.engine]:
@@ -149,49 +145,56 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Native voice samples require default delivery, speed and energy without improve")
             if not 1 <= len(args.text.strip()) <= 500 or "\n" in args.text or "\r" in args.text:
                 raise ValueError("Use a single line of 1 to 500 characters")
-            workers = Path(os.environ["GEN_AUDIO_WORKER_ROOT"]).resolve(strict=True)
+            workers = Path(__file__).resolve().parents[2]
+            settings = {
+                "pocket_tts": {"GEN_AUDIO_POCKET_PYTHON", "GEN_AUDIO_POCKET_MODEL_DIR"},
+                "magpie": {"GEN_AUDIO_NEMO_SPEECH", "NEMO_SPEECH_MODEL_DIR", "GEN_AUDIO_MAGPIE_MODEL"},
+                "vibevoice": {"GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_MODEL"},
+            }[args.engine]
             env = {k: v for k, v in os.environ.items() if k.upper() in {
                 "PATH", "TEMP", "TMP", "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
                 "PROGRAMFILES", "PROGRAMDATA", "WINDIR", "COMSPEC", "GEN_AUDIO_MODEL_DIR",
-                "GEN_AUDIO_POCKET_PYTHON", "GEN_AUDIO_VIBEVOICE_TOKENIZER", "GEN_AUDIO_VIBEVOICE_MODEL_DIR"}}
-            env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1")
+                *settings}}
+            env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUTF8="1", PYTHONNOUSERSITE="1")
             args.output.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix="ga-native-") as temp:
                 wav = Path(temp) / "voice.wav"
+                python = sys.executable
+                voice = "Aria" if args.engine == "magpie" else "alba"
                 if args.engine == "vibevoice":
                     ref = REPO_ROOT / "apps/desktop/public/library/persona-samples/alice.wav"
-                    command = [os.environ["GEN_AUDIO_VIBEVOICE_PYTHON"], "-m", "gen_audio.model_workers",
-                               "--engine", "vibevoice", "--model-dir", env["GEN_AUDIO_VIBEVOICE_MODEL_DIR"],
-                               "--tokenizer", env["GEN_AUDIO_VIBEVOICE_TOKENIZER"], "--device", "cpu",
-                               "--text", "Speaker 1: " + args.text.strip(), "--voice-ref", str(ref),
-                               "--max-seconds", "45", "--max-new-tokens", "1024", "--timeout-seconds", "480",
-                               "--seed", "31", "--output", str(wav)]
-                else:
-                    # Isolate the installed workers' cast types from this CLI's version.
-                    command = [sys.executable, "-c", """
+                    voice = str(ref.resolve(strict=True))
+                    python = os.environ["GEN_AUDIO_VIBEVOICE_PYTHON"]
+                    env["GEN_AUDIO_VIBEVOICE_MODEL"] = os.environ.get("GEN_AUDIO_VIBEVOICE_MODEL_DIR") or env["GEN_AUDIO_VIBEVOICE_MODEL"]
+                    env.update(GEN_AUDIO_VIBEVOICE_SIZE="1.5B", GEN_AUDIO_VIBEVOICE_DEVICE="cpu")
+                command = [python, "-B", "-c", """
 from pathlib import Path
 import json, sys
 from gen_audio.cast import VoiceAssignment, CastMap, Turn
-from gen_audio.adapters import synthesize
+from gen_audio.adapters import EngineRefusal, synthesize
 engine, voice, text, output = json.load(sys.stdin)
-cast = CastMap(engine, "en", 1.0, {"1": VoiceAssignment("1", voice.title(), voice, "en", 1.0)})
-synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
+cast = CastMap(engine, "en", 1.0, {"1": VoiceAssignment("1", Path(voice).stem.title(), voice, "en", 1.0)})
+try:
+    synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
+except EngineRefusal as exc:
+    sys.exit("; ".join(exc.missing))
+except (ValueError, OSError, ImportError) as exc:
+    sys.exit(str(exc))
 """]
-                request = [args.engine, "Aria" if args.engine == "magpie" else "alba", args.text, str(wav)]
+                request = [args.engine, voice, args.text.strip(), str(wav)]
                 try:
                     result = subprocess.run(command, cwd=workers, env=env, timeout=510, capture_output=True,
                                             input=json.dumps(request).encode("utf-8"))
                 except subprocess.TimeoutExpired as exc:
                     raise RuntimeError(f"{args.engine} timed out") from exc
                 if result.returncode or not wav.is_file():
-                    detail = result.stderr.decode("utf-8", "replace")[-500:]
-                    if args.engine == "vibevoice" and result.stdout:
-                        report = json.loads(result.stdout)
-                        detail = " ".join(item["message"] for item in report.get("errors", [])) or detail
+                    detail = result.stderr.decode("utf-8", "replace").strip()[-500:] or "No audio was returned"
                     raise RuntimeError(f"{args.engine} failed: {detail}")
                 info = sf.info(wav)
                 if info.frames < 1 or info.channels != 1:
                     raise ValueError("Expected non-empty mono speech")
+                if args.engine == "vibevoice" and (info.samplerate != 24000 or info.duration > 45):
+                    raise ValueError("Expected VibeVoice audio at 24 kHz up to 45 seconds")
                 sample_rate, samples, subtype = info.samplerate, info.frames, info.subtype
                 with args.output.open("xb") as dest:
                     dest.write(wav.read_bytes())
@@ -306,6 +309,22 @@ synthesize(engine, [Turn("1", text, None, 1)], cast, Path(output))
         payload = sidecar_payload(manifest, subtype, inputs, REPO_ROOT)
         if sample is not None:
             payload["voiceSample"] = sample
+        speakers = manifest.get("speakers")
+        segments = manifest.get("segments")
+        payload["agentProfile"] = {
+            "speakers": [
+                {"persona": sample["personaId"], "voice": sample.get("voice")}
+            ] if sample else [
+                {"persona": entry.get("persona"), "voice": entry.get("voice")}
+                for entry in (speakers if isinstance(speakers, list) else [])
+                if isinstance(entry, dict)
+            ],
+            "segments": [
+                {key: entry.get(key) for key in ("speaker_idx", "start_s", "end_s")}
+                for entry in (segments if isinstance(segments, list) else [])
+                if isinstance(entry, dict)
+            ],
+        }
         if preset:
             actual_seconds = samples / sample_rate
             target_seconds = preset["duration"]["seconds"]

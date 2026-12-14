@@ -30,10 +30,10 @@ export type SlideSchema = {
 /** Viewport tab (data-layer) -> slide id. "clips" is the pre-rename tab id, kept for old callers. */
 export const wikiSections: Record<string, [title: string, heading: string, summary: string, first: string, second: string, third: string, icon: string]> = {
   models: ["Agent Voice Models", "Choose a voice model",
-    "Each model has its own voice options and runtime requirements. A recorded example lets you hear the sound before generating anything.",
-    "Play a short example to compare the pace and clarity of each model.",
-    "Choose the model in the sidepane and check its status.",
-    "Flip a model tile to inspect the recording and its eight audio layers.",
+    "Each model has its own voice options and runtime requirements. Some models include recorded examples.",
+    "Check the model’s status and choose an available model in the sidepane.",
+    "Flip the model tile and select Cube to find its recordings.",
+    "Play an available recording to hear the voice and explore its eight audio layers.",
     "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"],
   profiles: ["Voice tools", "Shape a voice",
     "A voice profile pairs a persona with a recorded sample. Compare the same passage as you adjust the sound.",
@@ -42,39 +42,39 @@ export const wikiSections: Record<string, [title: string, heading: string, summa
     "Save a variation or export a WAV when the balance sounds right.",
     "M5 3v5m0 4v9M12 3v11m0 4v3M19 3v3m0 4v11M2 10h6m1 6h6m1-8h6"],
   agentvoice: ["AgentVoice", "Trace a speaker",
-    "Each speaker has a voice card. The generated audition and the original recording have separate timelines.",
+    "Each speaker has a voice card. The audition and source audio have separate timelines.",
     "Play the audition and follow the spectrogram.",
-    "Expand Source recording to hear the original excerpts.",
+    "Expand Source recording + analysis to check for an original WAV or a reconstructed preview.",
     "Flip the tile and inspect the cube alongside the speaker’s appearances.",
     "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-4 0h8"],
   library: ["Audio", "Read a recording",
     "The spectrogram shows frequencies from low to high. Time moves from left to right, and brighter regions show stronger energy.",
     "Play a clip or select a point on its timeline.",
-    "Use the colored stamps to find the start of a caption card.",
+    "For clips with captions, the colored stamps mark the start of each caption card.",
     "Flip the tile to inspect the same recording in the cube.",
     "M3 4h18v16H3ZM6 10v4m3-7v10m3-9v8m3-10v12m3-8v4"],
   "audio-agentvoice": ["Audio · AgentVoice", "Compare speaker recordings",
     "These tiles group speaker recordings inside Audio. The playback clock belongs to the recording selected on each tile.",
     "Choose a speaker and listen for a distinctive phrase.",
     "Seek to the phrase on the playback bar and compare the spectrogram.",
-    "Flip the tile and switch words on or off to see the underlying signal.",
+    "Flip the tile to inspect the signal. With a matching transcript, toggle Words to show or hide text.",
     "M3 7h10M3 12h7M3 17h10m2-8 6 3-6 3Z"],
   video: ["Video", "Follow the playback slice",
     "The selected recording drives the video layers. The moving slice locates the current moment inside the cube.",
     "Choose a recording and move the playback bar to a phrase.",
     "Switch between head-on, top-down and rotated views to examine its shape.",
-    "Compare caption cards and 3D words, or turn text off to see the layers.",
+    "For recordings with a matching transcript, compare caption cards and 3D words or turn text off.",
     "M3 5h12v14H3Zm12 5 6-4v12l-6-4Z"],
   spatial: ["Cube", "Explore eight layers",
     "The cube maps time, frequency and layer depth. The background and floor show the same recording as a two-dimensional spectrogram.",
     "Choose From start or From end to look along the time axis.",
     "Drag to rotate, use the wheel to zoom, or choose Exploded to separate the layers.",
-    "Use Layers to adjust the mix and Metrics to inspect the current time slice.",
+    "Use Layers to adjust the mix. Read the current time slice above the timeline.",
     "M12 2 22 7v10l-10 5-10-5V7Zm0 20V12L2 7m10 5 10-5M2 12l10 5 10-5"],
   studio: ["Studio", "Work from one clock",
     "The clip catalog, captions and visual layers share a playback position. Each widget has its own detail view.",
     "Select a recording in the clip catalog.",
-    "Choose a caption to move the playback position and follow the highlighted words.",
+    "If the recording has a matching transcript, select a caption to jump to it and follow the highlighted words.",
     "Flip a widget for its details and schema. Use the dock control to move the widget rail.",
     "M2 4h20v16H2Zm6 0v16m8-16v16M8 14h8M2 9h6m8 1h6"],
   connectors: ["Plugins", "Run a tool or pipeline",
@@ -84,10 +84,10 @@ export const wikiSections: Record<string, [title: string, heading: string, summa
     "Pipeline runs up to 16 calls in order and stops at the first failure. Review each result before retrying.",
     "M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0Zm7 10v4"],
   pipeline: ["Pipeline", "Check readiness",
-    "Connection health tells you which services can accept work. A completed job also has an output you can inspect.",
-    "Inspect the local MCP connection and the selected model’s status.",
-    "Review the operation result for an error or a saved recording.",
-    "Open Audio to play the output and verify its duration.",
+    "Check the local MCP connection and audio service before running a pipeline.",
+    "On the MCP tile, choose Details & tools to check the connection.",
+    "Open Pipeline, run the steps and review each result for errors.",
+    "After successful direct synthesis, open Studio and select Saved to play the recording.",
     "M3 3h6v6H3Zm12 12h6v6h-6ZM9 6h6a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6"],
   more: ["More", "Inspect additional tiles",
     "This AgentCard collects the remaining items in the current workspace.",
@@ -634,7 +634,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
       void import("@tauri-apps/api/core").then(({ invoke }) =>
         invoke<Array<{name:string; description:string; inputSchema:{required?:string[];properties?:Record<string,{type?:string;default?:unknown;enum?:unknown[]}>}}>>("connector_statuses", {tools:true})
       ).then((defs) => {
-        const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate"] :
+        const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate", "connector_agent"] :
           id === "harness" ? ["script_analyze", "synth", "improve"] :
           id === "acp" ? ["ui_navigate", "ui_playback", "ui_cube"] : ["synth", "model_status", "library_list"])];
         for (const title of ["Suggested for " + card.title, "All other tools"]) {
@@ -660,17 +660,21 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
             sample[key] = field?.default ?? field?.enum?.[0] ?? (field?.type === "array" ? [] :
               field?.type === "object" ? {} : field?.type === "boolean" ? false : field?.type === "integer" || field?.type === "number" ? 0 : "");
           }
+          if (tools.value === "connector_agent" && vendor) sample.id = id;
           if (tools.value === health.name) Object.assign(sample, health.arguments);
           if (tools.value === "synth") Object.assign(sample, { engine: "pocket_tts", personaId: "alba", text: "Welcome to the studio.", output: "sample-" + Date.now() + ".wav" });
           if (tools.value === "draft_plan" || tools.value === "draft_generate") Object.assign(sample, { connector: vendor ? id : "gpt", request });
           if (tools.value === "script_analyze") Object.assign(sample, {scriptText: "Speaker 1: Welcome to the studio.\nSpeaker 2: Let's explore sound.", agents: request.agents});
           if (tools.value === "ui_navigate") sample.slide = "slide:library";
+          if (!pipeline && tools.value === "draft_generate" && tools.dataset.review) {
+            Object.assign(sample, JSON.parse(tools.dataset.review), { confirmed: false });
+          }
           label.textContent = "Input schema · " + (required.length ? required.length + " required" : "optional fields");
           tools.dataset.sample = JSON.stringify(sample);
           if (!pipeline) args.value = JSON.stringify(sample, null, 2);
           run.disabled = add.disabled = remove.disabled = !def;
           run.textContent = pipeline ? "Run pipeline" : tools.value === "draft_generate" ? "Send reviewed prompt" : "Run tool";
-          if (!pipeline) {
+          if (!pipeline && !(tools.value === "draft_generate" && tools.dataset.review)) {
             player.pause();
             if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
             player.removeAttribute("src");
@@ -731,10 +735,14 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
           if (step.arguments === null || typeof step.arguments !== "object" || Array.isArray(step.arguments)) {
             throw new Error(prefix + "Arguments must be a JSON object.");
           }
+          if (step.name === "connector_agent" && vendor && step.arguments.id !== id) {
+            throw new Error(prefix + "Select the matching plugin before running a live connector agent.");
+          }
           if (step.name === "draft_generate" && (step.arguments.confirmed !== true || !/^[a-f0-9]{64}$/.test(step.arguments.promptSha256 ?? ""))) {
-            throw new Error(prefix + "Run draft_plan first. Review the prompt, copy its promptSha256 and set confirmed to true to send.");
+            throw new Error(prefix + "Run draft_plan first. Review the prompt and verify its promptSha256, then set confirmed to true to send.");
           }
         }
+        if (!pipeline && tools.value === "draft_plan") delete tools.dataset.review;
         const acp = (pipeline ? "/pipeline " : "/tool ") + JSON.stringify(input);
         if (Array.from(acp).length > 8000) throw new Error("The ACP request exceeds 8,000 characters. Shorten the arguments or split the pipeline.");
         const { invoke } = await import("@tauri-apps/api/core");
@@ -746,6 +754,12 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         if (turn.response.error || !report) throw new Error(turn.response.error?.message ?? "No ACP result returned.");
         const failed = report.failedToolCalls?.[0];
         const ok = report.success && !failed && report.completedToolCalls === steps.length;
+        if (ok && !pipeline && tools.value === "draft_plan") {
+          const plan = updates.at(-1)?.rawOutput as { promptSha256?: string; connector?: string } | undefined;
+          if (plan?.connector === input.arguments.connector && /^[a-f0-9]{64}$/.test(plan?.promptSha256 ?? "")) {
+            tools.dataset.review = JSON.stringify({ ...input.arguments, promptSha256: plan?.promptSha256 });
+          }
+        }
         summary.dataset.state = ok ? "ok" : "error";
         summary.textContent = ok ? (pipeline ? "Completed " + steps.length + " steps" : steps[0].name + " completed") :
           "Step " + (failed?.step ?? report.completedToolCalls + 1) + " of " + steps.length + " · " +
@@ -1048,7 +1062,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     const summary = descriptions[id] ?? card.title + " provides studio tools.";
     const badge = pill(String(body.mode), !["live", "local"].includes(String(body.mode)));
     const clip = "plugin-" + id;
-    const transport = renderTransport(clip, undefined, undefined, { label: card.title, reportUserPlay: false, queue: "plugins" });
+    const transport = renderTransport(clip, undefined, undefined, { label: card.title, reportUserPlay: false, queue: "plugins", profile: { id: "persona:alice", name: "Alice" } });
     const audio = transport.querySelector("audio")!;
     const message = paragraph("Preparing voice summary…");
     message.setAttribute("role", "status");

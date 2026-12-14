@@ -685,13 +685,7 @@ def _synth_pocket(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     _remove_or_raise("pocket_tts", staged)
     if int(rate) != sample_rate or int(audio.size) != sample_count:
         raise EngineRefusal("pocket_tts", ["Pocket TTS WAV does not match the worker report"])
-    write_wav(
-        output,
-        audio,
-        int(rate),
-        subtype="FLOAT",
-        agent_names=[item["persona"] for item in speakers],
-    )
+    write_wav(output, audio, int(rate), subtype="FLOAT")
     return {
         "engine": "pocket_tts",
         "sample_rate": int(rate),
@@ -779,8 +773,6 @@ def run_vibevoice_generate(model, processor, inputs: dict, steps: int, cfg_scale
 
 def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     """Run 1.5B in-process or delegate 7B to its isolated hybrid worker."""
-    import torch
-
     profile = vibevoice_profile()
     model_dir = os.environ.get(profile["local_env"], "").strip()
     from gen_audio.model_clients import worker_url
@@ -821,7 +813,27 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
             "worker": receipt,
         }
     device = _vibevoice_device()
+    tokenizer = _setting("GEN_AUDIO_VIBEVOICE_TOKENIZER")
+    local_cpu = profile["id"] == "1.5B" and device == "cpu"
+    if local_cpu:
+        import psutil
+        from gen_audio.model_workers.contracts import GIB, Request
+        from gen_audio.model_workers.preflight import _vibevoice_assets
+
+        assets, _ = _vibevoice_assets(Request(
+            engine="vibevoice", model_dir=Path(model_dir), tokenizer=Path(tokenizer) if tokenizer else None,
+        ))
+        decoder = assets["config"]["decoder_config"]
+        if (decoder["hidden_size"], decoder["num_hidden_layers"]) != (1536, 28):
+            raise EngineRefusal("vibevoice", ["Expected a VibeVoice 1.5B checkpoint for CPU synthesis"])
+        required = assets["architecture_fp32_bytes"] + 2 * GIB
+        available = psutil.virtual_memory().available
+        if available < required:
+            raise EngineRefusal("vibevoice", [
+                f"VibeVoice 1.5B CPU needs {required/GIB:.1f} GiB free, {available/GIB:.1f} GiB available"
+            ])
     try:
+        import torch
         from vibevoice.modular.modeling_vibevoice_inference import (
             VibeVoiceForConditionalGenerationInference,
         )
@@ -829,7 +841,22 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     except ImportError as exc:
         raise EngineRefusal("vibevoice", [f"vibevoice import failed: {exc}"]) from exc
     try:
-        processor = VibeVoiceProcessor.from_pretrained(model_dir)
+        if local_cpu:
+            from vibevoice.modular.modular_vibevoice_text_tokenizer import VibeVoiceTextTokenizerFast
+            from vibevoice.processor.vibevoice_tokenizer_processor import VibeVoiceTokenizerProcessor
+
+            torch.manual_seed(31)
+            config = assets["processor_config"]
+            processor = VibeVoiceProcessor(
+                tokenizer=VibeVoiceTextTokenizerFast.from_pretrained(
+                    assets["tokenizer"], local_files_only=True, trust_remote_code=False,
+                ),
+                audio_processor=VibeVoiceTokenizerProcessor(**config["audio_processor"]),
+                speech_tok_compress_ratio=config.get("speech_tok_compress_ratio", 3200),
+                db_normalize=config.get("db_normalize", True),
+            )
+        else:
+            processor = VibeVoiceProcessor.from_pretrained(model_dir)
         dtype_name = _vibevoice_dtype_name(device)
         load_kwargs = {
             "torch_dtype": _vibevoice_torch_dtype(torch, dtype_name),
@@ -837,6 +864,9 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
         }
         if device == "cpu":
             load_kwargs["device_map"] = "cpu"
+        if local_cpu:
+            load_kwargs.update(local_files_only=True, trust_remote_code=False, low_cpu_mem_usage=True,
+                               use_safetensors=True, weights_only=True)
         model = VibeVoiceForConditionalGenerationInference.from_pretrained(model_dir, **load_kwargs)
         if device != "cpu":
             model = model.to(device)
@@ -852,6 +882,8 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
         plan = vibevoice_call_plan(profile, script, wavs)
         inputs = processor(**plan["processor"])
         moved = {key: value.to(device) if hasattr(value, "to") else value for key, value in inputs.items()}
+        if local_cpu:
+            moved["max_new_tokens"] = 1024
         with torch.no_grad():
             generated = run_vibevoice_generate(
                 model,

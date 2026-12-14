@@ -27,6 +27,8 @@ jobs:
         run: uv sync --locked --extra vibevoice
       - name: Runtime import smoke (no VibeVoice checkout or weights in CI)
         run: uv run --locked --no-sync python -c "import sys, torch, transformers, accelerate, diffusers, librosa, soundfile; print(sys.version.split()[0], torch.__version__, transformers.__version__, accelerate.__version__, diffusers.__version__, librosa.__version__)"
+      - name: Python runtime tests
+        run: uv run --locked --no-sync python -m unittest discover -s tests
 
   rust:
     runs-on: ubuntu-latest

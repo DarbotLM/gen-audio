@@ -1,25 +1,9 @@
-<#
-.SYNOPSIS
-    First-run Administrator installer for DarbotLM Gen-Audio (Python 3.15 + FONNX + FFmpeg + MCP/CLI binaries).
-
-.DESCRIPTION
-    Installs required system dependencies (Python 3.15, uv, Git, FFmpeg) and either:
-      - Release: downloads verified latest release artifacts from GitHub
-                 (DarbotLM/fonnx, DarbotLM/kokoro-onnx, DarbotLM/gen-audio, including
-                 gen-audio-mcp-x86_64-pc-windows-msvc.exe / gen-audio-mcp.exe and peers), OR
-      - Source:  builds native Rust/Tauri/.NET/Python components directly from this local checkout.
-
-.EXAMPLE
-    .\scripts\install.ps1
-    .\scripts\install.ps1 -Mode Release -Yes
-    .\scripts\install.ps1 -Mode Source -Yes
-#>
 [CmdletBinding()]
 param(
     [ValidateSet('Release', 'Source', 'Prompt')]
     [string]$Mode = 'Prompt',
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'DarbotLabs\GenAudio'),
-    [string]$ReleaseTag = 'latest',
+    [string]$ReleaseTag,
     [string]$FonnxTag = 'py315-2026.12.02',
     [switch]$SkipWinget,
     [switch]$Yes
@@ -27,6 +11,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$version = (Get-Content -LiteralPath (Join-Path $RepoRoot 'apps/desktop/src-tauri/tauri.conf.json') -Raw | ConvertFrom-Json).version
+if ([version]$version -lt [version]'1.0.4') { throw "Unsupported checkout version $version." }
+if ($ReleaseTag -and $ReleaseTag -cne "v$version") { throw "Expected release v$version." }
+$ReleaseTag = "v$version"
 $BinDir = Join-Path $InstallDir 'bin'
 $WheelDir = Join-Path $InstallDir 'wheels-cp315'
 $TargetReleaseDir = Join-Path $RepoRoot 'target\release'
@@ -112,9 +100,11 @@ function Get-GitHubRelease([string]$Repo, [string]$Tag) {
 function Save-ReleaseAsset([string]$Repo, [string]$Tag, [string]$Pattern, [string]$DestDir) {
     New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
     $release = Get-GitHubRelease -Repo $Repo -Tag $Tag
+    if ($Repo -eq 'DarbotLM/gen-audio' -and $release.tag_name -cne $Tag) { throw "Expected release $Tag." }
     $matched = @($release.assets | Where-Object { $_.name -match $Pattern })
     $downloaded = @()
     foreach ($asset in $matched) {
+        if ($asset.name -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$') { throw 'Invalid release asset name.' }
         $target = Join-Path $DestDir $asset.name
         Write-Information -InformationAction Continue -MessageData "Downloading $($asset.name) from $Repo ($($release.tag_name))..."
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $target -TimeoutSec 300
@@ -147,8 +137,8 @@ if (-not (Test-IsAdmin)) {
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Mode', $Mode, '-InstallDir', $InstallDir, '-ReleaseTag', $ReleaseTag, '-FonnxTag', $FonnxTag)
     if ($SkipWinget) { $argList += '-SkipWinget' }
     if ($Yes) { $argList += '-Yes' }
-    Start-Process -FilePath $pwsh -Verb RunAs -ArgumentList $argList -Wait
-    exit 0
+    $installer = Start-Process -FilePath $pwsh -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    exit $installer.ExitCode
 }
 
 Write-Information -InformationAction Continue -MessageData "============================================================"
@@ -159,19 +149,19 @@ Write-Information -InformationAction Continue -MessageData "Install Dir: $Instal
 
 if ($Mode -eq 'Prompt') {
     Write-Information -InformationAction Continue -MessageData "`nChoose installation mode:"
-    Write-Information -InformationAction Continue -MessageData "  [1] Install latest prebuilt GitHub releases (Recommended)"
+    Write-Information -InformationAction Continue -MessageData "  [1] Install GitHub release $ReleaseTag if published"
     Write-Information -InformationAction Continue -MessageData "  [2] Build and install from local source checkout"
-    $choice = Read-Host "Enter 1 or 2 [default: 1]"
-    $Mode = if ($choice -eq '2') { 'Source' } else { 'Release' }
+    $choice = Read-Host "Enter 1 or 2 [default: 2]"
+    $Mode = if ($choice -eq '1') { 'Release' } else { 'Source' }
 }
 
 Write-Information -InformationAction Continue -MessageData "`nPlanned actions ($Mode mode):"
 Write-Information -InformationAction Continue -MessageData "  1. Ensure system dependencies: Python 3.15, uv, Git, FFmpeg"
 if ($Mode -eq 'Release') {
-    Write-Information -InformationAction Continue -MessageData "  2. Download & verify wheels from DarbotLM/fonnx ($FonnxTag), DarbotLM/kokoro-onnx, DarbotLM/gen-audio"
+    Write-Information -InformationAction Continue -MessageData "  2. Download wheels from DarbotLM/fonnx ($FonnxTag), DarbotLM/kokoro-onnx, DarbotLM/gen-audio"
     Write-Information -InformationAction Continue -MessageData "  3. Download & stage Windows executables (gen-audio-mcp-x86_64-pc-windows-msvc.exe / gen-audio-mcp.exe, acp, harness)"
 } else {
-    Write-Information -InformationAction Continue -MessageData "  2. Build local Rust binaries (cargo build --release), desktop UI, and Python wheel from $RepoRoot"
+    Write-Information -InformationAction Continue -MessageData "  2. Build desktop and native tools with build-tauri-windows.ps1 and install the editable Python package from $RepoRoot"
 }
 Write-Information -InformationAction Continue -MessageData "  4. Provision Python 3.15 virtual environments (.venv and .venv-kokoro-onnx) and verify runtime"
 
@@ -200,7 +190,6 @@ Write-Information -InformationAction Continue -MessageData "[OK] Python 3.15: $p
 
 New-Item -ItemType Directory -Force -Path $BinDir, $WheelDir, $TargetReleaseDir | Out-Null
 
-# Stage FFmpeg into BinDir if available on PATH
 $ffmpegCmd = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue
 if ($ffmpegCmd) {
     Copy-Item -LiteralPath $ffmpegCmd.Source -Destination (Join-Path $BinDir 'ffmpeg.exe') -Force
@@ -212,73 +201,33 @@ if ($ffmpegCmd) {
 }
 
 if ($Mode -eq 'Release') {
-    Write-Step "Step 2: Downloading verified GitHub release wheels & Windows binaries"
+    Write-Step "Step 2: Downloading GitHub release wheels & Windows binaries"
     Save-ReleaseAsset -Repo 'DarbotLM/fonnx' -Tag $FonnxTag -Pattern '(onnxruntime|onnx|sympy).*\.whl$|SHA256SUMS\.txt$' -DestDir $WheelDir | Out-Null
     Test-ReleaseChecksum -Dir $WheelDir
 
     Save-ReleaseAsset -Repo 'DarbotLM/kokoro-onnx' -Tag $FonnxTag -Pattern '\.whl$' -DestDir $WheelDir | Out-Null
-    Save-ReleaseAsset -Repo 'DarbotLM/gen-audio' -Tag $ReleaseTag -Pattern '\.whl$|gen-audio-.*\.exe$' -DestDir $WheelDir | Out-Null
-
-    # If the latest release does not carry the Rust .exe binaries (e.g., wheel-only tag), pull them from the newest release that has them
-    $exes = @(Get-ChildItem -Path $WheelDir -Filter 'gen-audio-*.exe' -ErrorAction SilentlyContinue)
-    if ($exes.Count -eq 0) {
-        Write-Information -InformationAction Continue -MessageData "Checking previous DarbotLM/gen-audio releases for Windows MCP/CLI executables..."
-        $headers = @{ 'User-Agent' = 'DarbotLM-GenAudio-Installer/1.0' }
-        $allReleases = Invoke-RestMethod -Uri 'https://api.github.com/repos/DarbotLM/gen-audio/releases?per_page=10' -Headers $headers -TimeoutSec 60
-        foreach ($rel in $allReleases) {
-            $exeAssets = @($rel.assets | Where-Object { $_.name -match '^gen-audio-.*\.exe$' })
-            if ($exeAssets.Count -gt 0) {
-                foreach ($asset in $exeAssets) {
-                    $dest = Join-Path $BinDir $asset.name
-                    Write-Information -InformationAction Continue -MessageData "Downloading $($asset.name) from DarbotLM/gen-audio ($($rel.tag_name))..."
-                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dest -TimeoutSec 300
-                }
-                break
-            }
-        }
-    } else {
-        foreach ($e in $exes) {
-            Move-Item -LiteralPath $e.FullName -Destination (Join-Path $BinDir $e.Name) -Force
-        }
+    $wheelPattern = '^gen_audio-' + [regex]::Escape($version) + '-.+\.whl$'
+    $assets = @(Save-ReleaseAsset -Repo 'DarbotLM/gen-audio' -Tag $ReleaseTag -Pattern "$wheelPattern|^gen-audio-(mcp|acp|harness)(-x86_64-pc-windows-msvc)?\.exe$" -DestDir $WheelDir)
+    $wheels = @($assets | Where-Object { (Split-Path -Leaf $_) -match $wheelPattern })
+    if ($wheels.Count -ne 1) { throw "Expected one Gen-Audio wheel for $ReleaseTag. Use Source mode." }
+    $executables = @{}
+    foreach ($name in 'gen-audio-mcp', 'gen-audio-acp', 'gen-audio-harness') {
+        $binary = $assets | Where-Object { (Split-Path -Leaf $_) -match "^$name(-x86_64-pc-windows-msvc)?\.exe$" } | Select-Object -First 1
+        if (-not $binary) { throw "Missing $name in $ReleaseTag. Use Source mode." }
+        $executables["$name.exe"] = $binary
     }
-
-    # Normalize & mirror gen-audio-mcp* into target\release so runtime.json resolves cleanly
-    foreach ($exe in (Get-ChildItem -Path $BinDir -Filter 'gen-audio-*.exe' -ErrorAction SilentlyContinue)) {
-        Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $TargetReleaseDir $exe.Name) -Force
-        if ($exe.Name -match '^gen-audio-mcp.*\.exe$' -and $exe.Name -ne 'gen-audio-mcp.exe') {
-            Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $TargetReleaseDir 'gen-audio-mcp.exe') -Force
-            Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $BinDir 'gen-audio-mcp.exe') -Force
-        }
+    foreach ($file in $executables.Keys) {
+        Copy-Item -LiteralPath $executables[$file] -Destination (Join-Path $BinDir $file) -Force
+        Copy-Item -LiteralPath $executables[$file] -Destination (Join-Path $TargetReleaseDir $file) -Force
     }
 } else {
     Write-Step "Step 2: Building native components from local source ($RepoRoot)"
     Push-Location $RepoRoot
     try {
-        if (Get-Command cargo.exe -ErrorAction SilentlyContinue) {
-            Write-Information -InformationAction Continue -MessageData "Building Rust workspace (cargo build --release)..."
-            $previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
-            try {
-                $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/install.ps1'
-                cargo build --release
-                if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed with exit $LASTEXITCODE" }
-            } finally {
-                $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
-            }
-            foreach ($exe in (Get-ChildItem -Path $TargetReleaseDir -Filter 'gen-audio-*.exe' -ErrorAction SilentlyContinue)) {
-                Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $BinDir $exe.Name) -Force
-            }
-        } else {
-            Write-Warning "cargo.exe not found; skipping Rust binary build. Install Rustup (Rustlang.Rustup) to build native MCP binaries."
+        & (Join-Path $PSScriptRoot 'build-tauri-windows.ps1') -Mode NoBundle
+        foreach ($file in 'gen-audio-mcp.exe', 'gen-audio-acp.exe', 'gen-audio-harness.exe') {
+            Copy-Item -LiteralPath (Join-Path $TargetReleaseDir $file) -Destination (Join-Path $BinDir $file) -Force -ErrorAction Stop
         }
-        $desktopDir = Join-Path $RepoRoot 'apps\desktop'
-        if ((Test-Path -LiteralPath $desktopDir) -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
-            Write-Information -InformationAction Continue -MessageData "Building desktop frontend..."
-            Push-Location $desktopDir
-            npm ci --no-audit --no-fund
-            npm run build
-            Pop-Location
-        }
-        # Also pull FONNX cp315 wheels if local G:\dist\wheels-cp315 is absent
         $localWheelhouse = Join-Path (Split-Path -Parent $RepoRoot) 'dist\wheels-cp315'
         if (Test-Path -LiteralPath $localWheelhouse) {
             Copy-Item -Path (Join-Path $localWheelhouse '*.whl') -Destination $WheelDir -Force -ErrorAction SilentlyContinue
@@ -297,26 +246,33 @@ $venvOnnx = Join-Path $RepoRoot '.venv-kokoro-onnx'
 foreach ($v in @($venvMain, $venvOnnx)) {
     if (-not (Test-Path -LiteralPath (Join-Path $v 'Scripts\python.exe'))) {
         & $py315 -m venv $v
+        if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
     }
     $vpy = Join-Path $v 'Scripts\python.exe'
     & $vpy -m pip install --upgrade pip packaging wheel
+    if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 }
 
 $onnxPy = Join-Path $venvOnnx 'Scripts\python.exe'
 & $onnxPy -m pip install --find-links $WheelDir 'onnxruntime>=1.33.0,<2' 'kokoro-onnx>=0.6.1' 'numpy>=2.5.5,<3' 'soundfile>=0.14.0'
+if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 
 $mainPy = Join-Path $venvMain 'Scripts\python.exe'
 if ($Mode -eq 'Source') {
     & $mainPy -m pip install --find-links $WheelDir -e $RepoRoot
+    if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 } else {
-    & $mainPy -m pip install --find-links $WheelDir 'gen-audio==1.0.4' 'numpy>=2.5.5' 'soundfile>=0.14.0'
+    & $mainPy -m pip install --find-links $WheelDir $wheels[0] 'numpy>=2.5.5' 'soundfile>=0.14.0'
+    if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 }
 
 Add-UserPathEntry -Entry $BinDir
 
 Write-Step "Step 4: Verifying installed runtime"
 & $onnxPy -c "import sys, numpy, onnxruntime as rt, kokoro_onnx; print('[OK] ONNX Runtime:', sys.version.split()[0], 'ort', rt.__version__, 'np', numpy.__version__, 'providers', rt.get_available_providers())"
+if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 & $mainPy -c "import sys, numpy, soundfile; print('[OK] Main venv:', sys.version.split()[0], 'np', numpy.__version__)"
+if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 $mcpExe = Join-Path $BinDir 'gen-audio-mcp.exe'
 if (Test-Path -LiteralPath $mcpExe) {
     Write-Information -InformationAction Continue -MessageData "[OK] MCP binary staged: $mcpExe"

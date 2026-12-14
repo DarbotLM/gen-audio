@@ -100,7 +100,7 @@ export function renderClipTracks(
           const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
           if (hash !== track.sha256) throw new Error("Actor recording integrity check failed.");
           nextUrl = URL.createObjectURL(blob); nextClip = `actor-track-${clipId}-${actor}`;
-          nextTransport = renderTransport(nextClip, nextUrl, track.duration, { reportUserPlay: false, label: `${title} - ${track.label}` });
+          nextTransport = renderTransport(nextClip, nextUrl, track.duration, { reportUserPlay: false, profile: { id: "persona:" + track.actorId, name: track.label, voice: track.voice }, label: `${title} - ${track.label}` });
         } else nextTransport = original;
         // The strip and the cube listen to this exact audio element.
         original.hidden = Boolean(track);

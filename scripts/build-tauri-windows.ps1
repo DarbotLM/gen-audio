@@ -321,6 +321,9 @@ try {
         }
     }
 
+    Write-Step 'build gen-audio-harness'
+    $harness = Invoke-CargoBinBuild -Package gen-audio-harness -Bin gen-audio-harness -ExtraArgs $cargoBuildArgs
+    Write-Step "harness $($harness.Executable) sha256 $(Get-Sha256 -LiteralPath $harness.Executable)"
     Write-Step 'build gen-audio-acp agent'
     $acpArtifact = Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp -ExtraArgs $cargoBuildArgs
     $acp = Get-Item -LiteralPath $acpArtifact.Executable

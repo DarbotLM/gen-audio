@@ -570,6 +570,7 @@ pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
                 result["assetUid"] = saved["uid"].clone();
                 result["librarySaved"] = json!(true);
                 result["wavUrl"] = saved["wavUrl"].clone();
+                result["cubeJsonUrl"] = saved["cubeJsonUrl"].clone();
             }
             result
         }
@@ -867,6 +868,10 @@ fn synth(server: &Server, args: &Value) -> Result<Value, (i32, String)> {
                         gen_audio_core::library_store::save_synthesized(&server.scratch, &ran)
                             .map_err(|error| (-32603, error))?;
                     ran["assetUid"] = saved["uid"].clone();
+                    if ran["wavUrl"].is_null() {
+                        ran["wavUrl"] = saved["wavUrl"].clone();
+                        ran["cubeJsonUrl"] = saved["cubeJsonUrl"].clone();
+                    }
                     ran["librarySaved"] = json!(true);
                 }
                 ran["progress"] = control::note_progress(engine, phase, detail, speech);

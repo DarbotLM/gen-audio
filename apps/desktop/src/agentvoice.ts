@@ -337,8 +337,9 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
   const profile = typeof __AGENTVOICE_PROFILES__ === "undefined" ? undefined : __AGENTVOICE_PROFILES__[model.alias];
+  const agent = { id: "agentvoice:" + model.set + ":" + model.alias, name: model.alias, voice: profile?.voice };
   const editor = renderVoiceEditor({
-    key: `agentvoice:${model.set}:${model.alias}`, label: model.alias, personaId: model.alias,
+    key: agent.id, label: model.alias, personaId: model.alias,
     sample: profile ? { url: profile.url, label: model.alias, kind: "synthesized", text: profile.text, engine: profile.engine, voice: profile.voice }
       : media ? { url: media.url, label: model.alias, kind: media.preview ? "reconstructed" : "recorded" } : undefined,
   });
@@ -350,7 +351,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   if (profile) {
     article.dataset.voiceProfile = profile.voice;
     archive.append(el("p", "av-summary", profile.direction),
-      renderTransport("profile-" + id, profile.url, profile.duration, { label: model.alias + " profile", queue: "profile" }),
+      renderTransport("profile-" + id, profile.url, profile.duration, { label: model.alias + " profile", queue: "profile", profile: agent }),
       el("p", "av-profile-script", profile.text), el("p", "av-hint", profile.engine + " · " + profile.voice));
   }
   if (model.clip) {
@@ -366,7 +367,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   archive.append(el("p", "av-summary", summaryLine(model)), timeline(model));
   let audio: HTMLAudioElement | null = null;
   if (model.clip) {
-    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s), { label: model.alias + " source", queue: "source" });
+    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s), { label: model.alias + " source", queue: "source", profile: agent });
     audio = transport.querySelector("audio");
     if (audio) audio.preload = "none";
     audio?.addEventListener("error", () => {

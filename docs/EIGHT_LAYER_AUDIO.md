@@ -27,7 +27,7 @@ Drag to orbit, Shift-drag to pan and use the wheel over the plot to zoom. With t
 
 ## Full recording grids
 
-Gen-Audio’s Python synthesis command writes `<stem>.cube.json` beside its WAV. The podcast pipeline writes `cube.json` and `cube.png` for the final fitted WAV. The desktop checks source identity, duration, layer order, dimensions, decoded byte length and the grid digest before accepting a new generation. Earlier library files can still be opened.
+The Python CLI and resident workers write `<stem>.cube.json` beside the final WAV. The podcast pipeline writes `cube.json` and `cube.png` for the fitted WAV. The desktop verifies the source hash, sample count, duration, layer order, grid dimensions and digest before publication. The library keeps `fitted.wav`, `cube.json` and a generation receipt under the recording’s identifier. The original sample count determines the duration, rounded to the nearest millisecond with ties rounded up.
 
 The `full_grid` object stores all eight decimated matrices in layer, frequency, time order. Decode `data` from Base64, decompress with zlib and read little-endian 32-bit floats using `shape`. Its SHA-256 covers the decompressed bytes. The decimator averages partial edge blocks over their actual cells, preserving the final time frame and highest frequency bin. The separate `points_preview` keeps drawing costs bounded. `n_points_source` counts measured points passing the layer thresholds before preview selection.
 

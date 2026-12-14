@@ -785,18 +785,9 @@ function Invoke-FrameworkBuild {
     Invoke-External $python @('-m', 'pip', 'install', '--disable-pip-version-check', '--no-deps', '-e', '.') $RepoRoot
     Invoke-External $uv @('lock', '--check', '--offline') $RepoRoot
     Invoke-External $python @('-m', 'pip', 'check') $RepoRoot
-    Invoke-External (Get-Tool @('npm.cmd')) @('ci') (Join-Path $RepoRoot 'apps\desktop')
-    Invoke-External (Get-Tool @('npm.cmd')) @('run', 'build') (Join-Path $RepoRoot 'apps\desktop')
-    $previousBuildScript = $env:GEN_AUDIO_BUILD_SCRIPT
-    try {
-        $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/toolbox.ps1'
-        Invoke-External (Get-Tool @('cargo.exe')) @(
-            'build', '--locked', '--release',
-            '-p', 'gen-audio-mcp', '-p', 'gen-audio-acp', '-p', 'gen-audio-harness'
-        ) $RepoRoot
-    } finally {
-        $env:GEN_AUDIO_BUILD_SCRIPT = $previousBuildScript
-    }
+    Invoke-External (Get-Tool @('pwsh.exe', 'powershell.exe')) @(
+        '-NoProfile', '-File', (Join-Path $RepoRoot 'scripts\build-tauri-windows.ps1'), '-Mode', 'NoBundle'
+    ) $RepoRoot
     Write-ToolboxLog 'OK' 'Python, npm, MCP, ACP, and harness builds completed.'
 }
 

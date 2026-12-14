@@ -321,7 +321,7 @@ impl Connector for CopilotConnector {
         }
         let model = std::env::var("COPILOT_GITHUB_MODEL").unwrap_or_else(|_| "gpt-4o-mini".into());
         check_model(&model)?;
-        let body = chat_body_with_limit(&model, prompt, max_tokens);
+        let body = chat_body_with_limit(&model, prompt, max_tokens, "max_tokens");
         let authorization = "Bearer ".to_owned() + &token;
         let text = send_completion_json(
             "https://models.github.ai/inference/chat/completions",
@@ -456,7 +456,7 @@ impl Connector for GptConnector {
         let base =
             std::env::var("OPENAI_BASE_URL").unwrap_or_else(|_| "https://api.openai.com/v1".into());
         let base = require_https_or_loopback(base.trim_end_matches('/'))?;
-        let body = chat_body_with_limit(&model, prompt, max_tokens);
+        let body = chat_body_with_limit(&model, prompt, max_tokens, "max_completion_tokens");
         let authorization = "Bearer ".to_owned() + &key;
         let text = send_completion_json(
             &format!("{base}/chat/completions"),
@@ -522,14 +522,14 @@ impl Connector for GeminiConnector {
 }
 
 pub fn chat_body(model: &str, prompt: &str) -> Value {
-    chat_body_with_limit(model, prompt, 256)
+    chat_body_with_limit(model, prompt, 256, "max_completion_tokens")
 }
 
-fn chat_body_with_limit(model: &str, prompt: &str, max_tokens: u32) -> Value {
+fn chat_body_with_limit(model: &str, prompt: &str, max_tokens: u32, limit_field: &str) -> Value {
     json!({
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": max_tokens
+        (limit_field): max_tokens
     })
 }
 
@@ -1079,7 +1079,13 @@ mod tests {
     }
 
     #[test]
-    fn vendor_requests_do_not_follow_redirects() {
+    fn vendor_requests_use_provider_limits_and_refuse_redirects() {
+        let gpt = chat_body("gpt-4o-mini", "test");
+        assert_eq!(gpt["max_completion_tokens"], 256);
+        assert!(gpt.get("max_tokens").is_none());
+        let copilot = chat_body_with_limit("gpt-4o-mini", "test", 1024, "max_tokens");
+        assert_eq!(copilot["max_tokens"], 1024);
+        assert!(copilot.get("max_completion_tokens").is_none());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let (followed_tx, followed_rx) = std::sync::mpsc::channel();

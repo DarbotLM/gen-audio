@@ -1,14 +1,17 @@
 import json
+import io
 import os
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from gen_audio.legacy_adapters import _child_env, _missing_pocket
+from gen_audio.cli import synth
+from gen_audio.legacy_adapters import EngineRefusal, _child_env, _missing_pocket, _synth_vibevoice
 from gen_audio.model_workers.contracts import WorkerError
 from gen_audio.model_workers.execution import Execution, resolve
 from gen_audio.model_workers.preflight import read_json, safetensors_header
@@ -16,26 +19,27 @@ from gen_audio.model_workers.preflight import read_json, safetensors_header
 
 class ModelWorkerPreflightTests(unittest.TestCase):
     def test_safetensors_header_verifies_tensor_extents(self):
-        header = json.dumps(
-            {"weight": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}
-        ).encode()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, "model.safetensors")
-            path.write_bytes(struct.pack("<Q", len(header)) + header + struct.pack("<f", 1.0))
-            report = safetensors_header(path)
-            self.assertEqual(report["tensor_count"], 1)
-            self.assertEqual(report["fp32_bytes"], 4)
-            self.assertEqual(report["tensors"]["weight"]["shape"], [1])
-
-    def test_safetensors_header_rejects_sparse_or_overlapping_data(self):
-        header = json.dumps(
-            {"weight": {"dtype": "F32", "shape": [1], "data_offsets": [4, 8]}}
-        ).encode()
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory, "model.safetensors")
-            path.write_bytes(struct.pack("<Q", len(header)) + header + struct.pack("<Q", 0))
-            with self.assertRaises(WorkerError):
-                safetensors_header(path)
+            for case, offsets in (
+                ("adjacent", ([0, 4], [4, 8])),
+                ("gap", ([4, 8],)),
+                ("overlap", ([0, 4], [0, 4])),
+            ):
+                with self.subTest(case=case):
+                    header = json.dumps({
+                        f"weight{i}": {"dtype": "F32", "shape": [1], "data_offsets": bounds}
+                        for i, bounds in enumerate(offsets)
+                    }).encode()
+                    path.write_bytes(struct.pack("<Q", len(header)) + header + bytes(8))
+                    if case != "adjacent":
+                        with self.assertRaisesRegex(WorkerError, "Overlapping or sparse"):
+                            safetensors_header(path)
+                        continue
+                    report = safetensors_header(path)
+                    self.assertEqual(report["tensor_count"], 2)
+                    self.assertEqual(report["fp32_bytes"], 8)
+                    self.assertEqual(report["tensors"]["weight0"]["shape"], [1])
 
     def test_runtime_json_rejects_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -60,9 +64,61 @@ class ModelWorkerPreflightTests(unittest.TestCase):
             self.assertEqual(child["UNCHANGED"], "value")
             self.assertEqual(child["HF_HUB_OFFLINE"], "1")
 
+        settings = {
+            "GEN_AUDIO_WORKER_ROOT": "deleted-checkout",
+            "PYTHONPATH": "unrelated-site",
+            "GEN_AUDIO_MCP_TOKEN": "private",
+            "OTHER_SECRET": "private",
+            "GEN_AUDIO_MODEL_DIR": "models",
+            "GEN_AUDIO_POCKET_PYTHON": "pocket-python",
+            "GEN_AUDIO_NEMO_SPEECH": "nemo-speech",
+            "NEMO_SPEECH_MODEL_DIR": "nemo-models",
+            "GEN_AUDIO_VIBEVOICE_PYTHON": "vibe-python",
+            "GEN_AUDIO_VIBEVOICE_MODEL_DIR": "vibe-models",
+            "GEN_AUDIO_VIBEVOICE_TOKENIZER": "tokenizer",
+        }
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, settings, clear=True):
+            for engine, voice, keys in (
+                ("pocket_tts", "alba", {"GEN_AUDIO_POCKET_PYTHON"}),
+                ("magpie", "aria", {"GEN_AUDIO_NEMO_SPEECH", "NEMO_SPEECH_MODEL_DIR"}),
+                ("vibevoice", "alice", {"GEN_AUDIO_VIBEVOICE_TOKENIZER"}),
+            ):
+                with self.subTest(engine=engine), mock.patch.object(
+                    subprocess, "run", side_effect=OSError("stop before inference")
+                ) as launch, redirect_stderr(io.StringIO()):
+                    output = str(Path(directory, "sample.wav"))
+                    self.assertEqual(synth.main(["--engine", engine, "--persona", voice, "--text", "Test", "-o", output]), 1)
+                    launch.assert_called_once()
+                    request = launch.call_args.kwargs
+                    self.assertEqual(request["cwd"], Path(__file__).resolve().parents[1] / "src")
+                    env = request["env"]
+                    self.assertEqual(settings.keys() & env.keys(), keys | {"GEN_AUDIO_MODEL_DIR"})
+                    self.assertEqual(env["HF_HUB_OFFLINE"], "1")
+                    self.assertEqual(env["PYTHONNOUSERSITE"], "1")
+                    if engine == "vibevoice":
+                        self.assertEqual(launch.call_args.args[0][0], "vibe-python")
+                        self.assertEqual(Path(json.loads(request["input"])[1]).name, "alice.wav")
+                        self.assertEqual(env["GEN_AUDIO_VIBEVOICE_MODEL"], "vibe-models")
+                        self.assertEqual(env["GEN_AUDIO_VIBEVOICE_SIZE"], "1.5B")
+                        self.assertEqual(env["GEN_AUDIO_VIBEVOICE_DEVICE"], "cpu")
+
     def test_cpu_worker_rejects_fused_only_attention(self):
         with self.assertRaises(WorkerError):
             resolve(Execution(backend="cpu", device="cpu", attention="efficient"))
+        memory = mock.Mock()
+        memory.virtual_memory.return_value.available = 1
+        decoder = {"hidden_size": 1536, "num_hidden_layers": 28}
+        assets = {"architecture_fp32_bytes": 1024, "config": {"decoder_config": decoder}}
+        with mock.patch.dict(os.environ, {
+            "GEN_AUDIO_VIBEVOICE_SIZE": "1.5B", "GEN_AUDIO_VIBEVOICE_DEVICE": "cpu",
+        }, clear=True), mock.patch.dict(sys.modules, {"psutil": memory}), mock.patch(
+            "gen_audio.model_workers.preflight._vibevoice_assets", return_value=(assets, [])
+        ):
+            with self.assertRaisesRegex(EngineRefusal, "GiB free"):
+                _synth_vibevoice([], None, Path("unused.wav"))
+            decoder.update(hidden_size=3584, num_hidden_layers=28)
+            with self.assertRaisesRegex(EngineRefusal, "Expected a VibeVoice 1.5B"):
+                _synth_vibevoice([], None, Path("unused.wav"))
 
     def test_pocket_probe_names_only_configured_local_inputs(self):
         with tempfile.TemporaryDirectory() as directory:

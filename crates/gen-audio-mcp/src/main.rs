@@ -2,16 +2,10 @@ use gen_audio_mcp::http;
 use gen_audio_mcp::Server;
 
 fn main() {
-    if !cfg!(debug_assertions)
-        && !matches!(
-            option_env!("GEN_AUDIO_BUILD_SCRIPT"),
-            Some(value) if !value.trim().is_empty()
-        )
+    if cfg!(all(windows, not(debug_assertions)))
+        && option_env!("GEN_AUDIO_BUILD_SCRIPT") != Some("scripts/build-tauri-windows.ps1")
     {
-        eprintln!(
-            "release builds go only through scripts\\build-tauri-windows.ps1; \
-             GEN_AUDIO_BUILD_SCRIPT was not present at compile time"
-        );
+        eprintln!("Use scripts\\build-tauri-windows.ps1 for Windows release builds");
         std::process::exit(3);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();

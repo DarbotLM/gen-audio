@@ -634,7 +634,7 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
       void import("@tauri-apps/api/core").then(({ invoke }) =>
         invoke<Array<{name:string; description:string; inputSchema:{required?:string[];properties?:Record<string,{type?:string;default?:unknown;enum?:unknown[]}>}}>>("connector_statuses", {tools:true})
       ).then((defs) => {
-        const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate"] :
+        const recommended = [primary, health.name, ...(vendor ? ["script_analyze", "draft_generate", "connector_agent"] :
           id === "harness" ? ["script_analyze", "synth", "improve"] :
           id === "acp" ? ["ui_navigate", "ui_playback", "ui_cube"] : ["synth", "model_status", "library_list"])];
         for (const title of ["Suggested for " + card.title, "All other tools"]) {
@@ -660,17 +660,21 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
             sample[key] = field?.default ?? field?.enum?.[0] ?? (field?.type === "array" ? [] :
               field?.type === "object" ? {} : field?.type === "boolean" ? false : field?.type === "integer" || field?.type === "number" ? 0 : "");
           }
+          if (tools.value === "connector_agent" && vendor) sample.id = id;
           if (tools.value === health.name) Object.assign(sample, health.arguments);
           if (tools.value === "synth") Object.assign(sample, { engine: "pocket_tts", personaId: "alba", text: "Welcome to the studio.", output: "sample-" + Date.now() + ".wav" });
           if (tools.value === "draft_plan" || tools.value === "draft_generate") Object.assign(sample, { connector: vendor ? id : "gpt", request });
           if (tools.value === "script_analyze") Object.assign(sample, {scriptText: "Speaker 1: Welcome to the studio.\nSpeaker 2: Let's explore sound.", agents: request.agents});
           if (tools.value === "ui_navigate") sample.slide = "slide:library";
+          if (!pipeline && tools.value === "draft_generate" && tools.dataset.review) {
+            Object.assign(sample, JSON.parse(tools.dataset.review), { confirmed: false });
+          }
           label.textContent = "Input schema · " + (required.length ? required.length + " required" : "optional fields");
           tools.dataset.sample = JSON.stringify(sample);
           if (!pipeline) args.value = JSON.stringify(sample, null, 2);
           run.disabled = add.disabled = remove.disabled = !def;
           run.textContent = pipeline ? "Run pipeline" : tools.value === "draft_generate" ? "Send reviewed prompt" : "Run tool";
-          if (!pipeline) {
+          if (!pipeline && !(tools.value === "draft_generate" && tools.dataset.review)) {
             player.pause();
             if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
             player.removeAttribute("src");
@@ -731,10 +735,14 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
           if (step.arguments === null || typeof step.arguments !== "object" || Array.isArray(step.arguments)) {
             throw new Error(prefix + "Arguments must be a JSON object.");
           }
+          if (step.name === "connector_agent" && vendor && step.arguments.id !== id) {
+            throw new Error(prefix + "Select the matching plugin before running a live connector agent.");
+          }
           if (step.name === "draft_generate" && (step.arguments.confirmed !== true || !/^[a-f0-9]{64}$/.test(step.arguments.promptSha256 ?? ""))) {
-            throw new Error(prefix + "Run draft_plan first. Review the prompt, copy its promptSha256 and set confirmed to true to send.");
+            throw new Error(prefix + "Run draft_plan first. Review the prompt and verify its promptSha256, then set confirmed to true to send.");
           }
         }
+        if (!pipeline && tools.value === "draft_plan") delete tools.dataset.review;
         const acp = (pipeline ? "/pipeline " : "/tool ") + JSON.stringify(input);
         if (Array.from(acp).length > 8000) throw new Error("The ACP request exceeds 8,000 characters. Shorten the arguments or split the pipeline.");
         const { invoke } = await import("@tauri-apps/api/core");
@@ -746,6 +754,12 @@ function detailFace(card: ViewportCard, definition: CardFace): HTMLElement {
         if (turn.response.error || !report) throw new Error(turn.response.error?.message ?? "No ACP result returned.");
         const failed = report.failedToolCalls?.[0];
         const ok = report.success && !failed && report.completedToolCalls === steps.length;
+        if (ok && !pipeline && tools.value === "draft_plan") {
+          const plan = updates.at(-1)?.rawOutput as { promptSha256?: string; connector?: string } | undefined;
+          if (plan?.connector === input.arguments.connector && /^[a-f0-9]{64}$/.test(plan?.promptSha256 ?? "")) {
+            tools.dataset.review = JSON.stringify({ ...input.arguments, promptSha256: plan?.promptSha256 });
+          }
+        }
         summary.dataset.state = ok ? "ok" : "error";
         summary.textContent = ok ? (pipeline ? "Completed " + steps.length + " steps" : steps[0].name + " completed") :
           "Step " + (failed?.step ?? report.completedToolCalls + 1) + " of " + steps.length + " · " +

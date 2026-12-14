@@ -158,7 +158,7 @@ html[data-theme="dark"] .voice-editor, html[data-theme="dark"] .ve-dialog { colo
 .ve-cube-stage {
   position: relative; isolation: isolate; display: grid; gap: 14px; padding: 116px 10px 10px;
   border: 1px solid #254661; border-radius: 12px; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 44%, #10334a, #060f1e 72%);
+  background: var(--cp-bg);
   color: #edf7ff; text-shadow: 0 1px 4px #000, 0 0 6px #000;
 }
 .ve-dialog .ve-cube-stage .ve-spectrum {

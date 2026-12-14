@@ -1,7 +1,7 @@
 import { decodeVoice, equalizeVoice, loadVerifiedVoiceSample, loadVoiceExcerpt } from "./voice-audio";
 import { tileCamera } from "./tile-camera";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
-import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
+import { defaultVoiceSettings, EQ_GAIN_LIMIT, INITIAL_VOICE_PRESETS, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
 import { voiceGains, pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
 import { deleteVoice, listVoices, refreshVoiceSource, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
 
@@ -20,23 +20,23 @@ interface DesignedActor {
   base: PerformanceSample;
   performances: Record<string, PerformanceSample>;
 }
-const PERFORMANCE_NAMES = [
-  "Studio neutral",
-  "Upbeat collaborator",
-  "Quiet reassurance",
-  "Deep and resonant",
-  "Broadcast presenter",
-  "Warm storyteller",
-  "Technical guide",
-  "Patient insurance agent",
-] as const;
+const PERFORMANCE_PRESETS: Readonly<Record<string, string>> = {
+  "Studio neutral": "Studio neutral",
+  "Upbeat collaborator": "Higher, brighter, energetic",
+  "Quiet reassurance": "Soft and quiet",
+  "Deep and resonant": "Deep and resonant",
+  "Broadcast presenter": "Clear broadcast",
+  "Warm storyteller": "Warm storyteller",
+  "Technical guide": "Crisp and focused",
+  "Patient insurance agent": "Airy and light",
+};
 let performanceCatalog: Promise<Record<string, DesignedActor>> | undefined;
 let performanceExpires = 0;
 let performanceCompleted = 0;
 let performanceExpected = 0;
 let loadPerformanceState: (path: string) => Promise<Blob | null> = async path => {
   const response = await fetch(path);
-  if (response.status === 404) return null;
+  if (response.status === 404 || (response.ok && response.headers.get("content-type")?.includes("text/html"))) return null;
   if (!response.ok) throw new Error(`Generated performance catalog unavailable (HTTP ${response.status})`);
   return response.blob();
 };
@@ -70,12 +70,12 @@ async function designedActor(id: string): Promise<DesignedActor | undefined> {
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(actorId) || !actor.label || actor.label.length > 120 ||
           !actor.description || actor.description.length > 2000 ||
           !/^[a-f0-9]{64}$/.test(actor.designSha256) ||
-          Object.keys(actor.performances).length !== PERFORMANCE_NAMES.length ||
+          Object.keys(actor.performances).length !== Object.keys(PERFORMANCE_PRESETS).length ||
           actor.base.sha256 !== actor.performances["Studio neutral"]?.sha256 ||
           actor.base.url !== actor.performances["Studio neutral"]?.url)
         throw new Error("Invalid actor performance set");
       for (const [delivery, sample] of Object.entries(actor.performances)) {
-        if (!PERFORMANCE_NAMES.includes(delivery as typeof PERFORMANCE_NAMES[number]) ||
+        if (!Object.prototype.hasOwnProperty.call(PERFORMANCE_PRESETS, delivery) ||
             sample.delivery !== delivery || sample.engine !== "qwen_voice_design" ||
             sample.kind !== "synthesized" || sample.voice !== `designed-${actorId}` ||
             sample.url !== sample.url.trim() ||
@@ -203,11 +203,13 @@ async function installActorProfiles(session: Session, legacy?: SampleReference):
     if (rows.some(row => row.sourceInfo.sha256 === sample.sha256 && row.name === title)) continue;
     const audio = await loadVerifiedVoiceSample(sample.url, sample.sha256, sample.bytes);
     const blob = new Blob([wavBytes(audio)], { type: "audio/wav" });
-    const old = rows.find(row => row.id === `preset-v1:${session.options.key}:${name}`);
+    const preset = PERFORMANCE_PRESETS[name];
+    const old = rows.find(row => row.id === `preset-v1:${session.options.key}:${preset}`);
     const unchanged = old && legacy?.sha256 && old.sourceInfo.sha256 === legacy.sha256 &&
       old.sourceInfo.kind === "synthesized" && old.sourceInfo.url === legacy.url &&
-      old.sourceInfo.startSeconds === 0 && old.name === title &&
-      JSON.stringify(old.settings) === JSON.stringify(VOICE_PRESETS[name]);
+      old.sourceInfo.startSeconds === 0 && old.name === `${session.options.label} - ${preset}` &&
+      [INITIAL_VOICE_PRESETS, VOICE_PRESETS].some(bank =>
+        JSON.stringify(old.settings) === JSON.stringify(bank[preset]));
     if (unchanged) {
       await refreshVoiceSource(old, blob, { ...sample, startSeconds: 0 },
         { settings: defaultVoiceSettings(), name: title });
@@ -263,7 +265,8 @@ async function ensureLoaded(session: Session): Promise<void> {
           if (row?.sourceInfo.kind !== "synthesized" || row.sourceInfo.sha256 !== reference.replacesSha256 ||
               row.sourceInfo.url !== reference.url || row.sourceInfo.startSeconds !== 0 ||
               row.name !== `${session.options.label} - ${presetName}` ||
-              JSON.stringify(row.settings) !== JSON.stringify(settings)) continue;
+              (JSON.stringify(row.settings) !== JSON.stringify(settings) &&
+               JSON.stringify(row.settings) !== JSON.stringify(INITIAL_VOICE_PRESETS[presetName]))) continue;
           await refreshVoiceSource(row, new Blob([wavBytes(source)], { type: "audio/wav" }),
             { ...reference, startSeconds: 0 });
         }

@@ -1858,3 +1858,5 @@ button[data-caption-mode][aria-pressed="true"] {
 button:is(.transport-toggle, #cube-play, #fp-playpause, [data-video-play], [data-st-action="play"]) {
   border: 1px solid var(--playback-border);
 }
+
+.voice-editor[data-speaking] { outline: 1px solid var(--playback-border); outline-offset: 2px; }

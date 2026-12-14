@@ -1062,7 +1062,7 @@ function bodyFor(card: ViewportCard, kind: string, body: Record<string, unknown>
     const summary = descriptions[id] ?? card.title + " provides studio tools.";
     const badge = pill(String(body.mode), !["live", "local"].includes(String(body.mode)));
     const clip = "plugin-" + id;
-    const transport = renderTransport(clip, undefined, undefined, { label: card.title, reportUserPlay: false, queue: "plugins" });
+    const transport = renderTransport(clip, undefined, undefined, { label: card.title, reportUserPlay: false, queue: "plugins", profile: { id: "persona:alice", name: "Alice" } });
     const audio = transport.querySelector("audio")!;
     const message = paragraph("Preparing voice summary…");
     message.setAttribute("role", "status");

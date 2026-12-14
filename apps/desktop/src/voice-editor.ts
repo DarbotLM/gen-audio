@@ -2,7 +2,7 @@ import { decodeVoice, equalizeVoice, loadVoiceExcerpt } from "./voice-audio";
 import { tileCamera } from "./tile-camera";
 import { personaById, SAMPLED_PERSONA_IDS } from "./catalog";
 import { defaultVoiceSettings, EQ_GAIN_LIMIT, measureVoice, PITCH_LIMIT, SAMPLE_SECONDS, VOICE_BANDS, VOICE_PRESETS, wavBytes, type BandMeasurement, type VoiceAudio, type VoiceSettings } from "./voice-dsp";
-import { pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
+import { voiceGains, pauseClip, playClip, registerPlayer, renderTransport, releaseDetachedTransports } from "./playback";
 import { deleteVoice, listVoices, refreshVoiceSource, saveVoice, type SavedVoice, type VoiceSourceInfo } from "./voice-store";
 
 interface SampleReference extends VoiceSourceInfo { url: string; replacesSha256?: string; }
@@ -305,6 +305,7 @@ let nextViewId = 0;
 function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const root = node("section", `voice-editor${expanded ? " voice-editor-expanded" : ""}`);
   root.setAttribute("aria-label", `${session.options.label} voice equalizer`);
+  root.dataset.profileKey = session.options.key;
   const heading = node("div", "ve-heading");
   heading.append(node("strong", "", expanded ? "3D BitCube EQ" : "Flat bitcube EQ"), node("span", "ve-source-kind", "No sample"));
   const canvas: HTMLCanvasElement & { frame?: number } = node("canvas", "ve-spectrum");
@@ -375,6 +376,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
   const clipId = `voice-edit-${++nextViewId}`;
   const transport = renderTransport(clipId, undefined, undefined, {
     reportUserPlay: false, label: `${session.options.label} voice variation`, queue: "editor",
+    profile: { id: session.options.key, name: session.options.personaId ?? session.options.label },
   });
   const audio = transport.querySelector("audio")!;
   const sourceKind = heading.querySelector<HTMLElement>(".ve-source-kind")!;
@@ -441,6 +443,7 @@ function buildEditor(session: Session, expanded: boolean): HTMLElement {
     audition.textContent = original ? "Return to edited" : "Compare original"; audition.setAttribute("aria-pressed", String(original));
     sourceKind.textContent = session.sourceInfo ? `${session.sourceInfo.kind} · ${session.busy ? "Rendering" : original ? "Original" : "Edited"}` : "No sample";
     status.textContent = session.message;
+    voiceGains.set(session.options.key, session.settings.bands);
     root.dataset.busy = String(session.busy);
     draw(canvas, session, camera, audio, original);
     const selected = original ? session.source : session.output;

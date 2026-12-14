@@ -1,5 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
+import { recordingProfiles, type AgentProfile } from "./library-meta";
+import { VOICE_BANDS } from "./voice-dsp";
 import { clipDrivesCube } from "./clock-bind";
 import { PlaybackOrder } from "./playback-order";
 import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from "./cubeview";
@@ -12,6 +14,11 @@ export interface PlayInfo {
 }
 /** HTML audio transport for library tiles. Missing files stay missing. */
 
+export const voiceGains = new Map<string, readonly number[]>();
+const profiles = new WeakMap<HTMLAudioElement, AgentProfile>();
+const equalizers = new WeakMap<HTMLAudioElement, BiquadFilterNode[]>();
+const flat = VOICE_BANDS.map(() => 0);
+let playbackContext: AudioContext | undefined;
 const players = new Map<string, HTMLAudioElement>();
 /** The source each clip's transport was rendered with (before any blob swap). */
 const playerSources = new Map<string, string>();
@@ -168,12 +175,14 @@ export function renderTransport(
   clipId: string,
   wavUrl: string | undefined,
   durationHint?: number,
-  options: { reportUserPlay?: boolean; label?: string; queue?: string } = {},
+  options: { reportUserPlay?: boolean; label?: string; queue?: string; profile?: AgentProfile } = {},
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "transport";
   wrap.dataset.clipId = clipId;
   const audio = document.createElement("audio");
+  if (options.profile) profiles.set(audio, options.profile);
+  if (wavUrl) audio.dataset.recording = wavUrl;
   audio.dataset.queue = options.queue ?? "library";
   audio.dataset.reportPlay = String(options.reportUserPlay !== false);
   applyOutput(audio);
@@ -475,15 +484,56 @@ export function syncFloater(clipId?: string): void {
   }
   const tile = audio.closest(".card");
   const label = audio.dataset.clipTitle || tile?.querySelector("h2")?.textContent?.trim() || clipId;
-  ui.title.textContent = ui.title.title = label;
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(audio.dataset.duration) || 0;
   const cur = audio.currentTime || 0;
+  const recording = recordingProfiles.get(audio.dataset.recording ?? "");
+  const direct = profiles.get(audio);
+  const speakers = direct ? [direct] : recording?.speakers ?? [];
+  const turn = recording?.turns.find(item => item.start <= cur && cur < item.end);
+  const speaker = direct ?? turn?.profile ?? (!recording?.turns.length && speakers.length === 1 ? speakers[0] : null);
+  const gains = speaker && audio.dataset.queue !== "editor" ? voiceGains.get(speaker.id) ?? flat : flat;
+  const agentProfile = { id: speaker?.id ?? null, name: speaker?.name ?? null, voice: speaker?.voice ?? null,
+    speakers, frequenciesHz: VOICE_BANDS, gainsDb: gains };
+  const nextTitle = speaker ? speaker.name + " · " + label : label;
+  if (ui.title.textContent !== nextTitle) ui.title.textContent = ui.title.title = nextTitle;
+  if (!audio.paused && gains.some(gain => gain !== 0) && !equalizers.has(audio) &&
+      typeof AudioContext !== "undefined" && (audio.src.startsWith("blob:") || new URL(audio.src, location.href).origin === location.origin)) {
+    try {
+      playbackContext ??= new AudioContext();
+      if (playbackContext.state === "running") {
+        const filters = VOICE_BANDS.map((hz, i) => {
+          const filter = playbackContext!.createBiquadFilter();
+          filter.type = i === 0 ? "lowshelf" : i === 7 ? "highshelf" : "peaking";
+          filter.frequency.value = hz;
+          filter.Q.value = 0.65;
+          return filter;
+        });
+        filters.forEach((filter, i) => filter.connect(filters[i + 1] ?? playbackContext!.destination));
+        playbackContext.createMediaElementSource(audio).connect(filters[0]);
+        equalizers.set(audio, filters);
+      } else if (playbackContext.state === "suspended") {
+        void playbackContext.resume().catch(error => surfaceUiError(error, "AgentVoice EQ"));
+      }
+    } catch (error) {
+      surfaceUiError(error, "AgentVoice EQ");
+    }
+  }
+  equalizers.get(audio)?.forEach((filter, i) => {
+    if (Math.abs(filter.gain.value - gains[i]) > 0.001) filter.gain.setTargetAtTime(gains[i], filter.context.currentTime, 0.008);
+  });
+  const activeProfile = !audio.paused && speaker ? speaker.id : "";
+  if (ui.root.dataset.agentProfile !== activeProfile) {
+    ui.root.dataset.agentProfile = activeProfile;
+    for (const editor of document.querySelectorAll<HTMLElement>(".voice-editor[data-profile-key]")) {
+      editor.toggleAttribute("data-speaking", editor.dataset.profileKey === activeProfile);
+    }
+  }
   ui.time.textContent = `${formatTime(cur)} / ${formatTime(duration)}`;
   ui.root.style.setProperty("--progress", (duration ? Math.min(100, cur / duration * 100) : 0) + "%");
   if (watch?.dataset.view === "data" && !watch.hidden) {
     const panel = watch.querySelector<HTMLElement>("#fp-data")!;
     const data = JSON.stringify({
-      widget: "media-player", clipId: audio.dataset.clipId ?? clipId, title: label,
+      widget: "media-player", clipId: audio.dataset.clipId ?? clipId, title: label, agentProfile,
       state: audio.ended ? "ended" : !audio.paused ? "playing" : cur ? "paused" : "stopped",
       positionMs: Math.round(cur * 1000), durationMs: duration ? Math.round(duration * 1000) : null,
       volume: level, muted: muted || level === 0, speed, shuffle: order.shuffle, repeat: order.repeat,
@@ -541,6 +591,10 @@ export function bindFloatingPlayback(): void {
   const watch = ui.root.querySelector<HTMLElement>("#fp-watch")!;
   const properties = {
     widget: { const: "media-player" }, clipId: { type: "string" }, title: { type: "string" },
+    agentProfile: { type: "object", required: ["id", "name", "voice", "speakers", "frequenciesHz", "gainsDb"],
+      properties: { id: { type: ["string", "null"] }, name: { type: ["string", "null"] }, voice: { type: ["string", "null"] },
+        speakers: { type: "array", items: { type: "object", required: ["id", "name"] } },
+        frequenciesHz: { const: VOICE_BANDS }, gainsDb: { type: "array", minItems: 8, maxItems: 8, items: { type: "number" } } } },
     state: { enum: ["playing", "paused", "stopped", "ended"] },
     positionMs: { type: "integer", minimum: 0 }, durationMs: { type: ["integer", "null"], minimum: 0 },
     volume: { type: "integer", minimum: 0, maximum: 100 }, muted: { type: "boolean" },
@@ -835,6 +889,7 @@ function bindTransportClock(clipId: string, audio: HTMLAudioElement): void {
       stopLiveCubeClock();
     }
   };
+  audio.addEventListener("seeked", () => { if (player(clipId) === audio) syncFloater(clipId); });
   audio.addEventListener("pause", stop);
   audio.addEventListener("ended", () => {
     stop();

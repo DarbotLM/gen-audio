@@ -16,26 +16,27 @@ from gen_audio.model_workers.preflight import read_json, safetensors_header
 
 class ModelWorkerPreflightTests(unittest.TestCase):
     def test_safetensors_header_verifies_tensor_extents(self):
-        header = json.dumps(
-            {"weight": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}
-        ).encode()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, "model.safetensors")
-            path.write_bytes(struct.pack("<Q", len(header)) + header + struct.pack("<f", 1.0))
-            report = safetensors_header(path)
-            self.assertEqual(report["tensor_count"], 1)
-            self.assertEqual(report["fp32_bytes"], 4)
-            self.assertEqual(report["tensors"]["weight"]["shape"], [1])
-
-    def test_safetensors_header_rejects_sparse_or_overlapping_data(self):
-        header = json.dumps(
-            {"weight": {"dtype": "F32", "shape": [1], "data_offsets": [4, 8]}}
-        ).encode()
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory, "model.safetensors")
-            path.write_bytes(struct.pack("<Q", len(header)) + header + struct.pack("<Q", 0))
-            with self.assertRaises(WorkerError):
-                safetensors_header(path)
+            for case, offsets in (
+                ("adjacent", ([0, 4], [4, 8])),
+                ("gap", ([4, 8],)),
+                ("overlap", ([0, 4], [0, 4])),
+            ):
+                with self.subTest(case=case):
+                    header = json.dumps({
+                        f"weight{i}": {"dtype": "F32", "shape": [1], "data_offsets": bounds}
+                        for i, bounds in enumerate(offsets)
+                    }).encode()
+                    path.write_bytes(struct.pack("<Q", len(header)) + header + bytes(8))
+                    if case != "adjacent":
+                        with self.assertRaisesRegex(WorkerError, "Overlapping or sparse"):
+                            safetensors_header(path)
+                        continue
+                    report = safetensors_header(path)
+                    self.assertEqual(report["tensor_count"], 2)
+                    self.assertEqual(report["fp32_bytes"], 8)
+                    self.assertEqual(report["tensors"]["weight0"]["shape"], [1])
 
     def test_runtime_json_rejects_duplicate_keys(self):
         with tempfile.TemporaryDirectory() as directory:

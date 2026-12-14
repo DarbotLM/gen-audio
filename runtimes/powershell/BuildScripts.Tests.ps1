@@ -129,16 +129,6 @@ Describe 'native cargo build freshness' {
         $artifact.Fresh | Should -BeTrue
         { Select-CargoBinArtifact -Line $lines -Bin other } | Should -Throw '*no compiler-artifact for bin other*'
     }
-
-    It 'judges sidecars by cargo freshness and hash, not time' {
-        $text = Get-Content -LiteralPath $script:BuildScript -Raw
-        $block = $text.Substring($text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"), $text.IndexOf("Write-Step 'frontend dependencies") - $text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"))
-        $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp'
-        $block | Should -Match '\$actual = Get-Sha256 -LiteralPath \$binary\.Target'
-        $block | Should -Match 'if \(\$actual -ne \$binary\.Hash\) \{ throw'
-        $block | Should -Not -Match 'Assert-Fresh'
-        $block | Should -Not -Match 'LastWriteTime'
-    }
 }
 
 Describe 'build and packaging contracts' {
@@ -163,6 +153,10 @@ Describe 'build and packaging contracts' {
         $text | Should -Match ([regex]::Escape('$tauriArgs = @(''--no'', ''--'', $TauriCli, ''build'')'))
         $block = $text.Substring($text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"), $text.IndexOf("Write-Step 'frontend dependencies") - $text.IndexOf("Write-Step 'build gen-audio-mcp sidecar'"))
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-mcp -Bin gen-audio-mcp'
+        $block | Should -Match '\$actual = Get-Sha256 -LiteralPath \$binary\.Target'
+        $block | Should -Match 'if \(\$actual -ne \$binary\.Hash\) \{ throw'
+        $block | Should -Not -Match 'Assert-Fresh'
+        $block | Should -Not -Match 'LastWriteTime'
         $block | Should -Match 'Invoke-CargoBinBuild -Package gen-audio-acp -Bin gen-audio-acp'
         $block | Should -Match 'acpInit\.result\.protocolVersion -ne 1'
         $block | Should -Match "acpInit\.result\.agentInfo\.name -ne 'gen-audio'"
@@ -270,6 +264,8 @@ Describe 'build and packaging contracts' {
         )
         $expectedMatch.Success | Should -BeTrue
         $expected = $expectedMatch.Groups[1].Value
+        ([version]$expected -ge [version]'1.0.4') | Should -BeTrue
+        Get-Content -LiteralPath (Join-Path $script:RepoRoot 'docs/_config.yml') | Should -Contain ('release: "' + $expected + '"')
 
         $versions = @{
             'pyproject.toml' = (Get-Content -LiteralPath (Join-Path $script:RepoRoot 'pyproject.toml') -Raw)
@@ -367,12 +363,21 @@ Describe 'script sprawl contract' {
         $script:PowerShellFiles = @($manifest.Files)
     }
 
-    It 'keeps the explicit PowerShell inventory within 64 files' {
+    It 'matches and parses every tracked PowerShell file within the 64-file limit' {
         $script:PowerShellFiles.Count | Should -BeLessOrEqual $script:PowerShellFileLimit
         @($script:PowerShellFiles | Sort-Object -Unique).Count | Should -Be $script:PowerShellFiles.Count
+        $tracked = @(git -C $script:RepoRoot ls-files -- '*.ps1' '*.psm1' '*.psd1')
+        $LASTEXITCODE | Should -Be 0
+        Compare-Object $script:PowerShellFiles $tracked -CaseSensitive | Should -BeNullOrEmpty
+        $script:PowerShellFiles | Should -Contain 'scripts/build-tauri-windows.ps1'
+        $script:PowerShellFiles | Should -Contain 'scripts/pack-windows-msix-nuget.ps1'
         foreach ($relative in $script:PowerShellFiles) {
-            Test-Path -LiteralPath (Join-Path $script:RepoRoot $relative) -PathType Leaf |
-                Should -BeTrue -Because "$relative must resolve to a PowerShell file"
+            $scriptPath = Join-Path $script:RepoRoot $relative
+            Test-Path -LiteralPath $scriptPath -PathType Leaf | Should -BeTrue -Because "$relative must exist"
+            $tokens = $null
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because "$relative must parse"
         }
     }
 

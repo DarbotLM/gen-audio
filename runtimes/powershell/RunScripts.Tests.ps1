@@ -188,23 +188,3 @@ Describe 'PowerShell runtime contracts' {
         }
     }
 }
-
-Describe 'PowerShell entry points' {
-    It 'parses each production PowerShell file' {
-        $scripts = (Import-PowerShellDataFile -LiteralPath (Join-Path $script:RepoRoot 'runtimes\powershell\PowerShellFiles.psd1')).Files
-        foreach ($relative in $scripts) {
-            $scriptPath = Join-Path $script:RepoRoot $relative
-            Test-Path -LiteralPath $scriptPath -PathType Leaf | Should -BeTrue -Because "$relative must exist"
-            $tokens = $null
-            $errors = $null
-            [void][Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
-            $errors | Should -BeNullOrEmpty -Because "$relative must parse"
-        }
-    }
-
-    It 'keeps native build scripts as the only production build entry points' {
-        foreach ($name in @('build-tauri-windows.ps1', 'pack-windows-msix-nuget.ps1')) {
-            Test-Path -LiteralPath (Join-Path $script:RepoRoot "scripts\$name") -PathType Leaf | Should -BeTrue
-        }
-    }
-}

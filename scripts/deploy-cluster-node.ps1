@@ -3,7 +3,7 @@ param(
     [ValidateSet('all', 'darbot', 'dayour', 'darbotlm', 'darbotlabs')]
     [string]$Node = 'all',
     [string]$ConfigPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'runtimes\cluster.windows.json'),
-    [ValidatePattern('^[A-Za-z0-9._/-]+$')]
+    [ValidatePattern('^[A-Za-z0-9_][A-Za-z0-9._/-]*$')]
     [string]$GitRef,
     [switch]$StageModels,
     [switch]$SkipRuntimeInstall
@@ -24,6 +24,7 @@ function ConvertTo-EncodedCommand([string]$Script) {
     [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
 }
 
+$cloneBranch = if ($GitRef) { $GitRef } else { 'main' }
 $results = foreach ($node in $nodes) {
     $quotedRoot = $node.root.Replace("'", "''")
     $powerTorchCommit = (Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'runtimes\powertorch.version.json') -Raw |
@@ -50,7 +51,7 @@ if (Test-Path -LiteralPath (Join-Path `$root '.git')) {
   if (`$LASTEXITCODE -ne 0) { throw 'git pull --ff-only failed' }
 } else {
   New-Item -ItemType Directory -Path (Split-Path -Parent `$root) -Force | Out-Null
-  git clone https://github.com/darbotlabs/gen-audio.git `$root
+  git clone --branch '$cloneBranch' -- https://github.com/DarbotLM/gen-audio.git `$root
   if (`$LASTEXITCODE -ne 0) { throw 'git clone failed' }
 }
 if (Get-Command cmake.exe -ErrorAction SilentlyContinue) {

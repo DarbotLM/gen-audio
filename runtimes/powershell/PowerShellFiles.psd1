@@ -1,5 +1,7 @@
 @{
     Files = @(
+        'PSScriptAnalyzerSettings.psd1'
+        'runtimes/powershell/PowerShellFiles.psd1'
         'runtimes/powershell/BuildScripts.Tests.ps1'
         'runtimes/powershell/McpCall.Tests.ps1'
         'runtimes/powershell/RunScripts.Tests.ps1'

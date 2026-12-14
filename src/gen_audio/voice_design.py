@@ -15,7 +15,7 @@ import numpy as np
 
 from gen_audio.assets import sha256_file
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(os.environ.get("GEN_AUDIO_REPO") or Path(__file__).resolve().parents[2]).resolve()
 PERFORMANCE_NAMES = {
     "Studio neutral",
     "Upbeat collaborator",

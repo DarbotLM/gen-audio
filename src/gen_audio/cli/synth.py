@@ -99,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 # Default repo root for the sidecar's input paths: the checkout this module runs from.
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(os.environ.get("GEN_AUDIO_REPO") or Path(__file__).resolve().parents[3]).resolve()
 
 def sidecar_payload(manifest: dict, subtype: str, inputs: dict[str, Path], repo_root: Path) -> dict:
     """The JSON written next to the WAV: the synth result, the WAV subtype, and

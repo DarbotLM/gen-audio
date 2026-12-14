@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from math import isfinite
@@ -13,7 +14,7 @@ from gen_audio.engines import get_engine
 from gen_audio.prompt_script import PERSONAS, voice_for
 
 KOKORO_ENGINES = frozenset({"kokoro_onnx", "kokoro_dayour"})
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(os.environ.get("GEN_AUDIO_REPO") or Path(__file__).resolve().parents[2]).resolve()
 DELIVERY = {
     "neutral": (1.0, 0.25, 0.1),
     "happy": (1.05, 0.18, 0.07),

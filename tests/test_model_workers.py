@@ -15,6 +15,7 @@ import numpy as np
 import soundfile as sf
 
 from gen_audio.audio_metadata import read_artist
+from gen_audio import cluster
 from gen_audio.cli import generate, synth
 from gen_audio.pipeline import AsrError, VideoError
 from gen_audio.legacy_adapters import EngineRefusal, _child_env, _missing_pocket, _synth_vibevoice
@@ -24,6 +25,77 @@ from gen_audio.model_workers.preflight import read_json, safetensors_header
 
 
 class ModelWorkerPreflightTests(unittest.TestCase):
+    @staticmethod
+    def cluster_node(name, **changes):
+        value = {
+            "ok": True,
+            "node_id": name,
+            "weight": 1.0,
+            "ram_free_bytes": 48 * 1024**3,
+            "cpu_cores": 24,
+            "gpu": [{"name": "test GPU", "total_mib": 10_240, "free_mib": 9_000}],
+            "model_paths": {"vibevoice_exists": True, "personaplex_exists": True},
+            "workers": {
+                "vibevoice": {"loaded": False},
+                "personaplex": {"loaded": False},
+            },
+        }
+        value.update(changes)
+        return value
+
+    def test_cluster_prefers_residency_and_engine_specific_weight(self):
+        report = {
+            "nodes": [
+                self.cluster_node("weighted", weight=1.2),
+                self.cluster_node(
+                    "resident",
+                    weight=1.0,
+                    workers={
+                        "vibevoice": {"loaded": True},
+                        "personaplex": {"loaded": False},
+                    },
+                ),
+            ]
+        }
+        self.assertEqual(cluster.select_node(report, "vibevoice")["node_id"], "resident")
+        report["nodes"][1]["workers"]["vibevoice"]["loaded"] = False
+        self.assertEqual(cluster.select_node(report, "vibevoice")["node_id"], "weighted")
+
+        report = {
+            "nodes": [
+                self.cluster_node(
+                    "generic",
+                    weight=1.5,
+                    engine_weights={"vibevoice": 1.0, "personaplex": 1.5},
+                ),
+                self.cluster_node(
+                    "vibe",
+                    weight=0.8,
+                    engine_weights={"vibevoice": 1.8, "personaplex": 0.8},
+                ),
+            ]
+        }
+        self.assertEqual(cluster.select_node(report, "vibevoice")["node_id"], "vibe")
+        self.assertEqual(cluster.select_node(report, "personaplex")["node_id"], "generic")
+
+    def test_cluster_rejects_missing_model_and_unscoped_remote_paths(self):
+        with self.assertRaisesRegex(RuntimeError, "no cluster node"):
+            cluster.select_node(
+                {"nodes": [
+                    self.cluster_node("missing", model_paths={"vibevoice_exists": False}),
+                    self.cluster_node("small", ram_free_bytes=25 * 1024**3),
+                ]},
+                "vibevoice",
+            )
+        self.assertTrue(
+            cluster._remote_path(r"D:\out", "generated/speech.wav").endswith(
+                r"out\generated\speech.wav"
+            )
+        )
+        for unsafe in ("../secret.wav", r"..\secret.wav", r"C:\secret.wav"):
+            with self.subTest(path=unsafe), self.assertRaisesRegex(ValueError, "relative"):
+                cluster._remote_path(r"D:\out", unsafe)
+
     def test_safetensors_header_verifies_tensor_extents(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, "model.safetensors")

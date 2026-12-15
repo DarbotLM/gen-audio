@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import os
@@ -34,6 +34,7 @@ class ClusterNode:
     voice_root: str
     model_dirs: dict[str, str]
     weight: float = 1.0
+    engine_weights: dict[str, float] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, row: dict) -> "ClusterNode":
@@ -54,6 +55,22 @@ class ClusterNode:
         weight = float(row.get("weight", 1))
         if weight <= 0:
             raise ValueError(f"cluster node {node_id} weight must be positive")
+        raw_engine_weights = row.get("engine_weights", {})
+        if (
+            not isinstance(raw_engine_weights, dict)
+            or not set(raw_engine_weights).issubset(_PORTS)
+        ):
+            raise ValueError(
+                f"cluster node {node_id} engine_weights must name supported engines"
+            )
+        engine_weights = {}
+        for engine, raw_weight in raw_engine_weights.items():
+            engine_weight = float(raw_weight)
+            if engine_weight <= 0:
+                raise ValueError(
+                    f"cluster node {node_id} {engine} weight must be positive"
+                )
+            engine_weights[engine] = engine_weight
         return cls(
             node_id=node_id,
             ssh=target,
@@ -62,6 +79,7 @@ class ClusterNode:
             voice_root=row["voice_root"],
             model_dirs={key: str(value) for key, value in models.items()},
             weight=weight,
+            engine_weights=engine_weights,
         )
 
 
@@ -211,7 +229,9 @@ $receipt = [pscustomobject]@{{
 }}
 $receipt | ConvertTo-Json -Compress -Depth 12
 """
-    return _ssh(node, script, timeout=timeout)
+    receipt = _ssh(node, script, timeout=timeout)
+    receipt["engine_weights"] = dict(node.engine_weights)
+    return receipt
 
 
 def probe(nodes: tuple[ClusterNode, ...]) -> dict:
@@ -253,7 +273,11 @@ def _score(node: dict, engine: str) -> float:
     else:
         score += float(node.get("cpu_cores", 0)) / 12.0
     score += float(node.get("ram_free_bytes", 0)) / 1024**3 / 16.0
-    return score * float(node.get("weight", 1.0))
+    engine_weight = (node.get("engine_weights") or {}).get(
+        engine,
+        node.get("weight", 1.0),
+    )
+    return score * float(engine_weight)
 
 
 def select_node(report: dict, engine: str, *, preferred: str | None = None) -> dict:

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.6.0) · 2026-12-15
+
+- Cluster placement accepts validated per-engine weights while retaining the general node weight as a fallback.
+- Resident worker status, model checks, generated-performance resume and voice attribution remain fail-closed across local and remote nodes.
+- Windows release and packaging helpers share one native invocation and SHA-256 implementation.
+- Obsolete branch snapshots, proof captures, reconciliation notes, generated logs and duplicate build outputs are no longer part of the release source.
+
 ## [1.5.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0) · 2026-12-14
 
 - Saved speech clips cycle through all five faces. The flip button announces the next face.

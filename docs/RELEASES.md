@@ -1,5 +1,36 @@
 # Releases
 
+## Gen-Audio 1.6.0
+
+[Download 1.6.0 for Windows x64 and the Python SDK](https://github.com/DarbotLM/gen-audio/releases/tag/v1.6.0). Verify every package against `SHA256SUMS.txt` before installation.
+
+### Cluster placement
+
+`runtimes/cluster.windows.json` accepts an optional `engine_weights` object on
+each node. Supported keys are `vibevoice` and `personaplex`; every value must be
+positive. The engine-specific weight multiplies the node's residency, hardware,
+memory and CPU score. When no engine-specific value is present, the existing
+node `weight` remains the fallback. Invalid engines, non-numeric values and
+non-positive values are configuration errors rather than silent defaults.
+
+The coordinator still probes each node over SSH, prefers a resident loaded
+worker, refuses missing model paths or insufficient memory, and falls through
+only to another eligible node. Remote output paths must stay relative to the
+node's configured output root.
+
+### Release cleanup
+
+The 1.6.0 source contains the current production implementation and no
+reconciliation directory, branch snapshot, captured proof log or generated
+benchmark output. The canonical
+`scripts\build-tauri-windows.ps1 -Mode Full -Version 1.6.0` remains the only
+release path. It shares native invocation and SHA-256 helpers with
+`scripts\pack-windows-msix-nuget.ps1`, validates the UV preview environment
+dependencies, and verifies the final NSIS, MSI, MSIX and NuGet payloads.
+
+The published 1.5.0 packages and checksums remain available at
+[v1.5.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0).
+
 ## Gen-Audio 1.5.0
 
 [Download 1.5.0 for Windows x64 and the Python SDK](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0). Compare the SHA-256 hash of the file you downloaded with its entry in `SHA256SUMS.txt`. PowerShell users can run `Get-FileHash -Algorithm SHA256` followed by the file path.

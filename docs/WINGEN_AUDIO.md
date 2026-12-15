@@ -78,6 +78,7 @@ wingen.audio.exe worker-server --engine personaplex --listen http://127.0.0.1:89
 
 wingen.audio.exe vibevoice capability --model-dir PATH
 wingen.audio.exe vibevoice synthetic --tokenizer-dir PATH
+wingen.audio.exe vibevoice generate --model-dir .\models\Vibevoice-7B --voice-root .\apps\desktop\public\library\persona-samples --voice-refs alice.wav --script "Speaker 1: Welcome to the studio." --output .\welcome.wav
 wingen.audio.exe bitcube --input analysis.wav --output analysis.json --png analysis-cube.png --spectrogram analysis-spectrogram.png --stem analysis
 ```
 
@@ -261,9 +262,13 @@ random normal, sin/cos, sharded safetensors loading, and bounded host residency.
 - Acoustic tokenizer encode/decode, semantic tokenizer encode, and diffusion
   head graph validation.
 
-Do not infer readiness from synthetic capability. `vibevoice capability` and
-PowerShell preflight enumerate the missing capabilities and refuse generation
-when required work is absent.
+`vibevoice capability` inspects the graph without generating speech. Even an
+empty `missing` list is not a synthesis receipt. `vibevoice generate` uses
+PowerTorch on CPU, not the Python worker. Allow room for the entire checkpoint
+(about 18.7 GB for the ten shards) plus activations and caches. The CLI checks
+numeric limits and rejects an existing WAV or `.wav.manifest.json` before
+loading weights. Use a fresh output name. Check `synthesizedSpeech`, the
+24 kHz WAV and its SHA-256 against the manifest before evaluating a take.
 
 ## Build and release
 

@@ -316,15 +316,24 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             StopReason: stopReason,
             StateBytes: _state.Values.Sum(value => value.Descriptor.ByteLength),
             ElapsedSeconds: stopwatch.Elapsed.TotalSeconds);
-        await File.WriteAllTextAsync(
-            manifest,
-            JsonSerializer.Serialize(
-                manifestReceipt,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web)
-                {
-                    WriteIndented = true,
-                }),
-            cancellationToken);
+        string staging = manifest + "." + Guid.NewGuid().ToString("N") + ".stage";
+        try
+        {
+            await File.WriteAllTextAsync(
+                staging,
+                JsonSerializer.Serialize(
+                    manifestReceipt,
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web)
+                    {
+                        WriteIndented = true,
+                    }),
+                cancellationToken);
+            File.Move(staging, manifest);
+        }
+        finally
+        {
+            File.Delete(staging);
+        }
         return manifestReceipt;
     }
 
@@ -680,19 +689,24 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         return Convert.ToHexStringLower(hash);
     }
 
-    private static void ValidateOptions(VibeVoiceGenerationOptions options)
+    public static void ValidateOptions(VibeVoiceGenerationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.VoiceReferences.Count is < 1 or > 4 ||
             options.MaxNewTokens is < 1 or > 1024 ||
-            options.MaxSeconds is <= 0 or > 60 ||
+            !double.IsFinite(options.MaxSeconds) || options.MaxSeconds is <= 0 or > 60 ||
             options.InferenceSteps is < 1 or > 50 ||
-            options.CfgScale is < 0 or > 4 ||
-            options.TimeoutSeconds is <= 0 or > 3600)
+            !double.IsFinite(options.CfgScale) || options.CfgScale is < 0 or > 4 ||
+            !double.IsFinite(options.TimeoutSeconds) || options.TimeoutSeconds is <= 0 or > 3600)
         {
             throw new ArgumentException("Generation options exceed VibeVoice bounds.");
         }
         VibeVoiceSpeakerScript.Parse(options.Script);
+        string output = Path.GetFullPath(options.OutputPath);
+        if (Path.Exists(output) || Path.Exists(output + ".manifest.json"))
+        {
+            throw new IOException($"Refusing to overwrite an existing WAV or manifest for: {output}");
+        }
     }
 
     public async ValueTask DisposeAsync()

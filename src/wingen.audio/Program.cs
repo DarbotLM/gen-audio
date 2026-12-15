@@ -460,7 +460,7 @@ internal static class WingenAudioHost
     {
         if (args.Length == 0)
         {
-            throw new ArgumentException("vibevoice requires capability or synthetic.");
+            throw new ArgumentException("vibevoice requires capability, synthetic, or generate.");
         }
 
         if (args[0] == "synthetic")
@@ -542,6 +542,7 @@ internal static class WingenAudioHost
                     "timeout-seconds",
                     request?["timeoutSeconds"]?.ToString() ?? "600"),
                     System.Globalization.CultureInfo.InvariantCulture));
+            VibeVoiceGenerator.ValidateOptions(requestOptions);
             await using var generator =
                 await VibeVoiceGenerator.LoadAsync(modelDirectory);
             var generation = await generator.GenerateAsync(requestOptions);

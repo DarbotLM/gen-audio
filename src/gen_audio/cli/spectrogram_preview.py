@@ -296,7 +296,7 @@ def main() -> None:
     manifest_path.write_text(json.dumps({
         "method": "Default unless overridden by the clip method: ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
         "identity": "Approximate sonifications unless a record names a curated source-clean method. Source-clean records retain the original waveform's phase, timing and voice identity.",
-        "clips": records}, indent=2) + "\n", encoding="utf-8")
+        "clips": records}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

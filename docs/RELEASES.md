@@ -2,11 +2,11 @@
 
 ## Gen-Audio 1.7.0
 
-[Download 1.7.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.7.0). Compare package hashes with `SHA256SUMS.txt`.
+See [published releases](https://github.com/DarbotLM/gen-audio/releases) for available packages and compare their hashes with `SHA256SUMS.txt`.
 
 The [Wingen framework](WINGEN_AUDIO.md) routes queued speech to ready VibeVoice and PersonaPlex workers. It supports timed PersonaPlex narration, engine-specific placement and [in-memory verification of eight-layer cuts](wingen-codec.md#bitdot-archive). Actor resume preserves the published catalog during verification and only rewrites changed records.
 
-[Casting commands](WINGEN_AUDIO.md#casting-from-the-existing-7b-cli) cover Curious Builder, Wingen narration, local Moshi responses and resumable, hash-verified model downloads. The release includes generated recordings. Forced text is not a verified transcript.
+[Casting commands](WINGEN_AUDIO.md#casting-from-the-existing-7b-cli) cover Curious Builder, Wingen narration, local Moshi responses and resumable, hash-verified model downloads. Forced text is not a verified transcript.
 
 ## Gen-Audio 1.6.0
 

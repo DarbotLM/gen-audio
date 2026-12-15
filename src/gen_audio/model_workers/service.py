@@ -72,6 +72,8 @@ class WorkerService:
 
     def _load(self) -> dict:
         with self.lock:
+            if self.runtime is not None and self.status.loaded:
+                return self.metadata()
             request = self._base_request()
             report = preflight(request, load_only=True)
             if not report["ready"]:
@@ -113,7 +115,7 @@ class WorkerService:
                     "cpu": sum(value == "cpu" for value in device_map.values()),
                 },
             }
-            return dict(self.status.metadata)
+            return self.metadata()
 
     async def load(self) -> dict:
         loop = asyncio.get_running_loop()
@@ -141,7 +143,7 @@ class WorkerService:
                     torch.cuda.empty_cache()
             except ImportError:
                 pass
-            return {"engine": self.engine, "loaded": False, "phase": "unloaded"}
+            return self.metadata()
 
     async def unload(self) -> dict:
         return await asyncio.get_running_loop().run_in_executor(self.executor, self._unload)
@@ -233,8 +235,13 @@ class WorkerService:
         with self.lock:
             if self.runtime is None:
                 raise WorkerError("model_not_loaded", f"{self.engine} is not loaded")
-            request = self._request(body)
-            return execute(request, resident=self.runtime)
+            if self.active_stream is not None:
+                raise WorkerError("worker_busy", "PersonaPlex realtime session is already active")
+            self.status.phase = "generating"
+            try:
+                return execute(self._request(body), resident=self.runtime)
+            finally:
+                self.status.phase = "ready"
 
     async def generate(self, body: dict) -> dict:
         return await asyncio.get_running_loop().run_in_executor(
@@ -296,6 +303,7 @@ class WorkerService:
     def metadata(self) -> dict:
         if not self.status.loaded or self.runtime is None:
             return {
+                "ok": True,
                 "schema_version": "1.0",
                 "engine": self.engine,
                 "pid": os.getpid(),
@@ -305,6 +313,8 @@ class WorkerService:
             }
         return {
             **self.status.metadata,
+            "ok": True,
+            "phase": "streaming" if self.active_stream is not None else self.status.phase,
             "uptime_seconds": time.time() - self.started_at,
         }
 
@@ -339,7 +349,7 @@ def application(service: WorkerService):
     from aiohttp import web
 
     async def status(_request):
-        return web.json_response({"ok": True, **service.metadata()})
+        return web.json_response(service.metadata())
 
     async def root(_request):
         metadata = service.metadata()

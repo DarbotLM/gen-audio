@@ -629,6 +629,9 @@ internal static class WingenAudioHost
     {
         var options = ParseOptions(args);
         var engine = WorkerDomain.ParseEngine(Require(options, "engine"));
+        var weight = Placement.EngineWeight(engine, GetDouble(options, "weight", 1),
+            options.ContainsKey("vibevoice-weight") ? GetDouble(options, "vibevoice-weight") : null,
+            options.ContainsKey("personaplex-weight") ? GetDouble(options, "personaplex-weight") : null);
         var signals = new PlacementSignals(
             GetBool(options, "ok", true),
             GetBool(options, "output-writable", true),
@@ -642,12 +645,15 @@ internal static class WingenAudioHost
             GetDouble(options, "gpu-free-mib"),
             GetDouble(options, "gpu-utilization"),
             GetBool(options, "native-host"),
-            GetDouble(options, "weight", 1));
+            weight);
+        var score = Placement.Score(engine, signals);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             ok = true,
             engine = WorkerDomain.EngineId(engine),
-            score = Placement.Score(engine, signals),
+            weight,
+            eligible = double.IsFinite(score),
+            score = double.IsFinite(score) ? score : (double?)null,
         }, JsonOptions));
         return 0;
     }
@@ -794,7 +800,7 @@ wingen.audio vibevoice capability --model-dir PATH [--tokenizer-dir PATH] [--scr
 wingen.audio vibevoice synthetic [--tokenizer-dir PATH]
 wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B [--output WAV] [options]
 wingen.audio mxc run --command COMMAND [--backend process|processcontainer|wslc] [--readonly P1;P2] [--readwrite P1;P2] [--deny P1;P2] [--host-loopback allow] [--network-egress allow] [--timeout-ms MS] [--gpu true]
-wingen.audio score --engine ENGINE --free-memory-gib N [placement signals]
+wingen.audio score --engine ENGINE --free-memory-gib N [--weight N] [--vibevoice-weight N] [--personaplex-weight N] [placement signals]
 """);
     }
 

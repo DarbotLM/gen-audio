@@ -23,14 +23,14 @@ param(
     [switch]$SkipRuntimeInstall,
     [ValidateRange(1, 7200)]
     [int]$TimeoutSeconds = 1800,
-    [ValidateSet('submit', 'claim', 'heartbeat', 'succeed', 'fail', 'cancel', 'get', 'stats')]
+    [ValidateSet('submit', 'claim', 'heartbeat', 'succeed', 'fail', 'cancel', 'get', 'stats', 'dispatch')]
     [string]$QueueAction,
     [string]$PayloadBase64 = 'e30=',
     [string]$StatePath
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Action -eq 'Queue') {
+if ($Action -eq 'Queue' -and $QueueAction -ne 'dispatch') {
     if (-not $QueueAction) { throw 'Queue requires -QueueAction.' }
     $queueArgs = @{ Action = $QueueAction; PayloadBase64 = $PayloadBase64 }
     if ($StatePath) { $queueArgs.StatePath = $StatePath }
@@ -92,8 +92,21 @@ function Read-WingenAudioClusterConfig {
             throw "Cluster node $($node.id) must name both model_dirs."
         }
         if (-not $node.PSObject.Properties['weight']) { $node | Add-Member -NotePropertyName weight -NotePropertyValue 1.0 }
-        $node.weight = [double]$node.weight
-        if ($node.weight -le 0) { throw "Cluster node $($node.id) weight must be positive." }
+        if (-not $node.PSObject.Properties['engine_weights']) {
+            $node | Add-Member -NotePropertyName engine_weights -NotePropertyValue ([pscustomobject]@{})
+        }
+        if ($node.engine_weights -isnot [pscustomobject]) { throw "Invalid engine_weights for $($node.id)." }
+        $weights = @($node.PSObject.Properties['weight'])
+        foreach ($entry in $node.engine_weights.PSObject.Properties) {
+            if ($entry.Name -cnotin @('vibevoice', 'personaplex')) { throw "Unknown engine weight: $($entry.Name)." }
+            $weights += $entry
+        }
+        foreach ($entry in $weights) {
+            if ($entry.Value -isnot [long] -and $entry.Value -isnot [double] -or
+                -not [double]::IsFinite($entry.Value) -or $entry.Value -le 0) {
+                throw "Cluster node $($node.id) $($entry.Name) must be a positive finite number."
+            }
+        }
     }
     $duplicates = @($nodes | Group-Object id | Where-Object Count -gt 1)
     if ($duplicates.Count) { throw "Cluster node ids must be unique: $($duplicates.Name -join ', ')." }
@@ -119,7 +132,7 @@ if (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue) {
     if (`$parts.Count -ge 7) {
       `$gpus += [pscustomobject]@{
         index=[int]`$parts[0]; name=`$parts[1]; total_mib=[int]`$parts[2]; free_mib=[int]`$parts[3]
-        used_mib=[int]`$parts[4]; driver=`$parts[5]; utilization_percent=[int]`$parts[6]
+        used_mib=[int]`$parts[4]; driver=`$parts[5]; utilization_percent=[int](`$parts[6] -replace '\D','')
       }
     }
   }
@@ -135,7 +148,7 @@ foreach (`$entry in @([pscustomobject]@{name='vibevoice';port=8996},[pscustomobj
 `$outputWritable = `$false
 `$probePath = Join-Path '$(& $quote ([string]$Node.output_root))' ('.wingen-audio-probe-' + [guid]::NewGuid().ToString('N'))
 try {
-  New-Item -ItemType Directory -Path '$(& $quote ([string]$Node.output_root))' -Force | Out-Null
+  New-Item -ItemType Directory -Path '$(& $quote ([string]$Node.output_root))' -Force -ErrorAction Stop | Out-Null
   [IO.File]::WriteAllText(`$probePath, 'probe', [Text.Encoding]::ASCII)
   `$outputWritable = `$true
 } catch { `$outputWritable = `$false }
@@ -230,7 +243,9 @@ function Get-WingenAudioNodeStatus {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)]$Node, [int]$TimeoutSeconds = 60)
     try {
-        Invoke-WingenAudioRemoteJson -Node $Node -Script (Get-WingenAudioNodeProbe -Node $Node) -TimeoutSeconds $TimeoutSeconds
+        $report = Invoke-WingenAudioRemoteJson -Node $Node -Script (Get-WingenAudioNodeProbe -Node $Node) -TimeoutSeconds $TimeoutSeconds
+        $report | Add-Member -NotePropertyName engine_weights -NotePropertyValue $Node.engine_weights -Force
+        return $report
     } catch {
         [pscustomobject]@{
             ok = $false
@@ -267,6 +282,7 @@ function Get-WingenAudioNodeScore {
     if ($freeGiB -lt $required) { return [double]::NegativeInfinity }
 
     $worker = $Report.workers.$Engine
+    if ($worker.phase -eq 'offline' -or $worker.engine -ne $Engine) { return [double]::NegativeInfinity }
     $score = 1.0
     if ($worker.loaded) { $score += 20.0 }
     elseif ($worker.phase -ne 'offline') { $score += 4.0 }
@@ -282,7 +298,9 @@ function Get-WingenAudioNodeScore {
     }
     $score += $freeGiB / 16.0
     if ($Report.tools.wingen) { $score += 3.0 }
-    return $score * [double]$Report.weight
+    $override = $Report.engine_weights.PSObject.Properties[$Engine]
+    $weight = if ($override) { $override.Value } else { $Report.weight }
+    return $score * [double]$weight
 }
 
 function Select-WingenAudioClusterNode {
@@ -323,13 +341,29 @@ function Invoke-WingenAudioClusterAction {
     )
     $report = Get-WingenAudioClusterReport -Nodes $Nodes -TimeoutSeconds ([Math]::Min(60, $TimeoutSeconds))
     if ($Action -eq 'Status' -or $Action -eq 'Benchmark') { return $report }
+    if ($Action -eq 'Generate') {
+        $report.nodes = @($report.nodes | Where-Object {
+            $_.ok -and $_.workers.$Engine.loaded -eq $true -and $_.workers.$Engine.phase -eq 'ready'
+        })
+        if ($Payload.PSObject.Properties['output'] -and $Payload.output -and
+            ($Payload.output -isnot [string] -or $Payload.output -match '(^[\\/]|:|(^|[\\/])\.\.([\\/]|$))')) {
+            throw 'Remote output must be a relative path under the worker output root.'
+        }
+    }
+    if ($Preferred -and $Preferred -notin $Nodes.id) { throw "Unknown cluster node: $Preferred" }
+    if ($Preferred -and $Action -eq 'Generate' -and -not $NoFallback) {
+        $match = $report.nodes | Where-Object node_id -eq $Preferred
+        if (-not $match -or (Get-WingenAudioNodeScore -Report $match -Engine $Engine) -eq [double]::NegativeInfinity) {
+            $Preferred = ''
+        }
+    }
     $selected = Select-WingenAudioClusterNode -Report $report -Engine $Engine -Preferred $Preferred
     $ordered = @($selected)
     if (-not $NoFallback) {
         $ordered += @(
             $report.nodes | Where-Object node_id -ne $selected.node_id |
                 Where-Object { (Get-WingenAudioNodeScore -Report $_ -Engine $Engine) -ne [double]::NegativeInfinity } |
-                Sort-Object @{ Expression = { Get-WingenAudioNodeScore -Report $_ -Engine $Engine }; Descending = $true }
+                Sort-Object @{ Expression = { Get-WingenAudioNodeScore -Report $_ -Engine $Engine }; Descending = $true }, @{ Expression = 'node_id'; Descending = $true }
         )
     }
     $route = if ($Action -in @('Preflight', 'Load', 'Unload')) { $Action } else { 'Generate' }
@@ -337,7 +371,7 @@ function Invoke-WingenAudioClusterAction {
     foreach ($candidate in $ordered) {
         $target = @($Nodes | Where-Object id -eq $candidate.node_id)[0]
         try {
-            $body = ConvertTo-Json -InputObject $Payload -Depth 32 -Compress
+            $body = if ($null -eq $Payload) { '{}' } else { ConvertTo-Json -InputObject $Payload -Depth 32 -Compress }
             $port = $script:WingenAudioClusterLimits.EnginePorts[$Engine]
             $method = if ($route -eq 'Preflight') { 'Get' } else { 'Post' }
             $suffix = @{
@@ -347,24 +381,26 @@ function Invoke-WingenAudioClusterAction {
             $encodedBody = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($requestBody))
             $remote = @"
 `$body = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$encodedBody'))
-try {
+`$result = try {
   if ('$method' -eq 'Get') {
     Invoke-RestMethod -Uri 'http://127.0.0.1:$port$suffix' -Method Get -TimeoutSec $TimeoutSeconds
   } else {
-    Invoke-RestMethod -Uri 'http://127.0.0.1:$port$suffix' -Method Post -ContentType 'application/json' -Body `$body -TimeoutSec $TimeoutSeconds
+    Invoke-RestMethod -Uri 'http://127.0.0.1:$port$suffix' -Method Post -ContentType 'application/json; charset=utf-8' -Body `$body -TimeoutSec $TimeoutSeconds
   }
 } catch {
   [pscustomobject]@{ok=`$false;errors=@([pscustomobject]@{code='worker_call_failed';message=`$_.Exception.Message})}
-} | ConvertTo-Json -Compress -Depth 24
+}
+`$result | ConvertTo-Json -Compress -Depth 24
 "@
-            $receipt = Invoke-WingenAudioRemoteJson -Node $target -Script $remote -TimeoutSeconds ($TimeoutSeconds + 15)
+            $receipt = Invoke-WingenAudioRemoteJson -Node $target -Script $remote -TimeoutSeconds ([Math]::Min(7200, $TimeoutSeconds + 15))
             $receipt | Add-Member -NotePropertyName cluster -NotePropertyValue ([pscustomobject]@{
                 selected_node = $candidate.node_id
                 selected_score = Get-WingenAudioNodeScore -Report $candidate -Engine $Engine
-                attempted_nodes = @($failures | ForEach-Object node_id) + $candidate.node_id
+                attempted_nodes = @($failures | ForEach-Object { $_.node_id }) + $candidate.node_id
                 failures = $failures
             }) -Force
-            if ($Action -ne 'Generate' -or ($receipt.ok -eq $true -and $receipt.synthesizedSpeech -eq $true)) {
+            if ($Action -ne 'Generate' -or ($receipt.ok -eq $true -and $receipt.synthesizedSpeech -eq $true -and
+                $receipt.engine -eq $Engine -and -not [string]::IsNullOrWhiteSpace($receipt.output))) {
                 return $receipt
             }
             $failures += @{ node_id = $candidate.node_id; receipt = $receipt }
@@ -380,9 +416,58 @@ try {
     }
 }
 
+function Invoke-WingenAudioQueuedJob {
+    param([object[]]$Nodes, [string]$Engine, [string]$StatePath, [int]$TimeoutSeconds, [switch]$NoFallback)
+    $queue = Join-Path $PSScriptRoot 'lib\cluster-queue.ps1'
+    $cluster = Join-Path $PSScriptRoot 'cluster.ps1'
+    $store = @{}
+    if ($StatePath) { $store.StatePath = $StatePath }
+    function Invoke-QueueOperation([string]$Operation, [hashtable]$Data) {
+        $json = ConvertTo-Json -InputObject $Data -Depth 32 -Compress
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
+        & $queue -Action $Operation -PayloadBase64 $encoded @store | ConvertFrom-Json -Depth 32
+    }
+
+    $job = Invoke-QueueOperation claim @{ engine = $Engine; leaseSeconds = 120 }
+    if (-not $job) { return [pscustomobject]@{ ok = $true; dispatched = $false } }
+    $lease = @{ jobId = $job.id; leaseToken = $job.leaseToken; leaseSeconds = 120 }
+    $dispatch = @{
+        Action = 'Generate'; Engine = $job.engine; Nodes = $Nodes; Preferred = $job.preferredNode
+        Payload = $job.request; TimeoutSeconds = $TimeoutSeconds; NoFallback = $NoFallback
+    }
+    $worker = $null
+    try {
+        $worker = Start-ThreadJob -ScriptBlock {
+            . $using:cluster
+            $arguments = $using:dispatch
+            Invoke-WingenAudioClusterAction @arguments
+        }
+        while (-not (Wait-Job -Job $worker -Timeout 30)) {
+            $null = Invoke-QueueOperation heartbeat $lease
+        }
+        $receipt = Receive-Job -Job $worker -ErrorAction Stop
+        if (-not $receipt.ok) { throw ($receipt.cluster.failures | ConvertTo-Json -Depth 12 -Compress) }
+    } catch {
+        $failed = Invoke-QueueOperation fail ($lease + @{ error = $_.Exception.Message })
+        return [pscustomobject]@{ ok = $false; dispatched = $true; job = $failed }
+    } finally {
+        if ($worker) { Remove-Job -Job $worker -Force }
+    }
+    $completed = Invoke-QueueOperation succeed ($lease + @{ receipt = $receipt })
+    return [pscustomobject]@{ ok = $true; dispatched = $true; job = $completed }
+}
+
 if ($MyInvocation.InvocationName -ne '.') {
     $nodes = @(Read-WingenAudioClusterConfig -Path $ConfigPath)
-    if ($Node) { $nodes = @($nodes | Where-Object id -eq $Node) }
+    if ($Action -eq 'Queue') {
+        if ($Node) { throw 'Specify preferredNode when submitting the job, not when dispatching.' }
+        $result = Invoke-WingenAudioQueuedJob -Nodes $nodes -Engine $Engine -StatePath $StatePath `
+            -TimeoutSeconds $TimeoutSeconds -NoFallback:$NoFallback
+        $result | ConvertTo-Json -Depth 32 -Compress
+        if (-not $result.ok) { exit 2 }
+        return
+    }
+    if ($Node -and ($Action -ne 'Generate' -or $NoFallback)) { $nodes = @($nodes | Where-Object id -eq $Node) }
     if ($nodes.Count -eq 0) { throw "No cluster node matched '$Node'." }
 
     if ($Action -eq 'Deploy') {
@@ -410,7 +495,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
     $receipt = Invoke-WingenAudioClusterAction -Nodes $nodes -Action $Action -Engine $Engine `
         -Preferred $Node -Payload $payload -NoFallback:$NoFallback -TimeoutSeconds $TimeoutSeconds
-    if ($Action -eq 'Generate' -and $OutputPath -and $receipt.output) {
+    if ($Action -eq 'Generate' -and $OutputPath -and $receipt.ok -and $receipt.output) {
         if (-not (Test-Path -LiteralPath ([string]$receipt.output) -PathType Leaf)) {
             throw 'Cluster receipt names a missing generated output.'
         }

@@ -74,6 +74,15 @@ type PlacementSignals =
       Weight: double }
 
 module Placement =
+    [<CompiledName("EngineWeight")>]
+    let engineWeight engine weight (vibeVoice: Nullable<double>) (personaPlex: Nullable<double>) =
+        for value in [ Nullable weight; vibeVoice; personaPlex ] do
+            if value.HasValue && (not (Double.IsFinite value.Value) || value.Value <= 0.0) then
+                invalidArg (nameof weight) "Placement weights must be finite and positive."
+        match engine with
+        | VibeVoice -> vibeVoice.GetValueOrDefault(weight)
+        | PersonaPlex -> personaPlex.GetValueOrDefault(weight)
+
     [<CompiledName("Score")>]
     let score engine signals =
         if
@@ -87,8 +96,7 @@ module Placement =
         else
             let mutable score =
                 1.0
-                + (if signals.Loaded then 20.0 else 0.0)
-                + (if signals.WorkerOnline then 4.0 else 0.0)
+                + (if signals.Loaded then 20.0 elif signals.WorkerOnline then 4.0 else 0.0)
 
             if signals.GpuTotalMiB > 0.0 then
                 score <- score + min 20.0 (signals.GpuTotalMiB / 1024.0)

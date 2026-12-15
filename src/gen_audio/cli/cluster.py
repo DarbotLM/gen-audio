@@ -22,7 +22,7 @@ def parser() -> argparse.ArgumentParser:
     sub = root.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
     item = sub.add_parser("deploy")
-    item.add_argument("--node", choices=("all", "dayour", "darbotlm", "darbotlabs"), default="all")
+    item.add_argument("--node", choices=("all", "darbot", "dayour", "darbotlm", "darbotlabs"), default="all")
     item.add_argument("--stage-models", action="store_true")
     item.add_argument("--skip-runtime-install", action="store_true")
     for name in ("load", "unload", "preflight"):

@@ -12,8 +12,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import subprocess
 import time
@@ -23,6 +24,12 @@ _NODE_ID = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _SSH_TARGET = re.compile(r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$")
 _PORTS = {"vibevoice": 8996, "personaplex": 8997}
 _REQUIRED_WORKER_GIB = {"vibevoice": 26, "personaplex": 18}
+
+
+def _weight(value: object, label: str) -> float:
+    if type(value) not in (int, float) or not 0 < value < math.inf:
+        raise ValueError(f"{label} weight must be a positive finite number")
+    return float(value)
 
 
 @dataclass(frozen=True)
@@ -52,9 +59,7 @@ class ClusterNode:
         models = row.get("model_dirs")
         if not isinstance(models, dict) or set(models) != {"vibevoice", "personaplex"}:
             raise ValueError(f"cluster node {node_id} must name both model_dirs")
-        weight = float(row.get("weight", 1))
-        if weight <= 0:
-            raise ValueError(f"cluster node {node_id} weight must be positive")
+        weight = _weight(row.get("weight", 1), f"cluster node {node_id}")
         raw_engine_weights = row.get("engine_weights", {})
         if (
             not isinstance(raw_engine_weights, dict)
@@ -63,14 +68,10 @@ class ClusterNode:
             raise ValueError(
                 f"cluster node {node_id} engine_weights must name supported engines"
             )
-        engine_weights = {}
-        for engine, raw_weight in raw_engine_weights.items():
-            engine_weight = float(raw_weight)
-            if engine_weight <= 0:
-                raise ValueError(
-                    f"cluster node {node_id} {engine} weight must be positive"
-                )
-            engine_weights[engine] = engine_weight
+        engine_weights = {
+            engine: _weight(value, f"cluster node {node_id} {engine}")
+            for engine, value in raw_engine_weights.items()
+        }
         return cls(
             node_id=node_id,
             ssh=target,
@@ -120,10 +121,11 @@ def _ssh(node: ClusterNode, script: str, *, timeout: float) -> dict:
         "-NoProfile",
         "-NonInteractive",
         "-EncodedCommand",
-        _encoded_powershell(script),
+        _encoded_powershell("$ErrorActionPreference='Stop'; & ([scriptblock]::Create([Console]::In.ReadToEnd()))"),
     ]
     result = subprocess.run(
         command,
+        input=script,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -171,10 +173,10 @@ $os = Get-CimInstance Win32_OperatingSystem
 $cpu = @(Get-CimInstance Win32_Processor)
 $gpu = @()
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {{
-  foreach ($line in @(& nvidia-smi --query-gpu=index,name,memory.total,memory.free,memory.used,driver_version --format=csv,noheader 2>$null)) {{
+  foreach ($line in @(& nvidia-smi --query-gpu=index,name,memory.total,memory.free,memory.used,driver_version,utilization.gpu --format=csv,noheader,nounits 2>$null)) {{
     $parts = $line -split ',\\s*'
-    if ($parts.Count -ge 6) {{
-      $gpu += [pscustomobject]@{{index=[int]$parts[0];name=$parts[1];total_mib=[int]($parts[2] -replace '\\D','');free_mib=[int]($parts[3] -replace '\\D','');used_mib=[int]($parts[4] -replace '\\D','');driver=$parts[5]}}
+    if ($parts.Count -ge 7) {{
+      $gpu += [pscustomobject]@{{index=[int]$parts[0];name=$parts[1];total_mib=[int]$parts[2];free_mib=[int]$parts[3];used_mib=[int]$parts[4];driver=$parts[5];utilization_percent=[int]($parts[6] -replace '\\D','')}}
     }}
   }}
 }}
@@ -189,8 +191,8 @@ foreach ($entry in @{{vibevoice=8996;personaplex=8997}}.GetEnumerator()) {{
 $outputWritable = $false
 $probe = Join-Path '{output_root}' ('.gen-audio-probe-' + [guid]::NewGuid().ToString('N'))
 try {{
-  New-Item -ItemType Directory -Path '{output_root}' -Force | Out-Null
-  'probe' | Set-Content -LiteralPath $probe -Encoding ascii -NoNewline
+  New-Item -ItemType Directory -Path '{output_root}' -Force -ErrorAction Stop | Out-Null
+  'probe' | Set-Content -LiteralPath $probe -Encoding ascii -NoNewline -ErrorAction Stop
   $outputWritable = $true
 }} catch {{
   $outputWritable = $false
@@ -217,6 +219,7 @@ $receipt = [pscustomobject]@{{
   tools=[pscustomobject]@{{
     python=(Get-Command python.exe,py.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
     dotnet=(Get-Command dotnet.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+    wingen=(Get-Command wingen.audio.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
     git=(Get-Command git.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
   }}
   model_paths=[pscustomobject]@{{
@@ -254,7 +257,7 @@ def probe(nodes: tuple[ClusterNode, ...]) -> dict:
 
 
 def _score(node: dict, engine: str) -> float:
-    if not node.get("ok"):
+    if not node.get("ok") or not node.get("root_exists", True) or not node.get("output_writable", True):
         return float("-inf")
     models = node.get("model_paths") or {}
     workers = node.get("workers") or {}
@@ -264,15 +267,21 @@ def _score(node: dict, engine: str) -> float:
     if float(node.get("ram_free_bytes", 0)) / 1024**3 < required:
         return float("-inf")
     worker = workers.get(engine) or {}
-    score = 1.0 + (10.0 if worker.get("loaded") else 0.0)
+    if worker.get("engine", engine) != engine or worker.get("phase") == "offline":
+        return float("-inf")
+    score = 1.0 + (20.0 if worker.get("loaded") else 4.0)
     gpus = node.get("gpu") or []
     if gpus:
         available = max(float(gpu.get("free_mib", 0)) for gpu in gpus)
         total = max(float(gpu.get("total_mib", 0)) for gpu in gpus)
-        score += min(16.0, total / 1024.0) + min(8.0, available / 1024.0)
+        utilization = sum(float(gpu.get("utilization_percent", 0)) for gpu in gpus) / len(gpus)
+        score += min(20.0, total / 1024.0) + min(12.0, available / 1024.0)
+        score += max(0.0, (100.0 - utilization) / 20.0)
     else:
-        score += float(node.get("cpu_cores", 0)) / 12.0
+        score += float(node.get("cpu_cores", 0)) / 8.0
     score += float(node.get("ram_free_bytes", 0)) / 1024**3 / 16.0
+    if (node.get("tools") or {}).get("wingen"):
+        score += 3.0
     engine_weight = (node.get("engine_weights") or {}).get(
         engine,
         node.get("weight", 1.0),
@@ -297,10 +306,10 @@ def select_node(report: dict, engine: str, *, preferred: str | None = None) -> d
 
 
 def _remote_path(root: str, relative: str) -> str:
-    value = relative.replace("/", "\\")
-    if value.startswith("\\") or ".." in Path(value).parts or ":" in value:
+    value = PureWindowsPath(relative)
+    if value.anchor or not value.parts or ".." in value.parts or ":" in relative:
         raise ValueError("remote output path must be a relative path")
-    return str(Path(root) / value)
+    return str(PureWindowsPath(root) / value)
 
 
 def worker_call(
@@ -323,7 +332,10 @@ def worker_call(
     if action not in paths:
         raise ValueError(f"unknown worker action: {action}")
     port = _PORTS[engine]
-    raw = base64.b64encode(json.dumps(body or {}, separators=(",", ":")).encode()).decode()
+    payload = dict(body or {})
+    if action == "generate" and payload.get("output"):
+        payload["output"] = _remote_path(node.output_root, payload["output"])
+    raw = base64.b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
     method = "Get" if action in {"status", "preflight"} else "Post"
     script = f"""
 $ProgressPreference = 'SilentlyContinue'
@@ -333,8 +345,7 @@ try {{
     $response = Invoke-RestMethod -Uri $uri -TimeoutSec {max(5, int(timeout))} -Method Get
   }} else {{
     $bytes = [Convert]::FromBase64String('{raw}')
-    $text = [Text.Encoding]::UTF8.GetString($bytes)
-    $response = Invoke-RestMethod -Uri $uri -TimeoutSec {max(5, int(timeout))} -Method Post -ContentType 'application/json' -Body $text
+    $response = Invoke-RestMethod -Uri $uri -TimeoutSec {max(5, int(timeout))} -Method Post -ContentType 'application/json; charset=utf-8' -Body $bytes
   }}
   $json = $response | ConvertTo-Json -Compress -Depth 24
   if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 4194304) {{
@@ -415,12 +426,24 @@ def generate(
 ) -> dict:
     nodes = load_nodes(config)
     topology = probe(nodes)
+    topology["nodes"] = [
+        item for item in topology["nodes"]
+        if (worker := item.get("workers", {}).get(engine, {})).get("loaded") is True
+        and worker.get("phase") == "ready"
+    ]
+    if preferred and preferred not in {node.node_id for node in nodes}:
+        raise ValueError(f"unknown cluster node: {preferred}")
+    if preferred and fallback and not any(
+        item["node_id"] == preferred and _score(item, engine) > float("-inf")
+        for item in topology["nodes"]
+    ):
+        preferred = None
     selected = select_node(topology, engine, preferred=preferred)
     ordered = [selected]
     if fallback:
         for node in sorted(
             topology["nodes"],
-            key=lambda item: _score(item, engine),
+            key=lambda item: (_score(item, engine), item["node_id"]),
             reverse=True,
         ):
             if node["node_id"] != selected["node_id"] and _score(node, engine) > float("-inf"):
@@ -430,11 +453,9 @@ def generate(
     for candidate in ordered:
         node = by_id[candidate["node_id"]]
         try:
-            body = dict(request)
-            if body.get("output"):
-                body["output"] = body["output"].replace("/", "\\")
-            receipt = worker_call(node, engine, "generate", body)
-            if receipt.get("ok") is True and receipt.get("synthesizedSpeech") is True:
+            receipt = worker_call(node, engine, "generate", request)
+            if (receipt.get("ok") is True and receipt.get("synthesizedSpeech") is True
+                    and receipt.get("engine") == engine and receipt.get("output")):
                 return {
                     **receipt,
                     "cluster": {

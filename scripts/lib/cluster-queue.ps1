@@ -103,6 +103,7 @@ $Result = Invoke-Locked $Action {
             if ($Payload.engine -notin @("vibevoice", "personaplex")) {
                 throw "unknown cluster engine: $($Payload.engine)"
             }
+            if ($Payload.request -isnot [pscustomobject]) { throw "cluster request must be a JSON object" }
             $requestJson = $Payload.request | ConvertTo-Json -Depth 24 -Compress
             $requestBytes = [Text.Encoding]::UTF8.GetByteCount($requestJson)
             if ($requestBytes -gt $MaxRequestBytes) {
@@ -121,7 +122,12 @@ $Result = Invoke-Locked $Action {
             $keyHash = ConvertTo-Hash $key
             $keyPath = Join-Path $KeysRoot "$keyHash.id"
             if (Test-Path -LiteralPath $keyPath) {
-                return Read-Job (Get-Content -LiteralPath $keyPath -Raw).Trim()
+                $existing = Read-Job (Get-Content -LiteralPath $keyPath -Raw).Trim()
+                if ($existing.engine -ne $Payload.engine -or $existing.preferredNode -ne $Payload.preferredNode -or
+                    ($existing.request | ConvertTo-Json -Depth 24 -Compress) -cne $requestJson) {
+                    throw "idempotency key already belongs to a different cluster request"
+                }
+                return $existing
             }
             $maxAttempts = if ($null -eq $Payload.maxAttempts) { 3 } else { [int]$Payload.maxAttempts }
             if ($maxAttempts -lt 1 -or $maxAttempts -gt 20) {
@@ -188,7 +194,7 @@ $Result = Invoke-Locked $Action {
                     $_.status -eq "queued" -and
                     $_.availableAtUnixMs -le $now -and
                     (-not $engine -or $_.engine -eq $engine)
-                } | Sort-Object @{Expression="priority"; Descending=$true}, createdAtUnixMs
+                } | Sort-Object @{Expression="priority"; Descending=$true}, createdAtUnixMs, id
             )
             if ($eligible.Count -eq 0) { return $null }
             $job = $eligible[0]
@@ -220,6 +226,11 @@ $Result = Invoke-Locked $Action {
         "succeed" {
             $job = Read-Job ([string]$Payload.jobId)
             Assert-Lease $job ([string]$Payload.leaseToken)
+            if ($Payload.receipt.ok -isnot [bool] -or -not $Payload.receipt.ok -or
+                $Payload.receipt.synthesizedSpeech -isnot [bool] -or -not $Payload.receipt.synthesizedSpeech -or
+                $Payload.receipt.engine -ne $job.engine -or [string]::IsNullOrWhiteSpace($Payload.receipt.output)) {
+                throw "cluster success requires a matching generated speech receipt"
+            }
             $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
             $job.status = "succeeded"
             $job.receipt = $Payload.receipt

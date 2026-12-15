@@ -77,21 +77,19 @@ function Get-FreeLoopbackPort {
 # target/logs/build-<HEAD sha>-<timestamp>.log for the stamp trail. The
 # transcript stops in finally, so a failed build leaves its log too.
 $created = $false
-$lockName = 'Local\GenAudioBuild-' + $releaseDir.ToLowerInvariant().Replace('\', '_')
-$buildLock = [Threading.Mutex]::new($true, $lockName, [ref]$created)
-if (-not $created) {
-    $buildLock.Dispose()
-    throw "Another Windows build owns $releaseDir. Wait for it to finish before rebuilding."
-}
-$transcribing = $false
+$lockName = 'Local\GenAudioBuild-' + $releaseDir.ToLowerInvariant().Replace('\', '_').Replace('/', '_')
+$buildLock = $null
 $wingenPublish = $null
-$buildLog = $null
+$buildLog = Get-BuildLogPath -Root $root
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-Null
+# Same-second contenders must not truncate the active build's transcript.
+Start-Transcript -LiteralPath $buildLog -NoClobber | Out-Null
 try {
-    $buildLog = Get-BuildLogPath -Root $root
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-Null
-    Start-Transcript -LiteralPath $buildLog -Force | Out-Null
-    $transcribing = $true
     Write-Output "BUILD_LOG $buildLog"
+    $buildLock = [Threading.Mutex]::new($true, $lockName, [ref]$created)
+    if (-not $created) {
+        throw "Another Windows build owns $releaseDir. Wait for it to finish before rebuilding."
+    }
     $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/build-tauri-windows.ps1'
     $env:GEN_AUDIO_BUILD_NONCE = [guid]::NewGuid().ToString('N')
     $stampPath = [IO.Path]::ChangeExtension($buildLog, '.stamp.json')
@@ -674,7 +672,9 @@ try {
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }
-    $buildLock.ReleaseMutex()
-    $buildLock.Dispose()
-    if ($transcribing) { Stop-Transcript | Out-Null }
+    if ($buildLock) {
+        if ($created) { $buildLock.ReleaseMutex() }
+        $buildLock.Dispose()
+    }
+    Stop-Transcript | Out-Null
 }

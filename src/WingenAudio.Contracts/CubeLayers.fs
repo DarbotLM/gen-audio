@@ -413,7 +413,7 @@ module CubeLayers =
         let f, t = Array2D.length1 first, Array2D.length2 first
         let sf = max 1 ((f + maxF - 1) / maxF)
         let st = max 1 ((t + maxT - 1) / maxT)
-        let nf, nt = f / sf, t / st
+        let nf, nt = (f + sf - 1) / sf, (t + st - 1) / st
         let sampled = Dictionary<string, float[,]>()
         for name in layerNames do
             let source = layers[name]
@@ -421,16 +421,17 @@ module CubeLayers =
             if timeOnlyDescriptors.Contains name then
                 for ti = 0 to nt - 1 do
                     let mutable sum = 0.0
-                    for dt = 0 to st - 1 do
+                    let width = min st (t - ti * st)
+                    for dt = 0 to width - 1 do
                         sum <- sum + source[0, ti * st + dt]
-                    output[0, ti] <- sum / float st
+                    output[0, ti] <- sum / float width
             elif descriptors.ContainsKey name then
                 for fi = 0 to nf - 1 do
                     for ti = 0 to nt - 1 do
                         let mutable sum = 0.0
                         let mutable count = 0
-                        for df = 0 to sf - 1 do
-                            for dt = 0 to st - 1 do
+                        for df = 0 to min sf (f - fi * sf) - 1 do
+                            for dt = 0 to min st (t - ti * st) - 1 do
                                 let value = source[fi * sf + df, ti * st + dt]
                                 if value > 0.0 then
                                     sum <- sum + value
@@ -440,10 +441,11 @@ module CubeLayers =
                 for fi = 0 to nf - 1 do
                     for ti = 0 to nt - 1 do
                         let mutable sum = 0.0
-                        for df = 0 to sf - 1 do
-                            for dt = 0 to st - 1 do
+                        let height, width = min sf (f - fi * sf), min st (t - ti * st)
+                        for df = 0 to height - 1 do
+                            for dt = 0 to width - 1 do
                                 sum <- sum + source[fi * sf + df, ti * st + dt]
-                        output[fi, ti] <- sum / float (sf * st)
+                        output[fi, ti] <- sum / float (height * width)
             sampled.Add(name, output)
         sampled, sf, st
 
@@ -816,7 +818,7 @@ module CubeLayers =
                 None
             else
                 let path = Path.GetFullPath png
-                writePng path points nf nt (float samples.Length / float sampleRate) (float (nf * sf - 1) * float sampleRate / float nFft) displayLabel
+                writePng path points nf nt (float samples.Length / float sampleRate) (float sampleRate / 2.0) displayLabel
                 Some path
         let spectrogramPath =
             if String.IsNullOrWhiteSpace spectrogram then None

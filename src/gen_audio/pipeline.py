@@ -45,7 +45,13 @@ def fit_duration(audio: np.ndarray, sample_rate: int, target_s: float) -> tuple[
 
     Longer speech is kept, not trimmed. Padding never counts as an honoured duration.
     """
+    if isinstance(sample_rate, (bool, np.bool_)) or not isinstance(sample_rate, (int, np.integer)) or not 0 < sample_rate <= 192_000:
+        raise ValueError("sample rate must be an integer in 1..192000")
+    if isinstance(target_s, (bool, np.bool_)) or not 0 < float(target_s) <= 7200:
+        raise ValueError("target duration must be finite, positive and at most 7200 seconds")
     target = int(round(float(target_s) * int(sample_rate)))
+    if not 0 < target <= 7200 * 24_000:
+        raise ValueError("target must fit the two-hour 24 kHz sample budget")
     if audio.size < target:
         pad = np.zeros(target - audio.size, dtype=np.float32)
         return np.concatenate([audio.astype(np.float32), pad]), True

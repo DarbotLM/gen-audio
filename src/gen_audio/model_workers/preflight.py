@@ -42,17 +42,30 @@ def _runtime_versions(spec: dict) -> dict[str, str]:
     except ImportError as exc:
         raise WorkerError("missing_dependency", "Worker dependency validation requires packaging") from exc
 
-    manifest = Path(__file__).resolve().parents[3] / spec["requirements"]
-    try:
-        lines = manifest.read_text(encoding="utf-8-sig").splitlines()
-    except OSError as exc:
-        raise WorkerError("missing_runtime_manifest", f"Cannot read {manifest}") from exc
+    if "wheel_sha256" in spec:
+        lines = spec["requirements"]
+    else:
+        manifest = Path(__file__).resolve().parents[3] / spec["requirements"]
+        try:
+            lines = manifest.read_text(encoding="utf-8-sig").splitlines()
+        except OSError as exc:
+            raise WorkerError("missing_runtime_manifest", f"Cannot read {manifest}") from exc
     versions = {}
     try:
         provider = metadata.distribution(spec["distribution"])
         origin = json.loads(provider.read_text("direct_url.json") or "{}")
         vcs = origin.get("vcs_info") if isinstance(origin, dict) else None
-        if not isinstance(vcs, dict) or vcs.get("commit_id") != spec["revision"]:
+        if "wheel_sha256" in spec:
+            from importlib.util import find_spec
+
+            module = find_spec("moshi")
+            archive = origin.get("archive_info") if isinstance(origin, dict) else None
+            hashes = archive.get("hashes") if isinstance(archive, dict) else None
+            if (not isinstance(hashes, dict) or hashes.get("sha256") != spec["wheel_sha256"]
+                    or module is None or not module.origin
+                    or Path(module.origin).resolve() != provider.locate_file("moshi/__init__.py").resolve()):
+                raise WorkerError("runtime_mismatch", "Use the pinned PersonaPlex ROCm wheel without Kyutai Moshi")
+        elif not isinstance(vcs, dict) or vcs.get("commit_id") != spec["revision"]:
             raise WorkerError("runtime_mismatch", f"{provider.name} must be installed from {spec['revision']}")
         # Check the provider's mandatory constraints as well: matching the top-level
         # pins alone does not make a --no-deps installation compatible.
@@ -165,7 +178,7 @@ def inspect_wav(
     minimum: float = 0.0,
     allowed_rates: tuple[int, ...] = (SAMPLE_RATE,),
 ) -> dict:
-    path = local_file(path, max_bytes=int(SAMPLE_RATE * maximum * 2) + 65_536)
+    path = local_file(path, max_bytes=int(max(allowed_rates) * maximum * 2) + 65_536)
     if path.suffix.lower() != ".wav":
         raise WorkerError("unsupported_audio", "Only raw PCM WAV audio is accepted")
     try:
@@ -454,6 +467,21 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
             return None
 
     check(lambda: validate_request(request, load_only=load_only))
+    options = check(lambda: preferences(request))
+    rocm = options is not None and options.backend == "rocm"
+    if rocm:
+        if request.engine != "personaplex":
+            errors.append({"code": "unsupported_backend", "message": "The ROCm worker profile is PersonaPlex only"})
+            return report
+        if options.cpu_memory_gib < 6:
+            errors.append({"code": "insufficient_memory", "message": "ROCm requires at least 6 GiB of host budget"})
+        spec.pop("cuda_build")
+        spec.update(
+            revision="0.1.0+genaudio.1",
+            wheel_sha256="7e5603aaeab6131369c77dd7b6859007df61897524557c63128887c820ae7ac6",
+            requirements=["moshi-personaplex==0.1.0+genaudio.1", "torch==2.9.1+rocm7.2.1",
+                          "safetensors==0.8.0", "accelerate==1.15.0", "psutil==7.2.2"],
+        )
     versions = check(lambda: _runtime_versions(spec))
     spec["versions"] = versions or {}  # Installed versions, not a second copy of the manifest.
     assets_result = check(
@@ -496,8 +524,11 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
                         }
                     )
     execution = None
-    if versions is not None:
-        execution = resident["execution"] if resident is not None else check(lambda: resolve(preferences(request)))
+    if versions is not None and options is not None:
+        execution = resident["execution"] if resident is not None else check(lambda: resolve(options))
+        if execution is not None and execution["backend"] != options.backend:
+            errors.append({"code": "runtime_changed", "message": "Reload the worker to change backend"})
+            execution = None
     if execution is not None and execution["backend"] == "cuda":
         actual = execution.get("runtime", {}).get("cuda")
         if actual != spec["cuda_build"]:
@@ -511,6 +542,11 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
         report["device"] = execution["torch_device"]
         report["dtype"] = execution["precision"]
     required = (26 if request.engine == "vibevoice" else 18) * GIB
+    if rocm:
+        # BF16 weights stream from disk directly to the device, not a host-side LM.
+        required = 6 * GIB
+        if execution and sum(item["bytes"] for item in weights) + 6 * GIB > execution["gpu_memory_bytes"]:
+            errors.append({"code": "insufficient_gpu_memory", "message": "Weights and stream state exceed the ROCm budget"})
     memory = (
         {
             **memory_snapshot(),
@@ -527,8 +563,10 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
         output = request.output
         if output.suffix.lower() != ".wav":
             errors.append({"code": "invalid_output", "message": "Output must end in .wav"})
-        if output.exists():
-            errors.append({"code": "output_exists", "message": f"Refusing to overwrite {output}"})
+        else:
+            for destination in (output, output.with_suffix(".synth.json"), output.with_suffix(".cube.json")):
+                if destination.exists() or destination.is_symlink():
+                    errors.append({"code": "output_exists", "message": f"Refusing to overwrite {destination}"})
         if not output.parent.is_dir():
             errors.append({"code": "missing_output_directory", "message": f"Output directory does not exist: {output.parent}"})
     report["limits"] = {

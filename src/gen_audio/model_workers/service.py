@@ -449,7 +449,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--host", default="127.0.0.1")
     result.add_argument("--port", type=int, required=True)
     result.add_argument("--device-index", type=int, required=True)
-    result.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
+    result.add_argument("--backend", choices=("cuda", "cpu", "rocm"), default="cuda")
     result.add_argument("--gpu-memory-gib", type=float, default=6.5)
     result.add_argument("--cpu-memory-gib", type=float, default=48)
     result.add_argument("--preload", action="store_true")
@@ -466,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
         device = "gpu"
         precision = "float16"
     else:
-        device = "cpu"
+        device = "gpu" if args.backend == "rocm" else "cpu"
         precision = "bfloat16"
     execution = asdict(preferences(Request(
         engine=args.engine,

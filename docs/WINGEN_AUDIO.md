@@ -143,6 +143,7 @@ python -m gen_audio.cli.model7b moshi-download --model-dir .\models\moshi
 python -m gen_audio.cli.model7b moshi-download --model-dir .\models\moshi --verify-only
 python -m gen_audio.cli.model7b moshi --model-dir .\models\moshi --input-audio cue.wav --output take.wav
 python -m gen_audio.cli.model7b moshi --model-dir .\models\moshi --input-audio cue.wav --lead-in --output lead.wav
+python -m gen_audio.cli.model7b moshi --model-dir .\models\moshi --input-audio cue.wav --start 9 --text "Listen closely." --word-starts 0 0.6 --narration-only --output words.wav
 ```
 
 Supply your own mono 24 kHz PCM16 cue in whole 80 ms frames (16 seconds
@@ -152,6 +153,36 @@ for the default 9.6-second start, 60 seconds maximum). `--lead-in` adds
 a WAV, `.synth.json` receipt and `.cube.json` analysis. Forced text describes
 conditioning, not a verified transcript. Release audio contains generated
 outputs only; no input cues, voice prompts or model weights are bundled.
+
+Moshi word offsets are relative to `--start`, not absolute PersonaPlex onsets.
+Supply one increasing, nonnegative offset per word. `--narration-only` removes
+the cue before the first scheduled word, retaining up to 160 ms of context.
+The receipt records the removed sample count; the WAV and cube use the cut
+clock. This cannot be combined with an unscheduled conversation.
+
+For a dedicated PersonaPlex AMD worker, pass `--backend rocm --gpu-memory-gib 24`
+to `python -m gen_audio.model_workers.service` with the usual model, tokenizer,
+voice/output roots, device index and port. This opt-in profile needs the local
+CPython 3.12 `moshi-personaplex==0.1.0+genaudio.1` wheel pinned by SHA-256 in
+`preflight.py`, PyTorch `2.9.1+rocm7.2.1`, safetensors 0.8.0, accelerate 1.15.0
+and psutil 7.2.2. It requires BF16 and 24-32 GiB of device budget; it does not
+enable VibeVoice 7B or replace the CUDA hybrid pins. A Kyutai `moshi` import
+in this worker is an error. The local wheel is not bundled with the app.
+
+### Comparing takes
+
+Use `bitcube` with explicit `--output`, `--png` and `--spectrogram` paths to
+keep each take together. Omitting an image path uses the Wingen output directory,
+not the JSON's parent. Run `bitdot verify --input take.wav --cube take.bitcube.json`
+on the same encoded WAV. Revision 5 includes partial frequency and time blocks;
+check `cube_covers_s` against `duration_s` as well as the source hash. Compare
+100 ms activity, peak, RMS and layer means on the same spoken interval. Silence
+in a cue can skew all of them. Verify words separately: even matching conditioned
+tokens and a clean waveform do not establish intelligibility.
+
+Kokoro ONNX is the synthesizer. FONNX supplies runtime packages, while
+`--misaki-g2p` changes phonemization. Check `misaki_g2p`, `runtime_versions`
+and `providers` in the synthesis receipt rather than counting three models.
 
 ## Native audio analysis
 

@@ -7,6 +7,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from gen_audio.adapters import EngineRefusal, synthesize, synthesize_and_clean
@@ -144,6 +145,12 @@ def main(argv: list[str] | None = None, *, raw_sample: bool = False) -> int:
             generate(args.output)
             return 0
         preset = resolve_media_preset(args.duration_preset) if args.duration_preset else None
+        destinations = [args.output]
+        if not raw_sample:
+            destinations.extend((args.output.with_suffix(".json"), args.output.with_suffix(".cube.json")))
+        for destination in destinations:
+            if destination.exists() or destination.is_symlink():
+                raise FileExistsError(f"Refusing to overwrite {destination}")
         sample = None
         sample_controls = {}
         external = args.engine in NATIVE_VOICES and args.text is not None
@@ -287,6 +294,15 @@ except (ValueError, OSError, ImportError) as exc:
             subtype = "PCM_16" if result.improved else "FLOAT"
             write_wav(args.output, result.audio, result.sample_rate, subtype=subtype)
             manifest = result.manifest()
+            manifest["misaki_g2p"] = controls.use_misaki
+            manifest["runtime_versions"] = {}
+            for package in ("kokoro-onnx", "onnxruntime", "onnxruntime-gpu", "onnxruntime-directml", "fonnx", "misaki"):
+                if package == "misaki" and not controls.use_misaki:
+                    continue
+                try:
+                    manifest["runtime_versions"][package] = version(package)
+                except PackageNotFoundError:
+                    continue
             sample_rate, samples = result.sample_rate, int(result.audio.size)
             turn_count = len(result.turns)
         elif not external:

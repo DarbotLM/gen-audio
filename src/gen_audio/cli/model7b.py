@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 
@@ -70,7 +69,7 @@ def parser() -> argparse.ArgumentParser:
     download = sub.add_parser("moshi-download", help="Fetch and verify the pinned Moshiko, Mimi and tokenizer files")
     download.add_argument("--model-dir", type=Path, required=True)
     download.add_argument("--verify-only", action="store_true")
-    moshi = sub.add_parser("moshi", help="Cast the Curious Builder line or respond to a WAV cue")
+    moshi = sub.add_parser("moshi", help="Cast timed narration, the Curious Builder line or a response to a WAV cue")
     moshi.add_argument("--model-dir", type=Path, required=True)
     moshi.add_argument("--input-audio", required=True, type=Path)
     moshi.add_argument("--output", required=True, type=Path)
@@ -79,6 +78,9 @@ def parser() -> argparse.ArgumentParser:
     variant = moshi.add_mutually_exclusive_group()
     variant.add_argument("--lead-in", action="store_true", help="Precede the line with 'Okay.'")
     variant.add_argument("--conversation", action="store_true", help="Generate a response without forcing text")
+    variant.add_argument("--text", help="Narration to condition on instead of the casting preset")
+    moshi.add_argument("--word-starts", nargs="+", type=float, help="One offset per word, relative to --start")
+    moshi.add_argument("--narration-only", action="store_true", help="Remove cue pre-roll, keeping 160 ms before the first word")
     return root
 
 
@@ -95,6 +97,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         if args.command in {"moshi-download", "moshi"}:
+            if args.command == "moshi":
+                if args.narration_only and args.conversation:
+                    raise ValueError("--narration-only requires scheduled speech")
+                if (args.text is None) != (args.word_starts is None):
+                    raise ValueError("Timed narration requires both --text and --word-starts")
+                if args.text is not None and (
+                    not args.text.strip() or len(args.text.encode()) > 32768
+                    or len(args.text.split()) != len(args.word_starts)
+                    or any(not 0 <= offset < 60 - args.start for offset in args.word_starts)
+                    or any(a >= b for a, b in zip(args.word_starts, args.word_starts[1:]))
+                ):
+                    raise ValueError("Provide one increasing offset per word within 60 seconds")
+                if not 0 <= args.start < 60 or not 0 <= args.seed < 2**32:
+                    raise ValueError("Invalid casting seed or start time")
             from http.client import HTTPException
             from urllib.request import Request as DownloadRequest, urlopen
 
@@ -164,8 +180,6 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("Use an isolated Kyutai moshi==0.2.13 environment, not moshi-personaplex")
                 if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
                     raise ValueError("Moshiko casting requires a BF16-capable CUDA or ROCm device")
-                if not 0 <= args.seed < 2**32 or not math.isfinite(args.start) or args.start < 0:
-                    raise ValueError("Invalid casting seed or start time")
                 if args.output.suffix.lower() != ".wav" or any(
                     args.output.with_suffix(ext).exists() for ext in (".wav", ".synth.json", ".cube.json")
                 ):
@@ -186,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
                     schedule = [3] * (len(cue) // frame_size + 1)
                     expected = []
                     if not args.conversation:
-                        words = list(zip(CAST_LINE.split(), CAST_STARTS, strict=True))
+                        words = list(zip((args.text or CAST_LINE).split(), args.word_starts or CAST_STARTS, strict=True))
                         if args.lead_in:
                             words.insert(0, ("Okay.", -0.96))
                         cursor = 0
@@ -226,12 +240,15 @@ def main(argv: list[str] | None = None) -> int:
                                 returned.append(tokens[0, 0, 0].item())
                     if not speech or (expected and [t for t in returned if t != 3] != expected):
                         raise ValueError("Moshi did not emit the complete requested take")
+                cut = max(0, round((args.start + words[0][1] - 0.16) * mimi.sample_rate)) if args.narration_only else 0
                 result = publish(Request("moshi", root, output=args.output, max_seconds=60,
                                          input_audio=args.input_audio if args.conversation else None),
-                                 np.concatenate(speech), {
+                                 np.concatenate(speech)[cut:], {
                                      **result, "seed": args.seed, "cue_sha256": sha256_file(args.input_audio),
                                      "text_is_forced": bool(expected), "forced_text": tokenizer.decode(expected) if expected else None,
                                      "start_seconds": args.start if expected else None,
+                                     "word_offsets": [offset for _, offset in words] if expected else [],
+                                     "removed_preroll_samples": cut,
                                  })
         elif args.command == "status":
             result = worker_status(args.engine)

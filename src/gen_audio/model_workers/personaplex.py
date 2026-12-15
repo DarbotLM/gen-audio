@@ -99,8 +99,8 @@ def _prime_voice_prompt(generator, mimi, voice_audio, cache_path: Path) -> bool:
                 or state_cache.shape[1] != 17
             ):
                 raise WorkerError("invalid_voice_cache", "Raw voice cache tensor shapes are invalid")
-            generator.voice_prompt_embeddings = embeddings
-            generator.voice_prompt_cache = state_cache
+            generator.voice_prompt_embeddings = embeddings.to(generator.lm_model.device)
+            generator.voice_prompt_cache = state_cache.to(generator.lm_model.device)
         generator.step_system_prompts(mimi)
         return True
 
@@ -163,10 +163,11 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     strategy = os.environ.get("GEN_AUDIO_PERSONAPLEX_HYBRID_STRATEGY", "cpu_compute")
     if strategy not in {"cpu_compute", "streaming_offload"}:
         raise WorkerError("invalid_execution", "Unknown PersonaPlex hybrid strategy")
+    rocm = execution["backend"] == "rocm"
     lm = loaders.get_moshi_lm(
         None,
         copy_missing_weights=False,
-        device="cpu",
+        device="meta" if rocm else "cpu",
         dtype=dtype,
         cpu_offload=False,
     )
@@ -182,7 +183,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             str(Path(tempfile.gettempdir()) / "gen-audio-personaplex-offload"),
         )
     )
-    if execution["mode"] == "hybrid" and strategy == "cpu_compute":
+    if rocm or (execution["mode"] == "hybrid" and strategy == "cpu_compute"):
         from safetensors import safe_open
 
         expected = dict(lm.state_dict())
@@ -190,6 +191,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             str(root / "model.safetensors"),
             framework="pt",
             device="cpu",
+            **({"backend": "pread"} if rocm else {}),
         ) as checkpoint:
             found = set(checkpoint.keys())
             if found != set(expected):
@@ -204,7 +206,14 @@ def load(request: Request, report: dict, deadline: float) -> dict:
                 if value.shape != target.shape or value.dtype != target.dtype:
                     raise WorkerError("invalid_weights", f"PersonaPlex tensor differs: {name}")
                 check_deadline(deadline)
-                target.copy_(value)
+                if rocm:
+                    expected[name] = value.to(execution["torch_device"])
+                else:
+                    target.copy_(value)
+        if rocm:
+            lm.load_state_dict(expected, strict=True, assign=True)
+            lm.hf_device_map = {"": execution["device_index"]}
+            strategy = "device"
     else:
         if execution["mode"] == "hybrid":
             offload.mkdir(parents=True, exist_ok=True)
@@ -219,14 +228,14 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             dtype=dtype,
             strict=True,
         )
-    if execution["backend"] == "cuda":
+    if execution["backend"] in {"cuda", "rocm"}:
         torch.cuda.empty_cache()
     mimi = loaders.get_mimi(
         root / "tokenizer-e351c8d8-checkpoint125.safetensors",
         device=execution["torch_device"],
     )
     lm.eval()
-    gpu_layers = 0
+    gpu_layers = len(lm.transformer.layers) if rocm else 0
     if execution["mode"] == "hybrid" and strategy == "cpu_compute":
         gpu_layers = int(os.environ.get("GEN_AUDIO_PERSONAPLEX_GPU_LAYERS", "8"))
         if not 0 <= gpu_layers <= len(lm.transformer.layers):
@@ -339,7 +348,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             generator.set_streaming_state(states)
     if mimi.sample_rate != SAMPLE_RATE or mimi.frame_rate != 12.5:
         raise WorkerError("unsupported_model", "Unexpected PersonaPlex codec rate")
-    if execution["backend"] == "cuda":
+    if execution["backend"] in {"cuda", "rocm"}:
         torch.cuda.synchronize(execution["device_index"])
         allocated = torch.cuda.memory_allocated(execution["device_index"])
         reserved = torch.cuda.memory_reserved(execution["device_index"])
@@ -513,7 +522,7 @@ def generate(
     if not frames:
         raise WorkerError("no_generated_speech", "PersonaPlex returned no decoded frames")
     audio = checked_audio(np.concatenate(frames), max_seconds=request.max_seconds)
-    if report["execution"]["backend"] == "cuda":
+    if report["execution"]["backend"] in {"cuda", "rocm"}:
         torch.cuda.synchronize(report["execution"]["device_index"])
     return audio, {
         "input_audio": str(request.input_audio.resolve()) if request.input_audio else None,

@@ -36,8 +36,8 @@ class Execution:
             result = cls(**value)
         except TypeError as exc:
             raise WorkerError("invalid_execution", str(exc)) from exc
-        if result.backend not in {"cuda", "cpu"}:
-            raise WorkerError("unsupported_backend", "Only cuda and cpu backends are supported")
+        if result.backend not in {"cuda", "cpu", "rocm"}:
+            raise WorkerError("unsupported_backend", "Use cuda, cpu or rocm")
         if result.device not in {"gpu", "cpu"}:
             raise WorkerError("invalid_execution", "device must be gpu or cpu")
         if (result.backend == "cpu") != (result.device == "cpu"):
@@ -51,7 +51,7 @@ class Execution:
         if type(result.device_index) is not int or not 0 <= result.device_index <= 15:
             raise WorkerError("invalid_execution", "device_index must be 0..15")
         for candidate, name, maximum in (
-            (result.gpu_memory_gib, "gpu_memory_gib", 7.25),
+            (result.gpu_memory_gib, "gpu_memory_gib", 32.0 if result.backend == "rocm" else 7.25),
             (result.cpu_memory_gib, "cpu_memory_gib", 60.0),
         ):
             if (
@@ -62,6 +62,11 @@ class Execution:
                 raise WorkerError("resource_limit", f"{name} is outside its safe range")
         if result.backend == "cpu" and result.device_index:
             raise WorkerError("invalid_execution", "CPU device_index must be zero")
+        if result.backend == "rocm" and (
+            result.precision not in {"auto", "bfloat16"} or result.offload != "none"
+            or result.gpu_memory_gib < 24 or result.attention == "efficient"
+        ):
+            raise WorkerError("invalid_execution", "ROCm requires BF16, auto/math attention, no offload and 24..32 GiB")
         return result
 
 
@@ -98,7 +103,9 @@ def resolve(options: Execution) -> dict:
             "cpu_memory_bytes": int(options.cpu_memory_gib * GIB),
         }
 
-    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    rocm = options.backend == "rocm"
+    if not rocm:
+        os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     try:
         import torch
     except ImportError as exc:
@@ -110,9 +117,13 @@ def resolve(options: Execution) -> dict:
     with torch.cuda.device(options.device_index):
         properties = torch.cuda.get_device_properties(options.device_index)
         available, total = torch.cuda.mem_get_info()
-    precision = "float16" if options.precision == "auto" else options.precision
+        if rocm and (not torch.version.hip or not torch.cuda.is_bf16_supported()):
+            raise WorkerError("unsupported_backend", "ROCm requires a BF16-capable HIP device")
+    precision = options.precision
+    if precision == "auto":
+        precision = "bfloat16" if rocm else "float16"
     capability = properties.major
-    if precision == "bfloat16" and capability < 8:
+    if not rocm and precision == "bfloat16" and capability < 8:
         raise WorkerError(
             "unsupported_precision",
             f"{properties.name} reports compute capability {properties.major}.{properties.minor}; "
@@ -131,7 +142,7 @@ def resolve(options: Execution) -> dict:
     return {
         "schema_version": "1.0",
         "mode": "hybrid" if options.offload == "cpu" else "device",
-        "backend": "cuda",
+        "backend": options.backend,
         "device": "gpu",
         "device_index": options.device_index,
         "torch_device": f"cuda:{options.device_index}",
@@ -151,13 +162,14 @@ def resolve(options: Execution) -> dict:
         "runtime": {
             "torch": str(torch.__version__),
             "cuda": torch.version.cuda,
+            "hip": torch.version.hip,
         },
     }
 
 
 def max_memory(execution: dict) -> dict[int | str, int]:
     limits = {"cpu": execution["cpu_memory_bytes"]}
-    if execution["backend"] == "cuda":
+    if execution["backend"] in {"cuda", "rocm"}:
         limits[execution["device_index"]] = execution["gpu_memory_bytes"]
     return limits
 

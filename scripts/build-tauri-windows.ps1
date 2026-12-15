@@ -37,7 +37,7 @@ param(
     [string]$Mode = 'Full',
     [string]$CertificateThumbprint,
     # Folder holding verified copies of the media.lock.json WAVs (another
-    # node, a share, SMAX D:\gen-audio\artifacts\library). Only files with the
+    # node or a share). Only files with the
     # locked sha256 are staged; the gate below still refuses anything missing.
     [string]$WavSource,
     [string]$PreviewPython,
@@ -76,12 +76,22 @@ function Get-FreeLoopbackPort {
 # Invoke-CargoBinBuild send it through the host), is saved to
 # target/logs/build-<HEAD sha>-<timestamp>.log for the stamp trail. The
 # transcript stops in finally, so a failed build leaves its log too.
-$buildLog = Get-BuildLogPath -Root $root
+$created = $false
+$lockName = 'Local\GenAudioBuild-' + $releaseDir.ToLowerInvariant().Replace('\', '_')
+$buildLock = [Threading.Mutex]::new($true, $lockName, [ref]$created)
+if (-not $created) {
+    $buildLock.Dispose()
+    throw "Another Windows build owns $releaseDir. Wait for it to finish before rebuilding."
+}
+$transcribing = $false
 $wingenPublish = $null
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-Null
-Start-Transcript -LiteralPath $buildLog -Force | Out-Null
-Write-Output "BUILD_LOG $buildLog"
+$buildLog = $null
 try {
+    $buildLog = Get-BuildLogPath -Root $root
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $buildLog) | Out-Null
+    Start-Transcript -LiteralPath $buildLog -Force | Out-Null
+    $transcribing = $true
+    Write-Output "BUILD_LOG $buildLog"
     $env:GEN_AUDIO_BUILD_SCRIPT = 'scripts/build-tauri-windows.ps1'
     $env:GEN_AUDIO_BUILD_NONCE = [guid]::NewGuid().ToString('N')
     $stampPath = [IO.Path]::ChangeExtension($buildLog, '.stamp.json')
@@ -664,5 +674,7 @@ try {
     if ($wingenPublish) {
         Remove-Item -LiteralPath $wingenPublish -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Stop-Transcript | Out-Null
+    $buildLock.ReleaseMutex()
+    $buildLock.Dispose()
+    if ($transcribing) { Stop-Transcript | Out-Null }
 }

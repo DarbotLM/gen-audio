@@ -211,12 +211,16 @@ class WorkerService:
                 for root in (self.voice_root, self.output_root)
             ):
                 raise WorkerError("invalid_audio_path", "Input audio escapes configured roots")
+        starts = body.get("wordStarts", [])
+        if not isinstance(starts, list):
+            raise WorkerError("invalid_script", "wordStarts must be an array of seconds")
         return Request(
             engine=self.engine,
             model_dir=self.model_dir,
             tokenizer=self.tokenizer,
             output=output,
-            text=body.get("scriptText") if self.engine == "vibevoice" else None,
+            text=body.get("scriptText"),
+            word_starts=tuple(starts),
             input_audio=input_audio,
             persona=body.get("persona") if self.engine == "personaplex" else None,
             voice_refs=refs,

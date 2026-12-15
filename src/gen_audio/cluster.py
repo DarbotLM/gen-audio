@@ -12,11 +12,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 import hashlib
 import json
-import math
 import os
 from pathlib import Path, PureWindowsPath
 import re
 import subprocess
+import sys
 import time
 from typing import Any
 
@@ -24,12 +24,6 @@ _NODE_ID = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _SSH_TARGET = re.compile(r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$")
 _PORTS = {"vibevoice": 8996, "personaplex": 8997}
 _REQUIRED_WORKER_GIB = {"vibevoice": 26, "personaplex": 18}
-
-
-def _weight(value: object, label: str) -> float:
-    if type(value) not in (int, float) or not 0 < value < math.inf:
-        raise ValueError(f"{label} weight must be a positive finite number")
-    return float(value)
 
 
 @dataclass(frozen=True)
@@ -59,7 +53,7 @@ class ClusterNode:
         models = row.get("model_dirs")
         if not isinstance(models, dict) or set(models) != {"vibevoice", "personaplex"}:
             raise ValueError(f"cluster node {node_id} must name both model_dirs")
-        weight = _weight(row.get("weight", 1), f"cluster node {node_id}")
+        weight = row.get("weight", 1)
         raw_engine_weights = row.get("engine_weights", {})
         if (
             not isinstance(raw_engine_weights, dict)
@@ -68,10 +62,9 @@ class ClusterNode:
             raise ValueError(
                 f"cluster node {node_id} engine_weights must name supported engines"
             )
-        engine_weights = {
-            engine: _weight(value, f"cluster node {node_id} {engine}")
-            for engine, value in raw_engine_weights.items()
-        }
+        for name, value in {"node": weight, **raw_engine_weights}.items():
+            if type(value) not in (int, float) or not 0 < value <= sys.float_info.max:
+                raise ValueError(f"cluster node {node_id} {name} weight must be a positive finite number")
         return cls(
             node_id=node_id,
             ssh=target,
@@ -79,8 +72,8 @@ class ClusterNode:
             output_root=row["output_root"],
             voice_root=row["voice_root"],
             model_dirs={key: str(value) for key, value in models.items()},
-            weight=weight,
-            engine_weights=engine_weights,
+            weight=float(weight),
+            engine_weights={name: float(value) for name, value in raw_engine_weights.items()},
         )
 
 

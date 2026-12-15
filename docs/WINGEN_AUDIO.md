@@ -10,7 +10,7 @@ bindings into one Windows x64 executable.
 Run `wingen.audio output-dir` to print the effective directory. On Windows the
 per-user configuration file is `%LOCALAPPDATA%\Wingen Audio\.env`. Set
 `WINGEN_AUDIO_ENV_FILE` to select another file. Add one literal absolute path,
-using ordinary backslashes for UNC paths. This is the DARBOTLM setting.
+using ordinary backslashes for UNC paths.
 
 ```dotenv
 WINGEN_AUDIO_OUTPUT_DIR=\\fschia\genai-media\audio\wingen_audio
@@ -85,6 +85,35 @@ The public VibeVoice/PersonaPlex ports remain `8996` and `8997`. Isolated model
 workers use private local ports and are addressed through the native
 `worker-server` front end.
 
+### Placement and queued speech
+
+In `runtimes\cluster.windows.json`, set a positive finite `weight` per node.
+`engine_weights` overrides it by engine, for example `{"vibevoice":1.8,"personaplex":0.8}`.
+Generation requires a loaded, ready worker of the requested engine, a writable
+output root, a model and enough free memory. A live PersonaPlex stream owns its
+runtime until the stream closes. Calling load on a resident model reuses it.
+
+```powershell
+wingen.audio score --engine vibevoice --weight 1 --vibevoice-weight 1.8 --free-memory-gib 48 --loaded true
+.\scripts\cluster.ps1 -Action Queue -QueueAction submit -PayloadBase64 $payload
+.\scripts\cluster.ps1 -Action Queue -QueueAction dispatch -Engine vibevoice
+.\scripts\cluster.ps1 -Action Queue -QueueAction stats
+```
+
+`$payload` is Base64 of UTF-8 JSON with `engine`, a worker `request` object
+and optional `preferredNode`, `priority`, `maxAttempts` and `idempotencyKey`.
+Use relative output paths and voice references, not inline audio. Use the same
+`-StatePath` for each call. Dispatch claims one job, renews its lease every
+30 seconds, and requires a matching synthesized-speech receipt before completion.
+Use `-NoFallback` to pin a preferred node. An empty queue returns `dispatched: false`.
+
+PersonaPlex accepts either `inputAudio` for conversation or `scriptText` with
+`wordStarts` for timed narration. Supply a persona and one WAV in `voiceRefs`.
+For narration, use one increasing onset in seconds per whitespace-separated
+word within `maxSeconds`. Allow at least 12.5 steps per second in `maxNewTokens`.
+The worker advances conditioning by two frames, checks token round-trip and
+rejects scripts that cannot fit. Forced tokens are not a transcript verification.
+
 ## Native audio analysis
 
 MCP `wingen.bitcube` is the authorized encoded-audio entry point. It accepts the
@@ -133,14 +162,10 @@ a source checkout installed.
 the current shell is not administrator. The public status command distinguishes
 SSH-based remoting from WinRM endpoint enumeration.
 
-No WSL distribution is currently installed on the primary host. The transport
-path is implemented and activates automatically when WSL later has a logged-in
-distribution and SSH store.
-
 ## Pinned PowerTorch runtime
 
 `runtimes/powertorch.version.json` pins the PowerTorch source commit used by
-source builds. The current pin is `8ff5b4f5e8e4bde8ae2853015d2bc0add197f6f1`.
+source builds.
 
 Build-time and runtime probes expose:
 
@@ -155,9 +180,7 @@ reshape/permute/slice, matmul, softmax, layer/RMS norm, embedding, rotary,
 causal GQA attention, Conv1D/ConvTranspose1D, GELU, concat, KV append, argmax,
 random normal, sin/cos, sharded safetensors loading, and bounded host residency.
 
-## VibeVoice native state
-
-Verified:
+## VibeVoice native contracts
 
 - 10-shard / 1,205-tensor VibeVoice 7B state validation.
 - Qwen2 decoder shape construction: 28 layers, 3,584 hidden, 28 attention
@@ -167,15 +190,6 @@ Verified:
   resampling.
 - Acoustic tokenizer encode/decode, semantic tokenizer encode, and diffusion
   head graph validation.
-- KV cache prefill/decode correctness on synthetic dimensions.
-- Real checkpoint load into a resident CPU process.
-
-Not yet production-ready:
-
-- Real end-to-end CPU generation performance.
-- Production streaming cache equivalence at model dimensions.
-- Final generation stop-limit behavior and sustained repeated generation.
-- Accelerator transfer and persistent DirectML/CUDA tensor residency.
 
 Do not infer readiness from synthetic capability. `vibevoice capability` and
 PowerShell preflight enumerate the missing capabilities and refuse generation

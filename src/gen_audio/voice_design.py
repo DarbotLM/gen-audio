@@ -180,7 +180,8 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
     model = None
     output.mkdir(parents=True, exist_ok=True)
     state = output / "generation-state.json"
-    previous = read_json(state)["actors"] if not code_sha and state.is_file() else {}
+    previous_manifest = read_json(state) if state.is_file() else {}
+    previous = previous_manifest.get("actors", {})
     manifest = {"schemaVersion": 1, "complete": False, "expectedActors": len(expected),
                 "engine": "qwen_voice_design",
                 "model": {key: model_catalog[key] for key in ("repository", "revision", "license")}, "actors": {}}
@@ -210,7 +211,10 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
         folder.mkdir(exist_ok=True)
         record_path = folder / f"{plan_sha[:16]}.json"
         started = time.perf_counter()
-        if record_path.is_file() and not record_path.is_symlink():
+        if record_path.is_symlink():
+            raise ValueError(f"Invalid performance record path: {actor}")
+        existing = record_path.is_file()
+        if existing:
             record = read_json(record_path)
             if record.get("planSha256") != plan_sha or record.get("plan") != plan:
                 raise ValueError(f"Stored performance plan changed: {actor}")
@@ -271,16 +275,19 @@ def generate_performances(output: Path, model_path: Path | None = None) -> None:
                     "identityNote": "Synthetic actor performance generated from a voice description."}
             record = {"planSha256": plan_sha, "plan": plan, "performances": performances,
                       "generationSeconds": time.perf_counter() - started}
+        saved_cubes = [sample.get("cube") for sample in record["performances"].values()]
         _verify_performances(folder, plan_sha, record["performances"], seen)
-        _write_json(record_path, record)
+        if not existing or saved_cubes != [sample["cube"] for sample in record["performances"].values()]:
+            _write_json(record_path, record)
         manifest["actors"][actor] = {"label": labels[actor], "description": description,
             "designSha256": plan_sha, "base": record["performances"]["Studio neutral"],
             "performances": record["performances"]}
-        if code_sha:
+        if code_sha and not previous_manifest.get("complete") and len(manifest["actors"]) > len(previous):
             _write_json(state, manifest)
         print(json.dumps({"actor": actor, "state": "verified", "performances": 8,
             "durations": {name: sample["duration"] for name, sample in record["performances"].items()},
             "wallSeconds": time.perf_counter() - started}), flush=True)
     manifest["complete"] = True
-    _write_json(state, manifest)
+    if manifest != previous_manifest:
+        _write_json(state, manifest)
     print(f"DESIGNED_PERFORMANCES_VERIFIED actors={len(expected)} performances={len(seen)}", flush=True)

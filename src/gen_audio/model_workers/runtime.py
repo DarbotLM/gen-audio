@@ -140,11 +140,11 @@ def publish(request: Request, audio, provenance: dict) -> dict:
     }
     record = {
         **receipt,
-        "task": "speech_to_speech" if request.engine == "personaplex" else "script_tts",
+        "task": "speech_to_speech" if request.input_audio else "script_tts",
         "transcript_verified": False,
         "output_semantics": (
             "generated_conversation_speech"
-            if request.engine == "personaplex"
+            if request.input_audio
             else "generated_script_speech"
         ),
         "clipped_samples": int(np.count_nonzero(np.abs(audio) > 1)),

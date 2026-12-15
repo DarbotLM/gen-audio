@@ -158,11 +158,12 @@ internal static class WingenAudioHost
 
     private static int RunBitdot(string[] args)
     {
-        if (args.Length == 0) throw new ArgumentException("Expected bitdot pack or unpack.");
+        if (args.Length == 0) throw new ArgumentException("Expected bitdot verify, pack or unpack.");
         var options = ParseOptions(args[1..]);
         string[] allowed = args[0] switch
         {
             "pack" => ["input", "cube", "output", "bits", "sample-rate", "law"],
+            "verify" => ["input", "cube", "bits", "sample-rate", "law"],
             "unpack" => ["input", "output", "descriptors", "audio-payload"],
             _ => throw new ArgumentException($"Unknown bitdot operation '{args[0]}'."),
         };
@@ -171,11 +172,12 @@ internal static class WingenAudioHost
                 throw new ArgumentException($"Unexpected bitdot option --{key}.");
         var timer = Stopwatch.StartNew();
         string input = Require(options, "input");
-        string output = Artifact(options, args[0] == "pack" ? ".bdt" : ".decoded.wav");
-        object result = args[0] == "pack"
-            ? BitdotArchive.Pack(input, Require(options, "cube"), output, CodecInt(options, "bits") ?? 8,
-                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw"))
-            : BitdotArchive.Unpack(input, output, options.GetValueOrDefault("descriptors"), options.GetValueOrDefault("audio-payload"));
+        object result = args[0] == "unpack"
+            ? BitdotArchive.Unpack(input, Artifact(options, ".decoded.wav"), options.GetValueOrDefault("descriptors"),
+                options.GetValueOrDefault("audio-payload"))
+            : BitdotArchive.Pack(input, Require(options, "cube"),
+                args[0] == "verify" ? null : Artifact(options, ".bdt"), CodecInt(options, "bits") ?? 8,
+                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw"));
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
@@ -629,9 +631,7 @@ internal static class WingenAudioHost
     {
         var options = ParseOptions(args);
         var engine = WorkerDomain.ParseEngine(Require(options, "engine"));
-        var weight = Placement.EngineWeight(engine, GetDouble(options, "weight", 1),
-            options.ContainsKey("vibevoice-weight") ? GetDouble(options, "vibevoice-weight") : null,
-            options.ContainsKey("personaplex-weight") ? GetDouble(options, "personaplex-weight") : null);
+        var weight = GetDouble(options, $"{WorkerDomain.EngineId(engine)}-weight", GetDouble(options, "weight", 1));
         var signals = new PlacementSignals(
             GetBool(options, "ok", true),
             GetBool(options, "output-writable", true),
@@ -789,7 +789,8 @@ wingen.audio cube-layers --input WAV [--output JSON] --stem STEM --engine ENGINE
 wingen.audio codec encode --input WAV [--output WAC] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
 wingen.audio codec decode --input WAC [--output WAV]
 wingen.audio codec measure --input WAV --decoded WAV
-wingen.audio bitdot pack --input WAV --cube CUBE_V4_JSON [--output BDT] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot verify --input WAV --cube CUBE_V4_OR_V5_JSON [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot pack --input WAV --cube CUBE_V4_OR_V5_JSON [--output BDT] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
 wingen.audio bitdot unpack --input BDT [--output WAV] [--descriptors JSON] [--audio-payload WAC]
 wingen.audio bitcube --input WAV [--output JSON] [--png PNG] [--spectrogram PNG] --stem STEM [--repo-root ROOT]
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]

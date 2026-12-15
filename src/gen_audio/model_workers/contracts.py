@@ -47,6 +47,7 @@ class Request:
     inference_steps: int = 10
     execution: dict[str, Any] | None = None
     agent_names: tuple[str, ...] = ()
+    word_starts: tuple[float, ...] = ()
 
 
 @dataclass

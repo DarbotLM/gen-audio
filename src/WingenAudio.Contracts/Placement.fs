@@ -74,17 +74,10 @@ type PlacementSignals =
       Weight: double }
 
 module Placement =
-    [<CompiledName("EngineWeight")>]
-    let engineWeight engine weight (vibeVoice: Nullable<double>) (personaPlex: Nullable<double>) =
-        for value in [ Nullable weight; vibeVoice; personaPlex ] do
-            if value.HasValue && (not (Double.IsFinite value.Value) || value.Value <= 0.0) then
-                invalidArg (nameof weight) "Placement weights must be finite and positive."
-        match engine with
-        | VibeVoice -> vibeVoice.GetValueOrDefault(weight)
-        | PersonaPlex -> personaPlex.GetValueOrDefault(weight)
-
     [<CompiledName("Score")>]
     let score engine signals =
+        if not (Double.IsFinite signals.Weight) || signals.Weight <= 0.0 then
+            invalidArg (nameof signals) "Placement weight must be finite and positive."
         if
             not signals.Ok
             || not signals.OutputWritable

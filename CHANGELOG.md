@@ -1,11 +1,15 @@
 # Changelog
 
+## [1.7.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.7.0)
+
+- Route leased speech jobs to available resident workers with per-engine placement and support timestamped PersonaPlex narration.
+- Verify Wingen cuts in memory, retain partial frequency bins and preserve completed actor catalogs during resume.
+
 ## [1.6.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.6.0) · 2026-12-15
 
 - Cluster placement accepts validated per-engine weights while retaining the general node weight as a fallback.
 - Resident worker status, model checks, generated-performance resume and voice attribution remain fail-closed across local and remote nodes.
 - Windows release and packaging helpers share one native invocation and SHA-256 implementation.
-- Obsolete branch snapshots, proof captures, reconciliation notes, generated logs and duplicate build outputs are no longer part of the release source.
 
 ## [1.5.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.5.0) · 2026-12-14
 

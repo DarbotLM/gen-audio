@@ -4,6 +4,7 @@ param(
     [ValidateSet("submit", "claim", "heartbeat", "succeed", "fail", "cancel", "get", "stats")]
     [string]$Action,
     [string]$PayloadBase64 = "e30=",
+    [hashtable]$PayloadData,
     [string]$StatePath = $(if ($env:GEN_AUDIO_CLUSTER_STATE) {
         $env:GEN_AUDIO_CLUSTER_STATE
     } else {
@@ -18,8 +19,11 @@ $JobsRoot = Join-Path $QueueRoot "jobs"
 $KeysRoot = Join-Path $QueueRoot "keys"
 New-Item -ItemType Directory -Path $JobsRoot, $KeysRoot -Force | Out-Null
 
-$PayloadBytes = [Convert]::FromBase64String($PayloadBase64)
-$Payload = [Text.Encoding]::UTF8.GetString($PayloadBytes) | ConvertFrom-Json
+$Payload = if ($PayloadData) {
+    [pscustomobject]$PayloadData
+} else {
+    [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($PayloadBase64)) | ConvertFrom-Json
+}
 
 function ConvertTo-Hash {
     param([string]$Value)

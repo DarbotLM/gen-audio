@@ -381,7 +381,10 @@ def generate(
         raise WorkerError("runtime_changed", "Loaded PersonaPlex checkpoint differs from the request; reload it")
     lm, mimi, tokenizer = runtime["lm"], runtime["mimi"], runtime["tokenizer"]
     frame_size = runtime["frame_size"]
-    user_audio = read_pcm(request.input_audio, seconds=request.max_seconds, allow_silence=True)
+    user_audio = None if request.word_starts else read_pcm(
+        request.input_audio, seconds=request.max_seconds, allow_silence=True
+    )
+    sample_count = int(request.max_seconds * SAMPLE_RATE) if user_audio is None else user_audio.size
     voice_audio = read_pcm(
         request.voice_refs[0],
         seconds=MAX_REFERENCE_SECONDS,
@@ -397,7 +400,7 @@ def generate(
     text_tokens = tokenizer.encode(persona)
     if not text_tokens or len(text_tokens) > MAX_INPUT_TOKENS:
         raise WorkerError("resource_limit", "Persona token count must be 1..4096")
-    steps = math.ceil(user_audio.size / frame_size)
+    steps = math.ceil(sample_count / frame_size)
     if steps > request.max_new_tokens:
         raise WorkerError("resource_limit", "Conversation exceeds the stream-step cap")
 
@@ -425,6 +428,21 @@ def generate(
         top_k=250,
         top_k_text=25,
     )
+    forced = None
+    if request.word_starts:
+        words = request.text.split()
+        pieces = [tokenizer.encode(word) for word in words]
+        if tokenizer.decode([token for group in pieces for token in group]) != " ".join(words):
+            raise WorkerError("invalid_script", "Word tokenization changed the narration")
+        planned = [generator.zero_text_code] * steps
+        cursor = 0
+        for onset, tokens in zip(request.word_starts, pieces, strict=True):
+            first = max(cursor, round((onset - 0.16) * mimi.frame_rate))
+            cursor = first + len(tokens)
+            if not tokens or cursor > steps:
+                raise WorkerError("invalid_script", "Narration does not fit the requested frames")
+            planned[first:cursor] = tokens
+        forced = torch.tensor(planned, device=report["device"], dtype=torch.long)[:, None, None]
     frames: list[np.ndarray] = []
     generated_text: list[str] = []
     started = time.perf_counter()
@@ -449,16 +467,21 @@ def generate(
             _voice_cache_path(request.voice_refs[0], request.output),
         )
         mimi.reset_streaming()
-        for offset in range(0, user_audio.size, frame_size):
+        silence = generator._encode_zero_frame() if forced is not None else None
+        for offset in range(0, sample_count, frame_size):
             check_deadline(deadline)
-            chunk = user_audio[offset:offset + frame_size]
-            if chunk.size < frame_size:
-                chunk = np.pad(chunk, (0, frame_size - chunk.size))
-            codes = mimi.encode(
-                torch.as_tensor(chunk, dtype=torch.float32, device=report["device"])[None, None, :]
-            )
+            if forced is not None:
+                codes = silence
+            else:
+                chunk = user_audio[offset:offset + frame_size]
+                if chunk.size < frame_size:
+                    chunk = np.pad(chunk, (0, frame_size - chunk.size))
+                codes = mimi.encode(
+                    torch.as_tensor(chunk, dtype=torch.float32, device=report["device"])[None, None, :]
+                )
             for index in range(codes.shape[-1]):
-                tokens = generator.step(codes[:, :, index:index + 1])
+                tokens = (generator.step(codes, text_token=forced[offset // frame_size])
+                          if forced is not None else generator.step(codes[:, :, index:index + 1]))
                 if tokens is None:
                     continue
                 pcm = mimi.decode(
@@ -471,7 +494,7 @@ def generate(
                 )
                 if first_audio is None:
                     first_audio = time.perf_counter() - started
-                remaining = min(user_audio.size, int(request.max_seconds * SAMPLE_RATE)) - total
+                remaining = min(sample_count, int(request.max_seconds * SAMPLE_RATE)) - total
                 if remaining <= 0:
                     raise WorkerError("resource_limit", "PersonaPlex generated more audio than the input")
                 pcm = pcm[:remaining]
@@ -488,7 +511,9 @@ def generate(
     if report["execution"]["backend"] == "cuda":
         torch.cuda.synchronize(report["execution"]["device_index"])
     return audio, {
-        "input_audio": str(request.input_audio.resolve()),
+        "input_audio": str(request.input_audio.resolve()) if request.input_audio else None,
+        "word_starts": request.word_starts,
+        "conditioning": "timed_text" if request.word_starts else "input_audio",
         "persona_sha256": hashlib.sha256(persona.encode()).hexdigest(),
         "voice_references": [str(request.voice_refs[0].resolve())],
         "voice_format": "raw_pcm_wav",
@@ -496,7 +521,7 @@ def generate(
         "codec_precision": "float32",
         "codec_attention": runtime["mimi"].execution["attention"],
         "generated_text": "".join(generated_text),
-        "generated_text_semantics": "model_response_not_input_transcription",
+        "generated_text_semantics": "conditioned_tokens" if request.word_starts else "model_response_not_input_transcription",
         "generation_seconds": generation_seconds,
         "time_to_first_audio_seconds": first_audio,
         "device_map": runtime["device_map"],

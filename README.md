@@ -11,7 +11,7 @@ The setup pane previews a voice profile with a browser formant map. The demo pip
 
 ## Releases
 
-See the [1.6.0 downloads](https://github.com/DarbotLM/gen-audio/releases/tag/v1.6.0) and [voice and worker setup instructions](docs/RELEASES.md#voices-and-workers). The SDK uses `GEN_AUDIO_REPO` to find the actor catalog in a local checkout.
+See the [1.7.0 downloads](https://github.com/DarbotLM/gen-audio/releases/tag/v1.7.0), [Wingen framework](docs/WINGEN_AUDIO.md) and [voice setup](docs/RELEASES.md#voices-and-workers). The SDK uses `GEN_AUDIO_REPO` to find the actor catalog in a local checkout.
 
 The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) lists the Windows installers, tools NuGet package, Python wheel and source archive. The desktop uses DarbotLM’s Tauri 3 CEF runtime, Vite and .NET 11. It includes the five reference WAVs from the Git LFS library. Model weights are installed separately. For local development, use Node 26 and Python 3.15.2.
 

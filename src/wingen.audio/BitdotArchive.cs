@@ -24,7 +24,7 @@ internal static class BitdotArchive
         int HopFrames, int FrequencyDownsample, int TimeDownsample, Layer[] Layers);
     private sealed record PreviewPoint(int Index, byte Value);
 
-    internal static object Pack(string wav, string cube, string output, int bits, int? rate, string law)
+    internal static object Pack(string wav, string cube, string? output, int bits, int? rate, string law)
     {
         using var exactWav = File.OpenRead(wav);
         string sourceSha = Convert.ToHexStringLower(SHA256.HashData(exactWav));
@@ -43,7 +43,7 @@ internal static class BitdotArchive
             throw new InvalidDataException("Cube shape and downsample must each have two entries.");
         var layerStats = Required(root, "layers", JsonValueKind.Object);
         if (layerStats.EnumerateObject().Count() != LayerOrder.Length)
-            throw new InvalidDataException("Cube v4 descriptor set must contain exactly eight layers.");
+            throw new InvalidDataException("Cube descriptor set must contain exactly eight layers.");
         var layers = LayerOrder.Select(id =>
         {
             var spec = Required(layerStats, id, JsonValueKind.Object);
@@ -108,6 +108,13 @@ internal static class BitdotArchive
         }
         var bytes = package.GetBuffer().AsSpan(0, (int)package.Length);
         writer.Write(SHA256.HashData(bytes));
+        if (output is null)
+        {
+            audio.Position = 0;
+            var decoded = CompactAudioCodec.DecodeTo(audio, Stream.Null);
+            return new { sourceSha256 = sourceSha, cubeRevision, track.FrequencyBins, track.TimeBins,
+                track.CoverageSeconds, presentPoints = points.Count, packageBytes = package.Length, decoded };
+        }
         return CompactAudioCodec.Publish(output, destination =>
         {
             package.Position = 0;
@@ -218,7 +225,8 @@ internal static class BitdotArchive
             !double.IsFinite(t.DurationSeconds) || t.DurationSeconds <= 0 || t.DurationSeconds > 2000 ||
             t.FftSize is < 2 or > 32768 || t.HopFrames is < 1 or > 32768 ||
             t.FrequencyDownsample is < 1 or > 32768 || t.TimeDownsample is < 1 or > 32768 ||
-            t.FrequencyBins * t.FrequencyDownsample > t.FftSize / 2 + 1 ||
+            // The last decimated block may contain only the remaining FFT bins.
+            (t.FrequencyBins - 1) * t.FrequencyDownsample >= t.FftSize / 2 + 1 ||
             !double.IsFinite(t.BinSeconds) || t.BinSeconds <= 0 ||
             Math.Abs(t.BinSeconds - (double)t.HopFrames * t.TimeDownsample / t.SourceSampleRate) > 0.000001 ||
             !double.IsFinite(t.CoverageSeconds) || t.CoverageSeconds <= 0 ||

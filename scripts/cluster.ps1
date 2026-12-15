@@ -416,20 +416,15 @@ function Invoke-WingenAudioClusterAction {
     }
 }
 
-function Invoke-WingenAudioQueuedJob {
-    param([object[]]$Nodes, [string]$Engine, [string]$StatePath, [int]$TimeoutSeconds, [switch]$NoFallback)
+if ($Action -eq 'Queue') {
+    if ($Node) { throw 'Specify preferredNode when submitting the job, not when dispatching.' }
+    $nodes = @(Read-WingenAudioClusterConfig -Path $ConfigPath)
     $queue = Join-Path $PSScriptRoot 'lib\cluster-queue.ps1'
     $cluster = Join-Path $PSScriptRoot 'cluster.ps1'
     $store = @{}
     if ($StatePath) { $store.StatePath = $StatePath }
-    function Invoke-QueueOperation([string]$Operation, [hashtable]$Data) {
-        $json = ConvertTo-Json -InputObject $Data -Depth 32 -Compress
-        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
-        & $queue -Action $Operation -PayloadBase64 $encoded @store | ConvertFrom-Json -Depth 32
-    }
-
-    $job = Invoke-QueueOperation claim @{ engine = $Engine; leaseSeconds = 120 }
-    if (-not $job) { return [pscustomobject]@{ ok = $true; dispatched = $false } }
+    $job = & $queue -Action claim -PayloadData @{ engine = $Engine; leaseSeconds = 120; owner = $env:COMPUTERNAME } @store | ConvertFrom-Json -Depth 32
+    if (-not $job) { return '{"ok":true,"dispatched":false}' }
     $lease = @{ jobId = $job.id; leaseToken = $job.leaseToken; leaseSeconds = 120 }
     $dispatch = @{
         Action = 'Generate'; Engine = $job.engine; Nodes = $Nodes; Preferred = $job.preferredNode
@@ -443,30 +438,24 @@ function Invoke-WingenAudioQueuedJob {
             Invoke-WingenAudioClusterAction @arguments
         }
         while (-not (Wait-Job -Job $worker -Timeout 30)) {
-            $null = Invoke-QueueOperation heartbeat $lease
+            $null = & $queue -Action heartbeat -PayloadData $lease @store
         }
         $receipt = Receive-Job -Job $worker -ErrorAction Stop
         if (-not $receipt.ok) { throw ($receipt.cluster.failures | ConvertTo-Json -Depth 12 -Compress) }
     } catch {
-        $failed = Invoke-QueueOperation fail ($lease + @{ error = $_.Exception.Message })
-        return [pscustomobject]@{ ok = $false; dispatched = $true; job = $failed }
+        $failed = & $queue -Action fail -PayloadData ($lease + @{ error = $_.Exception.Message }) @store
+        [pscustomobject]@{ ok = $false; dispatched = $true; job = ($failed | ConvertFrom-Json) } | ConvertTo-Json -Depth 32 -Compress
+        exit 2
     } finally {
         if ($worker) { Remove-Job -Job $worker -Force }
     }
-    $completed = Invoke-QueueOperation succeed ($lease + @{ receipt = $receipt })
-    return [pscustomobject]@{ ok = $true; dispatched = $true; job = $completed }
+    $completed = & $queue -Action succeed -PayloadData ($lease + @{ receipt = $receipt }) @store
+    [pscustomobject]@{ ok = $true; dispatched = $true; job = ($completed | ConvertFrom-Json) } | ConvertTo-Json -Depth 32 -Compress
+    return
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
     $nodes = @(Read-WingenAudioClusterConfig -Path $ConfigPath)
-    if ($Action -eq 'Queue') {
-        if ($Node) { throw 'Specify preferredNode when submitting the job, not when dispatching.' }
-        $result = Invoke-WingenAudioQueuedJob -Nodes $nodes -Engine $Engine -StatePath $StatePath `
-            -TimeoutSeconds $TimeoutSeconds -NoFallback:$NoFallback
-        $result | ConvertTo-Json -Depth 32 -Compress
-        if (-not $result.ok) { exit 2 }
-        return
-    }
     if ($Node -and ($Action -ne 'Generate' -or $NoFallback)) { $nodes = @($nodes | Where-Object id -eq $Node) }
     if ($nodes.Count -eq 0) { throw "No cluster node matched '$Node'." }
 

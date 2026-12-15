@@ -236,6 +236,8 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
     if type(request.seed) is not int or not 0 <= request.seed <= 2**32 - 1:
         raise WorkerError("resource_limit", "seed must be 0..2**32-1")
     for text in (request.text, request.persona):
+        if text is not None and not isinstance(text, str):
+            raise WorkerError("invalid_request", "Text and persona must be strings")
         if text is not None and (len(text) > MAX_TEXT_CHARS or len(text.encode()) > MAX_TEXT_BYTES):
             raise WorkerError("resource_limit", "Text/persona exceeds the 8192-character limit")
     if load_only:
@@ -243,19 +245,28 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
     if request.output is None:
         raise WorkerError("missing_output", "Generation requires an output WAV")
     if request.engine == "vibevoice":
-        if request.input_audio is not None or request.persona is not None:
+        if request.input_audio is not None or request.persona is not None or request.word_starts:
             raise WorkerError("incompatible_capability", "VibeVoice takes a script and WAV references")
         normalized_script(request.text or "", len(request.voice_refs))
         if not 1 <= len(request.voice_refs) <= 4:
             raise WorkerError("missing_voice", "VibeVoice requires 1..4 voice references")
     else:
-        if request.text is not None:
-            raise WorkerError(
-                "incompatible_capability",
-                "PersonaPlex is speech-to-speech; provide input_audio and persona",
-            )
-        if request.input_audio is None or not request.persona or not request.persona.strip():
-            raise WorkerError("missing_conversation_input", "PersonaPlex requires input_audio and persona")
+        if request.word_starts:
+            if request.input_audio is not None or len((request.text or "").split()) != len(request.word_starts):
+                raise WorkerError("invalid_script", "Provide one wordStarts onset per word and no inputAudio")
+            previous = -1.0
+            for onset in request.word_starts:
+                if type(onset) not in (int, float) or not previous < onset < request.max_seconds or onset < 0:
+                    raise WorkerError("invalid_script", "Word starts must increase within the requested duration")
+                previous = onset
+            if math.ceil(request.max_seconds * SAMPLE_RATE / 1920) > request.max_new_tokens:
+                raise WorkerError("resource_limit", "Narration exceeds the stream-step cap")
+        elif request.text is not None:
+            raise WorkerError("incompatible_capability", "PersonaPlex scriptText requires wordStarts")
+        elif request.input_audio is None:
+            raise WorkerError("missing_conversation_input", "PersonaPlex requires input_audio or timed narration")
+        if not request.persona or not request.persona.strip():
+            raise WorkerError("missing_conversation_input", "PersonaPlex requires a persona")
         if len(request.voice_refs) != 1:
             raise WorkerError("missing_voice", "PersonaPlex requires one raw WAV voice reference")
 

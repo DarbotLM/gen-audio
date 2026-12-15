@@ -5,23 +5,36 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import socket
+import sys
+import threading
 import time
 import wave
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
 from uuid import uuid4
 
 from .contracts import SAMPLE_RATE, Request, WorkerError
 from .preflight import preflight
 
 
-@contextmanager
-def offline_runtime():
-    def deny(*args, **kwargs):
+_offline_lock = threading.RLock()
+_offline_depth = 0
+
+
+def _deny_network(event, _args):
+    if _offline_depth and event in {
+        "socket.connect", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr",
+        "socket.getnameinfo", "socket.sendto", "socket.sendmsg",
+    }:
         raise WorkerError("network_forbidden", "Network access is disabled in model workers")
 
+
+sys.addaudithook(_deny_network)
+
+
+@contextmanager
+def offline_runtime():
+    global _offline_depth
     flags = {
         key: "1"
         for key in (
@@ -34,13 +47,19 @@ def offline_runtime():
         )
     }
     flags["TOKENIZERS_PARALLELISM"] = "false"
-    with ExitStack() as stack:
-        stack.enter_context(patch.dict(os.environ, flags))
-        for name in ("connect", "connect_ex", "sendto", "sendall", "send"):
-            stack.enter_context(patch.object(socket.socket, name, deny))
-        stack.enter_context(patch.object(socket, "create_connection", deny))
-        stack.enter_context(patch.object(socket, "getaddrinfo", deny))
-        yield
+    with _offline_lock:
+        previous = {key: os.environ.get(key) for key in flags}
+        _offline_depth += 1
+        try:
+            os.environ.update(flags)
+            yield
+        finally:
+            _offline_depth -= 1
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
 
 def check_deadline(deadline: float) -> None:

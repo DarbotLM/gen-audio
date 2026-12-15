@@ -114,6 +114,45 @@ word within `maxSeconds`. Allow at least 12.5 steps per second in `maxNewTokens`
 The worker advances conditioning by two frames, checks token round-trip and
 rejects scripts that cannot fit. Forced tokens are not a transcript verification.
 
+### Casting from the existing 7B CLI
+
+Run `gen-audio-7b` from the SDK or use `python -m gen_audio.cli.model7b`
+with `$env:PYTHONPATH = (Resolve-Path .\src).Path` from the checkout. PersonaPlex
+needs a loaded worker, a persona and a reference WAV under its voice root.
+The two Wingen schedules use the same 61-word narration. The revised schedule
+adjusts the pauses around confidence, pace and volume.
+
+```powershell
+gen-audio-7b personaplex --curious-builder --persona "Warm, conversational teacher" --voice-ref speaker.wav --output builder.wav
+gen-audio-7b personaplex --wingen revised --persona "Clear educational narrator" --voice-ref speaker.wav --output cube.wav
+gen-audio-7b personaplex --text "Listen closely." --word-starts 0.2 0.7 --max-seconds 2 --persona "Teacher" --voice-ref speaker.wav
+```
+
+Kyutai Moshi runs locally, **not** in the NVIDIA PersonaPlex environment.
+Use a separate interpreter with `moshi==0.2.13`, `safetensors>=0.8.0`,
+the audio SDK dependencies and BF16-capable CUDA or ROCm PyTorch. The download
+command needs only Python 3.11+ and a filesystem supporting hard links. It
+fetches Moshiko, Mimi and SentencePiece from the pinned Kyutai revision
+`2bfc9ae6e89079a5cc7ed2a68436010d91a3d289` (about 15.8 GB total).
+Rerun to resume interrupted ranges. Only size- and SHA-256-verified files
+are promoted. Existing mismatched files are rejected, never replaced.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+python -m gen_audio.cli.model7b moshi-download --model-dir .\models\moshi
+python -m gen_audio.cli.model7b moshi-download --model-dir .\models\moshi --verify-only
+python -m gen_audio.cli.model7b moshi --model-dir .\models\moshi --input-audio cue.wav --output take.wav
+python -m gen_audio.cli.model7b moshi --model-dir .\models\moshi --input-audio cue.wav --lead-in --output lead.wav
+```
+
+Supply your own mono 24 kHz PCM16 cue in whole 80 ms frames (16 seconds
+for the default 9.6-second start, 60 seconds maximum). `--lead-in` adds
+"Okay." and `--conversation` lets the model respond without forcing tokens.
+`--verify-only` and generation read local assets only. Each Moshi render writes
+a WAV, `.synth.json` receipt and `.cube.json` analysis. Forced text describes
+conditioning, not a verified transcript. Release audio contains generated
+outputs only; no input cues, voice prompts or model weights are bundled.
+
 ## Native audio analysis
 
 MCP `wingen.bitcube` is the authorized encoded-audio entry point. It accepts the

@@ -10,7 +10,6 @@ import time
 from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
-from types import MethodType
 
 import psutil
 
@@ -183,7 +182,6 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             str(Path(tempfile.gettempdir()) / "gen-audio-personaplex-offload"),
         )
     )
-    offload.mkdir(parents=True, exist_ok=True)
     if execution["mode"] == "hybrid" and strategy == "cpu_compute":
         from safetensors import safe_open
 
@@ -208,13 +206,15 @@ def load(request: Request, report: dict, deadline: float) -> dict:
                 check_deadline(deadline)
                 target.copy_(value)
     else:
+        if execution["mode"] == "hybrid":
+            offload.mkdir(parents=True, exist_ok=True)
         lm = load_checkpoint_and_dispatch(
             lm,
             str(root / "model.safetensors"),
             device_map="auto" if execution["mode"] == "hybrid" else {"": execution["torch_device"]},
             max_memory=memory,
             no_split_module_classes=["StreamingTransformerLayer"],
-            offload_folder=offload,
+            offload_folder=offload if execution["mode"] == "hybrid" else None,
             offload_buffers=False,
             dtype=dtype,
             strict=True,
@@ -289,6 +289,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         }
     if execution["mode"] != "hybrid" and any(parameter.is_meta for parameter in lm.parameters()):
         raise WorkerError("invalid_weights", "PersonaPlex left unloaded meta parameters")
+    prepare_stream = None
     if execution["mode"] == "hybrid" and strategy == "streaming_offload":
         from moshi.modules.transformer import (
             RingKVCache,
@@ -325,16 +326,17 @@ def load(request: Request, report: dict, deadline: float) -> dict:
                 offset_cpu=0,
             )
 
-        def streaming_transformer_state(current, batch_size: int):
-            return _TransformerState(
-                offset=torch.zeros(1, device=stream_device(current), dtype=torch.long)
-            )
-
-        for module in lm.modules():
-            if isinstance(module, StreamingMultiheadAttention):
-                module._init_streaming_state = MethodType(streaming_attention_state, module)
-            elif isinstance(module, StreamingTransformer):
-                module._init_streaming_state = MethodType(streaming_transformer_state, module)
+        def prepare_stream(generator):
+            states = generator.get_streaming_state()
+            for name, state in states.items():
+                module = generator.get_submodule(name)
+                if isinstance(module, StreamingMultiheadAttention) and state.offset.device != stream_device(module):
+                    states[name] = streaming_attention_state(module, 1)
+                elif isinstance(module, StreamingTransformer) and state.offset.device != stream_device(module):
+                    states[name] = _TransformerState(
+                        offset=torch.zeros(1, device=stream_device(module), dtype=torch.long)
+                    )
+            generator.set_streaming_state(states)
     if mimi.sample_rate != SAMPLE_RATE or mimi.frame_rate != 12.5:
         raise WorkerError("unsupported_model", "Unexpected PersonaPlex codec rate")
     if execution["backend"] == "cuda":
@@ -355,6 +357,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "device_map": dict(getattr(lm, "hf_device_map", {})),
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
         "placement_strategy": strategy,
+        "prepare_stream": prepare_stream,
         "cpu_threads": torch.get_num_threads(),
         "gpu_layers": gpu_layers,
     }
@@ -449,6 +452,8 @@ def generate(
     first_audio = None
     total = 0
     with torch.inference_mode(), no_compile(), no_cuda_graph(), attention_context(report["execution"]), mimi.streaming(1), generator.streaming(1):
+        if runtime["prepare_stream"]:
+            runtime["prepare_stream"](generator)
         for _ in range(4):
             check_deadline(deadline)
             chunk = torch.zeros(1, 1, frame_size, dtype=torch.float32, device=report["device"])
@@ -618,6 +623,8 @@ class PersonaPlexRealtime:
         self.stack.enter_context(no_cuda_graph())
         self.stack.enter_context(mimi.streaming(1))
         self.stack.enter_context(self.generator.streaming(1))
+        if self.runtime["prepare_stream"]:
+            self.runtime["prepare_stream"](self.generator)
         frame_size = self.runtime["frame_size"]
         for _ in range(4):
             chunk = torch.zeros(

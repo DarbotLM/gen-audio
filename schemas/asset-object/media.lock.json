@@ -9,8 +9,8 @@
       "sha256": "b8c93991b2f3a24fe667fa46d9a6ad57e50fabbd9dc5d7003f0261168a1bd348"
     },
     "genaid_full_misaki_kokoro_cube3d.png": {
-      "bytes": 163090,
-      "sha256": "80e374b018da153a7bc05bf4e46698a172cb07bae6823bcfe7803fc02ab66f87"
+      "bytes": 162266,
+      "sha256": "05e9431297358190c2af6212cdd3a856ba7b52c4ef4e4297eb056f8318df0238"
     },
     "genaid_full_misaki_kokoro_pipeline_r2_cube3d.png": {
       "bytes": 1088725,
@@ -33,28 +33,28 @@
       "sha256": "835752a070ec24e73ef5c317a0600358fb35ada219bde5b05489e1fcf5aa85ff"
     },
     "library_genaid_full_misaki_kokoro_cube3d.json": {
-      "bytes": 523350,
-      "sha256": "e01980c93c518f786f7b364f9b742e5eb0540ac0e2381b490fc6572ee91469ae"
+      "bytes": 524403,
+      "sha256": "5fafe66b998c004fac354bee3840cd811f3bd1ea9b908457535f201ad7a696d5"
     },
     "library_genaid_full_misaki_kokoro_pipeline_r2_cube3d.json": {
       "bytes": 294905,
       "sha256": "d801e5418bd46e8ad5261cf1c38de3d3ea69e85f2e280bc67bc3e5e21207e0dd"
     },
     "library_kokoro_cube3d.json": {
-      "bytes": 632552,
-      "sha256": "a949acd7291277987a58639c1247f2b045781aefd577f6a9c8001278ba900a6b"
+      "bytes": 633956,
+      "sha256": "69978feac01df6fcbdecff959bfa41626c18153c083291f1f628668e3af83fac"
     },
     "library_kokoro_cube3d.png": {
-      "bytes": 163636,
-      "sha256": "a227cbc4014defacfbf954647084075754b6283fc9794c150b94bf549f0e4c5d"
+      "bytes": 162937,
+      "sha256": "4488e3126a097b8e833f48bd2c0657b3d0e73770e5292cebc917c23137d471fe"
     },
     "library_kokoro_onnx_cube3d.json": {
-      "bytes": 630415,
-      "sha256": "5b8d5fcb348e4e457c2a21ed23eec59bf03f8fc7b0572da3d92be8778dbf97f8"
+      "bytes": 631268,
+      "sha256": "180aa65c903bc2a7071a08940df3e38088d89e8559d5477b6b01866d7d697383"
     },
     "library_kokoro_onnx_cube3d.png": {
-      "bytes": 156487,
-      "sha256": "32e3b599cdc1a0856f1ecb0843cfc8a189dfcde41c0699bf12769b6ad0649e53"
+      "bytes": 157079,
+      "sha256": "958d146cce2e22cf6503793bc7342decec3c5e5fd395bf483b541642097fd853"
     },
     "library_magpie_cube3d.json": {
       "bytes": 448068,

@@ -4894,13 +4894,13 @@
         "cube_revision": 5,
         "duration_s": 374.76591666666667,
         "cube_shape_f_t": [
-          102,
-          390
+          103,
+          391
         ],
         "bin_seconds": 0.96,
-        "cube_covers_s": 374.4,
+        "cube_covers_s": 374.76591666666667,
         "n_points": 6180,
-        "n_points_source": 121405,
+        "n_points_source": 122334,
         "note": "Inverse-HDR cube rev 5 over the full 374.766 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "wav": "artifacts/library/library_kokoro_onnx.wav",
@@ -9299,13 +9299,13 @@
         "cube_revision": 5,
         "duration_s": 375.625,
         "cube_shape_f_t": [
-          102,
-          391
+          103,
+          392
         ],
         "bin_seconds": 0.96,
-        "cube_covers_s": 375.36,
+        "cube_covers_s": 375.625,
         "n_points": 6180,
-        "n_points_source": 127582,
+        "n_points_source": 128372,
         "note": "Inverse-HDR cube rev 5 over the full 375.625 s WAV (stft 1024/1536 @ 24 kHz, downsample 5x15; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.96 s)."
       },
       "provenance": {
@@ -10865,13 +10865,13 @@
         "cube_revision": 5,
         "duration_s": 139.375,
         "cube_shape_f_t": [
-          102,
+          103,
           396
         ],
         "bin_seconds": 0.352,
         "cube_covers_s": 139.375,
         "n_points": 6159,
-        "n_points_source": 121046,
+        "n_points_source": 121743,
         "note": "Inverse-HDR cube rev 5 over the full 139.375 s WAV (stft 1024/768 @ 24 kHz, downsample 5x11; signal/timbre/tonality/confidence/quality/pitch/pace/volume). Scrub maps by seconds: bin = floor(t / 0.352 s).",
         "compare": [
           {

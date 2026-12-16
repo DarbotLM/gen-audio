@@ -14,7 +14,7 @@ receipt checks, durable output promotion, and cleanup.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('vibevoice', 'personaplex')]
+    [ValidateSet('vibevoice', 'personaplex', 'kokoro')]
     [string]$Engine,
     [ValidateSet('Status', 'Preflight', 'Load', 'Unload', 'Generate')]
     [string]$Action,
@@ -76,7 +76,16 @@ function Invoke-WingenAudioNativeWorkerAction {
     if ($WorkerUrl) { $arguments += @('--url', $WorkerUrl) }
     if ($OutputPath) { $arguments += @('--output', $OutputPath) }
     $requestPath = $null
-    if ($Action -eq 'Generate') {
+    if ($Engine -eq 'kokoro') {
+        if ($Action -ne 'Generate' -or $WorkerUrl) { throw 'Kokoro supports local native Generate only.' }
+        $arguments = @('kokoro', 'generate')
+        $fields = $Payload | ConvertTo-Json -Depth 8 -Compress | ConvertFrom-Json -AsHashtable
+        if ($OutputPath) { $fields['output'] = $OutputPath }
+        foreach ($key in $fields.Keys) {
+            if ($key -notmatch '^[a-z][a-z0-9_-]*$') { throw "Invalid Kokoro field: $key" }
+            $arguments += @("--$($key.Replace('_','-'))", [string]$fields[$key])
+        }
+    } elseif ($Action -eq 'Generate') {
         $requestPath = Join-Path ([IO.Path]::GetTempPath()) ('wingen-audio-request-' + [guid]::NewGuid().ToString('N') + '.json')
         $Payload | ConvertTo-Json -Depth 32 -Compress |
             Set-Content -LiteralPath $requestPath -Encoding UTF8
@@ -253,6 +262,7 @@ function Invoke-WingenAudioWorkerAction {
         return Invoke-WingenAudioNativeWorkerAction -NativeHost $nativeHost -Engine $Engine -Action $Action `
             -Payload $Payload -WorkerUrl $WorkerUrl -TimeoutSeconds $TimeoutSeconds -OutputPath $OutputPath
     }
+    if ($Engine -eq 'kokoro') { throw 'Kokoro requires the native Wingen host.' }
     $routes = @{
         Status = @{ Method = 'Get'; Path = '/v1/status'; Payload = $null }
         Preflight = @{ Method = 'Get'; Path = '/v1/preflight'; Payload = $null }

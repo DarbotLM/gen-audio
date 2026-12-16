@@ -5,6 +5,58 @@ It is built for .NET 11 and packages the managed runtime, F# contracts,
 PowerTorch native dependencies, and the Microsoft eXecution Container (MXC)
 bindings into one Windows x64 executable.
 
+## Native speech and execution evidence
+
+Build with the existing `scripts\build-tauri-windows.ps1`. Place the FONNX,
+MXC and PowerTorch checkouts beside Gen-Audio, or set `WINGEN_FONNX_ROOT`
+to the FONNX checkout. Release builds compare `src\Fonnx.Native` with the
+commit in `src\WingenAudio.Contracts\WingenAudio.Contracts.fsproj`.
+`wingen.audio version` reports the embedded FONNX provider catalog.
+
+From Gen-Audio, using the existing model and language assets:
+
+```powershell
+$data = '.\.venv-kokoro-onnx\Lib\site-packages'
+.\target\release\wingen.audio.exe kokoro generate --provider cpu-reference `
+  --model .\models\kokoro-onnx\kokoro-v1.0.onnx --voices .\models\kokoro-onnx\voices-v1.0.bin `
+  --vocab "$data\kokoro_onnx\config.json" --voice af_heart:0.7,af_bella:0.3 `
+  --g2p-config .\src\gen_audio\data\g2p\misaki.en-us.json --lexicon "$data\misaki\data\us_gold.json" `
+  --espeak-root "$data\espeakng_loader" --text 'Studio uses Wingen for audio analysis.' --output studio.wav
+```
+
+The native path reads data files and the eSpeak DLL; it does not start Python.
+The existing `scripts\model_clients.ps1 -Engine kokoro -Action Generate -RequestPath FILE`
+accepts a JSON object with the same option names, using hyphens or underscores.
+Use `--phonemes` instead of text and language assets for precomputed IPA.
+English lexicon lookup and eSpeak are not contextual or transformer Misaki.
+Timed word alignment, streaming and continuous duration exports remain separate
+Python features. The optional spaCy path can report a `preshed` ABI mismatch
+even when the FONNX CPU doctor passes.
+
+`--provider amd-windows --device 0` checks the DXGI vendor. The Kokoro v1
+graph requires explicit `--allow-cpu-nodes true` for mixed DirectML/CPU
+execution. CPU is the reference; compare equal-length WAVs with `codec measure`.
+ROCm, CUDA and NPU are not enabled by the native Windows ONNX binding.
+PowerTorch owns the native VibeVoice CPU graph; checkpoint parsing is not
+evidence of a completed 1.5B or 7B render.
+
+Native Kokoro and VibeVoice write `NAME.wav`, `NAME.bitcube.json` and then
+`NAME.wav.manifest.json`. Treat the manifest as the completion marker. A
+publication failure rolls back newly created files. The local Wingen worker
+gateway adds `NAME.execution.bitcube.json` alongside the original worker
+files. For a transferred or older take, use `bitcube --input NAME.wav
+--receipt NAME.synth.json --output NAME.execution.bitcube.json`.
+
+`executionBitcube.cells` groups eleven stable Braille glyphs by placement,
+memory, latency and output. Red marks CPU fallback node executions (not a
+time share), and pink flags a real-time factor above one. Missing observations
+are null, not zero. ONNX providers come from node events; legacy worker
+placement is worker-reported. Peak RAM is the process working-set high-water
+mark; VRAM is sampled dedicated process memory, not shared memory or a budget.
+`bitdot pack` and `bitdot verify` check the plane against the WAV digest,
+sample count and canonical glyph schema. A matching sample count alone does
+not establish waveform parity.
+
 ## Output directory
 
 Run `wingen.audio output-dir` to print the effective directory. On Windows the

@@ -104,3 +104,89 @@ module Placement =
                 score <- score + 3.0
 
             score * signals.Weight
+
+open System.IO
+open System.Text.Json.Nodes
+
+module ExecutionCube =
+    // Adjacent hues relate placement, memory, latency and output. Dot masks are stable without color.
+    let private attributes =
+        [| "requestedProvider",        "placement", 0x01, "#409CFF", "provider"
+           "actualExecutionProviders", "placement", 0x09, "#37C5FF", "providers"
+           "gpuAdapter",               "placement", 0x19, "#27D9D0", "adapter"
+           "modelPrecision",           "placement", 0x1B, "#42DFAD", "dtype"
+           "cpuFallbackOperations",    "placement", 0x3F, "#62CA86", "node runs"
+           "peakRamBytes",             "memory",    0x47, "#AB8BFF", "bytes"
+           "peakVramBytes",            "memory",    0xB8, "#D383FA", "bytes"
+           "modelLoadMs",              "latency",   0x49, "#FFD469", "ms"
+           "timeToFirstAudioMs",       "latency",   0xDB, "#FFAA4D", "ms"
+           "realTimeFactor",           "latency",   0xE4, "#FF8057", "s/s"
+           "generatedSampleCount",     "output",    0xFF, "#E778AD", "samples" |]
+
+    [<CompiledName("Create")>]
+    let create (sha:string) (metrics:JsonObject) =
+        let cells = JsonArray()
+        let groups = attributes |> Array.map (fun (_,g,_,_,_) -> g) |> Array.distinct
+        let rows = Array.zeroCreate<int> groups.Length
+        for key, group, mask, color, unit in attributes do
+            let value = metrics[key]
+            let x = Array.IndexOf(groups, group)
+            let cell = JsonObject()
+            let status, rgb =
+                if isNull value then "unavailable", color
+                elif key = "cpuFallbackOperations" && value.GetValue<int>() > 0 then "mixed", "#FF5061"
+                elif key = "realTimeFactor" && value.GetValue<float>() > 1.0 then "slower-than-real-time", "#F74796"
+                else "reported", color
+            cell["attribute"] <- JsonValue.Create key
+            cell["relation"] <- JsonValue.Create group
+            cell["glyph"] <- JsonValue.Create(string (char (0x2800 + mask)))
+            cell["color"] <- JsonValue.Create rgb
+            cell["status"] <- JsonValue.Create status
+            cell["unit"] <- JsonValue.Create unit
+            cell["value"] <- if isNull value then null else value.DeepClone()
+            cell["x"] <- JsonValue.Create x
+            cell["y"] <- JsonValue.Create rows[x]
+            cell["z"] <- JsonValue.Create(if isNull value then 0 elif status = "reported" then 1 else 2)
+            rows[x] <- rows[x] + 1
+            cells.Add cell
+        let cube = JsonObject()
+        cube["schema"] <- JsonValue.Create "wingen.bitdot.execution.v1"
+        cube["sourceSha256"] <- JsonValue.Create sha
+        cube["axes"] <- JsonNode.Parse("""["relation","attribute","evidence"]""")
+        cube["cells"] <- cells
+        cube
+
+    [<CompiledName("Validate")>]
+    let validate (sha:string) (samples:int64) (execution:JsonObject) =
+        let metrics = JsonObject()
+        match execution["cells"] with
+        | :? JsonArray as cells when cells.Count = attributes.Length ->
+            for i in 0 .. attributes.Length - 1 do
+                let key, _, _, _, _ = attributes[i]
+                match cells[i] with
+                | :? JsonObject as cell ->
+                    if not (isNull cell["value"]) then metrics[key] <- cell["value"].DeepClone()
+                | _ -> raise (InvalidDataException "Invalid execution cell.")
+        | _ -> raise (InvalidDataException "Invalid execution cell count.")
+        if not (JsonNode.DeepEquals(execution, create sha metrics)) then
+            raise (InvalidDataException "Execution Bitcube does not match the source or attribute schema.")
+        let count = metrics["generatedSampleCount"]
+        if not (isNull count) && count.ToString() <> string samples then
+            raise (InvalidDataException "Execution and audio sample counts disagree.")
+
+    [<CompiledName("Publish")>]
+    let publish (wav:string) (engine:string) (execution:JsonObject) (target:string) =
+        if Path.Exists target then raise (IOException $"Execution cube already exists: {target}")
+        let stage = target + "." + Guid.NewGuid().ToString("N") + ".stage"
+        try
+            let result = CubeLayers.generate wav stage "" (Path.GetFileNameWithoutExtension wav) engine engine ""
+            let cube = JsonNode.Parse(File.ReadAllText stage).AsObject()
+            let samples = int64 (Math.Round(result.DurationSeconds * float (cube["sample_rate"].GetValue<int>())))
+            validate result.SourceSha256 samples execution
+            cube.Remove("pngUrl") |> ignore
+            cube.Remove("wavUrl") |> ignore
+            cube["executionBitcube"] <- execution.DeepClone()
+            File.WriteAllText(stage, cube.ToJsonString())
+            File.Move(stage, target)
+            target
+        finally File.Delete stage

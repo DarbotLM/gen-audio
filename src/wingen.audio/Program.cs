@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -52,6 +53,7 @@ internal static class WingenAudioHost
                 "bitcube" => RunBitcube(args[1..]),
                 "mxc" => await RunMxcAsync(args[1..]),
                 "powertorch" => RunPowerTorch(args[1..]),
+                "kokoro" => RunKokoro(args[1..]),
                 "vibevoice" => await RunVibeVoiceAsync(args[1..]),
                 "worker" => await RunWorkerAsync(args[1..]),
                 "worker-server" => await RunWorkerServerAsync(args[1..]),
@@ -59,7 +61,9 @@ internal static class WingenAudioHost
                 _ => throw new ArgumentException($"Unknown wingen.audio command '{args[0]}'."),
             };
         }
-        catch (Exception error) when (error is ArgumentException or JsonException or IOException or InvalidDataException or HttpRequestException or MxcException)
+        catch (Exception error) when (error is ArgumentException or JsonException or IOException or InvalidDataException or HttpRequestException or MxcException
+            or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or FormatException or OverflowException or DllNotFoundException or EntryPointNotFoundException
+            or OperationCanceledException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
@@ -87,6 +91,7 @@ internal static class WingenAudioHost
         {
             ok = true,
             product = "wingen.audio",
+            fonnx = Fonnx.Native.Runtime.Profiles,
             version = typeof(WingenAudioHost).Assembly.GetName().Version?.ToString(),
             runtime = Environment.Version.ToString(),
             platform = Environment.OSVersion.VersionString,
@@ -188,6 +193,18 @@ internal static class WingenAudioHost
     private static int RunBitcube(string[] args)
     {
         var options = ParseOptions(args);
+        if (options.TryGetValue("receipt", out var manifest))
+        {
+            if (options.Keys.Any(key => key is not ("input" or "output" or "receipt")))
+                throw new ArgumentException("Receipt analysis accepts only input, output and receipt.");
+            var receipt = JsonNode.Parse(File.ReadAllText(manifest))?.AsObject()
+                ?? throw new InvalidDataException("Expected a generation receipt.");
+            var plane = WorkerExecution(receipt);
+            var output = ExecutionCube.Publish(Require(options, "input"), receipt["engine"]?.ToString() ??
+                throw new InvalidDataException("Receipt is missing its engine."), plane, Require(options, "output"));
+            Console.WriteLine(JsonSerializer.Serialize(new { ok = true, output, executionBitcube = plane }, JsonOptions));
+            return 0;
+        }
         if (options.Keys.Any(key => key is not ("input" or "output" or "png" or "spectrogram" or "stem" or "repo-root")))
         {
             throw new ArgumentException("Unknown bitcube option.");
@@ -209,6 +226,70 @@ internal static class WingenAudioHost
             synthesizedSpeech = false,
         }, JsonOptions));
         return 0;
+    }
+
+    private static JsonObject WorkerExecution(JsonObject receipt, JsonNode? request = null)
+    {
+        if (receipt["ok"]?.GetValue<bool>() == false || receipt["synthesizedSpeech"]?.GetValue<bool>() == false)
+            throw new InvalidDataException("A successful generation receipt is required.");
+        string sha = receipt["sha256"]?.ToString() ?? receipt["cube"]?["source_sha256"]?.ToString()
+            ?? throw new InvalidDataException("Generation receipt has no source hash.");
+        if (receipt["executionBitcube"] is JsonObject existing)
+        {
+            if (existing["sourceSha256"]?.ToString() != sha) throw new InvalidDataException("Execution digest mismatch.");
+            return existing;
+        }
+        var provenance = receipt["provenance"];
+        var execution = provenance?["execution"] ?? receipt["execution"];
+        var backend = execution?["backend"]?.ToString();
+        var requested = execution?["requested"]?["backend"] ?? request?["execution"]?["backend"];
+        var actual = backend is null ? null : new JsonArray(backend);
+        return ExecutionCube.Create(sha, new JsonObject
+        {
+            ["requestedProvider"] = requested?.DeepClone(),
+            ["actualExecutionProviders"] = actual,
+            ["modelPrecision"] = execution?["precision"]?.DeepClone(),
+            ["gpuAdapter"] = execution?["hardware"]?["name"]?.DeepClone(),
+            ["timeToFirstAudioMs"] = provenance?["time_to_first_audio_seconds"]?.GetValue<double>() * 1000,
+            ["realTimeFactor"] = provenance?["timing"]?["real_time_factor"]?.DeepClone(),
+            ["generatedSampleCount"] = receipt["samples"]?.DeepClone()
+        });
+    }
+
+    private static void RecordWorkerExecution(JsonObject receipt, JsonNode? request, string? localWave)
+    {
+        JsonObject evidence = receipt;
+        if (localWave is not null && receipt["executionBitcube"] is null)
+        {
+            var manifest = new FileInfo(Path.ChangeExtension(localWave, ".synth.json"));
+            if (manifest.Exists && manifest.Length <= MaxResponseBytes)
+            {
+                var record = JsonNode.Parse(File.ReadAllBytes(manifest.FullName))?.AsObject();
+                if (record is not null && record["sha256"]?.ToString() == receipt["sha256"]?.ToString() &&
+                    record["engine"]?.ToString() == receipt["engine"]?.ToString())
+                    evidence = record;
+            }
+        }
+        var plane = WorkerExecution(evidence, request);
+        receipt["executionBitcube"] ??= plane.DeepClone();
+        if (localWave is null) return;
+        var target = Path.ChangeExtension(localWave, ".execution.bitcube.json");
+        using var wave = File.OpenRead(localWave);
+        string hash = Convert.ToHexStringLower(SHA256.HashData(wave));
+        if (hash != plane["sourceSha256"]?.ToString()) throw new InvalidDataException("Worker WAV digest mismatch.");
+        if (File.Exists(target))
+        {
+            using var previous = File.OpenRead(target);
+            if (previous.Length > 8 * 1024 * 1024 ||
+                !JsonNode.DeepEquals(JsonNode.Parse(previous)?["executionBitcube"], plane))
+                throw new InvalidDataException("Existing worker Bitcube does not match this receipt.");
+        }
+        else
+        {
+            ExecutionCube.Publish(localWave, receipt["engine"]?.ToString() ??
+                throw new InvalidDataException("Missing worker engine."), plane, target);
+        }
+        receipt["bitcubePath"] = target;
     }
 
     private static async Task<int> RunWorkerServerAsync(string[] args)
@@ -286,6 +367,16 @@ internal static class WingenAudioHost
             using var client = factory.CreateClient("wingen-worker");
             using var upstreamResponse = await client.SendAsync(upstreamRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             var responseBody = await ReadWorkerResponseAsync(upstreamResponse, cancellationToken);
+            if (responseBody is not null && upstreamResponse.IsSuccessStatusCode && path is ("/generate" or "/v1/generate"))
+            {
+                var node = JsonNode.Parse(responseBody)?.AsObject() ?? throw new JsonException("Invalid generation receipt.");
+                if (node["synthesizedSpeech"]?.GetValue<bool>() == true)
+                {
+                    var wave = node["output"]?.GetValue<string>();
+                    RecordWorkerExecution(node, JsonNode.Parse(requestBody), File.Exists(wave) ? Path.GetFullPath(wave!) : null);
+                    responseBody = JsonSerializer.SerializeToUtf8Bytes(node, JsonOptions);
+                }
+            }
             if (responseBody is not null && path is ("/" or "/status" or "/v1/status"))
             {
                 var node = JsonNode.Parse(responseBody) as JsonObject
@@ -394,32 +485,29 @@ internal static class WingenAudioHost
             Console.WriteLine(receipt.ToJsonString(JsonOptions));
             return 2;
         }
-        if (action == WorkerAction.Generate && (options.ContainsKey("output") || (request?["output"] is null && File.Exists(receipt["output"]?.GetValue<string>()))))
+        if (action == WorkerAction.Generate)
         {
-            var source = Path.GetFullPath(receipt["output"]?.GetValue<string>()
-                ?? throw new JsonException("Worker generation receipt omitted output."));
-            if (!File.Exists(source))
+            var source = receipt["output"]!.GetValue<string>();
+            var local = IsLoopback(client.BaseAddress) && File.Exists(source) ? Path.GetFullPath(source) : null;
+            RecordWorkerExecution(receipt, request, local);
+            if (options.ContainsKey("output") || (request?["output"] is null && local is not null))
             {
-                throw new IOException($"Worker generation receipt names a missing output: {source}");
-            }
-
-            var destination = options.TryGetValue("output", out var output) ? Path.GetFullPath(output)
-                : OutputDirectory.For($"{engine}-{Guid.NewGuid():N}{Path.GetExtension(source)}");
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            var staging = destination + "." + Guid.NewGuid().ToString("N") + ".stage";
-            try
-            {
-                File.Copy(source, staging, true);
-                File.Move(staging, destination, true);
-            }
-            finally
-            {
-                if (File.Exists(staging))
+                var destination = options.TryGetValue("output", out var output) ? Path.GetFullPath(output)
+                    : OutputDirectory.For($"{engine}-{Guid.NewGuid():N}.wav");
+                if (!destination.Equals(local, StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Delete(staging);
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    CompactAudioCodec.Publish(destination, stream =>
+                    {
+                        using var input = File.OpenRead(source);
+                        input.CopyTo(stream);
+                        return true;
+                    });
+                    try { RecordWorkerExecution(receipt, request, destination); }
+                    catch { File.Delete(destination); throw; }
+                    receipt["output"] = destination;
                 }
             }
-            receipt["output"] = destination;
         }
 
         Console.WriteLine(receipt.ToJsonString(JsonOptions));
@@ -454,6 +542,60 @@ internal static class WingenAudioHost
             cuda,
         }, JsonOptions));
         return cpu.IsAvailable && accelerator.IsAvailable ? 0 : 2;
+    }
+
+    private static int RunKokoro(string[] args)
+    {
+        if (args.Length == 0 || args[0] != "generate") throw new ArgumentException("Expected kokoro generate.");
+        var options = ParseOptions(args[1..]);
+        if (options.Keys.Any(k => k is not ("model" or "voices" or "vocab" or "voice" or "text" or "phonemes" or
+            "g2p-config" or "lexicon" or "espeak-root" or "provider" or "device" or "allow-cpu-nodes" or "speed" or "output")))
+            throw new ArgumentException("Unrecognized Kokoro option.");
+        string output = Path.GetFullPath(Require(options, "output"));
+        string manifest = output + ".manifest.json";
+        if (!output.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(output) ||
+            Path.Exists(manifest) || Path.Exists(Path.ChangeExtension(output, ".bitcube.json")))
+            throw new IOException("Choose a new WAV, manifest and Bitcube destination.");
+        var folder = Path.GetDirectoryName(output)!;
+        Directory.CreateDirectory(folder);
+        var provider = Require(options, "provider");
+        int device = GetInt(options, "device");
+        var voice = Require(options, "voice");
+        var speed = float.Parse(options.GetValueOrDefault("speed", "1"), System.Globalization.CultureInfo.InvariantCulture);
+        string model = Require(options, "model");
+        using var graph = File.OpenRead(model);
+        var take = Kokoro.Generate(model, Require(options, "voices"), Require(options, "vocab"),
+            voice, options.GetValueOrDefault("text", ""), options.GetValueOrDefault("phonemes", ""),
+            options.GetValueOrDefault("g2p-config", ""), options.GetValueOrDefault("lexicon", ""),
+            options.GetValueOrDefault("espeak-root", ""), speed, provider, device, GetBool(options, "allow-cpu-nodes"), folder);
+        var placement = take.Placement;
+        using var process = Process.GetCurrentProcess();
+        long peak = process.PeakWorkingSet64;
+        var duration = take.Audio.Length / 24000d;
+        var receipt = VibeVoiceGenerator.PublishGeneration(output, take.Audio, "kokoro_onnx", new JsonObject
+        {
+            ["requestedProvider"] = placement.RequestedProvider,
+            ["actualExecutionProviders"] = JsonSerializer.SerializeToNode(placement.ActualExecutionProviders),
+            ["gpuAdapter"] = placement.GpuAdapter,
+            ["modelPrecision"] = placement.ModelPrecision,
+            ["cpuFallbackOperations"] = placement.CpuFallbackOperations,
+            ["peakRamBytes"] = peak,
+            ["peakVramBytes"] = placement.PeakVramBytes,
+            ["modelLoadMs"] = placement.ModelLoadMs,
+            ["timeToFirstAudioMs"] = take.FirstAudioMs,
+            ["realTimeFactor"] = take.ElapsedMs / 1000 / duration,
+            ["generatedSampleCount"] = take.Audio.Length
+        }, (sha256, execution, bitcubePath) => new
+        {
+            ok = true, synthesizedSpeech = true, engine = "kokoro_onnx", runtime = "fonnx",
+            fonnxVersion = typeof(Fonnx.Native.Runtime).Assembly.GetName().Version?.ToString(),
+            modelSha256 = Convert.ToHexStringLower(SHA256.HashData(graph)), profile = provider, placement, voice, speed,
+            take.LexiconHits, take.EspeakWords, take.Windows, take.ElapsedMs,
+            output, sha256, sampleRate = 24000, samples = take.Audio.Length, durationSeconds = duration,
+            manifest, bitcubePath, executionBitcube = execution
+        });
+        Console.WriteLine(JsonSerializer.Serialize(receipt, JsonOptions));
+        return 0;
     }
 
     private static async Task<int> RunVibeVoiceAsync(string[] args)
@@ -511,6 +653,8 @@ internal static class WingenAudioHost
                     : request?["voiceRefs"]?.AsArray()
                         .Select(item => item!.GetValue<string>())
                         .ToArray() ?? [];
+            if (!Value("provider", request?["execution"]?["backend"]?.ToString() ?? "cpu").Equals("cpu", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Native PowerTorch VibeVoice currently requires the CPU provider.");
             var requestOptions = new VibeVoiceGenerationOptions(
                 modelDirectory,
                 tokenizerDirectory,
@@ -543,9 +687,10 @@ internal static class WingenAudioHost
                     request?["timeoutSeconds"]?.ToString() ?? "600"),
                     System.Globalization.CultureInfo.InvariantCulture));
             VibeVoiceGenerator.ValidateOptions(requestOptions);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(requestOptions.TimeoutSeconds));
             await using var generator =
-                await VibeVoiceGenerator.LoadAsync(modelDirectory);
-            var generation = await generator.GenerateAsync(requestOptions);
+                await VibeVoiceGenerator.LoadAsync(modelDirectory, deadline.Token);
+            var generation = await generator.GenerateAsync(requestOptions, deadline.Token);
             Console.WriteLine(JsonSerializer.Serialize(
                 generation,
                 JsonOptions));
@@ -794,10 +939,12 @@ wingen.audio bitdot verify --input WAV --cube CUBE_V4_OR_V5_JSON [--bits 2..8] [
 wingen.audio bitdot pack --input WAV --cube CUBE_V4_OR_V5_JSON [--output BDT] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
 wingen.audio bitdot unpack --input BDT [--output WAV] [--descriptors JSON] [--audio-payload WAC]
 wingen.audio bitcube --input WAV [--output JSON] [--png PNG] [--spectrogram PNG] --stem STEM [--repo-root ROOT]
+wingen.audio bitcube --input WAV --receipt MANIFEST --output BITCUBE_JSON
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe
 wingen.audio powertorch probe
+wingen.audio kokoro generate --model ONNX --voices BIN --vocab JSON --voice NAME[:WEIGHT],... --provider cpu-reference|amd-windows|cpu|directml --output WAV [--device N] [--allow-cpu-nodes true] [--speed F] (--phonemes IPA | --text TEXT --g2p-config JSON --espeak-root DIR [--lexicon JSON])
 wingen.audio vibevoice capability --model-dir PATH [--tokenizer-dir PATH] [--script TEXT --voice-root PATH --voice-refs A;B]
 wingen.audio vibevoice synthetic [--tokenizer-dir PATH]
 wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B [--output WAV] [options]

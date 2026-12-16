@@ -2,11 +2,19 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <FonnxRoot Condition="'$(WINGEN_FONNX_ROOT)' != ''">$(WINGEN_FONNX_ROOT)</FonnxRoot>
+    <FonnxRoot Condition="'$(FonnxRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\fonnx</FonnxRoot>
+    <FonnxCommit>07f7de05d4d36680bd547a96ecf3e8159ace10e4</FonnxCommit>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Placement.fs" />
     <Compile Include="CubeLayers.fs" />
+    <Compile Include="Placement.fs" />
     <Compile Include="VibeVoice.fs" />
+    <Compile Include="Kokoro.fs" />
+    <ProjectReference Include="$(FonnxRoot)\src\Fonnx.Native\Fonnx.Native.fsproj" />
     <EmbeddedResource Include="CubeLayers.fs" LogicalName="WingenAudio.Contracts.CubeLayers.fs" />
   </ItemGroup>
+  <Target Name="VerifyFonnxSource" BeforeTargets="PrepareForBuild" Condition="'$(WingenHostVersion)' != ''">
+    <Exec WorkingDirectory="$(FonnxRoot)" Command="git diff --exit-code --no-ext-diff $(FonnxCommit) -- src/Fonnx.Native" />
+  </Target>
 </Project>

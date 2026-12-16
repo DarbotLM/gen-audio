@@ -17,11 +17,11 @@ The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) list
 
 All optional speech forks are unified on **Python 3.15.2** — including native
 `cp315`/`cp315t` ONNX Runtime 1.33.0 from
-[`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/py315-2026.12.02),
+[`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/v0.9.5),
 [`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.12.02),
 [`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.12.02),
 and
-[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/v0.9.4).
+[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/v0.9.5).
 
 See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASES.md](docs/RELEASES.md) for
 the full release matrix, verification procedure, known limitations, and complete
@@ -64,11 +64,11 @@ The [library manifest](apps/desktop/public/library/manifest.json) includes revie
 ## Synthesis engines
 
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their
-`py315-2026.12.02` release wheels:
-[fonnx](https://github.com/DarbotLM/fonnx) (`onnxruntime==1.33.0` `cp315`, `onnx==1.24.0` `cp315`),
+release wheels:
+[fonnx](https://github.com/DarbotLM/fonnx) `0.9.5` (`onnxruntime==1.33.0` `cp315`, `onnx==1.24.0` `cp315`),
 [misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.2`,
 [kokoro](https://github.com/DarbotLM/kokoro) `0.9.4`, and
-[kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.6.1`.
+[kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.9.5`.
 They stay optional and import only when an engine is requested.
 
 `kokoro_onnx` accepts a local ONNX graph and voice pack, supports
@@ -353,7 +353,7 @@ AgentYankers episodes are a format in that SDK. `gen_audio.agentyankers` mixes a
 | Piece | Status |
 | --- | --- |
 | `Speaker N` parsing and cast-map voice resolution | Implemented |
-| Multi-turn synthesis via `kokoro-onnx` 0.6.1 | Implemented: timed, streamed, blended, continuous, CPU/GPU-provider-aware when local model files are provided |
+| Multi-turn synthesis via Python `kokoro-onnx` 0.9.5 | Implemented: timed, streamed, blended, continuous, CPU/GPU-provider-aware when local model files are provided |
 | Publish chain: trim silence, ~70 Hz high-pass, peak ~0.89, resample 24 kHz | Implemented |
 | Before/after spectrogram PNGs | Implemented |
 | Inverse-HDR / BW95 / clip-fraction revision sketch | Implemented as a heuristic, not a mastering standard |

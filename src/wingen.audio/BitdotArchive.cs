@@ -21,7 +21,9 @@ internal static class BitdotArchive
         string? Method, string? FrequencyEncoding);
     private sealed record Track(string SourceSha256, int SourceSampleRate, double DurationSeconds,
         int FrequencyBins, int TimeBins, double BinSeconds, double CoverageSeconds, int FftSize,
-        int HopFrames, int FrequencyDownsample, int TimeDownsample, Layer[] Layers);
+        int HopFrames, int FrequencyDownsample, int TimeDownsample, Layer[] Layers,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        JsonElement? ExecutionBitcube = null);
     private sealed record PreviewPoint(int Index, byte Value);
 
     internal static object Pack(string wav, string cube, string? output, int bits, int? rate, string law)
@@ -52,7 +54,8 @@ internal static class BitdotArchive
         }).ToArray();
         var track = new Track(sourceSha, Int(root, "sample_rate"), Number(root, "duration_s"),
             Int(shape[0]), Int(shape[1]), Number(root, "bin_seconds"), Number(root, "cube_covers_s"),
-            Int(root, "n_fft"), Int(root, "hop"), Int(downsample[0]), Int(downsample[1]), layers);
+            Int(root, "n_fft"), Int(root, "hop"), Int(downsample[0]), Int(downsample[1]), layers,
+            root.TryGetProperty("executionBitcube", out var execution) ? execution : null);
         ValidateTrack(track);
 
         var preview = Required(root, "points_preview", JsonValueKind.Array);
@@ -217,6 +220,9 @@ internal static class BitdotArchive
 
     private static void ValidateTrack(Track t)
     {
+        if (t.ExecutionBitcube is { } cube)
+            Contracts.ExecutionCube.Validate(t.SourceSha256, (long)Math.Round(t.SourceSampleRate * t.DurationSeconds),
+                cube.Deserialize<System.Text.Json.Nodes.JsonObject>() ?? throw new InvalidDataException("Invalid execution Bitcube."));
         double binSpan = t.BinSeconds * t.TimeBins;
         bool knownCoverage = Math.Abs(t.CoverageSeconds - binSpan) <= 0.00001 ||
             Math.Abs(t.CoverageSeconds - Math.Min(t.DurationSeconds, binSpan)) <= 0.00001;

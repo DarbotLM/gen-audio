@@ -4,7 +4,7 @@ param(
     [string]$Mode = 'Prompt',
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'DarbotLabs\GenAudio'),
     [string]$ReleaseTag,
-    [string]$FonnxTag = 'py315-2026.12.02',
+    [string]$FonnxTag = 'v0.9.5',
     [switch]$SkipWinget,
     [switch]$Yes
 )
@@ -202,7 +202,7 @@ if ($ffmpegCmd) {
 
 if ($Mode -eq 'Release') {
     Write-Step "Step 2: Downloading GitHub release wheels & Windows binaries"
-    Save-ReleaseAsset -Repo 'DarbotLM/fonnx' -Tag $FonnxTag -Pattern '(onnxruntime|onnx|sympy).*\.whl$|SHA256SUMS\.txt$' -DestDir $WheelDir | Out-Null
+    Save-ReleaseAsset -Repo 'DarbotLM/fonnx' -Tag $FonnxTag -Pattern '^(fonnx|onnxruntime|onnx|sympy)-.*\.whl$|^SHA256SUMS\.txt$' -DestDir $WheelDir | Out-Null
     Test-ReleaseChecksum -Dir $WheelDir
 
     Save-ReleaseAsset -Repo 'DarbotLM/kokoro-onnx' -Tag $FonnxTag -Pattern '\.whl$' -DestDir $WheelDir | Out-Null
@@ -232,7 +232,8 @@ if ($Mode -eq 'Release') {
         if (Test-Path -LiteralPath $localWheelhouse) {
             Copy-Item -Path (Join-Path $localWheelhouse '*.whl') -Destination $WheelDir -Force -ErrorAction SilentlyContinue
         } else {
-            Save-ReleaseAsset -Repo 'DarbotLM/fonnx' -Tag $FonnxTag -Pattern '(onnxruntime|onnx|sympy).*\.whl$' -DestDir $WheelDir | Out-Null
+            Save-ReleaseAsset -Repo 'DarbotLM/fonnx' -Tag $FonnxTag -Pattern '^(fonnx|onnxruntime|onnx|sympy)-.*\.whl$|^SHA256SUMS\.txt$' -DestDir $WheelDir | Out-Null
+            Test-ReleaseChecksum -Dir $WheelDir
             Save-ReleaseAsset -Repo 'DarbotLM/kokoro-onnx' -Tag $FonnxTag -Pattern '\.whl$' -DestDir $WheelDir | Out-Null
         }
     } finally {
@@ -254,7 +255,7 @@ foreach ($v in @($venvMain, $venvOnnx)) {
 }
 
 $onnxPy = Join-Path $venvOnnx 'Scripts\python.exe'
-& $onnxPy -m pip install --find-links $WheelDir 'onnxruntime>=1.33.0,<2' 'kokoro-onnx>=0.6.1' 'numpy>=2.5.5,<3' 'soundfile>=0.14.0'
+& $onnxPy -m pip install --find-links $WheelDir 'fonnx==0.9.5' 'onnx==1.24.0' 'onnxruntime==1.33.0' 'kokoro-onnx==0.9.5' 'numpy>=2.5.5,<3' 'soundfile>=0.14.0'
 if ($LASTEXITCODE) { throw "Python setup or verification failed with exit $LASTEXITCODE." }
 
 $mainPy = Join-Path $venvMain 'Scripts\python.exe'

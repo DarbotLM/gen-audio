@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using WingenAudio.Contracts;
 using PowerTorch;
 using PowerTorch.Core;
 
@@ -36,7 +38,9 @@ public sealed record VibeVoiceGenerationReceipt(
     int DiffusionFrames,
     string StopReason,
     long StateBytes,
-    double ElapsedSeconds);
+    double ElapsedSeconds,
+    string BitcubePath,
+    JsonObject ExecutionBitcube);
 
 public sealed class VibeVoiceGenerator : IAsyncDisposable
 {
@@ -44,6 +48,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
     private readonly Dictionary<string, Tensor> _state;
     private readonly CpuGenerationComponents _components;
     private bool _disposed;
+    private double _modelLoadMs;
 
     private VibeVoiceGenerator(
         VibeVoiceConfiguration configuration,
@@ -59,6 +64,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         string modelDirectory,
         CancellationToken cancellationToken = default)
     {
+        var load = System.Diagnostics.Stopwatch.StartNew();
         VibeVoiceConfiguration configuration =
             VibeVoiceConfiguration.Load(modelDirectory);
         using VibeVoiceStateMap stateMap =
@@ -72,7 +78,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
                 backend,
                 configuration,
                 state);
-            return new(configuration, state, components);
+            return new(configuration, state, components) { _modelLoadMs = load.Elapsed.TotalMilliseconds };
         }
         catch
         {
@@ -89,6 +95,9 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ValidateOptions(options);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        deadline.Token.ThrowIfCancellationRequested();
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         Qwen2BpeTokenizer tokenizer =
             Qwen2BpeTokenizer.Load(options.TokenizerDirectory);
@@ -122,7 +131,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             prompt,
             references,
             options.InferenceSteps,
-            cancellationToken);
+            deadline.Token);
         using Tensor positions = TensorFactory.FromArray(
             Enumerable.Range(0, prompt.InputIds.Count)
                 .Select(value => (long)value)
@@ -134,7 +143,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             _components.Decoder.ForwardCached(
                 promptEmbeddings,
                 positions,
-                positiveCache);
+                positiveCache, deadline.Token);
 
         using Tensor negativeStart = TensorFactory.FromArray(
             new long[] { tokenizer.SpeechStartId },
@@ -149,11 +158,12 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             _components.Decoder.ForwardCached(
                 negativeEmbeddings,
                 zeroPosition,
-                negativeCache);
+                negativeCache, deadline.Token);
 
         var audioChunks = new List<float[]>();
         var streamedLatents = new List<BFloat16>();
         int decodedSamples = 0;
+        double? firstAudioMs = null;
         int generatedTokens = 0;
         int diffusionFrames = 0;
         long sequencePosition = prompt.InputIds.Count;
@@ -161,9 +171,6 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         string stopReason = "max_tokens";
         Tensor positiveHidden = prefill.Output.Clone();
         Tensor negativeHidden = negativePrefill.Output.Clone();
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken);
-        deadline.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
         try
         {
             while (generatedTokens < options.MaxNewTokens)
@@ -213,6 +220,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
                         .Select(value => (float)value)
                         .ToArray();
                     float[] chunk = allAudio.Skip(decodedSamples).ToArray();
+                    if (chunk.Length > 0) firstAudioMs ??= stopwatch.Elapsed.TotalMilliseconds;
                     decodedSamples = allAudio.Length;
                     audioChunks.Add(chunk);
                     if (audioChunks.Sum(value => (long)value.Length) >=
@@ -249,7 +257,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
                         _components.Decoder.ForwardCached(
                             nextEmbedding,
                             nextPosition,
-                            positiveCache);
+                            positiveCache, deadline.Token);
                     positiveHidden.Dispose();
                     positiveHidden = positiveStep.Output.Clone();
 
@@ -266,7 +274,7 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
                         _components.Decoder.ForwardCached(
                             negativeEmbedding,
                             nextNegativePosition,
-                            negativeCache);
+                            negativeCache, deadline.Token);
                     negativeHidden.Dispose();
                     negativeHidden = negativeStep.Output.Clone();
                 }
@@ -295,17 +303,29 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             throw new InvalidOperationException(
                 "Generation completed without an acoustic diffusion frame.");
         }
-        string output = PublishWave(options.OutputPath, samples);
-        string sha256 = await Sha256Async(output, cancellationToken);
-        string manifest = output + ".manifest.json";
-        var manifestReceipt = new VibeVoiceGenerationReceipt(
+        var elapsed = stopwatch.Elapsed.TotalSeconds;
+        deadline.Token.ThrowIfCancellationRequested();
+        string output = Path.GetFullPath(options.OutputPath);
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        return PublishGeneration(output, samples, "vibevoice", new JsonObject
+        {
+            ["requestedProvider"] = "cpu",
+            ["actualExecutionProviders"] = new JsonArray("PowerTorch.Cpu"),
+            ["modelPrecision"] = "bfloat16",
+            ["cpuFallbackOperations"] = 0,
+            ["peakRamBytes"] = process.PeakWorkingSet64,
+            ["modelLoadMs"] = _modelLoadMs,
+            ["timeToFirstAudioMs"] = firstAudioMs + _modelLoadMs,
+            ["realTimeFactor"] = (elapsed + _modelLoadMs / 1000) * 24000 / samples.Length,
+            ["generatedSampleCount"] = samples.Length
+        }, (sha256, execution, bitcubePath) => new VibeVoiceGenerationReceipt(
             SchemaVersion: "1.0",
             Ok: true,
             Engine: "vibevoice",
             Runtime: "powertorch-cpu",
             SynthesizedSpeech: true,
             Output: output,
-            Manifest: manifest,
+            Manifest: output + ".manifest.json",
             Sha256: sha256,
             SampleRate: 24000,
             Channels: 1,
@@ -315,26 +335,9 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
             DiffusionFrames: diffusionFrames,
             StopReason: stopReason,
             StateBytes: _state.Values.Sum(value => value.Descriptor.ByteLength),
-            ElapsedSeconds: stopwatch.Elapsed.TotalSeconds);
-        string staging = manifest + "." + Guid.NewGuid().ToString("N") + ".stage";
-        try
-        {
-            await File.WriteAllTextAsync(
-                staging,
-                JsonSerializer.Serialize(
-                    manifestReceipt,
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web)
-                    {
-                        WriteIndented = true,
-                    }),
-                cancellationToken);
-            File.Move(staging, manifest);
-        }
-        finally
-        {
-            File.Delete(staging);
-        }
-        return manifestReceipt;
+            ElapsedSeconds: elapsed,
+            BitcubePath: bitcubePath,
+            ExecutionBitcube: execution), deadline.Token);
     }
 
     public static bool ValidateSyntheticPublication(string repoRoot)
@@ -626,8 +629,10 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         return output;
     }
 
-    private static string PublishWave(string path, IReadOnlyList<float> samples)
+    public static string PublishWave(string path, IReadOnlyList<float> samples)
     {
+        if (!samples.Any(value => Math.Abs(value) > 1f / 32768) || samples.Any(value => !float.IsFinite(value)))
+            throw new InvalidDataException("Cannot publish silent or non-finite speech.");
         string output = Path.GetFullPath(path);
         if (File.Exists(output))
         {
@@ -678,15 +683,35 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         }
     }
 
-    private static async Task<string> Sha256Async(
-        string path,
-        CancellationToken cancellationToken)
+    public static T PublishGeneration<T>(string path, IReadOnlyList<float> samples, string engine,
+        JsonObject metrics, Func<string, JsonObject, string, T> describe, CancellationToken token = default)
     {
-        await using var stream = File.OpenRead(path);
-        byte[] hash = await SHA256.HashDataAsync(
-            stream,
-            cancellationToken);
-        return Convert.ToHexStringLower(hash);
+        var output = PublishWave(path, samples);
+        string? cube = null;
+        try
+        {
+            using var wave = File.OpenRead(output);
+            string hash = Convert.ToHexStringLower(SHA256.HashData(wave));
+            var plane = ExecutionCube.Create(hash, metrics);
+            cube = ExecutionCube.Publish(output, engine, plane, Path.ChangeExtension(output, ".bitcube.json"));
+            var receipt = describe(hash, plane, cube);
+            string manifest = output + ".manifest.json";
+            string stage = manifest + "." + Guid.NewGuid().ToString("N") + ".stage";
+            try
+            {
+                File.WriteAllBytes(stage, JsonSerializer.SerializeToUtf8Bytes(receipt, JsonSerializerOptions.Web));
+                token.ThrowIfCancellationRequested();
+                File.Move(stage, manifest);
+            }
+            finally { File.Delete(stage); }
+            return receipt;
+        }
+        catch
+        {
+            if (cube is not null) File.Delete(cube);
+            File.Delete(output);
+            throw;
+        }
     }
 
     public static void ValidateOptions(VibeVoiceGenerationOptions options)
@@ -703,7 +728,8 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
         }
         VibeVoiceSpeakerScript.Parse(options.Script);
         string output = Path.GetFullPath(options.OutputPath);
-        if (Path.Exists(output) || Path.Exists(output + ".manifest.json"))
+        if (Path.Exists(output) || Path.Exists(output + ".manifest.json") ||
+            Path.Exists(Path.ChangeExtension(output, ".bitcube.json")))
         {
             throw new IOException($"Refusing to overwrite an existing WAV or manifest for: {output}");
         }
@@ -740,7 +766,9 @@ public sealed class VibeVoiceGenerator : IAsyncDisposable
                 "lm_head.weight",
                 out Tensor? languageHead)
                     ? languageHead
-                    : throw new KeyNotFoundException("Language head state is missing.");
+                    : configuration.Decoder.TieWordEmbeddings
+                        ? state["model.language_model.embed_tokens.weight"]
+                        : throw new KeyNotFoundException("Language head state is missing.");
             Acoustic = new(
                 backend,
                 configuration.AcousticTokenizer,

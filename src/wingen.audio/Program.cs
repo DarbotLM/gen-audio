@@ -540,7 +540,7 @@ internal static class WingenAudioHost
         {
             ok = cpu.IsAvailable && accelerator.IsAvailable,
             runtime = Environment.Version.ToString(),
-            pin = "8ff5b4f5e8e4bde8ae2853015d2bc0add197f6f1",
+            pin = "22857cfac32eacdd6f9fa0dd0642ec152e4a1312",
             cpu,
             directMl = accelerator,
             cuda,

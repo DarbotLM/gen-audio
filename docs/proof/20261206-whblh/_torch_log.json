@@ -1,0 +1,53 @@
+{
+ "kokoro_file": "Q:\\gen-audio\\adaptive_framework\\kokoro\\kokoro\\__init__.py",
+ "misaki_file": "Q:\\gen-audio\\adaptive_framework\\misaki\\misaki\\__init__.py",
+ "weights": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\kokoro-v1_0.pth",
+ "config": "C:\\Users\\dayour\\.cache\\huggingface\\hub\\models--hexgrad--Kokoro-82M\\snapshots\\f3ff3571791e39611d31c381e3a41a3af07b4987\\config.json",
+ "weights_sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+ "items": [
+  {
+   "id": "v1_captain_odessa_vane",
+   "g2p": "misaki.en.G2P (via KPipeline lang=a)",
+   "phonemes": "lˈInz ɑɹ fˈæst, ðə bˈɑɹʤ ɪz ˈWəɹz. nˈObˌɑdi tˈʌʧᵻz ðə wˈɪnʧ ˌʌntˈɪl ˌI sˈA ðə tˈId hæz tˈɜɹnd.",
+   "render_s": 1.93
+  },
+  {
+   "id": "v2_professor_ignatius_thorne",
+   "g2p": "misaki.en.G2P (via KPipeline lang=b)",
+   "phonemes": "kˈIndli ɹɪtˈɜːn ðə lˈɛʤə tə ðə θˈɜːd ʃˈɛlf. ðə bˈIndɪŋ ɪz ˈQldə ðən ðɪs bˈɪldɪŋ, and twˈIs az pˈAʃᵊnt.",
+   "render_s": 1.56
+  },
+  {
+   "id": "v3_juno_reyes",
+   "g2p": "misaki.en.G2P (via KPipeline lang=a)",
+   "phonemes": "lˈɛft fˈɔɹ, tˈItnz ˈOvəɹ kɹˈɛst, kˈip ˈɪn. tˈu hˈʌndɹəd, ðˈɛn ɹˈIt sˈɪks lˈɔŋ ˈɪntu ðə fˈɔɹəst ɡˈAt.",
+   "render_s": 1.29
+  },
+  {
+   "id": "v4_brother_calloway",
+   "g2p": "misaki.en.G2P (via KPipeline lang=a)",
+   "phonemes": "ðə bˈiz ɑɹ kwˈIət ðɪs mˈɔɹnɪŋ. bɹˈɪŋ ðə smˈOkəɹ ʤˈɛntli, ænd ðA wɪl fəɹɡˈɪv ˌʌs fɔɹ bˈɑɹəwɪŋ ðə hˈʌni.",
+   "render_s": 1.73
+  },
+  {
+   "id": "v5_dame_marigold_ashby",
+   "g2p": "misaki.en.G2P(trf=False, british=True, fallback=EspeakFallback)",
+   "phonemes": "ðə sˈɛkᵊnd ˈakt wɒz ɐ tɹˈIʌmf ɒv sˈiːnəɹi ˈQvə sˈɛns. ˌI ədˈɔːd ðə kˈɜːtᵊnz. ðə kˈɜːtᵊnz dɪzˈɜːvd ɐ bˈQ."
+  },
+  {
+   "id": "v6_rook_halvorsen",
+   "g2p": "misaki.en.G2P(trf=False, british=False, fallback=EspeakFallback)",
+   "phonemes": "vˈɛsᵊl bˈɛɹɪŋ nˈɔɹθ, ðɪs ɪz ðə pˈYnt lˈIt. vˌɪzəbˈɪləTi ɪz dɹˈɑpɪŋ. hˈOld jʊɹ kˈɔɹs ænd sˈWnd jʊɹ hˈɔɹn."
+  },
+  {
+   "id": "v7_pip_okonkwo",
+   "g2p": "misaki.en.G2P(trf=False, british=False, fallback=EspeakFallback)",
+   "phonemes": "ˌɪt wˈɔkt! ðə lˈɪTᵊl ɹˈObˌɑt ˈækʧəwəli wˈɔkt əkɹˈɔs ðə bˈɛnʧ, ænd ðˈɛn ɪt sˈæt dˌWn lˈIk ɪt wʌz pɹˈWd ʌv ɪtsˈɛlf."
+  },
+  {
+   "id": "v8_sergeant_delphine_kerr",
+   "g2p": "misaki.en.G2P(trf=False, british=True, fallback=EspeakFallback)",
+   "phonemes": "tˈiːm tˈuː, jɔː kˈaʒjʊlti ɪz əbˈʌv ðə skɹˈiː lˈIn. wˈɪnd ɪz ɹˈIzɪŋ fɹɒm ðə wˈɛst. kənfˈɜːm wˌɛn juː hav ˈIz ˌɒn."
+  }
+ ]
+}

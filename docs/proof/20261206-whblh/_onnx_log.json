@@ -1,0 +1,27 @@
+{
+ "kokoro_onnx_file": "Q:\\gen-audio\\adaptive_framework\\kokoro-onnx\\src\\kokoro_onnx\\__init__.py",
+ "model": "Q:\\gen-audio\\models\\kokoro-v1.0.onnx",
+ "voices": "Q:\\gen-audio\\models\\voices-v1.0.bin",
+ "items": [
+  {
+   "id": "v5_dame_marigold_ashby",
+   "sr": 24000,
+   "render_s": 1.6
+  },
+  {
+   "id": "v6_rook_halvorsen",
+   "sr": 24000,
+   "render_s": 1.51
+  },
+  {
+   "id": "v7_pip_okonkwo",
+   "sr": 24000,
+   "render_s": 1.46
+  },
+  {
+   "id": "v8_sergeant_delphine_kerr",
+   "sr": 24000,
+   "render_s": 1.59
+  }
+ ]
+}

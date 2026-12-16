@@ -1,0 +1,11 @@
+﻿{
+    "id":  "fresh_clip_20261206",
+    "name":  "Fresh proof clip",
+    "engine":  "kokoro_onnx via gen_audio.cli.render_speech (gen-audio 15f4916)",
+    "voice":  "bm_george (stock, unblended)",
+    "g2p":  "eSpeak (--no-misaki-g2p: misaki is not installed in Q:\\gen-audio\\.venv)",
+    "started_local":  "2026-12-06T20:27:42-08:00",
+    "command":  "\u003ctext on stdin\u003e | .\\.venv\\Scripts\\python.exe -m gen_audio.cli.render_speech --engine kokoro_onnx --voice bm_george --language en-gb --no-misaki-g2p --output Q:\\gen-audio\\artifacts\\proof-20261206-whblh\\fresh_clip_20261206.wav",
+    "cli_stdout":  "{\"engine\": \"kokoro_onnx\", \"voice\": \"bm_george\", \"sampleRate\": 24000, \"durationSeconds\": 14.357333333333333, \"audioSha256\": \"7d7d64f654e5c356457b64ea81eff22b432f8ba1eb84adda0a0ea4ea4fcf983a\"}",
+    "text":  "Workshop hub proof clip, rendered on Sunday, December sixth, twenty twenty six, at 8:27 PM Pacific time. This is a brand new recording from the workshop hub node, made for the cross machine voice review."
+}

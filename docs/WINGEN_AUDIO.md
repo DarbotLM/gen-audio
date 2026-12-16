@@ -53,6 +53,12 @@ time share), and pink flags a real-time factor above one. Missing observations
 are null, not zero. ONNX providers come from node events; legacy worker
 placement is worker-reported. Peak RAM is the process working-set high-water
 mark; VRAM is sampled dedicated process memory, not shared memory or a budget.
+PersonaPlex and VibeVoice return a compact `provenance` object so Wingen
+can build the same execution plane without access to the worker's disk.
+Model load time refers to the original load, even for a resident worker.
+The real-time factor includes loading only for nonresident calls. Windows
+workers report peak working set, not the configured RAM budget. A worker's
+allocator reservation is not a dedicated VRAM measurement.
 `bitdot pack` and `bitdot verify` check the plane against the WAV digest,
 sample count and canonical glyph schema. A matching sample count alone does
 not establish waveform parity.

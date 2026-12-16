@@ -236,7 +236,9 @@ internal static class WingenAudioHost
             ?? throw new InvalidDataException("Generation receipt has no source hash.");
         if (receipt["executionBitcube"] is JsonObject existing)
         {
-            if (existing["sourceSha256"]?.ToString() != sha) throw new InvalidDataException("Execution digest mismatch.");
+            long samples = receipt["samples"]?.GetValue<long>()
+                ?? throw new InvalidDataException("Execution receipt has no sample count.");
+            ExecutionCube.Validate(sha, samples, existing);
             return existing;
         }
         var provenance = receipt["provenance"];
@@ -250,6 +252,8 @@ internal static class WingenAudioHost
             ["actualExecutionProviders"] = actual,
             ["modelPrecision"] = execution?["precision"]?.DeepClone(),
             ["gpuAdapter"] = execution?["hardware"]?["name"]?.DeepClone(),
+            ["peakRamBytes"] = provenance?["peak_working_set_bytes"]?.DeepClone(),
+            ["modelLoadMs"] = provenance?["model_load_seconds"]?.GetValue<double>() * 1000,
             ["timeToFirstAudioMs"] = provenance?["time_to_first_audio_seconds"]?.GetValue<double>() * 1000,
             ["realTimeFactor"] = provenance?["timing"]?["real_time_factor"]?.DeepClone(),
             ["generatedSampleCount"] = receipt["samples"]?.DeepClone()

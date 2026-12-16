@@ -169,6 +169,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     from accelerate.big_modeling import load_checkpoint_and_dispatch
     from moshi.models import loaders
 
+    load_started = time.perf_counter()
     torch.manual_seed(request.seed)
     configured_threads = int(os.environ.get("GEN_AUDIO_PERSONAPLEX_CPU_THREADS", "24"))
     if not 1 <= configured_threads <= 32:
@@ -385,6 +386,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "execution": execution,
         "device_map": dict(getattr(lm, "hf_device_map", {})),
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
+        "model_load_seconds": time.perf_counter() - load_started,
         "placement_strategy": strategy,
         "prepare_stream": prepare_stream,
         "cpu_threads": torch.get_num_threads(),
@@ -558,6 +560,8 @@ def generate(
         "time_to_first_audio_seconds": first_audio,
         "device_map": runtime["device_map"],
         "load_memory": runtime["load_memory"],
+        "model_load_seconds": runtime["model_load_seconds"],
+        "peak_working_set_bytes": getattr(psutil.Process().memory_info(), "peak_wset", None),
         "placement_strategy": runtime["placement_strategy"],
         "cpu_threads": runtime["cpu_threads"],
         "gpu_layers": runtime["gpu_layers"],

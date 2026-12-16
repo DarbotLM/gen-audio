@@ -237,7 +237,25 @@ def execute(request: Request, *, resident: dict | None = None) -> dict:
         audio, details = generate(request, report, deadline, resident=resident)
     check_deadline(deadline)
     elapsed = time.perf_counter() - started
-    return publish(
+    real_time_factor = elapsed / (audio.size / SAMPLE_RATE)
+    execution = report["execution"]
+    # Only expose placement and timing to remote hosts, not model paths or the device map.
+    summary = {
+        "execution": {
+            "requested": {"backend": execution["requested"]["backend"]},
+            "backend": execution["backend"],
+            "precision": execution["precision"],
+            "hardware": {"name": execution.get("hardware", {}).get("name")},
+        },
+        "timing": {"real_time_factor": real_time_factor},
+    }
+    for key in (
+        "model_load_seconds", "peak_working_set_bytes", "time_to_first_audio_seconds",
+        "voice_format", "voice_code", "voice_prompt_sha256",
+    ):
+        if key in details:
+            summary[key] = details[key]
+    receipt = publish(
         request,
         audio,
         {
@@ -246,14 +264,16 @@ def execute(request: Request, *, resident: dict | None = None) -> dict:
             "runtime_requirements": report["runtime"]["requirements"],
             "model_dir": report["model_dir"],
             "weights": report["assets"]["weights"],
-            "execution": report["execution"],
+            "execution": execution,
             "offline": True,
             "timing": {
                 "generation_seconds": elapsed,
                 "includes_model_load": resident is None,
-                "real_time_factor": elapsed / (audio.size / SAMPLE_RATE),
+                "real_time_factor": real_time_factor,
             },
             "seed": request.seed,
             **details,
         },
     )
+    receipt["provenance"] = summary
+    return receipt

@@ -9,7 +9,7 @@ import traceback
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from .contracts import MAX_TEXT_BYTES, Request, WorkerError
+from .contracts import MAX_TEXT_BYTES, PERSONAPLEX_PROMPTS, Request, WorkerError
 from .preflight import local_file, preflight
 from .runtime import execute
 
@@ -30,7 +30,10 @@ def parser() -> argparse.ArgumentParser:
     text.add_argument("--input-text", type=Path)
     result.add_argument("--input-audio", type=Path)
     result.add_argument("--persona")
-    result.add_argument("--voice-ref", type=Path, action="append", default=[])
+    voice = result.add_mutually_exclusive_group()
+    voice.add_argument("--voice-ref", type=Path, action="append", default=[])
+    voice.add_argument("--voice-code", choices=PERSONAPLEX_PROMPTS)
+    result.add_argument("--word-starts", nargs="+", type=float)
     result.add_argument("--device-index", type=int, default=0)
     result.add_argument("--execution", help="JSON hybrid execution options")
     result.add_argument("--max-new-tokens", type=int, default=256)
@@ -58,6 +61,8 @@ def request_from_args(args) -> Request:
         input_audio=args.input_audio,
         persona=args.persona,
         voice_refs=tuple(args.voice_ref),
+        voice_code=args.voice_code,
+        word_starts=tuple(args.word_starts or ()),
         device_index=args.device_index,
         max_new_tokens=args.max_new_tokens,
         max_seconds=args.max_seconds,

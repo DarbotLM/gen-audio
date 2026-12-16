@@ -199,7 +199,10 @@ class WorkerService:
             )
         output = _path_under(self.output_root, output_raw)
         output.parent.mkdir(parents=True, exist_ok=True)
-        refs = tuple(self._resolve_voice(str(value)) for value in body.get("voiceRefs", []))
+        references = body.get("voiceRefs", [])
+        if not isinstance(references, list) or (body.get("voiceCode") is not None and references):
+            raise WorkerError("invalid_voice", "Provide a voiceRefs array or a stock voiceCode, not both")
+        refs = tuple(self._resolve_voice(str(value)) for value in references)
         input_raw = body.get("inputAudio")
         input_audio = None
         if input_raw:
@@ -224,6 +227,7 @@ class WorkerService:
             input_audio=input_audio,
             persona=body.get("persona") if self.engine == "personaplex" else None,
             voice_refs=refs,
+            voice_code=body.get("voiceCode"),
             max_new_tokens=int(body.get("maxNewTokens", 256)),
             max_seconds=float(body.get("maxSeconds", 30)),
             timeout_seconds=float(body.get("timeoutSeconds", 900)),

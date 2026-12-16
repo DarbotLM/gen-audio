@@ -161,7 +161,8 @@ Use relative output paths and voice references, not inline audio. Use the same
 Use `-NoFallback` to pin a preferred node. An empty queue returns `dispatched: false`.
 
 PersonaPlex accepts either `inputAudio` for conversation or `scriptText` with
-`wordStarts` for timed narration. Supply a persona and one WAV in `voiceRefs`.
+`wordStarts` for timed narration. Supply a persona and either one WAV in
+`voiceRefs` or a stock `voiceCode` such as `NATM1`, never both.
 For narration, use one increasing onset in seconds per whitespace-separated
 word within `maxSeconds`. Allow at least 12.5 steps per second in `maxNewTokens`.
 The worker advances conditioning by two frames, checks token round-trip and
@@ -171,12 +172,18 @@ rejects scripts that cannot fit. Forced tokens are not a transcript verification
 
 Run `gen-audio-7b` from the SDK or use `python -m gen_audio.cli.model7b`
 with `$env:PYTHONPATH = (Resolve-Path .\src).Path` from the checkout. PersonaPlex
-needs a loaded worker, a persona and a reference WAV under its voice root.
+needs a loaded worker, a persona and a WAV under its voice root or a licensed
+stock prompt in the worker's `MODEL_DIR\voices` directory. The worker accepts
+`NATF0`-`NATF3`, `NATM0`-`NATM3`, `VARF0`-`VARF4` and `VARM0`-`VARM4`.
+It verifies the matching `CODE.pt` by SHA-256 and reads only the two tensor
+buffers without unpickling. A stock code is not a file path. The receipt
+records the code and digest; prompt files are not distributed with the app.
 The two Wingen schedules use the same 61-word narration. The revised schedule
 adjusts the pauses around confidence, pace and volume.
 
 ```powershell
 gen-audio-7b personaplex --curious-builder --persona "Warm, conversational teacher" --voice-ref speaker.wav --output builder.wav
+gen-audio-7b personaplex --curious-builder --persona "Warm, conversational teacher" --voice-code NATM1 --output stock-builder.wav
 gen-audio-7b personaplex --wingen revised --persona "Clear educational narrator" --voice-ref speaker.wav --output cube.wav
 gen-audio-7b personaplex --text "Listen closely." --word-starts 0.2 0.7 --max-seconds 2 --persona "Teacher" --voice-ref speaker.wav
 ```

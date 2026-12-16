@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import math
 import os
@@ -26,6 +27,7 @@ from .contracts import (
     MAX_SECONDS,
     MAX_TEXT_BYTES,
     MAX_TEXT_CHARS,
+    PERSONAPLEX_PROMPTS,
     SAMPLE_RATE,
     Request,
     WorkerError,
@@ -253,6 +255,11 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
             raise WorkerError("invalid_request", "Text and persona must be strings")
         if text is not None and (len(text) > MAX_TEXT_CHARS or len(text.encode()) > MAX_TEXT_BYTES):
             raise WorkerError("resource_limit", "Text/persona exceeds the 8192-character limit")
+    if request.voice_code is not None and (
+        request.engine != "personaplex" or request.voice_refs
+        or not isinstance(request.voice_code, str) or request.voice_code not in PERSONAPLEX_PROMPTS
+    ):
+        raise WorkerError("invalid_voice", "Stock voiceCode requires PersonaPlex and no WAV references")
     if load_only:
         return
     if request.output is None:
@@ -280,8 +287,8 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
             raise WorkerError("missing_conversation_input", "PersonaPlex requires input_audio or timed narration")
         if not request.persona or not request.persona.strip():
             raise WorkerError("missing_conversation_input", "PersonaPlex requires a persona")
-        if len(request.voice_refs) != 1:
-            raise WorkerError("missing_voice", "PersonaPlex requires one raw WAV voice reference")
+        if request.voice_code is None and len(request.voice_refs) != 1:
+            raise WorkerError("missing_voice", "PersonaPlex requires one WAV reference or stock voiceCode")
 
 
 def safetensors_header(path: Path) -> dict:
@@ -439,7 +446,17 @@ def _personaplex_assets(request: Request) -> tuple[dict, list[dict]]:
     ]
     tokenizer = (request.tokenizer or root / "tokenizer_spm_32k_3.model").resolve()
     local_file(tokenizer, max_bytes=MAX_JSON_BYTES)
-    return {"tokenizer": str(tokenizer), "model_precision": "bfloat16"}, headers
+    assets = {"tokenizer": str(tokenizer), "model_precision": "bfloat16"}
+    code = request.voice_code
+    if isinstance(code, str) and code in PERSONAPLEX_PROMPTS:
+        prompt = root / "voices" / f"{code}.pt"
+        if prompt.resolve() != prompt:
+            raise WorkerError("invalid_voice", "Stock prompts must be local files under the model's voices directory")
+        with local_file(prompt, max_bytes=1024**2).open("rb") as handle:
+            if hashlib.sha256(handle.read(1024**2 + 1)).hexdigest() != PERSONAPLEX_PROMPTS[code]:
+                raise WorkerError("invalid_voice", f"Stock prompt checksum mismatch: {code}")
+        assets["voice_prompt"] = str(prompt)
+    return assets, headers
 
 
 def preflight(request: Request, *, load_only: bool = False, resident: dict | None = None) -> dict:

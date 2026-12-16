@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import os
 import tempfile
 import time
+import zipfile
 from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
@@ -17,6 +19,7 @@ from .contracts import (
     GIB,
     MAX_INPUT_TOKENS,
     MAX_REFERENCE_SECONDS,
+    PERSONAPLEX_PROMPTS,
     PERSONAPLEX_REVISION,
     SAMPLE_RATE,
     Request,
@@ -73,6 +76,23 @@ def _prime_voice_prompt(generator, mimi, voice_audio, cache_path: Path) -> bool:
     import torch
     from safetensors import safe_open
     from safetensors.torch import save_file
+
+    if voice_audio is None:
+        code = cache_path.stem
+        with cache_path.open("rb") as handle:
+            payload = handle.read(1024**2 + 1)
+        if hashlib.sha256(payload).hexdigest() != PERSONAPLEX_PROMPTS.get(code):
+            raise WorkerError("invalid_voice", "Stock prompt changed after preflight")
+        # Read only pinned BF16 and int64 storage, never the archive's pickle.
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            prefix = archive.namelist()[0].split("/")[0]
+            embeddings = torch.frombuffer(bytearray(archive.read(f"{prefix}/data/0")), dtype=torch.bfloat16)
+            state_cache = torch.frombuffer(bytearray(archive.read(f"{prefix}/data/1")), dtype=torch.int64)
+        generator.voice_prompt_audio = None
+        generator.voice_prompt_embeddings = embeddings.view(-1, 1, 1, 4096).to(generator.lm_model.device)
+        generator.voice_prompt_cache = state_cache.view(1, 17, 4).to(generator.lm_model.device)
+        generator.step_system_prompts(mimi)
+        return False
 
     if cache_path.is_file():
         if cache_path.stat().st_size > 128 * 1024**2:
@@ -397,15 +417,16 @@ def generate(
         request.input_audio, seconds=request.max_seconds, allow_silence=True
     )
     sample_count = int(request.max_seconds * SAMPLE_RATE) if user_audio is None else user_audio.size
-    voice_audio = read_pcm(
-        request.voice_refs[0],
-        seconds=MAX_REFERENCE_SECONDS,
-        resample=True,
-    )
-    voice_audio = checked_audio(
-        normalize_audio(voice_audio, SAMPLE_RATE, -24.0),
-        max_seconds=MAX_REFERENCE_SECONDS,
-    )
+    voice_audio = None
+    if request.voice_code is not None:
+        prompt_path = Path(report["assets"]["voice_prompt"])
+    else:
+        voice_audio = read_pcm(request.voice_refs[0], seconds=MAX_REFERENCE_SECONDS, resample=True)
+        voice_audio = checked_audio(
+            normalize_audio(voice_audio, SAMPLE_RATE, -24.0),
+            max_seconds=MAX_REFERENCE_SECONDS,
+        )
+        prompt_path = _voice_cache_path(request.voice_refs[0], request.output)
     persona = request.persona.strip()
     if not (persona.startswith("<system>") and persona.endswith("<system>")):
         persona = f"<system> {persona} <system>"
@@ -474,12 +495,7 @@ def generate(
         generator.text_prompt_tokens = text_tokens
         mimi.reset_streaming()
         generator.reset_streaming()
-        voice_cache_hit = _prime_voice_prompt(
-            generator,
-            mimi,
-            voice_audio,
-            _voice_cache_path(request.voice_refs[0], request.output),
-        )
+        voice_cache_hit = _prime_voice_prompt(generator, mimi, voice_audio, prompt_path)
         mimi.reset_streaming()
         silence = generator._encode_zero_frame() if forced is not None else None
         for offset in range(0, sample_count, frame_size):
@@ -529,8 +545,10 @@ def generate(
         "word_starts": request.word_starts,
         "conditioning": "timed_text" if request.word_starts else "input_audio",
         "persona_sha256": hashlib.sha256(persona.encode()).hexdigest(),
-        "voice_references": [str(request.voice_refs[0].resolve())],
-        "voice_format": "raw_pcm_wav",
+        "voice_references": [str(path.resolve()) for path in request.voice_refs],
+        "voice_format": "stock_embedding" if request.voice_code else "raw_pcm_wav",
+        "voice_code": request.voice_code,
+        "voice_prompt_sha256": PERSONAPLEX_PROMPTS.get(request.voice_code),
         "stream_steps": steps,
         "codec_precision": "float32",
         "codec_attention": runtime["mimi"].execution["attention"],

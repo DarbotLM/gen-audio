@@ -15,6 +15,7 @@ from gen_audio.model_clients import (
     unload_worker,
     worker_status,
 )
+from gen_audio.model_workers.contracts import PERSONAPLEX_PROMPTS
 
 MOSHI_REPO = "kyutai/moshiko-pytorch-bf16"
 MOSHI_REVISION = "2bfc9ae6e89079a5cc7ed2a68436010d91a3d289"
@@ -62,7 +63,9 @@ def parser() -> argparse.ArgumentParser:
     source.add_argument("--curious-builder", action="store_true")
     source.add_argument("--wingen", choices=("original", "revised"))
     persona.add_argument("--word-starts", nargs="+", type=float, help="One onset in seconds per word")
-    persona.add_argument("--voice-ref", required=True)
+    voice = persona.add_mutually_exclusive_group(required=True)
+    voice.add_argument("--voice-ref", help="WAV in the worker's voice library")
+    voice.add_argument("--voice-code", choices=PERSONAPLEX_PROMPTS, help="Stock prompt installed on the worker")
     persona.add_argument("--persona", required=True)
     _generation_args(persona)
     persona.set_defaults(max_seconds=None, max_new_tokens=None)
@@ -307,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
                     "inputAudio": args.input_audio,
                     "scriptText": args.text,
                     "wordStarts": args.word_starts or [],
-                    "voiceRefs": [args.voice_ref],
+                    **({"voiceCode": args.voice_code} if args.voice_code else {"voiceRefs": [args.voice_ref]}),
                     "persona": args.persona,
                     **_common(args),
                 },

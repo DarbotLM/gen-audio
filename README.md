@@ -465,7 +465,9 @@ Keep generated audio, harness results and logs in `artifacts/runtime/`; neither
 directory is committed. Install the Python package into `.venv` with the Kokoro
 extra before starting the services.
 
-From any working directory, run the checkout's `scripts\run.ps1`:
+Run these examples from the checkout root. From another working directory,
+invoke `scripts\run.ps1` by its full path; the launcher resolves the checkout
+from the script location.
 
 ```powershell
 .\scripts\run.ps1 -Service Mcp       # native MCP, loopback :8765
@@ -473,11 +475,15 @@ From any working directory, run the checkout's `scripts\run.ps1`:
 .\scripts\run.ps1 -Service Desktop   # native release app, not Vite
 .\scripts\run.ps1 -Service Preview   # optional Vite preview, loopback :1420
 .\scripts\run.ps1 -Service Mcp -Check
+.\scripts\run.ps1 -Service Desktop -Port 8768 -Check
 ```
 
-Each invocation runs in the foreground; use a separate terminal or your service
-supervisor. `-Port` overrides that service's port. `-Check` prints paths and
-arguments without changing files or starting a process. Before an actual MCP,
+Actual launches run in the foreground; use a separate terminal or your service
+supervisor. For MCP, Node and Preview, `-Port` selects the listener port. For
+Desktop, it selects the preferred address of the app's MCP sidecar (in the
+`8765`–`8770` range), not a port for the UI. `-Check` prints the launch plan
+without changing files or starting the service; it does not check that the
+executable exists or the port is free. Before an actual MCP,
 Node or Preview launch, `run.ps1` reports the PID and process name already
 listening on the requested port. The launcher configures
 the native app and its child MCP/Python processes with the same checkout,

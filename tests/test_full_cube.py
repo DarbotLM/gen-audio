@@ -11,9 +11,38 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from gen_audio.cli.synth import main
+from gen_audio.cli.synth import build_parser, main
 from gen_audio.full_cube import decimate, full_cube
+from gen_audio.media_presets import catalog, resolve
 from gen_audio.voice_design import PERFORMANCE_NAMES, _sample_filename, _verify_performances
+
+
+class MediaPresetTests(unittest.TestCase):
+    def test_desktop_and_synthesis_share_duration_catalog(self):
+        data = catalog()
+        desktop = Path(__file__).resolve().parents[1] / "apps/desktop/src/media-presets.json"
+        self.assertEqual(json.loads(desktop.read_text(encoding="utf-8")), data)
+        self.assertEqual([p["seconds"] for p in data["durationPresets"]],
+                         [5, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 2700, 3600, 5400, 7200])
+
+    def test_portrait_and_fractional_rate_are_exact(self):
+        plan = resolve("120m", "29.97", "portrait-1080p")
+        self.assertEqual(plan["duration"]["seconds"], 7200)
+        self.assertEqual((plan["frameRate"]["numerator"], plan["frameRate"]["denominator"]), (30000, 1001))
+        self.assertEqual((plan["resolution"]["width"], plan["resolution"]["height"]), (1080, 1920))
+
+    def test_unknown_presets_are_rejected(self):
+        for duration, rate in [("7m", "30"), ("5s", "29")]:
+            with self.subTest(duration=duration, rate=rate), self.assertRaises(ValueError):
+                resolve(duration, rate)
+
+    def test_duration_target_is_independent_of_playback_speed(self):
+        parser = build_parser()
+        script = ["script.txt", "--cast-map", "cast.json", "-o", "out.wav"]
+        args = parser.parse_args([*script, "--duration-preset", "5s"])
+        self.assertEqual(args.duration_preset, "5s")
+        self.assertEqual(args.speed, parser.parse_args(script).speed)
+        self.assertFalse(hasattr(args, "time_stretch"))
 
 
 class FullGridTests(unittest.TestCase):

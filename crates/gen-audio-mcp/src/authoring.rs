@@ -41,6 +41,43 @@ struct Generate {
     confirmed: bool,
 }
 
+fn bitnet_home() -> Result<std::path::PathBuf, String> {
+    if let Some(raw) = std::env::var_os("GEN_AUDIO_BITNET_HOME") {
+        let path = std::path::PathBuf::from(raw);
+        if !path.is_absolute() {
+            return Err("GEN_AUDIO_BITNET_HOME must be an absolute directory".into());
+        }
+        return Ok(path);
+    }
+    // Anchor discovery to the installed executable, never a caller's working directory.
+    if let Ok(exe) = std::env::current_exe() {
+        for dir in exe.ancestors() {
+            if dir.join("crates/gen-audio-mcp/Cargo.toml").is_file() {
+                if let Some(parent) = dir.parent() {
+                    let sibling = parent.join("bitnet-voice");
+                    if sibling.join("build/bin").is_dir() {
+                        return Ok(sibling);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    Ok(std::path::PathBuf::from(r"D:\studio-bitnet"))
+}
+
+fn bitnet_models(home: &std::path::Path) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let models = home.join("models");
+    for dir in [models.join("vibeasr"), models.clone()] {
+        let encoder = dir.join("vibeasr-vae-encoder-i8_s.gguf");
+        let decoder = dir.join("vibeasr-lm-i2_s-embed-q6_k.gguf");
+        if encoder.is_file() && decoder.is_file() {
+            return Ok((encoder, decoder));
+        }
+    }
+    Err(format!("Missing BitNet Voice GGUF pair in {} or its vibeasr subdirectory. Run setup_env.py --skip-build in the BitNet installation.", models.display()))
+}
+
 pub fn handles(name: &str) -> bool {
     matches!(name, "script_analyze" | "draft_plan" | "draft_generate")
 }
@@ -51,7 +88,6 @@ pub fn call(name: &str, args: &Value) -> Result<Value, String> {
             use gen_audio_core::{asset, library_store, paths};
             use std::fs;
             use std::io::Read;
-            use std::path::PathBuf;
             use std::process::{Command, Stdio};
             use std::time::{Duration, Instant};
 
@@ -88,19 +124,12 @@ pub fn call(name: &str, args: &Value) -> Result<Value, String> {
                 || clip["wavSha256"] != asset::sha256_hex(&bytes) {
                 return Err("Library WAV failed the size, format or SHA-256 integrity check".into());
             }
-            let home = std::env::var_os("GEN_AUDIO_BITNET_HOME")
-                .map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"D:\studio-bitnet"));
-            if !home.is_absolute() {
-                return Err("GEN_AUDIO_BITNET_HOME must be an absolute directory".into());
+            let home = bitnet_home()?;
+            let exe = home.join("build/bin").join(format!("asr_infer{}", std::env::consts::EXE_SUFFIX));
+            if !exe.is_file() {
+                return Err(format!("BitNet Voice unavailable. Missing {}", exe.display()));
             }
-            let exe = home.join("build/bin/asr_infer.exe");
-            let encoder = home.join("models/vibeasr-vae-encoder-i8_s.gguf");
-            let model = home.join("models/vibeasr-lm-i2_s-embed-q6_k.gguf");
-            for file in [&exe, &encoder, &model] {
-                if !file.is_file() {
-                    return Err(format!("BitNet Voice unavailable. Missing {}", file.display()));
-                }
-            }
+            let (encoder, model) = bitnet_models(&home)?;
             static INFERENCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
             let _guard = INFERENCE.try_lock().map_err(|_| "BitNet Voice is already transcribing")?;
             // Give the decoder the exact bytes verified above, even if a saved clip is replaced.
@@ -317,6 +346,23 @@ pub fn definitions() -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bitnet_requires_a_matched_pair_and_prefers_the_setup_layout() {
+        let tmp = gen_audio_core::paths::make_work_dir().unwrap();
+        let flat = tmp.path().join("models");
+        let nested = flat.join("vibeasr");
+        std::fs::create_dir_all(&nested).unwrap();
+        let vae = "vibeasr-vae-encoder-i8_s.gguf";
+        let lm = "vibeasr-lm-i2_s-embed-q6_k.gguf";
+        std::fs::write(flat.join(vae), []).unwrap();
+        std::fs::write(nested.join(lm), []).unwrap();
+        assert!(bitnet_models(tmp.path()).is_err());
+        std::fs::write(flat.join(lm), []).unwrap();
+        assert_eq!(bitnet_models(tmp.path()).unwrap(), (flat.join(vae), flat.join(lm)));
+        std::fs::write(nested.join(vae), []).unwrap();
+        assert_eq!(bitnet_models(tmp.path()).unwrap(), (nested.join(vae), nested.join(lm)));
+    }
 
     fn request() -> Value {
         json!({"topic":"Audio signals","agents":["alice","frank"],"durationMinutes":1,"style":"explainer"})

@@ -105,6 +105,20 @@ A pack id is `<lang><gender>_<name>`:
 
 `f` is female and `m` is male. `speed` is 0.5–2.0. A blend lists 2–8 pack ids whose weights are greater than 0 and sum to 1. `mix_kokoro_packs` loads each `.pt` and returns the weighted sum. Each pack is a `voicepack` asset in `.pt` form, `member` set to the pack id. `framework_lang_code` on the Misaki config is the same pipeline letter (`a` through `z`).
 
+#### Comparing Kokoro renders
+
+Record the engine and model revisions, voice pack IDs and weights, Misaki version,
+text, speed, sample rate and sample count for each clip. Keep the WAV checksum to
+identify the recording. In a nine-clip comparison across two Kokoro revisions,
+all nine checksums changed even though eight clips retained their sample counts.
+
+For an intelligibility check, transcribe both sets with the same recognizer and
+model revision. Use the exact text sent to the renderer as the reference. Report
+insertions, deletions and substitutions divided by the reference word count.
+If you also score spoken forms of times or years, apply the same rules to both
+texts and report that score separately. Recalculate the reference after any
+wording change so that a script edit cannot masquerade as a voice improvement.
+
 ### kokoro-onnx — `kokoro_onnx`
 
 Schema: `schemas/voices/frameworks/kokoro_onnx.v1.schema.json`. Wired.

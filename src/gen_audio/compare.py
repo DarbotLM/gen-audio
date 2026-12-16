@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+
+from gen_audio.asr_wer import load_local_whisper, samples_16k, whisper_transcript, word_error_rate
 from gen_audio.audio_io import read_wav
 from gen_audio.cube_revision import measure
 from gen_audio.engines import ENGINES
@@ -19,10 +22,14 @@ def score_wav(engine_id: str, path: Path | str) -> dict:
     Unregistered ids are allowed so a local render can be scored before an
     adapter exists. ``registered`` is false in that case.
     """
+    row, _, _ = _read_score(engine_id, Path(path))
+    return row
+
+
+def _read_score(engine_id: str, audio_path: Path) -> tuple[dict, np.ndarray, int]:
     engine = engine_id.strip()
     if not engine:
         raise ValueError("engine id is empty")
-    audio_path = Path(path)
     audio, sample_rate = read_wav(audio_path)
     metrics = measure(audio, sample_rate)
     spec = ENGINES.get(engine)
@@ -36,9 +43,72 @@ def score_wav(engine_id: str, path: Path | str) -> dict:
         "sample_rate": sample_rate,
         "seconds": seconds,
         "metrics": metrics.to_dict(),
-    }
+    }, audio, sample_rate
 
 
-def score_files(items: list[tuple[str, Path | str]]) -> list[dict]:
-    """Score ``(engine_id, path)`` pairs in order."""
-    return [score_wav(engine_id, path) for engine_id, path in items]
+def _mfcc_signature(audio_16k: np.ndarray) -> np.ndarray | None:
+    """Unit vector of the means and standard deviations of MFCCs 2-20, not a speaker ID."""
+    from scipy.fft import dct
+
+    if not audio_16k.size or not np.any(audio_16k):
+        return None
+    n_fft, n_mels = 512, 40
+    hz = 700 * (10 ** np.linspace(0, np.log10(1 + 8000 / 700), n_mels + 2) - 1)
+    bins = np.floor((n_fft + 1) * hz / 16000).astype(int)
+    filters = np.zeros((n_mels, n_fft // 2 + 1))
+    for band, (left, center, right) in enumerate(zip(bins, bins[1:], bins[2:])):
+        filters[band, left:center] = np.arange(center - left) / max(1, center - left)
+        filters[band, center:right] = (right - np.arange(center, right)) / max(1, right - center)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(audio_16k, n_fft // 2), n_fft)[::160]
+    window = np.hanning(n_fft)
+    total, squares = np.zeros(19), np.zeros(19)
+    for start in range(0, len(frames), 256):
+        power = np.abs(np.fft.rfft(frames[start:start + 256] * window, axis=1)) ** 2
+        coeff = dct(np.log(power @ filters.T + 1e-10), axis=1, norm="ortho")[:, 1:20]
+        total += coeff.sum(axis=0)
+        squares += np.square(coeff).sum(axis=0)
+    mean = total / len(frames)
+    signature = np.concatenate((mean, np.sqrt(np.maximum(0, squares / len(frames) - mean**2))))
+    norm = np.linalg.norm(signature)
+    return signature / norm if norm > 1e-10 else None
+
+
+def score_files(
+    items: list[tuple[str, Path | str]], *, reference: str | None = None,
+    whisper_models: tuple[str, ...] = (), spoken_forms: bool = False, timbre: bool = False,
+) -> list[dict]:
+    """Score existing renders in order. Optional transcripts all use the same exact reference."""
+    if reference is None and (whisper_models or spoken_forms):
+        raise ValueError("transcript scoring needs --reference")
+    if reference is not None and not reference.strip():
+        raise ValueError("reference text is empty")
+    if timbre and len(items) < 2:
+        raise ValueError("timbre comparison needs at least two inputs")
+    models = {}
+    if reference is not None:
+        models = {name: load_local_whisper(name) for name in dict.fromkeys(whisper_models or ("tiny.en",))}
+    rows = []
+    signatures = []
+    for engine, path in items:
+        row, audio, rate = _read_score(engine, Path(path))
+        rows.append(row)
+        if reference is None and not timbre:
+            continue
+        mono = samples_16k(audio, rate)
+        if reference is not None:
+            row["reference"] = reference
+            row["whisper_scores"] = {}
+            for name, model in models.items():
+                hypothesis = whisper_transcript(model, mono)
+                score = {"transcript": hypothesis, "wer_raw": word_error_rate(reference, hypothesis)}
+                if spoken_forms:
+                    score["wer_normalized"] = word_error_rate(reference, hypothesis, spoken_forms=True)
+                row["whisper_scores"][name] = score
+        if timbre:
+            signature = _mfcc_signature(mono)
+            row["mfcc_distance_to_prior"] = [
+                float(1 - np.clip(signature @ prior, -1, 1)) if signature is not None and prior is not None else None
+                for prior in signatures
+            ]
+            signatures.append(signature)
+    return rows

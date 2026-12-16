@@ -330,6 +330,7 @@ def _synth_kokoro_torch(
     from gen_audio.voices.errors import VoiceError
     from gen_audio.voices.runtime import (
         KokoroTorchSession,
+        kokoro_bank_tensor,
         kokoro_torch_voice_argument,
         resolve_g2p_descriptor,
         resolve_voice_descriptor,
@@ -340,6 +341,7 @@ def _synth_kokoro_torch(
     with _KOKORO_TORCH_LOCK:
         try:
             session = KokoroTorchSession()
+            character_styles = {}
 
             def render(turn, assignment):
                 framework = assignment_framework(assignment, cast)
@@ -356,7 +358,13 @@ def _synth_kokoro_torch(
                         [f"language {lang} has no Kokoro pipeline code"],
                     )
                 descriptor = resolve_voice_descriptor(assignment.voice_id)
-                if descriptor is not None:
+                if assignment.blend:
+                    if assignment.blend not in character_styles:
+                        character_styles[assignment.blend] = kokoro_bank_tensor(assignment.blend)
+                    voice_arg = character_styles[assignment.blend]
+                    g2p = resolve_g2p_descriptor(_KOKORO_G2P[lang])
+                    speed = assignment.speed
+                elif descriptor is not None:
                     if descriptor.framework != "kokoro":
                         raise VoiceError(
                             f"{descriptor.id} is not a kokoro torch voice",

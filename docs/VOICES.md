@@ -105,6 +105,24 @@ A pack id is `<lang><gender>_<name>`:
 
 `f` is female and `m` is male. `speed` is 0.5–2.0. A blend lists 2–8 pack ids whose weights are greater than 0 and sum to 1. `mix_kokoro_packs` loads each `.pt` and returns the weighted sum. Each pack is a `voicepack` asset in `.pt` form, `member` set to the pack id. `framework_lang_code` on the Misaki config is the same pipeline letter (`a` through `z`).
 
+#### Named character recipes
+
+[`kokoro-characters.json`](../src/gen_audio/data/kokoro-characters.json) contains
+eight fictional characters, their original engine choices, sample lines, pack
+weights, speaking speeds and Misaki locales. Use a recipe ID as a cast speaker's
+`voice` (without a descriptor `voice_id`) or as `--voice` in
+`python -m gen_audio.cli.render_speech`. For example:
+
+```powershell
+'The curtains deserved a bow.' | python -m gen_audio.cli.render_speech --engine kokoro_dayour --voice v5_dame_marigold_ashby --output marigold.wav
+```
+
+Both `kokoro_dayour` and `kokoro_onnx` use the local `GEN_AUDIO_KOKORO_VOICES`
+bank for these recipes; configure the chosen engine's model as usual. The
+recipe supplies the speed and pronunciation locale, independently of the
+accents in the blend. The engine is selected explicitly, with no fallback.
+The sample line is not substituted for the caller's text.
+
 #### Comparing Kokoro renders
 
 Record the engine and model revisions, voice pack IDs and weights, Misaki version,
@@ -118,6 +136,23 @@ insertions, deletions and substitutions divided by the reference word count.
 If you also score spoken forms of times or years, apply the same rules to both
 texts and report that score separately. Recalculate the reference after any
 wording change so that a script edit cannot masquerade as a voice improvement.
+
+For renders of the **same line**, run the comparator without `-o` to get JSON
+on stdout without changing the recordings:
+
+```text
+gen-audio-compare torch=first.wav onnx=second.wav --reference "The curtains deserved a bow." --whisper-model tiny.en --whisper-model small.en --spoken-forms --timbre
+```
+
+Each requested faster-whisper model must be cached locally. Each gets the same
+mono 16 kHz samples, CPU int8 inference and beam size 5. Raw WER retains digits;
+`--spoken-forms` additionally uses `num2words` for English clock times, years
+1000-2099, ordinals and cardinals. Dotted `a.m.` and `p.m.` become separate
+letters; the word `am` stays a word. Neither score corrects homophones.
+For different lines, score each against its own reference. `--timbre` can be
+used without ASR: entry *j* of `mfcc_distance_to_prior` is the cosine distance
+to input *j* (zero-based, earlier inputs only). Silence has no distance
+(`null`). This compares acoustic features, not speaker identities.
 
 ### kokoro-onnx — `kokoro_onnx`
 

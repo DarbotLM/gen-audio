@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from gen_audio.artifacts import publish_copy
+from gen_audio.asr_wer import AsrError
 from gen_audio.compare import score_files
 from gen_audio.engines import list_engines
 
@@ -19,6 +20,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("pairs", nargs="*", help="engine=path pairs, for example kokoro_onnx=take.wav")
     parser.add_argument("-o", "--output", type=Path, help="write the JSON list to this path")
     parser.add_argument("--list-engines", action="store_true", help="print the compare-list ids and exit")
+    parser.add_argument("--reference", help="exact English text shared by these renders; enables offline WER")
+    parser.add_argument("--whisper-model", action="append", choices=("tiny.en", "small.en"),
+                        help="local recognizer for --reference (repeatable; default: tiny.en)")
+    parser.add_argument("--spoken-forms", action="store_true", help="also report number-normalized WER (num2words)")
+    parser.add_argument("--timbre", action="store_true", help="compare MFCC profiles of the inputs, in order")
     parser.add_argument("--artifact-dir", help="copy the JSON here (or set GEN_AUDIO_ARTIFACT_DIR)")
     return parser
 
@@ -34,7 +40,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         items = [_parse_pair(token) for token in args.pairs]
-        rows = score_files(items)
+        rows = score_files(items, reference=args.reference, whisper_models=tuple(args.whisper_model or ()),
+                           spoken_forms=args.spoken_forms, timbre=args.timbre)
         payload = json.dumps(rows, indent=2) + "\n"
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -43,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {durable}")
         else:
             sys.stdout.write(payload)
-    except (OSError, ValueError) as exc:
+    except (AsrError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

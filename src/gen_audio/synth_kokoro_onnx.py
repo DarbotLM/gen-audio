@@ -530,7 +530,7 @@ class KokoroOnnxSynthesizer:
                 )
             from gen_audio.voices.agents import agent_g2p, agent_voice
 
-            agent = agent_voice(assignment.voice)
+            agent = None if assignment.blend else agent_voice(assignment.voice)
             try:
                 from gen_audio.voices.runtime import (
                     resolve_g2p_descriptor,
@@ -538,15 +538,16 @@ class KokoroOnnxSynthesizer:
                 )
 
                 described_voice = resolve_voice_descriptor(assignment.voice_id)
-                voice_params = (
-                    dict(agent["params"])
-                    if agent is not None
-                    else dict(described_voice.params)
-                    if described_voice is not None
-                    else {"voice_id": assignment.voice}
-                )
+                if assignment.blend:
+                    voice_params = {"blend": [{"voice_id": name, "weight": weight} for name, weight in assignment.blend]}
+                elif agent is not None:
+                    voice_params = dict(agent["params"])
+                elif described_voice is not None:
+                    voice_params = dict(described_voice.params)
+                else:
+                    voice_params = {"voice_id": assignment.voice}
                 phonemes = None
-                if options.use_misaki:
+                if options.use_misaki or assignment.blend:
                     from gen_audio.voices.runtime import phonemize_with_misaki
 
                     config_id = (

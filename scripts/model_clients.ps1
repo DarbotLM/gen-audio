@@ -14,7 +14,7 @@ receipt checks, durable output promotion, and cleanup.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('vibevoice', 'personaplex', 'kokoro')]
+    [ValidateSet('vibevoice', 'personaplex', 'wingen.speech')]
     [string]$Engine,
     [ValidateSet('Status', 'Preflight', 'Load', 'Unload', 'Generate')]
     [string]$Action,
@@ -76,14 +76,14 @@ function Invoke-WingenAudioNativeWorkerAction {
     if ($WorkerUrl) { $arguments += @('--url', $WorkerUrl) }
     if ($OutputPath) { $arguments += @('--output', $OutputPath) }
     $requestPath = $null
-    if ($Engine -eq 'kokoro') {
-        if ($Action -ne 'Generate' -or $WorkerUrl) { throw 'Kokoro supports local native Generate only.' }
-        $arguments = @('kokoro', 'generate')
+    if ($Engine -eq 'wingen.speech') {
+        if ($Action -ne 'Generate' -or $WorkerUrl) { throw 'Wingen Speech supports local native Generate only.' }
+        $arguments = @('speech', 'generate')
         $fields = $Payload | ConvertTo-Json -Depth 8 -Compress | ConvertFrom-Json -AsHashtable
         if ($OutputPath) { $fields['output'] = $OutputPath }
         foreach ($key in $fields.Keys) {
-            if ($key -notmatch '^[a-z][a-z0-9_-]*$') { throw "Invalid Kokoro field: $key" }
-            $arguments += @("--$($key.Replace('_','-'))", [string]$fields[$key])
+            if ($key -notmatch '^[a-z][a-z0-9_-]*$') { throw "Invalid speech field: $key" }
+            $arguments += @("--$($key.Replace('_','-'))", [Convert]::ToString($fields[$key], [Globalization.CultureInfo]::InvariantCulture))
         }
     } elseif ($Action -eq 'Generate') {
         $requestPath = Join-Path ([IO.Path]::GetTempPath()) ('wingen-audio-request-' + [guid]::NewGuid().ToString('N') + '.json')
@@ -262,7 +262,7 @@ function Invoke-WingenAudioWorkerAction {
         return Invoke-WingenAudioNativeWorkerAction -NativeHost $nativeHost -Engine $Engine -Action $Action `
             -Payload $Payload -WorkerUrl $WorkerUrl -TimeoutSeconds $TimeoutSeconds -OutputPath $OutputPath
     }
-    if ($Engine -eq 'kokoro') { throw 'Kokoro requires the native Wingen host.' }
+    if ($Engine -eq 'wingen.speech') { throw 'Speech requires the native Wingen host.' }
     $routes = @{
         Status = @{ Method = 'Get'; Path = '/v1/status'; Payload = $null }
         Preflight = @{ Method = 'Get'; Path = '/v1/preflight'; Payload = $null }

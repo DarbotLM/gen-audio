@@ -4,13 +4,13 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <FonnxRoot Condition="'$(WINGEN_FONNX_ROOT)' != ''">$(WINGEN_FONNX_ROOT)</FonnxRoot>
     <FonnxRoot Condition="'$(FonnxRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\fonnx</FonnxRoot>
-    <FonnxCommit>07f7de05d4d36680bd547a96ecf3e8159ace10e4</FonnxCommit>
+    <FonnxCommit>72f6fbbf474f1c7d77911a3323f64fbf0dc5bdbd</FonnxCommit>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CubeLayers.fs" />
     <Compile Include="Placement.fs" />
     <Compile Include="VibeVoice.fs" />
-    <Compile Include="Kokoro.fs" />
+    <Compile Include="Speech.fs" />
     <ProjectReference Include="$(FonnxRoot)\src\Fonnx.Native\Fonnx.Native.fsproj" />
     <EmbeddedResource Include="CubeLayers.fs" LogicalName="WingenAudio.Contracts.CubeLayers.fs" />
   </ItemGroup>

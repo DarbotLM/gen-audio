@@ -369,7 +369,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "wingen.audio version failed with exit ${LASTEXITCODE}: $wingenVersion" }
     $wingenIdentity = $wingenVersion | Select-Object -Last 1 | ConvertFrom-Json
     if ($wingenIdentity.ok -ne $true -or $wingenIdentity.product -ne 'wingen.audio' -or
-        $wingenIdentity.version -ne "${desktopVersion}.0" -or $wingenIdentity.fonnx.version -ne '0.9.5') {
+        $wingenIdentity.version -ne "${desktopVersion}.0" -or $wingenIdentity.fonnx.version -ne '3.9.1') {
         throw "wingen.audio identity probe failed: $wingenVersion"
     }
     $wingenMxc = & $wingen.FullName mxc probe 2>&1

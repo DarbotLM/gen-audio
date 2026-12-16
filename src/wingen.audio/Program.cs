@@ -53,7 +53,7 @@ internal static class WingenAudioHost
                 "bitcube" => RunBitcube(args[1..]),
                 "mxc" => await RunMxcAsync(args[1..]),
                 "powertorch" => RunPowerTorch(args[1..]),
-                "kokoro" => RunKokoro(args[1..]),
+                "speech" => RunSpeech(args[1..]),
                 "vibevoice" => await RunVibeVoiceAsync(args[1..]),
                 "worker" => await RunWorkerAsync(args[1..]),
                 "worker-server" => await RunWorkerServerAsync(args[1..]),
@@ -63,7 +63,8 @@ internal static class WingenAudioHost
         }
         catch (Exception error) when (error is ArgumentException or JsonException or IOException or InvalidDataException or HttpRequestException or MxcException
             or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or FormatException or OverflowException or DllNotFoundException or EntryPointNotFoundException
-            or OperationCanceledException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+            or OperationCanceledException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException
+            or System.Runtime.InteropServices.COMException)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
@@ -548,13 +549,21 @@ internal static class WingenAudioHost
         return cpu.IsAvailable && accelerator.IsAvailable ? 0 : 2;
     }
 
-    private static int RunKokoro(string[] args)
+    private static int RunSpeech(string[] args)
     {
-        if (args.Length == 0 || args[0] != "generate") throw new ArgumentException("Expected kokoro generate.");
+        const string engine = "wingen.speech";
+        if (args.Length == 0 || args[0] is not ("generate" or "voices")) throw new ArgumentException("Expected speech generate or speech voices.");
         var options = ParseOptions(args[1..]);
+        if (args[0] == "voices")
+        {
+            if (options.Count != 1) throw new ArgumentException("Expected only --voices ARCHIVE.");
+            Console.WriteLine(JsonSerializer.Serialize(new { engine, voices = Speech.Voices(Require(options, "voices")) }, JsonOptions));
+            return 0;
+        }
         if (options.Keys.Any(k => k is not ("model" or "voices" or "vocab" or "voice" or "text" or "phonemes" or
-            "g2p-config" or "lexicon" or "espeak-root" or "provider" or "device" or "allow-cpu-nodes" or "speed" or "output")))
-            throw new ArgumentException("Unrecognized Kokoro option.");
+            "g2p-config" or "lexicon" or "espeak-root" or "provider" or "device" or "allow-cpu-nodes" or "speed" or "output" or
+            "continuous" or "trim" or "sentence-pause" or "clause-pause")))
+            throw new ArgumentException("Unrecognized speech option.");
         string output = Path.GetFullPath(Require(options, "output"));
         string manifest = output + ".manifest.json";
         if (!output.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(output) ||
@@ -568,15 +577,20 @@ internal static class WingenAudioHost
         var speed = float.Parse(options.GetValueOrDefault("speed", "1"), System.Globalization.CultureInfo.InvariantCulture);
         string model = Require(options, "model");
         using var graph = File.OpenRead(model);
-        var take = Kokoro.Generate(model, Require(options, "voices"), Require(options, "vocab"),
+        var continuous = GetBool(options, "continuous");
+        var trim = GetBool(options, "trim", true);
+        var sentencePause = double.Parse(options.GetValueOrDefault("sentence-pause", "0.25"), System.Globalization.CultureInfo.InvariantCulture);
+        var clausePause = double.Parse(options.GetValueOrDefault("clause-pause", "0.1"), System.Globalization.CultureInfo.InvariantCulture);
+        var take = Speech.Generate(model, Require(options, "voices"), options.GetValueOrDefault("vocab", ""),
             voice, options.GetValueOrDefault("text", ""), options.GetValueOrDefault("phonemes", ""),
             options.GetValueOrDefault("g2p-config", ""), options.GetValueOrDefault("lexicon", ""),
-            options.GetValueOrDefault("espeak-root", ""), speed, provider, device, GetBool(options, "allow-cpu-nodes"), folder);
+            options.GetValueOrDefault("espeak-root", ""), speed, provider, device, GetBool(options, "allow-cpu-nodes"), folder,
+            continuous, trim, sentencePause, clausePause);
         var placement = take.Placement;
         using var process = Process.GetCurrentProcess();
         long peak = process.PeakWorkingSet64;
         var duration = take.Audio.Length / 24000d;
-        var receipt = VibeVoiceGenerator.PublishGeneration(output, take.Audio, "kokoro_onnx", new JsonObject
+        var receipt = VibeVoiceGenerator.PublishGeneration(output, take.Audio, engine, new JsonObject
         {
             ["requestedProvider"] = placement.RequestedProvider,
             ["actualExecutionProviders"] = JsonSerializer.SerializeToNode(placement.ActualExecutionProviders),
@@ -591,10 +605,12 @@ internal static class WingenAudioHost
             ["generatedSampleCount"] = take.Audio.Length
         }, (sha256, execution, bitcubePath) => new
         {
-            ok = true, synthesizedSpeech = true, engine = "kokoro_onnx", runtime = "fonnx",
+            ok = true, synthesizedSpeech = true, engine, runtime = "fonnx",
             fonnxVersion = typeof(Fonnx.Native.Runtime).Assembly.GetName().Version?.ToString(),
             modelSha256 = Convert.ToHexStringLower(SHA256.HashData(graph)), profile = provider, placement, voice, speed,
-            take.LexiconHits, take.EspeakWords, take.Windows, take.ElapsedMs,
+            continuous, trim = trim && !continuous, sentencePause, clausePause, take.EffectiveSpeed,
+            take.LexiconHits, take.EspeakWords, take.Windows, take.ElapsedMs, take.InferenceMs,
+            firstWindowMs = take.FirstAudioMs, take.Phonemes, take.Timings,
             output, sha256, sampleRate = 24000, samples = take.Audio.Length, durationSeconds = duration,
             manifest, bitcubePath, executionBitcube = execution
         });
@@ -948,7 +964,8 @@ wingen.audio worker --action <status|preflight|load|unload|generate> --engine <v
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe
 wingen.audio powertorch probe
-wingen.audio kokoro generate --model ONNX --voices BIN --vocab JSON --voice NAME[:WEIGHT],... --provider cpu-reference|amd-windows|cpu|directml --output WAV [--device N] [--allow-cpu-nodes true] [--speed F] (--phonemes IPA | --text TEXT --g2p-config JSON --espeak-root DIR [--lexicon JSON])
+wingen.audio speech voices --voices ARCHIVE
+wingen.audio speech generate --model ONNX --voices ARCHIVE [--vocab JSON] --voice NAME[:WEIGHT],... --provider cpu-reference|amd-windows|cpu|directml --output WAV [--device N] [--allow-cpu-nodes true] [--speed F] [--continuous true] [--trim false] [--sentence-pause SECONDS] [--clause-pause SECONDS] (--phonemes IPA | --text TEXT --g2p-config JSON --espeak-root DIR [--lexicon FILE_OR_DIR])
 wingen.audio vibevoice capability --model-dir PATH [--tokenizer-dir PATH] [--script TEXT --voice-root PATH --voice-refs A;B]
 wingen.audio vibevoice synthetic [--tokenizer-dir PATH]
 wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B [--output WAV] [options]

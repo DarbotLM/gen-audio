@@ -15,7 +15,8 @@ from gen_audio.model_clients import (
     unload_worker,
     worker_status,
 )
-from gen_audio.model_workers.contracts import PERSONAPLEX_PROMPTS
+from gen_audio.model_workers.contracts import MAX_TEXT_BYTES, MAX_TEXT_CHARS, PERSONAPLEX_PROMPTS
+from gen_audio.model_workers.preflight import local_file
 
 MOSHI_REPO = "kyutai/moshiko-pytorch-bf16"
 MOSHI_REVISION = "2bfc9ae6e89079a5cc7ed2a68436010d91a3d289"
@@ -66,7 +67,9 @@ def parser() -> argparse.ArgumentParser:
     voice = persona.add_mutually_exclusive_group(required=True)
     voice.add_argument("--voice-ref", help="WAV in the worker's voice library")
     voice.add_argument("--voice-code", choices=PERSONAPLEX_PROMPTS, help="Stock prompt installed on the worker")
-    persona.add_argument("--persona", required=True)
+    prompt = persona.add_mutually_exclusive_group(required=True)
+    prompt.add_argument("--persona", "--prompt")
+    prompt.add_argument("--prompt-file", type=Path, help="Read the persona from a local UTF-8 text file")
     _generation_args(persona)
     persona.set_defaults(max_seconds=None, max_new_tokens=None)
     download = sub.add_parser("moshi-download", help="Fetch and verify the pinned Moshiko, Mimi and tokenizer files")
@@ -279,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
                 local_output=Path(args.output) if args.output else None,
             )
         else:
+            if args.prompt_file is not None:
+                path = local_file(args.prompt_file, max_bytes=MAX_TEXT_BYTES)
+                with path.open(encoding="utf-8-sig") as stream:
+                    args.persona = stream.read(MAX_TEXT_CHARS + 1)
+            if not args.persona.strip() or len(args.persona) > MAX_TEXT_CHARS:
+                raise ValueError(f"Persona must contain nonblank text of at most {MAX_TEXT_CHARS} characters")
             if (args.curious_builder or args.wingen) and args.word_starts:
                 raise ValueError("Casting presets supply their own word starts")
             if args.curious_builder:
@@ -311,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                     "scriptText": args.text,
                     "wordStarts": args.word_starts or [],
                     **({"voiceCode": args.voice_code} if args.voice_code else {"voiceRefs": [args.voice_ref]}),
-                    "persona": args.persona,
+                    "persona": args.persona.strip(),
                     **_common(args),
                 },
                 local_output=Path(args.output) if args.output else None,

@@ -184,10 +184,14 @@ stock prompt in the worker's `MODEL_DIR\voices` directory. The worker accepts
 It verifies the matching `CODE.pt` by SHA-256 and reads only the two tensor
 buffers without unpickling. A stock code is not a file path. The receipt
 records the code and digest; prompt files are not distributed with the app.
+Supply the text persona with `--persona` (also `--prompt`) or `--prompt-file`,
+not both. The client reads a nonempty UTF-8 file (up to 32 KiB and 8,192
+characters) and sends the text, not the local path, to the worker.
 The two Wingen schedules use the same 61-word narration. The revised schedule
 adjusts the pauses around confidence, pace and volume.
 
 ```powershell
+gen-audio-7b personaplex --input-audio cue.wav --prompt-file persona.txt --voice-code NATF2 --output reply.wav
 gen-audio-7b personaplex --curious-builder --persona "Warm, conversational teacher" --voice-ref speaker.wav --output builder.wav
 gen-audio-7b personaplex --curious-builder --persona "Warm, conversational teacher" --voice-code NATM1 --output stock-builder.wav
 gen-audio-7b personaplex --wingen revised --persona "Clear educational narrator" --voice-ref speaker.wav --output cube.wav

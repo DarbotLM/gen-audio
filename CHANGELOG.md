@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.1
+
+- Integrate the resident-worker feature line with the current Windows production
+  build and restore the pinned Fonnx native dependency used by Wingen Audio.
+- Verify the complete 1.7.1 NSIS, MSI, MSIX, NuGet, MCP, ACP, and desktop build
+  through the clean production pipeline.
+
 ## [1.7.0](https://github.com/DarbotLM/gen-audio/releases/tag/v1.7.0)
 
 - Route leased speech jobs to available resident workers with per-engine placement and support timestamped PersonaPlex narration.

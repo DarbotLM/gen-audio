@@ -13,6 +13,23 @@
   MSIX and NuGet packages share the native MCP, ACP and wingen.audio payload
   hashes.
 
+### Windows deployment artifacts
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `Gen-Audio_0.7.0_x64-setup.exe` | 136960183 | `8D94D34DC77C1A8B4DA972485FF9376403236065B6262CB85DFC6148ECE3412F` |
+| `Gen-Audio_0.7.0_x64_en-US.msi` | 141246464 | `9B95E2EFF5DF1D4020C56A253083B555F29D3E69B87C6C6D3FB592B49B0D3831` |
+| `Gen-Audio_0.7.0_x64.msix` | 141238427 | `F9C2F6F0FA81A8A435D07BDCF3522B6874648939881140AEEF87AD85CD312906` |
+| `DarbotLabs.GenAudio.0.7.0.nupkg` | 141354419 | `83DEDB01159FC581725B1B7330456B928BC226C4101554FB5ACE77EE7CC403B8` |
+
+The clean Full build was completed from the `v0.7.0` native cutover. NSIS,
+MSI, MSIX and NuGet each passed exact payload hash checks for `gen-audio.exe`,
+`gen-audio-mcp.exe`, `gen-audio-acp.exe`, and `wingen.audio.exe`.
+
+Deployment uses the per-user NSIS installer with `/S`, then starts the
+installed desktop and verifies the MCP loopback, `slide:video`, and the
+Cube-mode round trip on each node.
+
 ## v0.2.0
 
 - Viewport: the bitcube video renderer (clip.mp4 is the inverse-HDR cube with

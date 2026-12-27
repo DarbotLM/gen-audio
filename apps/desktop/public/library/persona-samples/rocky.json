@@ -1,0 +1,96 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 170368,
+  "seconds": 7.0986666666666665,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Rocky",
+      "voice": "persona-rocky",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 7.0986666666666665
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 7.594666666666667,
+      "rms_dbfs": -21.8355595570717,
+      "peak_dbfs": -0.5042386220656749,
+      "crest_db": 21.331320935006026,
+      "spectral_entropy": 0.6815363570802672,
+      "spectral_flatness": 0.049547928941157816,
+      "spectral_centroid_hz": 566.0156189633188,
+      "speech_contrast_db": 39.79096578151227,
+      "band_energy": {
+        "80-300Hz": 0.3576012720301156,
+        "300-1200Hz": 0.5566079497107739,
+        "1200-3500Hz": 0.05234326507025708,
+        "3500-8000Hz": 0.009637902190555658
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 7.0986666666666665,
+      "rms_dbfs": -23.21722341035109,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 20.21722316105004,
+      "spectral_entropy": 0.6603804427273875,
+      "spectral_flatness": 0.06794448803815079,
+      "spectral_centroid_hz": 546.6510809246984,
+      "speech_contrast_db": 30.1271935619063,
+      "band_energy": {
+        "80-300Hz": 0.5416916833485161,
+        "300-1200Hz": 0.3422199148057261,
+        "1200-3500Hz": 0.08112894118232276,
+        "3500-8000Hz": 0.012986604253606699
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Rocky",
+      "voice": "persona-rocky",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Rocky. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+      "samples": 182272,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/rocky.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "rocky",
+    "voice": "persona-rocky",
+    "text": "This is Rocky. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

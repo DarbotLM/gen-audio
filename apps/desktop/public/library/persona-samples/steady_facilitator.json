@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 283646,
+  "seconds": 11.818583333333333,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Steady Facilitator",
+      "voice": "am_michael",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 11.818583333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 11.925333333333333,
+      "rms_dbfs": -23.98069333955959,
+      "peak_dbfs": -2.3517315848421663,
+      "crest_db": 21.62896175471742,
+      "spectral_entropy": 0.7062457415313873,
+      "spectral_flatness": 0.15299678837819924,
+      "spectral_centroid_hz": 767.9809459987526,
+      "speech_contrast_db": 31.732783899963678,
+      "band_energy": {
+        "80-300Hz": 0.38261463591310024,
+        "300-1200Hz": 0.4881181901085293,
+        "1200-3500Hz": 0.042485907358219506,
+        "3500-8000Hz": 0.06533491183337278
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 11.818583333333333,
+      "rms_dbfs": -23.566600472534077,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 20.566600223233028,
+      "spectral_entropy": 0.7116483457629756,
+      "spectral_flatness": 0.20254383592631986,
+      "spectral_centroid_hz": 888.0591322019867,
+      "speech_contrast_db": 31.35378257673546,
+      "band_energy": {
+        "80-300Hz": 0.5068248455339378,
+        "300-1200Hz": 0.301545892026411,
+        "1200-3500Hz": 0.08470520053440837,
+        "3500-8000Hz": 0.08561413157069088
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Steady Facilitator",
+      "voice": "am_michael",
+      "lang": "en-us",
+      "speed": 0.94,
+      "text": "This is the Steady Facilitator casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 286208,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/steady_facilitator.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/steady_facilitator.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "steady_facilitator",
+    "voice": "am_michael",
+    "text": "This is the Steady Facilitator casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.94,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/steady_facilitator.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

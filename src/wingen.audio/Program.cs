@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -16,11 +17,17 @@ using PowerTorch.Cpu;
 using PowerTorch.DirectML;
 using WingenAudio.VibeVoice;
 using WingenAudio.Contracts;
+using WingenAudio;
 
 return await WingenAudioHost.RunAsync(args);
 
 internal static class WingenAudioHost
 {
+    private const int MaxRequestBytes = 64 * 1024;
+    private const int MaxResponseBytes = 4 * 1024 * 1024;
+    private const string RequestLimitMessage = "JSON request exceeds 64 KiB.";
+    private const string ResponseLimitMessage = "Worker response exceeds 4 MiB.";
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = false,
@@ -39,9 +46,14 @@ internal static class WingenAudioHost
             return args[0] switch
             {
                 "version" => WriteVersion(),
+                "output-dir" when args.Length == 1 => WriteOutputDirectory(),
                 "cube-layers" => RunCubeLayers(args[1..]),
+                "codec" => RunCodec(args[1..]),
+                "bitdot" => RunBitdot(args[1..]),
+                "bitcube" => RunBitcube(args[1..]),
                 "mxc" => await RunMxcAsync(args[1..]),
                 "powertorch" => RunPowerTorch(args[1..]),
+                "speech" => RunSpeech(args[1..]),
                 "vibevoice" => await RunVibeVoiceAsync(args[1..]),
                 "worker" => await RunWorkerAsync(args[1..]),
                 "worker-server" => await RunWorkerServerAsync(args[1..]),
@@ -49,7 +61,10 @@ internal static class WingenAudioHost
                 _ => throw new ArgumentException($"Unknown wingen.audio command '{args[0]}'."),
             };
         }
-        catch (Exception error) when (error is ArgumentException or JsonException or IOException or HttpRequestException or MxcException)
+        catch (Exception error) when (error is ArgumentException or JsonException or IOException or InvalidDataException or HttpRequestException or MxcException
+            or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or FormatException or OverflowException or DllNotFoundException or EntryPointNotFoundException
+            or OperationCanceledException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException
+            or System.Runtime.InteropServices.COMException)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
@@ -61,12 +76,23 @@ internal static class WingenAudioHost
         }
     }
 
+    private static int WriteOutputDirectory()
+    {
+        Console.WriteLine(OutputDirectory.Resolve());
+        return 0;
+    }
+
+    private static string Artifact(Dictionary<string, string> options, string suffix, string key = "output") =>
+        options.TryGetValue(key, out var path) ? path :
+            OutputDirectory.For(Path.GetFileNameWithoutExtension(Require(options, "input")) + suffix);
+
     private static int WriteVersion()
     {
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             ok = true,
             product = "wingen.audio",
+            fonnx = Fonnx.Native.Runtime.Profiles,
             version = typeof(WingenAudioHost).Assembly.GetName().Version?.ToString(),
             runtime = Environment.Version.ToString(),
             platform = Environment.OSVersion.VersionString,
@@ -80,7 +106,7 @@ internal static class WingenAudioHost
         var options = ParseOptions(args);
         var result = CubeLayers.Generate(
             Require(options, "input"),
-            Require(options, "output"),
+            Artifact(options, ".cube.json"),
             options.GetValueOrDefault("png") ?? string.Empty,
             Require(options, "stem"),
             Require(options, "engine"),
@@ -98,6 +124,177 @@ internal static class WingenAudioHost
             invHdr = result.InvHdr,
         }, JsonOptions));
         return 0;
+    }
+
+    private static int RunCodec(string[] args)
+    {
+        if (args.Length == 0)
+            throw new ArgumentException("Expected codec encode, decode, or measure.");
+        var options = ParseOptions(args[1..]);
+        string[] allowed = args[0] switch
+        {
+            "encode" => ["input", "output", "bits", "sample-rate", "law"],
+            "decode" => ["input", "output"],
+            "measure" => ["input", "decoded"],
+            _ => throw new ArgumentException($"Unknown codec operation '{args[0]}'."),
+        };
+        foreach (string key in options.Keys)
+            if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unexpected codec option --{key}.");
+
+        var timer = Stopwatch.StartNew();
+        string input = Require(options, "input");
+        object result = args[0] switch
+        {
+            "encode" => CompactAudioCodec.Encode(input, Artifact(options, ".wac"), CodecInt(options, "bits") ?? 8,
+                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw")),
+            "decode" => CompactAudioCodec.Decode(input, Artifact(options, ".decoded.wav")),
+            _ => CompactAudioCodec.Measure(input, Require(options, "decoded")),
+        };
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static int? CodecInt(Dictionary<string, string> options, string name) =>
+        !options.TryGetValue(name, out var value) ? null :
+        int.TryParse(value, out int parsed) ? parsed : throw new ArgumentException($"Expected an integer for --{name}.");
+
+    private static int RunBitdot(string[] args)
+    {
+        if (args.Length == 0) throw new ArgumentException("Expected bitdot verify, pack or unpack.");
+        var options = ParseOptions(args[1..]);
+        string[] allowed = args[0] switch
+        {
+            "pack" => ["input", "cube", "output", "bits", "sample-rate", "law"],
+            "verify" => ["input", "cube", "bits", "sample-rate", "law"],
+            "unpack" => ["input", "output", "descriptors", "audio-payload"],
+            _ => throw new ArgumentException($"Unknown bitdot operation '{args[0]}'."),
+        };
+        foreach (string key in options.Keys)
+            if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Unexpected bitdot option --{key}.");
+        var timer = Stopwatch.StartNew();
+        string input = Require(options, "input");
+        object result = args[0] == "unpack"
+            ? BitdotArchive.Unpack(input, Artifact(options, ".decoded.wav"), options.GetValueOrDefault("descriptors"),
+                options.GetValueOrDefault("audio-payload"))
+            : BitdotArchive.Pack(input, Require(options, "cube"),
+                args[0] == "verify" ? null : Artifact(options, ".bdt"), CodecInt(options, "bits") ?? 8,
+                CodecInt(options, "sample-rate"), options.GetValueOrDefault("law", "mulaw"));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true, operation = args[0], elapsedMs = timer.Elapsed.TotalMilliseconds, result,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static int RunBitcube(string[] args)
+    {
+        var options = ParseOptions(args);
+        if (options.TryGetValue("receipt", out var manifest))
+        {
+            if (options.Keys.Any(key => key is not ("input" or "output" or "receipt")))
+                throw new ArgumentException("Receipt analysis accepts only input, output and receipt.");
+            var receipt = JsonNode.Parse(File.ReadAllText(manifest))?.AsObject()
+                ?? throw new InvalidDataException("Expected a generation receipt.");
+            var plane = WorkerExecution(receipt);
+            var output = ExecutionCube.Publish(Require(options, "input"), receipt["engine"]?.ToString() ??
+                throw new InvalidDataException("Receipt is missing its engine."), plane, Require(options, "output"));
+            Console.WriteLine(JsonSerializer.Serialize(new { ok = true, output, executionBitcube = plane }, JsonOptions));
+            return 0;
+        }
+        if (options.Keys.Any(key => key is not ("input" or "output" or "png" or "spectrogram" or "stem" or "repo-root")))
+        {
+            throw new ArgumentException("Unknown bitcube option.");
+        }
+        var result = CubeLayers.Analyze(
+            Require(options, "input"), Artifact(options, ".cube.json"), Artifact(options, "-cube.png", "png"),
+            Artifact(options, "-spectrogram.png", "spectrogram"), Require(options, "stem"),
+            options.GetValueOrDefault("repo-root") ?? Directory.GetCurrentDirectory());
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            ok = true,
+            output = result.OutputPath,
+            png = result.PngPath?.Value,
+            spectrogram = result.SpectrogramPath?.Value,
+            result.SourceSha256,
+            pointCount = result.PointCount,
+            durationSeconds = result.DurationSeconds,
+            invHdr = result.InvHdr,
+            synthesizedSpeech = false,
+        }, JsonOptions));
+        return 0;
+    }
+
+    private static JsonObject WorkerExecution(JsonObject receipt, JsonNode? request = null)
+    {
+        if (receipt["ok"]?.GetValue<bool>() == false || receipt["synthesizedSpeech"]?.GetValue<bool>() == false)
+            throw new InvalidDataException("A successful generation receipt is required.");
+        string sha = receipt["sha256"]?.ToString() ?? receipt["cube"]?["source_sha256"]?.ToString()
+            ?? throw new InvalidDataException("Generation receipt has no source hash.");
+        if (receipt["executionBitcube"] is JsonObject existing)
+        {
+            long samples = receipt["samples"]?.GetValue<long>()
+                ?? throw new InvalidDataException("Execution receipt has no sample count.");
+            ExecutionCube.Validate(sha, samples, existing);
+            return existing;
+        }
+        var provenance = receipt["provenance"];
+        var execution = provenance?["execution"] ?? receipt["execution"];
+        var backend = execution?["backend"]?.ToString();
+        var requested = execution?["requested"]?["backend"] ?? request?["execution"]?["backend"];
+        var actual = backend is null ? null : new JsonArray(backend);
+        return ExecutionCube.Create(sha, new JsonObject
+        {
+            ["requestedProvider"] = requested?.DeepClone(),
+            ["actualExecutionProviders"] = actual,
+            ["modelPrecision"] = execution?["precision"]?.DeepClone(),
+            ["gpuAdapter"] = execution?["hardware"]?["name"]?.DeepClone(),
+            ["peakRamBytes"] = provenance?["peak_working_set_bytes"]?.DeepClone(),
+            ["modelLoadMs"] = provenance?["model_load_seconds"]?.GetValue<double>() * 1000,
+            ["timeToFirstAudioMs"] = provenance?["time_to_first_audio_seconds"]?.GetValue<double>() * 1000,
+            ["realTimeFactor"] = provenance?["timing"]?["real_time_factor"]?.DeepClone(),
+            ["generatedSampleCount"] = receipt["samples"]?.DeepClone()
+        });
+    }
+
+    private static void RecordWorkerExecution(JsonObject receipt, JsonNode? request, string? localWave)
+    {
+        JsonObject evidence = receipt;
+        if (localWave is not null && receipt["executionBitcube"] is null)
+        {
+            var manifest = new FileInfo(Path.ChangeExtension(localWave, ".synth.json"));
+            if (manifest.Exists && manifest.Length <= MaxResponseBytes)
+            {
+                var record = JsonNode.Parse(File.ReadAllBytes(manifest.FullName))?.AsObject();
+                if (record is not null && record["sha256"]?.ToString() == receipt["sha256"]?.ToString() &&
+                    record["engine"]?.ToString() == receipt["engine"]?.ToString())
+                    evidence = record;
+            }
+        }
+        var plane = WorkerExecution(evidence, request);
+        receipt["executionBitcube"] ??= plane.DeepClone();
+        if (localWave is null) return;
+        var target = Path.ChangeExtension(localWave, ".execution.bitcube.json");
+        using var wave = File.OpenRead(localWave);
+        string hash = Convert.ToHexStringLower(SHA256.HashData(wave));
+        if (hash != plane["sourceSha256"]?.ToString()) throw new InvalidDataException("Worker WAV digest mismatch.");
+        if (File.Exists(target))
+        {
+            using var previous = File.OpenRead(target);
+            if (previous.Length > 8 * 1024 * 1024 ||
+                !JsonNode.DeepEquals(JsonNode.Parse(previous)?["executionBitcube"], plane))
+                throw new InvalidDataException("Existing worker Bitcube does not match this receipt.");
+        }
+        else
+        {
+            ExecutionCube.Publish(localWave, receipt["engine"]?.ToString() ??
+                throw new InvalidDataException("Missing worker engine."), plane, target);
+        }
+        receipt["bitcubePath"] = target;
     }
 
     private static async Task<int> RunWorkerServerAsync(string[] args)
@@ -154,71 +351,97 @@ internal static class WingenAudioHost
                 return;
             }
 
-            await using var requestBuffer = new MemoryStream();
-            if (context.Request.ContentLength is > 64 * 1024)
+            if (context.Request.ContentLength > MaxRequestBytes ||
+                await ReadBoundedBodyAsync(context.Request.Body, MaxRequestBytes, cancellationToken) is not { } requestBody)
             {
-                context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    ok = false,
-                    errors = new[] { new { code = "resource_limit", message = "JSON request exceeds 64 KiB." } },
-                }, cancellationToken);
-                return;
-            }
-            await context.Request.Body.CopyToAsync(requestBuffer, cancellationToken);
-            if (requestBuffer.Length > 64 * 1024)
-            {
-                context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+                await WriteLimitErrorAsync(context, StatusCodes.Status413PayloadTooLarge, RequestLimitMessage, cancellationToken);
                 return;
             }
 
-            var upstreamRequest = new HttpRequestMessage(
+            using var upstreamRequest = new HttpRequestMessage(
                 new HttpMethod(context.Request.Method),
                 path + context.Request.QueryString);
-            if (requestBuffer.Length > 0)
+            if (requestBody.Length > 0)
             {
-                upstreamRequest.Content = new ByteArrayContent(requestBuffer.ToArray());
+                upstreamRequest.Content = new ByteArrayContent(requestBody);
                 if (context.Request.ContentType is not null)
                 {
                     upstreamRequest.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(context.Request.ContentType);
                 }
             }
-            using var upstreamResponse = await factory.CreateClient("wingen-worker")
-                .SendAsync(upstreamRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            await using var upstreamStream = await upstreamResponse.Content.ReadAsStreamAsync(cancellationToken);
-            await using var responseBuffer = new MemoryStream();
-            var responseChunk = new byte[65536];
-            int responseRead;
-            var responseTotal = 0;
-            while ((responseRead = await upstreamStream.ReadAsync(responseChunk, cancellationToken)) > 0)
+            using var client = factory.CreateClient("wingen-worker");
+            using var upstreamResponse = await client.SendAsync(upstreamRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            var responseBody = await ReadWorkerResponseAsync(upstreamResponse, cancellationToken);
+            if (responseBody is not null && upstreamResponse.IsSuccessStatusCode && path is ("/generate" or "/v1/generate"))
             {
-                responseTotal += responseRead;
-                if (responseTotal > 4 * 1024 * 1024)
+                var node = JsonNode.Parse(responseBody)?.AsObject() ?? throw new JsonException("Invalid generation receipt.");
+                if (node["synthesizedSpeech"]?.GetValue<bool>() == true)
                 {
-                    throw new IOException("Worker backend response exceeds 4 MiB.");
+                    var wave = node["output"]?.GetValue<string>();
+                    RecordWorkerExecution(node, JsonNode.Parse(requestBody), File.Exists(wave) ? Path.GetFullPath(wave!) : null);
+                    responseBody = JsonSerializer.SerializeToUtf8Bytes(node, JsonOptions);
                 }
-                await responseBuffer.WriteAsync(responseChunk.AsMemory(0, responseRead), cancellationToken);
             }
-
-            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
-            context.Response.ContentType = "application/json; charset=utf-8";
-            if (path is "/" or "/status" or "/v1/status")
+            if (responseBody is not null && path is ("/" or "/status" or "/v1/status"))
             {
-                var node = JsonNode.Parse(responseBuffer.ToArray()) as JsonObject
+                var node = JsonNode.Parse(responseBody) as JsonObject
                     ?? throw new JsonException("Worker status returned non-object JSON.");
                 node["controlMode"] = "wingen.audio/mxc";
                 node["controlPid"] = Environment.ProcessId;
                 node["controlEngine"] = WorkerDomain.EngineId(engine);
-                await context.Response.WriteAsync(node.ToJsonString(JsonOptions), cancellationToken);
+                responseBody = JsonSerializer.SerializeToUtf8Bytes(node, JsonOptions);
+            }
+            // Status decoration can grow a valid upstream body beyond the wire limit.
+            if (responseBody is null || responseBody.Length > MaxResponseBytes)
+            {
+                await WriteLimitErrorAsync(context, StatusCodes.Status502BadGateway, ResponseLimitMessage, cancellationToken);
                 return;
             }
-            await context.Response.Body.WriteAsync(responseBuffer.ToArray(), cancellationToken);
+
+            context.Response.StatusCode = (int)upstreamResponse.StatusCode;
+            context.Response.ContentType = "application/json; charset=utf-8";
+            await context.Response.Body.WriteAsync(responseBody, cancellationToken);
         });
 
         app.Lifetime.ApplicationStarted.Register(() =>
             Console.Error.WriteLine($"wingen.audio worker-server engine={WorkerDomain.EngineId(engine)} listen={listen} upstream={upstream} pid={Environment.ProcessId}"));
         await app.RunAsync();
         return 0;
+    }
+
+    private static Task WriteLimitErrorAsync(HttpContext context, int status, string message, CancellationToken cancellationToken)
+    {
+        context.Response.StatusCode = status;
+        return context.Response.WriteAsJsonAsync(new
+        {
+            ok = false,
+            errors = new[] { new { code = "resource_limit", message } },
+        }, cancellationToken);
+    }
+
+    private static async Task<byte[]?> ReadWorkerResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentLength > MaxResponseBytes)
+        {
+            return null;
+        }
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await ReadBoundedBodyAsync(stream, MaxResponseBytes, cancellationToken);
+    }
+
+    private static async Task<byte[]?> ReadBoundedBodyAsync(Stream source, int limit, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        while (true)
+        {
+            var remaining = limit - (int)buffer.Length;
+            // At the limit, probe one byte to distinguish exact-size EOF from overflow.
+            var count = await source.ReadAsync(chunk.AsMemory(0, Math.Min(chunk.Length, remaining + 1)), cancellationToken);
+            if (count == 0) return buffer.ToArray();
+            if (count > remaining) return null;
+            buffer.Write(chunk, 0, count);
+        }
     }
 
     private static async Task<int> RunWorkerAsync(string[] args)
@@ -247,29 +470,19 @@ internal static class WingenAudioHost
         using var message = new HttpRequestMessage(new HttpMethod(method), path.TrimStart('/'));
         if (method == "POST")
         {
-            message.Content = new StringContent(
-                request?.ToJsonString(JsonOptions) ?? "{}",
-                Encoding.UTF8,
-                "application/json");
-        }
-
-        using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead);
-        await using var stream = await response.Content.ReadAsStreamAsync();
-        using var buffer = new MemoryStream();
-        var chunk = new byte[65536];
-        var total = 0;
-        int read;
-        while ((read = await stream.ReadAsync(chunk)) > 0)
-        {
-            total += read;
-            if (total > 4 * 1024 * 1024)
+            var json = request?.ToJsonString(JsonOptions) ?? "{}";
+            if (Encoding.UTF8.GetByteCount(json) > MaxRequestBytes)
             {
-                throw new IOException("Worker response exceeds 4 MiB.");
+                throw new IOException(RequestLimitMessage);
             }
-            await buffer.WriteAsync(chunk.AsMemory(0, read));
+            message.Content = new StringContent(json, Encoding.UTF8, "application/json");
         }
 
-        var receipt = JsonNode.Parse(buffer.ToArray()) as JsonObject
+        using var timeout = new CancellationTokenSource(client.Timeout);
+        using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        var responseBody = await ReadWorkerResponseAsync(response, timeout.Token) ?? throw new IOException(ResponseLimitMessage);
+
+        var receipt = JsonNode.Parse(responseBody) as JsonObject
             ?? throw new JsonException("Worker returned a non-object response.");
         ValidateReceipt(action, receipt);
         if (receipt["ok"]?.GetValue<bool>() == false)
@@ -277,31 +490,29 @@ internal static class WingenAudioHost
             Console.WriteLine(receipt.ToJsonString(JsonOptions));
             return 2;
         }
-        if (action == WorkerAction.Generate && options.TryGetValue("output", out var output))
+        if (action == WorkerAction.Generate)
         {
-            var source = Path.GetFullPath(receipt["output"]?.GetValue<string>()
-                ?? throw new JsonException("Worker generation receipt omitted output."));
-            if (!File.Exists(source))
+            var source = receipt["output"]!.GetValue<string>();
+            var local = IsLoopback(client.BaseAddress) && File.Exists(source) ? Path.GetFullPath(source) : null;
+            RecordWorkerExecution(receipt, request, local);
+            if (options.ContainsKey("output") || (request?["output"] is null && local is not null))
             {
-                throw new IOException($"Worker generation receipt names a missing output: {source}");
-            }
-
-            var destination = Path.GetFullPath(output);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            var staging = destination + "." + Guid.NewGuid().ToString("N") + ".stage";
-            try
-            {
-                File.Copy(source, staging, true);
-                File.Move(staging, destination, true);
-            }
-            finally
-            {
-                if (File.Exists(staging))
+                var destination = options.TryGetValue("output", out var output) ? Path.GetFullPath(output)
+                    : OutputDirectory.For($"{engine}-{Guid.NewGuid():N}.wav");
+                if (!destination.Equals(local, StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Delete(staging);
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    CompactAudioCodec.Publish(destination, stream =>
+                    {
+                        using var input = File.OpenRead(source);
+                        input.CopyTo(stream);
+                        return true;
+                    });
+                    try { RecordWorkerExecution(receipt, request, destination); }
+                    catch { File.Delete(destination); throw; }
+                    receipt["output"] = destination;
                 }
             }
-            receipt["output"] = destination;
         }
 
         Console.WriteLine(receipt.ToJsonString(JsonOptions));
@@ -330,7 +541,7 @@ internal static class WingenAudioHost
         {
             ok = cpu.IsAvailable && accelerator.IsAvailable,
             runtime = Environment.Version.ToString(),
-            pin = "8ff5b4f5e8e4bde8ae2853015d2bc0add197f6f1",
+            pin = "22857cfac32eacdd6f9fa0dd0642ec152e4a1312",
             cpu,
             directMl = accelerator,
             cuda,
@@ -338,11 +549,80 @@ internal static class WingenAudioHost
         return cpu.IsAvailable && accelerator.IsAvailable ? 0 : 2;
     }
 
+    private static int RunSpeech(string[] args)
+    {
+        const string engine = "wingen.speech";
+        if (args.Length == 0 || args[0] is not ("generate" or "voices")) throw new ArgumentException("Expected speech generate or speech voices.");
+        var options = ParseOptions(args[1..]);
+        if (args[0] == "voices")
+        {
+            if (options.Count != 1) throw new ArgumentException("Expected only --voices ARCHIVE.");
+            Console.WriteLine(JsonSerializer.Serialize(new { engine, voices = Speech.Voices(Require(options, "voices")) }, JsonOptions));
+            return 0;
+        }
+        if (options.Keys.Any(k => k is not ("model" or "voices" or "vocab" or "voice" or "text" or "phonemes" or
+            "g2p-config" or "lexicon" or "espeak-root" or "provider" or "device" or "allow-cpu-nodes" or "speed" or "output" or
+            "continuous" or "trim" or "sentence-pause" or "clause-pause")))
+            throw new ArgumentException("Unrecognized speech option.");
+        string output = Path.GetFullPath(Require(options, "output"));
+        string manifest = output + ".manifest.json";
+        if (!output.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(output) ||
+            Path.Exists(manifest) || Path.Exists(Path.ChangeExtension(output, ".bitcube.json")))
+            throw new IOException("Choose a new WAV, manifest and Bitcube destination.");
+        var folder = Path.GetDirectoryName(output)!;
+        Directory.CreateDirectory(folder);
+        var provider = Require(options, "provider");
+        int device = GetInt(options, "device");
+        var voice = Require(options, "voice");
+        var speed = float.Parse(options.GetValueOrDefault("speed", "1"), System.Globalization.CultureInfo.InvariantCulture);
+        string model = Require(options, "model");
+        using var graph = File.OpenRead(model);
+        var continuous = GetBool(options, "continuous");
+        var trim = GetBool(options, "trim", true);
+        var sentencePause = double.Parse(options.GetValueOrDefault("sentence-pause", "0.25"), System.Globalization.CultureInfo.InvariantCulture);
+        var clausePause = double.Parse(options.GetValueOrDefault("clause-pause", "0.1"), System.Globalization.CultureInfo.InvariantCulture);
+        var take = Speech.Generate(model, Require(options, "voices"), options.GetValueOrDefault("vocab", ""),
+            voice, options.GetValueOrDefault("text", ""), options.GetValueOrDefault("phonemes", ""),
+            options.GetValueOrDefault("g2p-config", ""), options.GetValueOrDefault("lexicon", ""),
+            options.GetValueOrDefault("espeak-root", ""), speed, provider, device, GetBool(options, "allow-cpu-nodes"), folder,
+            continuous, trim, sentencePause, clausePause);
+        var placement = take.Placement;
+        using var process = Process.GetCurrentProcess();
+        long peak = process.PeakWorkingSet64;
+        var duration = take.Audio.Length / 24000d;
+        var receipt = VibeVoiceGenerator.PublishGeneration(output, take.Audio, engine, new JsonObject
+        {
+            ["requestedProvider"] = placement.RequestedProvider,
+            ["actualExecutionProviders"] = JsonSerializer.SerializeToNode(placement.ActualExecutionProviders),
+            ["gpuAdapter"] = placement.GpuAdapter,
+            ["modelPrecision"] = placement.ModelPrecision,
+            ["cpuFallbackOperations"] = placement.CpuFallbackOperations,
+            ["peakRamBytes"] = peak,
+            ["peakVramBytes"] = placement.PeakVramBytes,
+            ["modelLoadMs"] = placement.ModelLoadMs,
+            ["timeToFirstAudioMs"] = take.FirstAudioMs,
+            ["realTimeFactor"] = take.ElapsedMs / 1000 / duration,
+            ["generatedSampleCount"] = take.Audio.Length
+        }, (sha256, execution, bitcubePath) => new
+        {
+            ok = true, synthesizedSpeech = true, engine, runtime = "fonnx",
+            fonnxVersion = typeof(Fonnx.Native.Runtime).Assembly.GetName().Version?.ToString(),
+            modelSha256 = Convert.ToHexStringLower(SHA256.HashData(graph)), profile = provider, placement, voice, speed,
+            continuous, trim = trim && !continuous, sentencePause, clausePause, take.EffectiveSpeed,
+            take.LexiconHits, take.EspeakWords, take.Windows, take.ElapsedMs, take.InferenceMs,
+            firstWindowMs = take.FirstAudioMs, take.Phonemes, take.Timings,
+            output, sha256, sampleRate = 24000, samples = take.Audio.Length, durationSeconds = duration,
+            manifest, bitcubePath, executionBitcube = execution
+        });
+        Console.WriteLine(JsonSerializer.Serialize(receipt, JsonOptions));
+        return 0;
+    }
+
     private static async Task<int> RunVibeVoiceAsync(string[] args)
     {
         if (args.Length == 0)
         {
-            throw new ArgumentException("vibevoice requires capability or synthetic.");
+            throw new ArgumentException("vibevoice requires capability, synthetic, or generate.");
         }
 
         if (args[0] == "synthetic")
@@ -393,6 +673,8 @@ internal static class WingenAudioHost
                     : request?["voiceRefs"]?.AsArray()
                         .Select(item => item!.GetValue<string>())
                         .ToArray() ?? [];
+            if (!Value("provider", request?["execution"]?["backend"]?.ToString() ?? "cpu").Equals("cpu", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Native PowerTorch VibeVoice currently requires the CPU provider.");
             var requestOptions = new VibeVoiceGenerationOptions(
                 modelDirectory,
                 tokenizerDirectory,
@@ -401,9 +683,8 @@ internal static class WingenAudioHost
                     "script",
                     request?["scriptText"]?.GetValue<string>()),
                 voiceReferences,
-                Value(
-                    "output",
-                    request?["output"]?.GetValue<string>()),
+                generationOptions.GetValueOrDefault("output") ?? request?["output"]?.GetValue<string>()
+                    ?? OutputDirectory.For($"vibevoice-{Guid.NewGuid():N}.wav"),
                 int.Parse(Value(
                     "max-new-tokens",
                     request?["maxNewTokens"]?.ToString() ?? "256")),
@@ -425,9 +706,11 @@ internal static class WingenAudioHost
                     "timeout-seconds",
                     request?["timeoutSeconds"]?.ToString() ?? "600"),
                     System.Globalization.CultureInfo.InvariantCulture));
+            VibeVoiceGenerator.ValidateOptions(requestOptions);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(requestOptions.TimeoutSeconds));
             await using var generator =
-                await VibeVoiceGenerator.LoadAsync(modelDirectory);
-            var generation = await generator.GenerateAsync(requestOptions);
+                await VibeVoiceGenerator.LoadAsync(modelDirectory, deadline.Token);
+            var generation = await generator.GenerateAsync(requestOptions, deadline.Token);
             Console.WriteLine(JsonSerializer.Serialize(
                 generation,
                 JsonOptions));
@@ -514,6 +797,7 @@ internal static class WingenAudioHost
     {
         var options = ParseOptions(args);
         var engine = WorkerDomain.ParseEngine(Require(options, "engine"));
+        var weight = GetDouble(options, $"{WorkerDomain.EngineId(engine)}-weight", GetDouble(options, "weight", 1));
         var signals = new PlacementSignals(
             GetBool(options, "ok", true),
             GetBool(options, "output-writable", true),
@@ -527,12 +811,15 @@ internal static class WingenAudioHost
             GetDouble(options, "gpu-free-mib"),
             GetDouble(options, "gpu-utilization"),
             GetBool(options, "native-host"),
-            GetDouble(options, "weight", 1));
+            weight);
+        var score = Placement.Score(engine, signals);
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             ok = true,
             engine = WorkerDomain.EngineId(engine),
-            score = Placement.Score(engine, signals),
+            weight,
+            eligible = double.IsFinite(score),
+            score = double.IsFinite(score) ? score : (double?)null,
         }, JsonOptions));
         return 0;
     }
@@ -611,7 +898,13 @@ internal static class WingenAudioHost
     private static async Task<JsonObject> ReadObjectAsync(string path)
     {
         await using var stream = File.OpenRead(path);
-        var node = await JsonNode.ParseAsync(stream, documentOptions: new JsonDocumentOptions { MaxDepth = 32 }) as JsonObject
+        if ((stream.CanSeek && stream.Length > MaxRequestBytes) ||
+            await ReadBoundedBodyAsync(stream, MaxRequestBytes, CancellationToken.None) is not { } bytes)
+        {
+            throw new IOException(RequestLimitMessage);
+        }
+        using var buffer = new MemoryStream(bytes);
+        var node = JsonNode.Parse(buffer, documentOptions: new JsonDocumentOptions { MaxDepth = 32 }) as JsonObject
             ?? throw new JsonException("Request file must contain a JSON object.");
         return node;
     }
@@ -657,16 +950,27 @@ internal static class WingenAudioHost
     {
         Console.WriteLine("""
 wingen.audio version
-wingen.audio cube-layers --input WAV --output JSON --stem STEM --engine ENGINE [--label LABEL] [--png PNG] [--repo-root ROOT]
+wingen.audio output-dir
+wingen.audio cube-layers --input WAV [--output JSON] --stem STEM --engine ENGINE [--label LABEL] [--png PNG] [--repo-root ROOT]
+wingen.audio codec encode --input WAV [--output WAC] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio codec decode --input WAC [--output WAV]
+wingen.audio codec measure --input WAV --decoded WAV
+wingen.audio bitdot verify --input WAV --cube CUBE_V4_OR_V5_JSON [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot pack --input WAV --cube CUBE_V4_OR_V5_JSON [--output BDT] [--bits 2..8] [--sample-rate HZ] [--law linear|mulaw]
+wingen.audio bitdot unpack --input BDT [--output WAV] [--descriptors JSON] [--audio-payload WAC]
+wingen.audio bitcube --input WAV [--output JSON] [--png PNG] [--spectrogram PNG] --stem STEM [--repo-root ROOT]
+wingen.audio bitcube --input WAV --receipt MANIFEST --output BITCUBE_JSON
 wingen.audio worker --action <status|preflight|load|unload|generate> --engine <vibevoice|personaplex> [--url URL] [--request FILE] [--output FILE] [--timeout SECONDS]
 wingen.audio worker-server --engine ENGINE --listen http://127.0.0.1:PORT --upstream http://127.0.0.1:PORT [--timeout SECONDS]
 wingen.audio mxc probe
 wingen.audio powertorch probe
+wingen.audio speech voices --voices ARCHIVE
+wingen.audio speech generate --model ONNX --voices ARCHIVE [--vocab JSON] --voice NAME[:WEIGHT],... --provider cpu-reference|amd-windows|cpu|directml --output WAV [--device N] [--allow-cpu-nodes true] [--speed F] [--continuous true] [--trim false] [--sentence-pause SECONDS] [--clause-pause SECONDS] (--phonemes IPA | --text TEXT --g2p-config JSON --espeak-root DIR [--lexicon FILE_OR_DIR])
 wingen.audio vibevoice capability --model-dir PATH [--tokenizer-dir PATH] [--script TEXT --voice-root PATH --voice-refs A;B]
 wingen.audio vibevoice synthetic [--tokenizer-dir PATH]
-wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B --output WAV [options]
+wingen.audio vibevoice generate --request FILE [--voice-root PATH] | --model-dir PATH --script TEXT --voice-refs A;B [--output WAV] [options]
 wingen.audio mxc run --command COMMAND [--backend process|processcontainer|wslc] [--readonly P1;P2] [--readwrite P1;P2] [--deny P1;P2] [--host-loopback allow] [--network-egress allow] [--timeout-ms MS] [--gpu true]
-wingen.audio score --engine ENGINE --free-memory-gib N [placement signals]
+wingen.audio score --engine ENGINE --free-memory-gib N [--weight N] [--vibevoice-weight N] [--personaplex-weight N] [placement signals]
 """);
     }
 

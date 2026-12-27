@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 238949,
+  "seconds": 9.956208333333333,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Focused Navigator",
+      "voice": "bm_daniel",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 9.956208333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.026666666666667,
+      "rms_dbfs": -20.918650822345462,
+      "peak_dbfs": -4.316524976001403,
+      "crest_db": 16.60212584634406,
+      "spectral_entropy": 0.6293068952662954,
+      "spectral_flatness": 0.08293151115272554,
+      "spectral_centroid_hz": 492.59447165801157,
+      "speech_contrast_db": 24.321913053397132,
+      "band_energy": {
+        "80-300Hz": 0.5195056846431997,
+        "300-1200Hz": 0.37950665484323165,
+        "1200-3500Hz": 0.057874017562497805,
+        "3500-8000Hz": 0.02064969010916123
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 9.956208333333333,
+      "rms_dbfs": -21.99999999888462,
+      "peak_dbfs": -5.308455493966537,
+      "crest_db": 16.691544504918078,
+      "spectral_entropy": 0.6129275453694382,
+      "spectral_flatness": 0.10134618181076896,
+      "spectral_centroid_hz": 524.0804189215858,
+      "speech_contrast_db": 23.42457628877532,
+      "band_energy": {
+        "80-300Hz": 0.6373778370532389,
+        "300-1200Hz": 0.2279860057706429,
+        "1200-3500Hz": 0.08597350908278713,
+        "3500-8000Hz": 0.025452631904657706
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Focused Navigator",
+      "voice": "bm_daniel",
+      "lang": "en-gb",
+      "speed": 0.93,
+      "text": "This is the Focused Navigator casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 240640,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/focused_navigator.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/focused_navigator.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "focused_navigator",
+    "voice": "bm_daniel",
+    "text": "This is the Focused Navigator casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.93,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/focused_navigator.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

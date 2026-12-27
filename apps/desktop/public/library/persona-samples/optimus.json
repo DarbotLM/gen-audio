@@ -1,0 +1,96 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 197194,
+  "seconds": 8.216416666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Optimus Timelarp",
+      "voice": "persona-optimus",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 8.216416666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 8.298666666666668,
+      "rms_dbfs": -18.869788120251336,
+      "peak_dbfs": 0.7877379242626796,
+      "crest_db": 19.657526044514015,
+      "spectral_entropy": 0.7273316399153906,
+      "spectral_flatness": 0.11246954824408163,
+      "spectral_centroid_hz": 686.4492224432464,
+      "speech_contrast_db": 27.953175313107597,
+      "band_energy": {
+        "80-300Hz": 0.3114138001198356,
+        "300-1200Hz": 0.5267853245971428,
+        "1200-3500Hz": 0.11488077078121231,
+        "3500-8000Hz": 0.019905084214816543
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 8.216416666666667,
+      "rms_dbfs": -24.070022524814277,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 21.070022275513228,
+      "spectral_entropy": 0.7226360550352037,
+      "spectral_flatness": 0.13880608572626427,
+      "spectral_centroid_hz": 757.3323874853149,
+      "speech_contrast_db": 24.89243277271221,
+      "band_energy": {
+        "80-300Hz": 0.4544567757489259,
+        "300-1200Hz": 0.31432780800401244,
+        "1200-3500Hz": 0.1783963328851873,
+        "3500-8000Hz": 0.024039802148056587
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Optimus Timelarp",
+      "voice": "persona-optimus",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Optimus Timelarp. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+      "samples": 199168,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/optimus.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "optimus",
+    "voice": "persona-optimus",
+    "text": "This is Optimus Timelarp. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

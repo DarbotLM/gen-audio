@@ -1,44 +1,74 @@
-# gen-audio
+# Gen-Audio
 
-Darbot Gen-Audio is a desktop app plus a Python SDK for multi-speaker podcast tooling: a card viewport, fixture spectrogram and inverse-HDR cube views, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness, and connectors for Copilot, Claude, GPT, and Gemini.
+The canonical public repository is
+[`DarbotLM/gen-audio`](https://github.com/DarbotLM/gen-audio).
+
+Use [Studio](#studio-playback) to queue clips, follow word-timed captions and inspect a recording in 2D and 3D. The repository also provides a Python SDK for multi-speaker podcasts, a stateless MCP server, an Agent Client Protocol agent, a trace-writing harness and connectors for Copilot, Claude, GPT and Gemini.
 
 [genaid](https://github.com/darbotlabs/genaid) is a separate JavaScript prompting framework. This repository does not vendor that code.
 
-This repo does not ship model weights, voice binaries, API keys, or podcast renders. The spectrogram panel draws a browser formant map for the agent, voice, duration, perspectives, and loaded engine in the side pane. That map is not speech and not the Python spectrogram. The cube view stays a sine fixture tone.
+The setup pane previews a voice profile with a browser formant map. The demo pipeline cube uses a sine tone. To inspect measured audio, open a recording in **Studio → Library → Saved** and flip the card through **Clip**, **Cube**, **Layers**, **Spectrogram** and **Tags**.
 
 ## Releases
 
-`v0.1.0` is the initial public Gen-Audio release. The GitHub release carries
-the Python wheel and source archive, Windows NSIS/MSI installers, an unsigned
-by default MSIX, a tools-only NuGet package, native MCP, ACP, and harness
-executables, checksums, and source provenance. The release does not bundle
-model weights or generated audio.
+See the [1.7.0 downloads](https://github.com/DarbotLM/gen-audio/releases/tag/v1.7.0), [Wingen framework](docs/WINGEN_AUDIO.md) and [voice setup](docs/RELEASES.md#voices-and-workers). The SDK uses `GEN_AUDIO_REPO` to find the actor catalog in a local checkout.
 
-The optional speech forks are published separately under the pinned
-`py315-2026.11.24` tag for Misaki/Kokoro and the isolated `py314-2026.11.22` tag for Kokoro-ONNX in
-[`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.11.24),
-[`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.11.24),
+The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) lists the Windows installers, tools NuGet package, Python wheel and source archive. The desktop uses DarbotLM’s Tauri 3 CEF runtime, Vite and .NET 11. It includes the five reference WAVs from the Git LFS library. Model weights are installed separately. For local development, use Node 26 and Python 3.15.2.
+
+All optional speech forks are unified on **Python 3.15.2** — including native
+`cp315`/`cp315t` ONNX Runtime 1.33.0 from
+[`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/v0.9.5),
+[`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.12.02),
+[`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.12.02),
 and
-[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/py314-2026.11.22).
-Those repositories are private, so installers use authenticated GitHub CLI
-access; the public Gen-Audio package cannot anonymously download their wheels.
+[`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/v0.9.5).
 
-See [docs/RELEASES.md](docs/RELEASES.md) for the release matrix, verification
-procedure, known limitations, and complete release notes.
+See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASES.md](docs/RELEASES.md) for
+the full release matrix, verification procedure, known limitations, and complete
+release notes.
 
-## Wingen Audio
+## Wingen Audio and the bitdot cube
 
-The eight-layer desktop release on DARBOTLM uses a per-user output directory
-for Wingen Audio. Its Cube tab plots the eight measured acoustic layers over
-the recording's spectrogram. [Output settings, CLI commands and bitdot layers](docs/WINGEN_AUDIO.md)
+Wingen Audio generates and analyzes local audio. The native CLI writes media to
+the configured output directory and prints the effective path with
+`wingen.audio output-dir`. On an unconfigured Windows account the default is
+**Documents/Wingen Audio**. [Output configuration and CLI commands](docs/WINGEN_AUDIO.md)
+
+The **Cube** tab displays eight measured `library_r5` acoustic planes above the
+selected WAV's spectrogram (`signal`, `timbre`, `tonality`, `confidence`,
+`quality`, `pitch`, `pace`, `volume`), with per-layer `lin`/`log`/`var σ`
+scaling, 3D vertical signal relief, `Overlay (OL)` correlation plane, full 360°
+orbit + 8× zoom/pan, and live `±σ` time-slice readout. A portable `.bdt` stores
+both a decodable audio stream and its quantized descriptor track.
+[Camera controls and layer definitions](docs/EIGHT_LAYER_AUDIO.md) ·
+[Bitdot packing and decoding](docs/wingen-codec.md#bitdot-archive)
+
+## Studio Playback
+
+For the interactive **AgentVoice** backs, see [Rotate an AgentVoice cube](docs/EIGHT_LAYER_AUDIO.md#rotate-an-agentvoice-cube). Each card shares one playback clock between its front editor and casting cube. Switch to **Source** for archived appearances.
+
+Open **Studio** (`slide:studio`) next to **Cube** in the desktop build from this checkout.
+
+1. Choose **Built-in** or **Saved** in **Library**, then select a title in **Clip catalog**. The footer searches all clip titles, even when the catalog is filtered. **Now playing** and the title and length tooltips show the engine, duration, sample rate, channels and WAV size when available. A dash means the length is unknown.
+2. Press **Play** in **Now playing**. Scrub or change speed and compare the lower-left timestamps in **Monitor**, **Spectrogram** and **Closed captions**. Select **Monitor** to open the full **Video** view.
+3. Use **+** beside a clip or **+ Queue** for the current recording. **Queued** shows playback order, including repeats. Remove an entry with **×**. **Next** plays the first queued item. Studio advances automatically when a clip ends while the tab is active. The queue lasts for the session.
+
+The **Widgets** arrow moves the shortcut pane to either side and remembers your choice locally. Select a tile to open Audio, Video, Cube, Voice tools, Models or Plugins. Use the flip control on a tile or workspace panel for **Guide**, **Data** and **Schema**. Press **Esc** to close the details.
+
+### Follow a caption
+
+**Closed captions** has its own header tabs. In **Preview**, each word fills green as it plays. The bottom-right counter shows the current card and total. The list shows up to seven characters per card. Select a preview to jump to that card, or hover for the full text and start time. Flip to read full-width captions. **Data** shows the active words, timing and review details. **Schema** describes those fields.
+
+The [library manifest](apps/desktop/public/library/manifest.json) includes reviewed captions for eight built-in clips. Saved clips need a [local caption file](docs/ARCHITECTURE.md#desktop-caption-files) beside the WAV. Recording, generating or playing a clip does not automatically transcribe it.
 
 ## Synthesis engines
 
 The Python 3.15.2 Kokoro stack is pinned to the DarbotLM forks and their
-`py315-2026.11.24` release wheels:
-[misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.1`,
+release wheels:
+[fonnx](https://github.com/DarbotLM/fonnx) `0.9.5` (`onnxruntime==1.33.0` `cp315`, `onnx==1.24.0` `cp315`),
+[misaki](https://github.com/DarbotLM/misaki) `0.9.4+py315.2`,
 [kokoro](https://github.com/DarbotLM/kokoro) `0.9.4`, and
-[kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.6.1`.
+[kokoro-onnx](https://github.com/DarbotLM/kokoro-onnx) `0.9.5`.
 They stay optional and import only when an engine is requested.
 
 `kokoro_onnx` accepts a local ONNX graph and voice pack, supports
@@ -99,7 +129,7 @@ codec and keeps its own voice preset format.
 
 ## Speech recognition
 
-Use Transformers 5.23.0 with Accelerate for the Microsoft VibeVoice ASR-HF
+Use Transformers 5.25.1+ with Accelerate for the Microsoft VibeVoice ASR-HF
 checkpoint. The command reads local weights and emits JSON with plain text,
 speaker segments, and timestamps. Use `--context` for vocabulary hints. Set
 `GEN_AUDIO_VIBEVOICE_ASR_MODEL` to the ASR-HF directory to use it for Gen-Audio
@@ -108,6 +138,41 @@ transcript QA. `GEN_AUDIO_VIBEVOICE_ASR_CONTEXT` supplies optional QA vocabulary
 ```powershell
 gen-audio-transcribe-vibevoice recording.wav --model C:\models\vibevoice-asr-hf --context "Darbot, VibeVoice"
 ```
+
+### Yumlog Studio integration
+
+Yumlog discovers a gen-audio checkout, Python environment, Kokoro engine/voice,
+and VibeVoice ASR checkpoint without requiring files to move into Yumlog. The
+recommended local layout is:
+
+```text
+<dlm-lib>\
+  models\
+    vibevoice-asr-hf\
+  services\
+    gen-audio\
+```
+
+Yumlog first honors `GEN_AUDIO_ROOT`, `GEN_AUDIO_PYTHON`,
+`YUMLOG_GEN_AUDIO_ENGINE`, `YUMLOG_GEN_AUDIO_VOICE`, and
+`GEN_AUDIO_VIBEVOICE_ASR_MODEL`. When `GEN_AUDIO_ROOT` is unset it can discover
+an existing checkout such as `G:\gen-audio`. For the Kokoro ONNX environment,
+Yumlog uses the checkout's `.venv-kokoro-onnx\Scripts\python.exe`, engine
+`kokoro_onnx`, and voice descriptor `kokoro_onnx.af_heart` when those assets
+exist.
+
+`VibeVoice ASR checkpoint` is intentionally not inferred from a synthesis
+checkpoint. It must point to a VibeVoice ASR-HF directory. This keeps
+speech-synthesis weights separate from transcription weights and prevents a
+working TTS checkout from being advertised as usable ASR.
+
+Yumlog executes the same stable boundaries documented here:
+
+- `python -m gen_audio.cli.render_speech`
+- `python -m gen_audio.cli.transcribe_vibevoice`
+
+The JSON receipt remains authoritative; Yumlog verifies generated WAV SHA-256,
+sample rate, and duration before attaching output to a Studio card.
 
 Use a separate environment for the Microsoft streaming source, Transformers
 4.57.6, and either ASR Streaming checkpoint. Install this package in that
@@ -155,11 +220,108 @@ npm run build
 npm run dev   # browser preview on :1420, or `cargo tauri dev` inside src-tauri
 ```
 
-The board sits inside a viewport border beside a blue setup pane. Drag a green engine card into the upper half of that pane to load the voice model. **Agent** is a voice persona (Anton, Alice, Khortana, Rocky, and the rest of the catalog, up to 8 on a track). **Voice** is the TTS or G2P model (kokoro-onnx, DarbotLM Kokoro, misaki, and the unavailable slots). Copilot, Claude, GPT, and Gemini stay on the Connectors slide. `af_heart` is a Kokoro pack id referenced by persona Alice, not a Voice option. The `+` next to Agent adds another persona. Duration and a pasted prompt sit under that. Those controls redraw the spectrogram panel for that profile. The map is not speech.
+### AgentCards and live tiles
 
-Viewport tabs are Voice models, AgentVoice, Audio, Video and Cube. AgentVoice shows one flipcard per Yumlog Studio speaker voice (imported with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`): the front has the name, appearance count, total time, an appearance timeline, play/scrub and the voice's spectrogram; the back has the voice's inverse-HDR cube and the appearance list. A voice without a WAV says unavailable. The Audio tab (formerly Audio clips; slug `slide:library`, alias `slide:audio`) holds the library clip tiles and the same AgentVoice flipcards. Library tiles with a real `wavUrl` expose play, pause, and a scrubber. If the WAV is not in this build the transport says the file is missing and does not invent audio. Magpie, VibeVoice, and Pocket stay unavailable. Flip a voice-profile tile for tone, purpose, domain, accent, traits, refs, a 2D browser map, and a 3D hook when a library cube JSON exists. Rename on a clip changes the semantic name and the face name in the window only.
+An **AgentCard** is one full dashboard page. The eight tabs run from **Agent Voice Models** through **Voice tools**, **AgentVoice**, **Audio**, **Video**, **Cube**, **Studio** and **Plugins**. The default dashboard has ten positions. Audio spans two AgentCards, **Audio** and **Audio · AgentVoice**. **Pipeline** follows Plugins and has its own position dot.
 
-Each card is a live tile: the front stays compact, and Enter or Flip turns it. Arrow keys move between cards. Home and End jump. "Clear viewport" shows the empty state inside the same border. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add "Load labeled example" and "Run Python improve on fixture"; release builds have neither control, and the release exe does not register the `viewport_example` or `run_fixture_improve` commands.
+Use the position dots, scroll one page at a time, or press **Page Up** or **Page Down**. **Home** and **End** jump to the first and last AgentCards. **Left** and **Right** move between tiles on the current page when the dashboard has focus.
+
+Choose the glyph beside **Live Tiles** to flip the whole dashboard to the wiki. Its index starts on the current AgentCard. Expand a section to see its rectangular preview and read the full wiki card alongside it. **Open Studio**, for example, takes you to Studio. **Esc** or **Live tiles** returns to the page you were using. A tile’s own **Flip** control changes that tile alone.
+
+Automation still uses `ui_navigate` with `slide:<slug>`. See the [AgentCard navigation table](docs/ASSET_OBJECT_MODEL.md#agentcard-navigation) for the position and protocol names.
+
+### Voices and recordings
+
+In the setup pane, **Agent Voice Profile** selects a persona. Use **+** to add up to eight personas to a track. **Agent Voice Model** selects the speech or pronunciation model. For example, `af_heart` is Alice’s Kokoro voice pack. Set the duration and paste a prompt below these controls.
+
+Check the model’s status before generating speech. For a recorded example, flip the model tile and choose **Cube** when available. A stored recording can play even when the [synthesis engine](#synthesis-engines) is unavailable locally.
+
+**AgentVoice** shows one tile per imported Yumlog Studio speaker. Import voices with `python -m gen_audio.cli.agent_voices import <studio-dir> --set <name>`. Expand **Source recording + analysis** to check for an original WAV or a reconstructed preview. Flip the tile to inspect the inverse-HDR cube and speaker appearances.
+
+**Audio** holds library clips and a second page of speaker tiles. Play, pause or scrub a clip with an available WAV. Renaming a clip changes its semantic and display names in the current window. In **Voice tools**, flip a profile tile to inspect its tone, accent, traits and references.
+
+Persona and AgentVoice tiles also expose a **flat bitcube voice EQ** measured
+from actual sample audio: eight bands at 80, 160, 315, 630, 1250, 2000, 3200,
+and 5000 Hz, with gains from -24 to +24 dB. The dashed spectrum is the source,
+the solid spectrum is the edited audio, and the dots are time-sliced band RMS.
+Speed (0.5-2x) and pitch (-24 to +24 semitones) are independent; Tone shifts
+the vocal-tract envelope without changing pitch. All four dials use 0.01 steps;
+vertical dragging moves one step per pixel, or ten with Shift. Energy changes
+gain and dynamics, with a -1 dBFS output ceiling when processing is applied.
+**Open studio** opens original/edited audition, microphone recording, audio
+import, named editable variations saved in IndexedDB, WAV export, and settings
+export. Recording and imported excerpts are bounded to 30 seconds; imported
+files must be smaller than 100 MB. Saves belong to the current app/browser
+origin, so export audio before moving to another installation.
+
+All seventeen catalog personas have VoiceProfile tiles and genuine Kokoro samples using their
+packs or blends. **Max** combines `am_puck` and `am_fenrir` with upbeat,
+energetic reference pacing; **Chach** combines `af_bella` and `af_heart` for
+a warm, articulate female voice. Both appear in the desktop persona cards,
+the Agent selector, and the voice editor's synthesis selector. Each actor has
+eight editable shaping presets with subtle speed offsets (at most 3%).
+**Create 8 preset profiles** renders each preset against that actor's current
+sample and saves the original audio plus editable settings locally, without
+overwriting existing presets or custom edits. The twelve
+AgentVoice casting samples use the stock voices,
+locales, and speeds declared in `voices/agents/persona-voice-casting/`; they
+explicitly **do not claim to match the original Yumlog speakers**. Original
+recordings, reconstructions, spectrograms, and cubes remain under **Source
+recording + analysis**. Render a fresh sample with the local engine or import a
+recorded performance. Happy, tired, and energetic delivery presets adjust
+Kokoro synthesis speed and pauses; Kokoro is not an emotion-conditioned acting
+model. The energy knob also affects the recorded audio's intensity and dynamics.
+Neither a preset nor the EQ is a voice-cloning claim.
+
+Real Audio clip tiles have a **Recording track** selector: the original recording
+or a separate full performance by each of the 29 studio/casting actors.
+The cube explainer has an exact shipped transcript and supports all 29 tracks.
+Clips without their exact source text retain only the original; no guessed or
+transcribed replacement is generated. Frank uses British `bm_fable`, distinct
+from Optimus Timelarp's American blend; Curious Builder uses `af_jessica`,
+distinct from Alice. Unmodified factory presets follow refreshed casting samples;
+custom edits and original recordings are preserved.
+
+Generate these tracks through the existing CLI with
+`scripts\synth_kokoro_onnx.py --actor-tracks -o <user-library>\voice-samples\actor-tracks`.
+One resident CPU Kokoro session checks distinct style vectors and writes
+hash-verified WAVs and provenance receipts outside the app bundle. The embedded
+`library/actor-tracks.json` contains only metadata. The desktop loads recordings
+through its authenticated local listener and verifies their hashes before
+playback. Alternate tracks never reuse the original clip's cube or spectrogram.
+
+The Audio tiles' **Cube** and **Layers** faces render the original recording's
+actual eight-layer revision-5 JSON using the same scaled point-cloud renderer
+as the AgentVoice backs, not static PNGs. Each cube fills its tile and follows
+only its own original audio clock; actor recordings never borrow that analysis.
+**Open in Cube tab** opens the full orbit/zoom view. The bitcube equalizer uses
+the existing blue/green/black card theme, with blue source and green edited traces.
+
+`scripts/synth_kokoro_onnx.py --persona alice --text "Your sample text" --delivery
+happy --energy 0.5 --improve -o sample.wav` uses the same synthesis path as the
+editor. Casting aliases such as `thoughtful_guide` are also accepted. The native
+`synth` tool accepts `text`, `personaId`, `delivery`, `energy`, and `speed`; its
+response exposes `wavUrl` only after validating and persisting actual speech.
+
+Connection and operation messages appear at the lower edge of the viewport. Dev and test builds (`VITE_GEN_AUDIO_FIXTURES=1` with a debug Tauri shell) add **Load labeled example** and **Run Python improve on fixture** to the viewport controls. Release builds omit those controls and the `viewport_example` and `run_fixture_improve` commands.
+
+When the original AgentVoice WAV is missing, the catalog still records its SHA-256. Use that hash to identify an exact copy. To hear the frequency and timing information retained by the library images, run this command from an installed Gen-Audio Python environment:
+
+```powershell
+python scripts/spectrogram_preview.py apps/desktop/public/library "$env:TEMP/agentvoice-previews"
+```
+
+The command checks each PNG against its catalog hash and writes separate `.spectrogram-preview.wav` files plus a manifest. Each preview interpolates the image’s frequency bands, supplies synthetic phase, and tapers both ends. Rendering targets −20 dBFS active RMS with a −3 dBFS sample-peak ceiling. The images store ten columns per second and discard phase and absolute level. Use the previews to hear broad spectral changes. Recover the original WAV or a sample-bearing archive for faithful speech.
+
+The Windows release build stages these previews automatically. Pass `-PreviewPython` to select a Python environment with NumPy and Pillow. For a frontend-only build, point the command’s output at `apps/desktop/public/library/agentvoice/previews` before starting Vite. In the AgentVoice and Audio views, a tile plays its verified original when present, otherwise it plays its labeled spectrogram preview when available. Each preview is matched to the catalog by both its source WAV and image hashes.
+
+The Studio Ignite `curious_builder` tile uses a **Bitdot preview**. Its recipe matches the original recording’s hash. The renderer uses the original cube’s signal, tonality, confidence and quality cells to protect salient bands during noise reduction. It estimates periodic excitation from harmonics visible in the spectrogram and retains noise excitation for unvoiced sounds. Wingen then analyzes the reconstruction into eight layers, decimates the audio from 16 to 12 kHz, packs it with 8-bit μ-law and supplies the archive’s decoded WAV to the player. The inferred excitation cannot establish the original speaker’s waveform or exact words.
+
+`practical_explorer` instead uses a **curated source-clean preview**. Its exact Yumlog source WAV is cleaned with the reusable `agentvoice_24k` profile: preserve phase and duration, remove sub-70 Hz rumble, rebalance the 200/650/2500 Hz speech bands, cap peak at −3 dBFS while targeting −22 dBFS RMS, and publish mono PCM16 at 24 kHz. The receipt records spectral entropy, flatness, centroid, crest, contrast and band-energy measurements before and after cleanup. The Bitdot Braille VibeVoice-1.5B WAV is the reference hash in this recipe; it contributes a measured target, not copied voice identity.
+
+Use `--bitdot-host PATH` to select the Wingen executable outside a Windows release build. Use `--bitdot-artifacts DIRECTORY` to retain the intermediate WAV, eight-layer cube, archive and decoded WAV for comparison. Use `--alias practical_explorer --source-audio PATH` only when rebuilding the curated source-clean WAV from the exact catalog hash. A clean checkout preserves and verifies the committed curated WAV; it does not overwrite it with a random-phase sonification.
+
+All synthesis engines share the 24 kHz cleanup boundary through `adapters.synthesize_and_clean()` or the generation pipeline. Kokoro and Kokoro-ONNX emit speech, with Misaki optionally supplying G2P; Misaki itself is not a waveform engine. VibeVoice emits 24 kHz audio and receives the same measured cleanup and entropy receipt.
 
 The card contract is `schemas/card-viewport.schema.json`. The example board is `schemas/examples/viewport.example.json`.
 
@@ -176,7 +338,7 @@ MCP is stateless: `initialize` stores no session, HTTP does not set `Mcp-Session
 
 ACP is session-scoped because that protocol requires `sessionId`. `session/new` can bind persona agents and a Voice model. A prompt such as `profile alice`, `agent alice rocky voice kokoro_onnx`, or `generate` calls those MCP tools and emits `tool_call` updates. `generate` also calls `synth` when the Voice model has an adapter, and the result stays a refusal until model files are configured. Prompt audio is false. The exact prompts `health` and `status` still return connector health. The harness prints JSONL. It skips synthesis instead of inventing speech. `--fixture` writes a labeled sine WAV. `--improve` runs the Python publish chain on that fixture when the checkout is available.
 
-Connector environment variables, mock behavior, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
+Plugin controls, connector configuration, and the live flag are in [docs/CONNECTORS.md](docs/CONNECTORS.md).
 
 ## Python SDK
 
@@ -191,20 +353,20 @@ AgentYankers episodes are a format in that SDK. `gen_audio.agentyankers` mixes a
 | Piece | Status |
 | --- | --- |
 | `Speaker N` parsing and cast-map voice resolution | Implemented |
-| Multi-turn synthesis via `kokoro-onnx` 0.6.1 | Implemented: timed, streamed, blended, continuous, CPU/GPU-provider-aware when local model files are provided |
+| Multi-turn synthesis via Python `kokoro-onnx` 0.9.5 | Implemented: timed, streamed, blended, continuous, CPU/GPU-provider-aware when local model files are provided |
 | Publish chain: trim silence, ~70 Hz high-pass, peak ~0.89, resample 24 kHz | Implemented |
 | Before/after spectrogram PNGs | Implemented |
 | Inverse-HDR / BW95 / clip-fraction revision sketch | Implemented as a heuristic, not a mastering standard |
 | Engine compare on WAVs you already have | Implemented as measurement only; it does not rank engines |
 | VibeVoice, Magpie, Pocket TTS, DarbotLM Kokoro | VibeVoice and both Kokoro backends have adapters that run when real weights are configured. Magpie and Pocket stay separate optional runtimes |
 | AgentYankers episode format | Implemented. Dry-run tones, or VibeVoice commentary when weights are configured. Laugh, stinger, bed, spectrogram, and cube revision |
-| Misaki 0.9.4+py315.1 | Implemented as English/Japanese/Chinese/Korean/Vietnamese and eSpeak G2P. It is never presented as a waveform engine |
+| Misaki 0.9.4+py315.2 | Implemented as English/Japanese/Chinese/Korean/Vietnamese and eSpeak G2P. It is never presented as a waveform engine |
 | Node HTTP process | Not started by import. URL helpers plus `python -m gen_audio.node_http` |
 | Tauri desktop card viewport | Implemented. Agent is a persona and Voice is a TTS model. Library tiles play a WAV when the file loads. The spectrogram panel follows that profile. The pipeline cube card stays a fixture; the spatial slide draws library cube JSON when a clip has one |
 | Stateless MCP (`gen-audio-mcp`) | Implemented (stdio and loopback HTTP) |
 | ACP agent (`gen-audio-acp`) | Implemented handshake and `session/prompt` |
 | Harness traces (`gen-audio-harness`) | Implemented. Synth is skipped without weights |
-| Copilot, Claude, GPT, Gemini connectors | Implemented. Mock unless a key is set and `GEN_AUDIO_CONNECTOR_LIVE=1` |
+| Copilot, Claude, GPT, Gemini connectors | Provider requests require credentials and `GEN_AUDIO_CONNECTOR_LIVE=1` |
 | Agent Yankers (`gen_audio.shows.agent_yankers`) | Premise, marks, call-session plan, voiceover plan, and the genaid episode manifest are implemented. The call runner refuses a mark without recorded two-party consent. LiveKit, PersonaPlex, and VibeVoice host lines stay stubbed and write no audio |
 
 kokoro-onnx voice ids in the example cast are `af_heart` (Alice, Speaker 1) and `am_michael` (Frank, Speaker 2). Those ids exist in the Kokoro v1 voice list. A voice id still has to be present in the voice pack you load; this repo does not check that until kokoro-onnx does.
@@ -246,7 +408,7 @@ For a complete Windows node, use the one-command bootstrap from the
 ```powershell
 $toolbox = Join-Path $env:TEMP 'gen-audio-toolbox.ps1'
 Invoke-WebRequest `
-  -Uri 'https://raw.githubusercontent.com/darbotlabs/gen-audio/main/scripts/toolbox.ps1' `
+  -Uri 'https://raw.githubusercontent.com/DarbotLM/gen-audio/main/scripts/toolbox.ps1' `
   -OutFile $toolbox
 pwsh -NoProfile -File $toolbox -Step Node -RepoRoot 'G:\gen-audio'
 ```
@@ -275,8 +437,11 @@ $env:GEN_AUDIO_KOKORO_VOICES = 'C:\models\voices-v1.0.bin'
 Those filenames are the v1 pair documented by kokoro-onnx. The model assets
 remain separate from the DarbotLM package wheels: the code fork has release
 wheels but no replacement graph release, so the toolbox verifies the upstream
-model asset independently. Do not commit model files here. `.gitignore` ignores
-`*.onnx`, `*.bin`, `*.wav`, and `models/`.
+model asset independently. Do not commit model files here. `.gitignore` ignores `*.onnx`, `*.bin`, and
+the `models/`, `artifacts/`, `audio/`, `outputs/`, and `voice-library/`
+directories. Repository WAVs are tracked with Git LFS. A fresh clone needs
+Git LFS: run `git lfs install`, then `git lfs pull` if any `*.wav` file is
+pointer text instead of audio.
 
 The `vibevoice` extra is the locked VibeVoice-1.5B inference runtime (torch
 2.14.1+cpu from the PyTorch CPU index, Transformers `>=5.17,<6`, Accelerate
@@ -298,10 +463,11 @@ It does not include VibeVoice code or weights. Upstream `datasets`,
 Keep downloaded `kokoro-v1.0.onnx` and `voices-v1.0.bin` in `models/`.
 Keep generated audio, harness results and logs in `artifacts/runtime/`; neither
 directory is committed. Install the Python package into `.venv` with the Kokoro
-extra before starting the services. The former sibling deployment folders are
-not required.
+extra before starting the services.
 
-From any working directory, run the checkout's `scripts\run.ps1`:
+Run these examples from the checkout root. From another working directory,
+invoke `scripts\run.ps1` by its full path; the launcher resolves the checkout
+from the script location.
 
 ```powershell
 .\scripts\run.ps1 -Service Mcp       # native MCP, loopback :8765
@@ -309,11 +475,15 @@ From any working directory, run the checkout's `scripts\run.ps1`:
 .\scripts\run.ps1 -Service Desktop   # native release app, not Vite
 .\scripts\run.ps1 -Service Preview   # optional Vite preview, loopback :1420
 .\scripts\run.ps1 -Service Mcp -Check
+.\scripts\run.ps1 -Service Desktop -Port 8768 -Check
 ```
 
-Each invocation runs in the foreground; use a separate terminal or your service
-supervisor. `-Port` overrides that service's port. `-Check` prints paths and
-arguments without changing files or starting a process. Before an actual MCP,
+Actual launches run in the foreground; use a separate terminal or your service
+supervisor. For MCP, Node and Preview, `-Port` selects the listener port. For
+Desktop, it selects the preferred address of the app's MCP sidecar (in the
+`8765`–`8770` range), not a port for the UI. `-Check` prints the launch plan
+without changing files or starting the service; it does not check that the
+executable exists or the port is free. Before an actual MCP,
 Node or Preview launch, `run.ps1` reports the PID and process name already
 listening on the requested port. The launcher configures
 the native app and its child MCP/Python processes with the same checkout,
@@ -326,7 +496,8 @@ pre-existing files cannot be overwritten or read as scratch inputs.
 
 Build the native MCP with `cargo build --release -p gen-audio-mcp`. Build the
 desktop through `scripts\build-tauri-windows.ps1 -Mode NoBundle` (or `Full` for
-installers); its locked library WAV prerequisites still apply.
+installers); the locked library WAVs from Git LFS must be present and must
+match `schemas/asset-object/media.lock.json`.
 
 ## Quickstart
 
@@ -407,28 +578,27 @@ Health: `http://<node>:8002/genaid-audio/health`
 
 ## Scripts
 
-Windows tooling uses a small set of canonical entry points. Compatibility scripts run under Windows PowerShell 5.1 and PowerShell 7; GPU/native worker and cube entry points use PowerShell 7. Each entry point checks every native exit code and exits non-zero on failure. Extend an existing entry point with a parameter instead of adding an arbitrary script: `scripts/test.ps1` fails on scripts outside its explicit allowlist, including untracked and gitignored files such as anything under `artifacts/`.
+Windows tooling uses a small set of canonical entry points. Compatibility scripts run under Windows PowerShell 5.1 and PowerShell 7; GPU/native worker and cube entry points use PowerShell 7. Each entry point checks every native exit code and exits non-zero on failure. Extend an existing entry point with a parameter instead of adding an arbitrary script: the sprawl contract in `runtimes/powershell/BuildScripts.Tests.ps1` fails on tracked or untracked scripts outside its explicit allowlist.
 
 | Entry point | What it does |
 |---|---|
 | `scripts\toolbox.ps1 -Step Node -RepoRoot <path>` | Fresh-node bootstrap: clone or preserve the checkout, install the complete framework and model files, build, test, persist local configuration, launch Node/MCP/preview, and verify health. |
 | `scripts\run.ps1 -Service Mcp\|Node\|Desktop\|Preview [-Port n] [-Check]` | Launches against checkout-local `models/`, `.venv/` and `artifacts/runtime/`. Native desktop children inherit the same configuration. `-Check` prints the launch plan without side effects. |
-| `scripts\build-tauri-windows.ps1 [-Mode Full\|NoBundle] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci`, and invokes the locally installed Tauri CLI. `Full` (default) builds and verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. `NoBundle` runs `tauri build --no-bundle`, which still embeds `frontendDist`. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
-| `scripts\cube_layers.ps1 WAV OUT_JSON -Stem name -Engine engine [-Label text] [-Png OUT_PNG]` | PowerShell 7 operator entry point for Library rev-3 cube generation. `.NET 11`/F# owns WAV parsing, STFT, the four layers, preview selection, JSON, and native PNG output inside `wingen.audio.exe`; Python is not launched. |
+| `scripts\build-tauri-windows.ps1 [-Mode Full\|NoBundle] [-NoRestore] [-CertificateThumbprint thumb]` | The only build path. Imports the MSVC environment (`Import-VsDevEnv`), checks every locked library WAV, builds and handshakes both `gen-audio-mcp` and `gen-audio-acp`, hash-checks their `externalBin` staging, runs `npm ci` unless `-NoRestore` reuses installed dependencies, and invokes the locally installed Tauri CLI. `Full` (default) builds and verifies NSIS/MSI payloads first, then creates MSIX and NuGet packages from those exact proven hashes. `NoBundle` runs `tauri build --no-bundle`, which still embeds `frontendDist`. Packages default to unsigned; an operator may opt into signing with an existing code-signing certificate. The build judges `dist`, `gen-audio.exe`, installer payloads and the staged sidecars by content, never mtime, and prints `BUILD_OK` only after every output and provenance gate passes. Every run, failed ones included, saves its transcript to `target/logs/build-<sha>-<timestamp>.log`. |
+| `scripts\cube_layers.ps1 WAV OUT_JSON -Stem name -Engine engine [-Label text] [-Png OUT_PNG]` | PowerShell 7 operator entry point for Library rev-5 cube generation. `.NET 11`/F# owns WAV parsing, STFT, the eight layers, preview selection, JSON, and native PNG output inside `wingen.audio.exe`; Python is not launched. |
 | `scripts\pack-windows-msix-nuget.ps1` | Allowlisted packaging helper called by `build-tauri-windows.ps1 -Mode Full` after NSIS/MSI verification. It creates `bundle\msix` and `bundle\nuget` from verified `gen-audio.exe`, MCP and ACP release binaries, rechecks archive payload hashes, and signs both only when `-CertificateThumbprint` names an existing certificate with a private key. |
 | `wingen.audio.exe` | Self-contained .NET 11 Windows-native execution host. C# owns worker HTTP, JSON limits, atomic artifact promotion, PowerTorch runtime access, and MXC execution; F# owns worker contracts and placement scoring. `worker` drives the `/v1` model-worker API, `mxc` uses DarbotLM/MXC ProcessContainer or WSLC, and `powertorch probe` reports the pinned native tensor/runtime capabilities. |
 | `scripts\cluster.ps1` / `scripts\model_clients.ps1` | PowerShell 7 production control plane. Cluster control adds CIM, GPU, volume, worker, path, and native-host inventory with SSH and fallback. Model clients prefer `wingen.audio.exe` when available and retain PowerShell HTTP as a resilient extension path. |
 | `scripts\plugins.ps1` | Native adapter registry and remoting boundary. VibeVoice 7B and PersonaPlex dispatch through `wingen.audio.exe`, with Windows `~\.ssh`, logged-in WSL SSH state, or PowerShell Remoting. `adapters.py` remains only as a compatibility bridge for not-yet-migrated engines. |
 | `scripts\contracts.ps1`, `scripts\execution.ps1`, `scripts\preflight.ps1`, `scripts\vibevoice.ps1` | PowerShell-native VibeVoice contract, placement, safetensors/tokenizer/WAV preflight, and generation orchestration. The entry point imports the pinned DarbotLM/PowerTorch binary module and fails closed with named capability gaps until every required 7B operator is implemented; it never launches Python. |
-| `scripts\test.ps1 [-Tag name] [-Skip Pssa,Sprawl,Pester,Regen,Cargo,Npm] [-SprawlExclude path] [-FromLock \| -WithWav]` | Runs an EOL preflight, PSScriptAnalyzer 1.24.0, the script-sprawl gate, native Pester 5.7 contracts under `runtimes/powershell`, generated-output verification, `cargo test --workspace`, the desktop TypeScript gates, and a native PowerShell dist release gate. Pester tests use PowerShell's `TestDrive` and clean up automatically. `-FromLock` uses locked WAV facts in CI; `-WithWav` proves staged WAV bytes. Logs go to `artifacts/test-logs/`. |
 | `scripts\mcp-call.ps1 -Tool <name> [-ArgsJson <json>] [-Port <n>]` | One MCP `tools/call` over HTTP. Finds the server from `-Port`, `GEN_AUDIO_MCP_ADDR`, `127.0.0.1:8765`, then the loopback ports a `gen-audio` process listens on, and checks `initialize` says `gen-audio`. Example: `scripts\mcp-call.ps1 -Tool ui_navigate -ArgsJson '{"slide":"slide:library"}'`. |
-| `scripts\ui-shot.ps1 -Out <png>` | Captures the Gen-Audio window with Win32 `PrintWindow`. No input injection and no screen-scrape fallback. Fails on a blank capture and prints the PNG's sha256. |
+| `scripts\ui-shot.ps1 -Out <png>` | Captures the Darbot WinGEN window with Win32 `PrintWindow`. No input injection and no screen-scrape fallback. Fails on a blank capture and prints the PNG's sha256. |
 
 See [docs/WINGEN_AUDIO.md](docs/WINGEN_AUDIO.md) for the verified command
 surface, native model state, PowerTorch/MXC pinning, SSH/WSL/PowerShell remoting,
 release integration, and the exact remaining production gates.
 
-`scripts/lib/devenv.ps1` holds the shared helpers (`Import-VsDevEnv`, `Invoke-Checked`) and is the only file that may source `vcvars64.bat`. The remaining `scripts/*.py` files are compatibility shims into `gen_audio.cli`. Library rev-3 cube JSON/PNG comes from `scripts\cube_layers.ps1 WAV OUT_JSON -Stem STEM -Engine ENGINE [-Label LABEL] [-Png PNG]`; the F# generator records its own normalized source hash. The existing Python manifest command still synchronizes legacy cube blocks while the rest of manifest ownership moves native. The Library manifest has one home, `apps/desktop/public/library/manifest.json`. Vite copies it into `dist` at build time.
+`scripts/lib/devenv.ps1` holds the shared helpers (`Import-VsDevEnv`, `Invoke-Checked`) and is the only file that may source `vcvars64.bat`. The remaining `scripts/*.py` files are compatibility shims into `gen_audio.cli`. Library rev-5 cube JSON/PNG comes from `scripts\cube_layers.ps1 WAV OUT_JSON -Stem STEM -Engine ENGINE [-Label LABEL] [-Png PNG]`; the F# generator records its own normalized source hash. The existing Python manifest command still synchronizes legacy cube blocks while the rest of manifest ownership moves native. The Library manifest has one home, `apps/desktop/public/library/manifest.json`. Vite copies it into `dist` at build time.
 
 ## Layout
 
@@ -444,7 +614,7 @@ src/gen_audio/          installable package
   node_http.py          loopback genaid-audio health, ready, and AgentYankers routes
   agentyankers/         AgentYankers rundown mix, consent, and VibeVoice commentary
   cube_revision.py      serial inv-HDR / BW95 / clip_frac sketch
-  cube_layers.py        compatibility reference for the native F# Library rev-3 generator
+  cube_layers.py        compatibility reference for the native F# Library rev-5 generator
   compare.py            measure existing WAVs
   engines.py            compare-list registry
   serve.py              per-node URL and health-body helpers
@@ -463,7 +633,23 @@ docs/SERVE_APIM.md
 ## Tests
 
 ```powershell
-pwsh -NoProfile -File .\scripts\test.ps1
+# PowerShell: PSScriptAnalyzer 1.25.0 over every tracked script, then the Pester contracts
+$settings = (Resolve-Path PSScriptAnalyzerSettings.psd1).Path
+git ls-files '*.ps1' '*.psm1' '*.psd1' | ForEach-Object { Invoke-ScriptAnalyzer -Path (Resolve-Path $_).Path -Settings $settings }
+Invoke-Pester -Path runtimes/powershell -Output Detailed
+
+# Rust and generated outputs (CI uses --from-lock; drop it when the library WAVs are on disk)
+cargo test --locked --workspace
+cargo run --locked -p gen-audio-core --example build_assets -- --from-lock
+cargo run --locked -p gen-audio-core --example asset_vectors
+python scripts/cube_revision.py manifest
+git diff --exit-code -- apps/desktop/public/library schemas
+
+# Desktop UI
+npm --prefix apps/desktop ci
+npm --prefix apps/desktop test
+npm --prefix apps/desktop run build
+pwsh -NoProfile -File scripts/lib/release-gate.ps1 -Dist apps/desktop/dist
 ```
 
 PowerShell, build-script, runner, and native runtime orchestration contracts run

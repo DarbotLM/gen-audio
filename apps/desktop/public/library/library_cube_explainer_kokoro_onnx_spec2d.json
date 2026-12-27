@@ -6,10 +6,10 @@
     "n_fft": 2048,
     "hop_frames": 2400,
     "n_bands": 64,
-    "width_px": 1571,
+    "width_px": 330,
     "height_px": 64,
-    "duration_ms": 157134,
-    "covers_ms": 157100,
+    "duration_ms": 33050,
+    "covers_ms": 33000,
     "db_floor": -80,
     "colormap": "ga-ember"
   },

@@ -1,0 +1,96 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 181891,
+  "seconds": 7.578791666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Alice",
+      "voice": "af_heart",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 7.578791666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 7.658666666666667,
+      "rms_dbfs": -22.453424514802126,
+      "peak_dbfs": -2.3319149843486917,
+      "crest_db": 20.121509530453437,
+      "spectral_entropy": 0.6602673313230653,
+      "spectral_flatness": 0.10387742618904594,
+      "spectral_centroid_hz": 617.8164524510948,
+      "speech_contrast_db": 43.58558549181357,
+      "band_energy": {
+        "80-300Hz": 0.4829245908949665,
+        "300-1200Hz": 0.39521478250544423,
+        "1200-3500Hz": 0.0792968083457731,
+        "3500-8000Hz": 0.025900735090885592
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 7.578791666666667,
+      "rms_dbfs": -23.102088863246205,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 20.102088613945156,
+      "spectral_entropy": 0.5782287072411577,
+      "spectral_flatness": 0.10011048656350331,
+      "spectral_centroid_hz": 564.0631806621924,
+      "speech_contrast_db": 40.409272004716556,
+      "band_energy": {
+        "80-300Hz": 0.6875714735511872,
+        "300-1200Hz": 0.17857662954657588,
+        "1200-3500Hz": 0.094095496119781,
+        "3500-8000Hz": 0.026709476811672857
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Alice",
+      "voice": "af_heart",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Alice. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+      "samples": 183808,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/alice.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "alice",
+    "voice": "af_heart",
+    "text": "This is Alice. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

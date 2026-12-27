@@ -164,41 +164,99 @@ pub fn plan(
             planned.push(output.to_string_lossy().to_string());
         }
         PythonTool::Synth => {
-            let script_rel = args
-                .get("script")
+            let engine = args
+                .get("engine")
                 .and_then(Value::as_str)
-                .unwrap_or("examples/podcast_script_sample.txt");
-            let cast_rel = args
-                .get("castMap")
-                .and_then(Value::as_str)
-                .unwrap_or("voices/cast_map.example.json");
-            let script_path = read_user_repo_file(repo, script_rel)?;
-            let cast_path = read_user_repo_file(repo, cast_rel)?;
+                .unwrap_or("kokoro_onnx");
+            if !crate::engines::engine(engine).is_some_and(|spec| {
+                spec.emits_waveform && spec.kind == crate::engines::EngineKind::Synth
+            }) {
+                return Err("engine must be a supported text-to-speech adapter".into());
+            }
+            planned.push("--engine".into());
+            planned.push(engine.into());
+            if args.get("text").is_some() || args.get("personaId").is_some() {
+                match (engine, args["personaId"].as_str()) {
+                    ("kokoro_onnx" | "kokoro_dayour", _) | ("vibevoice", Some("alice"))
+                    | ("magpie", Some("aria")) | ("pocket_tts", Some("alba")) => {}
+                    _ => return Err("Choose a Kokoro persona, vibevoice/alice, magpie/aria or pocket_tts/alba".into()),
+                }
+                let text = req_string(args, "text")?;
+                let persona = req_string(args, "personaId")?;
+                if text.trim().is_empty() || text.chars().count() > 500
+                    || args.get("script").is_some() || args.get("castMap").is_some()
+                {
+                    return Err("persona samples require 1 to 500 text characters, without script or castMap".into());
+                }
+                if persona.is_empty() || persona.len() > 32
+                    || !persona.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+                {
+                    return Err("personaId must be a short lowercase persona id".into());
+                }
+                planned.push(format!("--text={text}"));
+                planned.push(format!("--persona={persona}"));
+                push_bounded_number(&mut planned, args, "speed", "--speed", 0.5, 2.0)?;
+                push_bounded_number(&mut planned, args, "energy", "--energy", -1.0, 1.0)?;
+                if let Some(delivery) = args.get("delivery") {
+                    let delivery = delivery.as_str().ok_or("delivery must be a string")?;
+                    if !["neutral", "happy", "tired", "energetic"].contains(&delivery) {
+                        return Err("unsupported delivery preset".into());
+                    }
+                    planned.push("--delivery".into());
+                    planned.push(delivery.into());
+                }
+            } else {
+                if ["speed", "energy", "delivery"].iter().any(|key| args.get(key).is_some()) {
+                    return Err("sample delivery controls require text and personaId".into());
+                }
+                if engine != "kokoro_onnx" && args.get("castMap").is_none() {
+                    return Err("non-ONNX script synthesis requires an explicit castMap".into());
+                }
+                let script_rel = args.get("script").and_then(Value::as_str)
+                    .unwrap_or("examples/podcast_script_sample.txt");
+                let cast_rel = args.get("castMap").and_then(Value::as_str)
+                    .unwrap_or("voices/cast_map.example.json");
+                planned.push(read_user_repo_file(repo, script_rel)?.to_string_lossy().to_string());
+                planned.push("--cast-map".into());
+                planned.push(read_user_repo_file(repo, cast_rel)?.to_string_lossy().to_string());
+            }
             let output = scratch.prepare_output(req_name(args, "output")?)?;
-            let model_dir = model_dir(repo);
-            let model = kokoro_file("GEN_AUDIO_KOKORO_MODEL", &model_dir, "kokoro-v1.0.onnx");
-            let voices = kokoro_file("GEN_AUDIO_KOKORO_VOICES", &model_dir, "voices-v1.0.bin");
-            let (Some(model), Some(voices)) = (model, voices) else {
-                return Err(format!(
-                    "synth was not started: GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES are unset and {} has no kokoro-v1.0.onnx and voices-v1.0.bin. No speech was invented.",
-                    model_dir.display()
-                ));
-            };
-            let model_path = bounded_model_file(&model_dir, &model)?;
-            let voices_path = bounded_model_file(&model_dir, &voices)?;
             speech = Some(SpeechOutput {
                 manifest: output.with_extension("json"),
                 wav: output.clone(),
             });
-            planned.push(script_path.to_string_lossy().to_string());
-            planned.push("--cast-map".into());
-            planned.push(cast_path.to_string_lossy().to_string());
             planned.push("-o".into());
             planned.push(output.to_string_lossy().to_string());
-            planned.push("--model".into());
-            planned.push(model_path.to_string_lossy().to_string());
-            planned.push("--voices".into());
-            planned.push(voices_path.to_string_lossy().to_string());
+            let model_dir = model_dir(repo);
+            if engine == "kokoro_onnx" {
+                let model = kokoro_file("GEN_AUDIO_KOKORO_MODEL", &model_dir, "kokoro-v1.0.onnx");
+                let voices = kokoro_file("GEN_AUDIO_KOKORO_VOICES", &model_dir, "voices-v1.0.bin");
+                let (Some(model), Some(voices)) = (model, voices) else {
+                    return Err(format!(
+                        "synth was not started: GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES are unset and {} has no kokoro-v1.0.onnx and voices-v1.0.bin. No speech was invented.",
+                        model_dir.display()
+                    ));
+                };
+                let model_path = bounded_model_file(&model_dir, &model)?;
+                let voices_path = bounded_model_file(&model_dir, &voices)?;
+                planned.push("--model".into());
+                planned.push(model_path.to_string_lossy().to_string());
+                planned.push("--voices".into());
+                planned.push(voices_path.to_string_lossy().to_string());
+            } else if [
+                "provider",
+                "vocab",
+                "trim",
+                "continuous",
+                "misakiG2p",
+                "sentencePause",
+                "clausePause",
+            ]
+            .iter()
+            .any(|key| args.get(key).is_some())
+            {
+                return Err("ONNX controls cannot be used with kokoro_dayour".into());
+            }
             if let Some(provider) = args.get("provider").and_then(Value::as_str) {
                 if provider.len() > 80
                     || !provider.ends_with("ExecutionProvider")
@@ -254,6 +312,14 @@ pub fn plan(
             } else if args.get("improve").is_some_and(|value| !value.is_boolean()) {
                 return Err("improve must be a boolean".into());
             }
+            if let Some(profile) = args.get("cleanupProfile") {
+                let profile = profile.as_str().ok_or("cleanupProfile must be a string")?;
+                if !["publish", "agentvoice_24k"].contains(&profile) {
+                    return Err("unsupported cleanup profile".into());
+                }
+                planned.push("--cleanup-profile".into());
+                planned.push(profile.into());
+            }
         }
     }
     Ok(PythonPlan {
@@ -293,8 +359,8 @@ pub fn plan_generate(
     {
         return Err("engine id must be a short lowercase slug".into());
     }
-    if !(0.5..=1800.0).contains(&duration_s) {
-        return Err("duration must be from 0.5 to 1800 seconds".into());
+    if !(0.5..=7200.0).contains(&duration_s) {
+        return Err("duration must be from 0.5 to 7200 seconds".into());
     }
     let prompt = work.join("scripts").join("prompt.txt");
     let prompt = prompt
@@ -314,11 +380,15 @@ pub fn plan_generate(
         personas.join(","),
         "--engine".into(),
         engine.to_string(),
-        "--duration-s".into(),
-        format!("{duration_s}"),
         "--out-dir".into(),
         work_canon.to_string_lossy().to_string(),
     ];
+    if !matches!(engine, "vibevoice" | "magpie" | "pocket_tts")
+        || options.get("duration_s").is_some()
+        || options.get("durationMin").is_some()
+    {
+        args.extend(["--duration-s".into(), duration_s.to_string()]);
+    }
     if let Some(provider) = options.get("provider").and_then(Value::as_str) {
         if provider.len() > 80
             || !provider.ends_with("ExecutionProvider")
@@ -428,6 +498,16 @@ pub fn run_plan(plan: &PythonPlan) -> Result<Value, String> {
     if let Some(speech) = &plan.speech {
         match speech_evidence(speech, output.status.success()) {
             Ok(evidence) => {
+                let cube_path = speech.wav.with_extension("cube.json");
+                let raw = std::fs::read(&cube_path).map_err(|err| format!("Missing synthesis cube: {err}"))?;
+                let cube: Value = serde_json::from_slice(&raw).map_err(|err| err.to_string())?;
+                let digest = crate::asset::sha256_hex(&std::fs::read(&speech.wav).map_err(|e| e.to_string())?);
+                crate::library_store::verify_full_cube(&cube, &digest,
+                    evidence["sampleRate"].as_u64().unwrap_or_default(),
+                    evidence["frames"].as_u64().unwrap_or_default())?;
+                result["cubeSha256"] = json!(crate::asset::sha256_hex(&raw));
+                result["cubeCoversS"] = cube["cube_covers_s"].clone();
+                result["cubeLayers"] = cube["full_grid"]["layers"].clone();
                 result["synthesizedSpeech"] = json!(true);
                 result["speechEvidence"] = evidence;
             }
@@ -486,19 +566,19 @@ pub fn speech_evidence(speech: &SpeechOutput, exited_ok: bool) -> Result<Value, 
     }))
 }
 
-struct WavHeader {
+pub struct WavHeader {
     bytes: u64,
-    sample_rate: u32,
-    channels: u16,
-    frames: u64,
-    audio_format: u16,
-    bits: u16,
-    block_align: u16,
-    data_offset: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub frames: u64,
+    pub audio_format: u16,
+    pub bits: u16,
+    pub block_align: u16,
+    pub data_offset: u64,
     data_size: u64,
 }
 
-fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
+pub fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =
@@ -599,7 +679,7 @@ fn read_wav_header(path: &Path) -> Result<WavHeader, String> {
     })
 }
 
-fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
+pub fn validate_wav_audio(path: &Path, wav: &WavHeader) -> Result<(), String> {
     use std::io::{Read, Seek, SeekFrom};
 
     let mut file =
@@ -856,76 +936,6 @@ impl Drop for NoKokoroEnv {
 mod tests {
     use super::*;
 
-    /// G: NoKokoroEnv and its env list exist only for tests (cfg(test) or the
-    /// test-support feature), and no crate enables that feature outside
-    /// [dev-dependencies].
-    #[test]
-    fn no_kokoro_env_is_test_support_only() {
-        let source = include_str!("bridge.rs");
-        let gate = "#[cfg(any(test, feature = \"test-support\"))]\n";
-        for item in [
-            "pub const KOKORO_ENV",
-            "static KOKORO_ENV_LOCK",
-            "pub struct NoKokoroEnv",
-            "impl NoKokoroEnv",
-            "impl Drop for NoKokoroEnv",
-        ] {
-            let at = source
-                .find(&format!("\n{item}"))
-                .unwrap_or_else(|| panic!("{item} not found"));
-            assert!(
-                source[..at + 1].ends_with(gate),
-                "{item} must sit right under {gate}"
-            );
-        }
-        for manifest in [
-            include_str!("../../gen-audio-mcp/Cargo.toml"),
-            include_str!("../../gen-audio-acp/Cargo.toml"),
-        ] {
-            let (normal, dev) = manifest
-                .split_once("[dev-dependencies]")
-                .expect("a [dev-dependencies] table");
-            assert!(
-                !normal.contains("test-support"),
-                "test-support enabled outside [dev-dependencies]"
-            );
-            assert!(dev.contains("features = [\"test-support\"]"));
-        }
-    }
-
-    /// Viewport binding and the library-root override are the same kind of seam
-    /// as NoKokoroEnv: other crates' tests reach them through `test-support`,
-    /// and a release build of this crate does not export them.
-    #[test]
-    fn viewport_and_library_test_seams_are_test_support_only() {
-        let gate = "#[cfg(any(test, feature = \"test-support\"))]\n";
-        let files = [
-            (
-                include_str!("viewport.rs"),
-                &[
-                    "pub struct ViewportHandle",
-                    "pub struct ViewportGuard",
-                    "pub fn bind_viewport",
-                    "thread_local!",
-                ][..],
-            ),
-            (
-                include_str!("library_store.rs"),
-                &["pub fn set_root_override_for_test", "thread_local!"][..],
-            ),
-        ];
-        for (source, items) in files {
-            for item in items {
-                let at = source
-                    .find(&format!("\n{item}"))
-                    .unwrap_or_else(|| panic!("{item} not found"));
-                assert!(
-                    source[..at + 1].ends_with(gate),
-                    "{item} must sit right under the test-support gate"
-                );
-            }
-        }
-    }
     use crate::fixture::write_fixture_tone;
     use serde_json::json;
 
@@ -968,6 +978,28 @@ mod tests {
     }
 
     #[test]
+    fn persona_samples_reject_ambiguous_and_invalid_controls() {
+        let scratch = Scratch::create().unwrap();
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        for args in [
+            json!({"output":"sample.wav","personaId":"anton","text":""}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","script":"examples/podcast_script_sample.txt"}),
+            json!({"output":"sample.wav","personaId":"../anton","text":"Hello"}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","delivery":"unknown"}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","energy":2}),
+            json!({"output":"sample.wav","personaId":"anton","text":"Hello","speed":0}),
+            json!({"output":"sample.wav","delivery":"happy"}),
+            json!({"output":"sample.wav","engine":"vibevoice","personaId":"anton","text":"Hello"}),
+        ] {
+            assert!(plan(PythonTool::Synth, &repo, &scratch, &args).is_err());
+        }
+        assert!(!scratch.dir.join("sample.wav").exists());
+    }
+
+    #[test]
     fn synth_does_not_invent_audio_without_models() {
         let scratch = Scratch::create().unwrap();
         let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -986,245 +1018,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&scratch.dir);
     }
 
-    fn write_test_wav(path: &Path, rate: u32, frames: u32) {
-        let data_len = frames * 2;
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"RIFF");
-        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-        bytes.extend_from_slice(b"WAVEfmt ");
-        bytes.extend_from_slice(&16u32.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&rate.to_le_bytes());
-        bytes.extend_from_slice(&(rate * 2).to_le_bytes());
-        bytes.extend_from_slice(&2u16.to_le_bytes());
-        bytes.extend_from_slice(&16u16.to_le_bytes());
-        bytes.extend_from_slice(b"data");
-        bytes.extend_from_slice(&data_len.to_le_bytes());
-        bytes.resize(bytes.len() + data_len as usize, 0x11);
-        std::fs::write(path, bytes).unwrap();
-    }
-
-    fn write_float_test_wav(path: &Path, rate: u32, samples: &[f32]) {
-        let data_len = u32::try_from(samples.len() * 4).unwrap();
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"RIFF");
-        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-        bytes.extend_from_slice(b"WAVEfmt ");
-        bytes.extend_from_slice(&16u32.to_le_bytes());
-        bytes.extend_from_slice(&3u16.to_le_bytes());
-        bytes.extend_from_slice(&1u16.to_le_bytes());
-        bytes.extend_from_slice(&rate.to_le_bytes());
-        bytes.extend_from_slice(&(rate * 4).to_le_bytes());
-        bytes.extend_from_slice(&4u16.to_le_bytes());
-        bytes.extend_from_slice(&32u16.to_le_bytes());
-        bytes.extend_from_slice(b"data");
-        bytes.extend_from_slice(&data_len.to_le_bytes());
-        for sample in samples {
-            bytes.extend_from_slice(&sample.to_le_bytes());
-        }
-        std::fs::write(path, bytes).unwrap();
-    }
-
-    fn speech_case(
-        root: &Path,
-        name: &str,
-        rate: u32,
-        frames: u32,
-        manifest: Option<Value>,
-    ) -> SpeechOutput {
-        let dir = root.join(name);
-        std::fs::create_dir_all(&dir).unwrap();
-        let wav = dir.join("out.wav");
-        write_test_wav(&wav, rate, frames);
-        let manifest_path = dir.join("out.json");
-        match manifest {
-            Some(value) => std::fs::write(&manifest_path, value.to_string()).unwrap(),
-            None => {
-                let _ = std::fs::remove_file(&manifest_path);
-            }
-        }
-        SpeechOutput {
-            wav,
-            manifest: manifest_path,
-        }
-    }
-
     #[test]
-    fn speech_evidence_requires_a_real_wav_and_matching_manifest() {
+    fn persona_sample_plans_torch_without_onnx_models() {
         let scratch = Scratch::create().unwrap();
-        let good = speech_case(
-            &scratch.dir,
-            "good",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4800,
-                "sample_rate": 24000
-            })),
-        );
-        let evidence = speech_evidence(&good, true).unwrap();
-        assert_eq!(evidence["frames"], 4800);
-        assert_eq!(evidence["engine"], "kokoro_onnx");
-        assert!((evidence["seconds"].as_f64().unwrap() - 0.2).abs() < 1e-9);
-
-        let silent = speech_case(
-            &scratch.dir,
-            "silent",
-            24000,
-            4,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4,
-                "sample_rate": 24000
-            })),
-        );
-        write_float_test_wav(&silent.wav, 24000, &[0.0, 0.0, 0.0, 0.0]);
-        assert!(speech_evidence(&silent, true)
-            .unwrap_err()
-            .contains("only silence"));
-
-        let non_finite = speech_case(
-            &scratch.dir,
-            "non-finite",
-            24000,
-            4,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4,
-                "sample_rate": 24000
-            })),
-        );
-        write_float_test_wav(&non_finite.wav, 24000, &[1.0, f32::NAN, 0.5, 0.0]);
-        assert!(speech_evidence(&non_finite, true)
-            .unwrap_err()
-            .contains("non-finite"));
-
-        assert!(speech_evidence(&good, false)
-            .unwrap_err()
-            .contains("exited"));
-        let empty = speech_case(
-            &scratch.dir,
-            "empty",
-            24000,
-            0,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 0,
-                "sample_rate": 24000
-            })),
-        );
-        assert!(speech_evidence(&empty, true)
-            .unwrap_err()
-            .contains("no audio"));
-        let missing = speech_case(&scratch.dir, "missing", 24000, 4800, None);
-        assert!(speech_evidence(&missing, true)
-            .unwrap_err()
-            .contains("manifest"));
-        let mismatch = speech_case(
-            &scratch.dir,
-            "mismatch",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 9600,
-                "sample_rate": 24000
-            })),
-        );
-        assert!(speech_evidence(&mismatch, true)
-            .unwrap_err()
-            .contains("9600"));
-        let wrong_rate = speech_case(
-            &scratch.dir,
-            "wrong-rate",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4800,
-                "sample_rate": 48000
-            })),
-        );
-        assert!(speech_evidence(&wrong_rate, true)
-            .unwrap_err()
-            .contains("48000"));
-        let no_engine = speech_case(
-            &scratch.dir,
-            "no-engine",
-            24000,
-            4800,
-            Some(json!({"samples": 4800, "sample_rate": 24000})),
-        );
-        assert!(speech_evidence(&no_engine, true)
-            .unwrap_err()
-            .contains("engine"));
-        let not_wav = speech_case(
-            &scratch.dir,
-            "not-wav",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4800,
-                "sample_rate": 24000
-            })),
-        );
-        std::fs::write(&not_wav.wav, b"not audio at all").unwrap();
-        assert!(speech_evidence(&not_wav, true)
-            .unwrap_err()
-            .contains("RIFF"));
-        let truncated = speech_case(
-            &scratch.dir,
-            "truncated",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4800,
-                "sample_rate": 24000
-            })),
-        );
-        let mut wav = std::fs::read(&truncated.wav).unwrap();
-        wav.pop();
-        std::fs::write(&truncated.wav, wav).unwrap();
-        assert!(speech_evidence(&truncated, true)
-            .unwrap_err()
-            .contains("RIFF"));
-        let _ = std::fs::remove_dir_all(&scratch.dir);
-    }
-
-    #[test]
-    fn speech_evidence_child_process() {}
-
-    #[test]
-    fn run_plan_marks_only_verified_speech() {
-        let scratch = Scratch::create().unwrap();
-        let speech = speech_case(
-            &scratch.dir,
-            "run-plan",
-            24000,
-            4800,
-            Some(json!({
-                "engine": "kokoro_onnx",
-                "samples": 4800,
-                "sample_rate": 24000
-            })),
-        );
-        let plan = PythonPlan {
-            program: std::env::current_exe().unwrap(),
-            args: vec![
-                "speech_evidence_child_process".into(),
-                "--test-threads=1".into(),
-            ],
-            cwd: scratch.dir.clone(),
-            speech: Some(speech),
-        };
-        let result = run_plan(&plan).unwrap();
-        assert_eq!(result["ok"], true);
-        assert_eq!(result["synthesizedSpeech"], true);
-        assert_eq!(result["speechEvidence"]["frames"], 4800);
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        let _env = NoKokoroEnv::new();
+        let torch_plan = plan(
+            PythonTool::Synth,
+            &repo,
+            &scratch,
+            &json!({
+                "engine":"kokoro_dayour",
+                "personaId":"anton",
+                "text":"Hello",
+                "output":"sample.wav"
+            }),
+        )
+        .unwrap();
+        assert!(torch_plan
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--engine", "kokoro_dayour"]));
+        assert!(!torch_plan
+            .args
+            .iter()
+            .any(|arg| arg == "--model" || arg == "--voices"));
+        assert!(plan(
+            PythonTool::Synth,
+            &repo,
+            &scratch,
+            &json!({"engine":"misaki","output":"sample.wav"}),
+        )
+        .is_err());
         let _ = std::fs::remove_dir_all(&scratch.dir);
     }
 

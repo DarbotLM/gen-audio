@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import os
 import tempfile
 import time
+import zipfile
 from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
-from types import MethodType
 
 import psutil
 
@@ -18,13 +19,41 @@ from .contracts import (
     GIB,
     MAX_INPUT_TOKENS,
     MAX_REFERENCE_SECONDS,
+    PERSONAPLEX_PROMPTS,
     PERSONAPLEX_REVISION,
     SAMPLE_RATE,
     Request,
     WorkerError,
 )
-from .execution import max_memory
+from .checkpoints import current_headers
+from .execution import attention_context, max_memory
 from .runtime import check_deadline, checked_audio, read_pcm
+
+
+class PrecisionCodec:
+    """Keep codec attention math-safe when the language model uses a fused policy."""
+
+    def __init__(self, model, execution: dict):
+        self.model = model
+        self.execution = {
+            **execution,
+            "attention": (
+                "math"
+                if execution.get("attention") == "efficient"
+                else execution.get("attention", "auto")
+            ),
+        }
+
+    def __getattr__(self, name):
+        return getattr(self.model, name)
+
+    def encode(self, *args, **kwargs):
+        with attention_context(self.execution):
+            return self.model.encode(*args, **kwargs)
+
+    def decode(self, *args, **kwargs):
+        with attention_context(self.execution):
+            return self.model.decode(*args, **kwargs)
 
 
 def _voice_cache_path(voice_ref: Path, output: Path | None) -> Path:
@@ -47,6 +76,23 @@ def _prime_voice_prompt(generator, mimi, voice_audio, cache_path: Path) -> bool:
     import torch
     from safetensors import safe_open
     from safetensors.torch import save_file
+
+    if voice_audio is None:
+        code = cache_path.stem
+        with cache_path.open("rb") as handle:
+            payload = handle.read(1024**2 + 1)
+        if hashlib.sha256(payload).hexdigest() != PERSONAPLEX_PROMPTS.get(code):
+            raise WorkerError("invalid_voice", "Stock prompt changed after preflight")
+        # Read only pinned BF16 and int64 storage, never the archive's pickle.
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            prefix = archive.namelist()[0].split("/")[0]
+            embeddings = torch.frombuffer(bytearray(archive.read(f"{prefix}/data/0")), dtype=torch.bfloat16)
+            state_cache = torch.frombuffer(bytearray(archive.read(f"{prefix}/data/1")), dtype=torch.int64)
+        generator.voice_prompt_audio = None
+        generator.voice_prompt_embeddings = embeddings.view(-1, 1, 1, 4096).to(generator.lm_model.device)
+        generator.voice_prompt_cache = state_cache.view(1, 17, 4).to(generator.lm_model.device)
+        generator.step_system_prompts(mimi)
+        return False
 
     if cache_path.is_file():
         if cache_path.stat().st_size > 128 * 1024**2:
@@ -73,8 +119,8 @@ def _prime_voice_prompt(generator, mimi, voice_audio, cache_path: Path) -> bool:
                 or state_cache.shape[1] != 17
             ):
                 raise WorkerError("invalid_voice_cache", "Raw voice cache tensor shapes are invalid")
-            generator.voice_prompt_embeddings = embeddings
-            generator.voice_prompt_cache = state_cache
+            generator.voice_prompt_embeddings = embeddings.to(generator.lm_model.device)
+            generator.voice_prompt_cache = state_cache.to(generator.lm_model.device)
         generator.step_system_prompts(mimi)
         return True
 
@@ -123,6 +169,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     from accelerate.big_modeling import load_checkpoint_and_dispatch
     from moshi.models import loaders
 
+    load_started = time.perf_counter()
     torch.manual_seed(request.seed)
     configured_threads = int(os.environ.get("GEN_AUDIO_PERSONAPLEX_CPU_THREADS", "24"))
     if not 1 <= configured_threads <= 32:
@@ -137,13 +184,15 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     strategy = os.environ.get("GEN_AUDIO_PERSONAPLEX_HYBRID_STRATEGY", "cpu_compute")
     if strategy not in {"cpu_compute", "streaming_offload"}:
         raise WorkerError("invalid_execution", "Unknown PersonaPlex hybrid strategy")
+    rocm = execution["backend"] == "rocm"
     lm = loaders.get_moshi_lm(
         None,
         copy_missing_weights=False,
-        device="cpu",
+        device="meta" if rocm else "cpu",
         dtype=dtype,
         cpu_offload=False,
     )
+    current_headers(report["assets"]["weights"])
     check_deadline(deadline)
     memory = max_memory(execution)
     # Reserve part of the explicit GPU budget for Mimi's FP32 codec and stream state.
@@ -155,8 +204,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             str(Path(tempfile.gettempdir()) / "gen-audio-personaplex-offload"),
         )
     )
-    offload.mkdir(parents=True, exist_ok=True)
-    if execution["mode"] == "hybrid" and strategy == "cpu_compute":
+    if rocm or (execution["mode"] == "hybrid" and strategy == "cpu_compute"):
         from safetensors import safe_open
 
         expected = dict(lm.state_dict())
@@ -164,6 +212,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
             str(root / "model.safetensors"),
             framework="pt",
             device="cpu",
+            **({"backend": "pread"} if rocm else {}),
         ) as checkpoint:
             found = set(checkpoint.keys())
             if found != set(expected):
@@ -178,27 +227,36 @@ def load(request: Request, report: dict, deadline: float) -> dict:
                 if value.shape != target.shape or value.dtype != target.dtype:
                     raise WorkerError("invalid_weights", f"PersonaPlex tensor differs: {name}")
                 check_deadline(deadline)
-                target.copy_(value)
+                if rocm:
+                    expected[name] = value.to(execution["torch_device"])
+                else:
+                    target.copy_(value)
+        if rocm:
+            lm.load_state_dict(expected, strict=True, assign=True)
+            lm.hf_device_map = {"": execution["device_index"]}
+            strategy = "device"
     else:
+        if execution["mode"] == "hybrid":
+            offload.mkdir(parents=True, exist_ok=True)
         lm = load_checkpoint_and_dispatch(
             lm,
             str(root / "model.safetensors"),
             device_map="auto" if execution["mode"] == "hybrid" else {"": execution["torch_device"]},
             max_memory=memory,
             no_split_module_classes=["StreamingTransformerLayer"],
-            offload_folder=offload,
+            offload_folder=offload if execution["mode"] == "hybrid" else None,
             offload_buffers=False,
             dtype=dtype,
             strict=True,
         )
-    if execution["backend"] == "cuda":
+    if execution["backend"] in {"cuda", "rocm"}:
         torch.cuda.empty_cache()
     mimi = loaders.get_mimi(
         root / "tokenizer-e351c8d8-checkpoint125.safetensors",
         device=execution["torch_device"],
     )
     lm.eval()
-    gpu_layers = 0
+    gpu_layers = len(lm.transformer.layers) if rocm else 0
     if execution["mode"] == "hybrid" and strategy == "cpu_compute":
         gpu_layers = int(os.environ.get("GEN_AUDIO_PERSONAPLEX_GPU_LAYERS", "8"))
         if not 0 <= gpu_layers <= len(lm.transformer.layers):
@@ -261,6 +319,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         }
     if execution["mode"] != "hybrid" and any(parameter.is_meta for parameter in lm.parameters()):
         raise WorkerError("invalid_weights", "PersonaPlex left unloaded meta parameters")
+    prepare_stream = None
     if execution["mode"] == "hybrid" and strategy == "streaming_offload":
         from moshi.modules.transformer import (
             RingKVCache,
@@ -297,19 +356,20 @@ def load(request: Request, report: dict, deadline: float) -> dict:
                 offset_cpu=0,
             )
 
-        def streaming_transformer_state(current, batch_size: int):
-            return _TransformerState(
-                offset=torch.zeros(1, device=stream_device(current), dtype=torch.long)
-            )
-
-        for module in lm.modules():
-            if isinstance(module, StreamingMultiheadAttention):
-                module._init_streaming_state = MethodType(streaming_attention_state, module)
-            elif isinstance(module, StreamingTransformer):
-                module._init_streaming_state = MethodType(streaming_transformer_state, module)
+        def prepare_stream(generator):
+            states = generator.get_streaming_state()
+            for name, state in states.items():
+                module = generator.get_submodule(name)
+                if isinstance(module, StreamingMultiheadAttention) and state.offset.device != stream_device(module):
+                    states[name] = streaming_attention_state(module, 1)
+                elif isinstance(module, StreamingTransformer) and state.offset.device != stream_device(module):
+                    states[name] = _TransformerState(
+                        offset=torch.zeros(1, device=stream_device(module), dtype=torch.long)
+                    )
+            generator.set_streaming_state(states)
     if mimi.sample_rate != SAMPLE_RATE or mimi.frame_rate != 12.5:
         raise WorkerError("unsupported_model", "Unexpected PersonaPlex codec rate")
-    if execution["backend"] == "cuda":
+    if execution["backend"] in {"cuda", "rocm"}:
         torch.cuda.synchronize(execution["device_index"])
         allocated = torch.cuda.memory_allocated(execution["device_index"])
         reserved = torch.cuda.memory_reserved(execution["device_index"])
@@ -317,7 +377,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         allocated = reserved = 0
     return {
         "lm": lm,
-        "mimi": mimi,
+        "mimi": PrecisionCodec(mimi, execution),
         "tokenizer": tokenizer,
         "frame_size": int(mimi.sample_rate / mimi.frame_rate),
         "model_dir": root,
@@ -326,7 +386,9 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "execution": execution,
         "device_map": dict(getattr(lm, "hf_device_map", {})),
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
+        "model_load_seconds": time.perf_counter() - load_started,
         "placement_strategy": strategy,
+        "prepare_stream": prepare_stream,
         "cpu_threads": torch.get_num_threads(),
         "gpu_layers": gpu_layers,
     }
@@ -353,23 +415,27 @@ def generate(
         raise WorkerError("runtime_changed", "Loaded PersonaPlex checkpoint differs from the request; reload it")
     lm, mimi, tokenizer = runtime["lm"], runtime["mimi"], runtime["tokenizer"]
     frame_size = runtime["frame_size"]
-    user_audio = read_pcm(request.input_audio, seconds=request.max_seconds, allow_silence=True)
-    voice_audio = read_pcm(
-        request.voice_refs[0],
-        seconds=MAX_REFERENCE_SECONDS,
-        resample=True,
+    user_audio = None if request.word_starts else read_pcm(
+        request.input_audio, seconds=request.max_seconds, allow_silence=True
     )
-    voice_audio = checked_audio(
-        normalize_audio(voice_audio, SAMPLE_RATE, -24.0),
-        max_seconds=MAX_REFERENCE_SECONDS,
-    )
+    sample_count = int(request.max_seconds * SAMPLE_RATE) if user_audio is None else user_audio.size
+    voice_audio = None
+    if request.voice_code is not None:
+        prompt_path = Path(report["assets"]["voice_prompt"])
+    else:
+        voice_audio = read_pcm(request.voice_refs[0], seconds=MAX_REFERENCE_SECONDS, resample=True)
+        voice_audio = checked_audio(
+            normalize_audio(voice_audio, SAMPLE_RATE, -24.0),
+            max_seconds=MAX_REFERENCE_SECONDS,
+        )
+        prompt_path = _voice_cache_path(request.voice_refs[0], request.output)
     persona = request.persona.strip()
     if not (persona.startswith("<system>") and persona.endswith("<system>")):
         persona = f"<system> {persona} <system>"
     text_tokens = tokenizer.encode(persona)
     if not text_tokens or len(text_tokens) > MAX_INPUT_TOKENS:
         raise WorkerError("resource_limit", "Persona token count must be 1..4096")
-    steps = math.ceil(user_audio.size / frame_size)
+    steps = math.ceil(sample_count / frame_size)
     if steps > request.max_new_tokens:
         raise WorkerError("resource_limit", "Conversation exceeds the stream-step cap")
 
@@ -397,12 +463,29 @@ def generate(
         top_k=250,
         top_k_text=25,
     )
+    forced = None
+    if request.word_starts:
+        words = request.text.split()
+        pieces = [tokenizer.encode(word) for word in words]
+        if tokenizer.decode([token for group in pieces for token in group]) != " ".join(words):
+            raise WorkerError("invalid_script", "Word tokenization changed the narration")
+        planned = [generator.zero_text_code] * steps
+        cursor = 0
+        for onset, tokens in zip(request.word_starts, pieces, strict=True):
+            first = max(cursor, round((onset - 0.16) * mimi.frame_rate))
+            cursor = first + len(tokens)
+            if not tokens or cursor > steps:
+                raise WorkerError("invalid_script", "Narration does not fit the requested frames")
+            planned[first:cursor] = tokens
+        forced = torch.tensor(planned, device=report["device"], dtype=torch.long)[:, None, None]
     frames: list[np.ndarray] = []
     generated_text: list[str] = []
     started = time.perf_counter()
     first_audio = None
     total = 0
-    with torch.inference_mode(), no_compile(), no_cuda_graph(), mimi.streaming(1), generator.streaming(1):
+    with torch.inference_mode(), no_compile(), no_cuda_graph(), attention_context(report["execution"]), mimi.streaming(1), generator.streaming(1):
+        if runtime["prepare_stream"]:
+            runtime["prepare_stream"](generator)
         for _ in range(4):
             check_deadline(deadline)
             chunk = torch.zeros(1, 1, frame_size, dtype=torch.float32, device=report["device"])
@@ -414,23 +497,23 @@ def generate(
         generator.text_prompt_tokens = text_tokens
         mimi.reset_streaming()
         generator.reset_streaming()
-        voice_cache_hit = _prime_voice_prompt(
-            generator,
-            mimi,
-            voice_audio,
-            _voice_cache_path(request.voice_refs[0], request.output),
-        )
+        voice_cache_hit = _prime_voice_prompt(generator, mimi, voice_audio, prompt_path)
         mimi.reset_streaming()
-        for offset in range(0, user_audio.size, frame_size):
+        silence = generator._encode_zero_frame() if forced is not None else None
+        for offset in range(0, sample_count, frame_size):
             check_deadline(deadline)
-            chunk = user_audio[offset:offset + frame_size]
-            if chunk.size < frame_size:
-                chunk = np.pad(chunk, (0, frame_size - chunk.size))
-            codes = mimi.encode(
-                torch.as_tensor(chunk, dtype=torch.float32, device=report["device"])[None, None, :]
-            )
+            if forced is not None:
+                codes = silence
+            else:
+                chunk = user_audio[offset:offset + frame_size]
+                if chunk.size < frame_size:
+                    chunk = np.pad(chunk, (0, frame_size - chunk.size))
+                codes = mimi.encode(
+                    torch.as_tensor(chunk, dtype=torch.float32, device=report["device"])[None, None, :]
+                )
             for index in range(codes.shape[-1]):
-                tokens = generator.step(codes[:, :, index:index + 1])
+                tokens = (generator.step(codes, text_token=forced[offset // frame_size])
+                          if forced is not None else generator.step(codes[:, :, index:index + 1]))
                 if tokens is None:
                     continue
                 pcm = mimi.decode(
@@ -443,7 +526,7 @@ def generate(
                 )
                 if first_audio is None:
                     first_audio = time.perf_counter() - started
-                remaining = min(user_audio.size, int(request.max_seconds * SAMPLE_RATE)) - total
+                remaining = min(sample_count, int(request.max_seconds * SAMPLE_RATE)) - total
                 if remaining <= 0:
                     raise WorkerError("resource_limit", "PersonaPlex generated more audio than the input")
                 pcm = pcm[:remaining]
@@ -457,21 +540,28 @@ def generate(
     if not frames:
         raise WorkerError("no_generated_speech", "PersonaPlex returned no decoded frames")
     audio = checked_audio(np.concatenate(frames), max_seconds=request.max_seconds)
-    if report["execution"]["backend"] == "cuda":
+    if report["execution"]["backend"] in {"cuda", "rocm"}:
         torch.cuda.synchronize(report["execution"]["device_index"])
     return audio, {
-        "input_audio": str(request.input_audio.resolve()),
+        "input_audio": str(request.input_audio.resolve()) if request.input_audio else None,
+        "word_starts": request.word_starts,
+        "conditioning": "timed_text" if request.word_starts else "input_audio",
         "persona_sha256": hashlib.sha256(persona.encode()).hexdigest(),
-        "voice_references": [str(request.voice_refs[0].resolve())],
-        "voice_format": "raw_pcm_wav",
+        "voice_references": [str(path.resolve()) for path in request.voice_refs],
+        "voice_format": "stock_embedding" if request.voice_code else "raw_pcm_wav",
+        "voice_code": request.voice_code,
+        "voice_prompt_sha256": PERSONAPLEX_PROMPTS.get(request.voice_code),
         "stream_steps": steps,
         "codec_precision": "float32",
+        "codec_attention": runtime["mimi"].execution["attention"],
         "generated_text": "".join(generated_text),
-        "generated_text_semantics": "model_response_not_input_transcription",
+        "generated_text_semantics": "conditioned_tokens" if request.word_starts else "model_response_not_input_transcription",
         "generation_seconds": generation_seconds,
         "time_to_first_audio_seconds": first_audio,
         "device_map": runtime["device_map"],
         "load_memory": runtime["load_memory"],
+        "model_load_seconds": runtime["model_load_seconds"],
+        "peak_working_set_bytes": getattr(psutil.Process().memory_info(), "peak_wset", None),
         "placement_strategy": runtime["placement_strategy"],
         "cpu_threads": runtime["cpu_threads"],
         "gpu_layers": runtime["gpu_layers"],
@@ -564,6 +654,8 @@ class PersonaPlexRealtime:
         self.stack.enter_context(no_cuda_graph())
         self.stack.enter_context(mimi.streaming(1))
         self.stack.enter_context(self.generator.streaming(1))
+        if self.runtime["prepare_stream"]:
+            self.runtime["prepare_stream"](self.generator)
         frame_size = self.runtime["frame_size"]
         for _ in range(4):
             chunk = torch.zeros(

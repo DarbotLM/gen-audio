@@ -167,7 +167,7 @@ $PersonaPython = Join-Path $RepoRoot ".venv-personaplex-hybrid\Scripts\python.ex
 $DlmPython = Join-Path $RepoRoot ".venv-dlm-speech\Scripts\dlm-speech.exe"
 foreach ($runtime in @($VibePython, $PersonaPython)) {
     if (-not (Test-Path -LiteralPath $runtime -PathType Leaf)) {
-        throw "Missing isolated 7B runtime: $runtime. Run scripts\deploy-cluster-node.ps1 first."
+        throw "Missing isolated 7B runtime: $runtime"
     }
 }
 $HasCuda = $null -ne (Get-CimInstance Win32_VideoController | Where-Object Name -match "NVIDIA")

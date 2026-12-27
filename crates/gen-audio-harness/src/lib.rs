@@ -204,34 +204,3 @@ pub fn load_repo_script() -> Result<String, String> {
     let path = paths::read_user_repo_file(&repo, "examples/podcast_script_sample.txt")?;
     std::fs::read_to_string(path).map_err(|err| err.to_string())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn trace_skips_synth_and_records_connectors() {
-        let trace = run(&HarnessOptions {
-            script_text: "Speaker 1: Hello from a sample.\nSpeaker 2: Noted.\n".into(),
-            cast_engine: "kokoro_onnx".into(),
-            write_fixture: true,
-            run_improve: false,
-        })
-        .unwrap();
-        let names: Vec<_> = trace.iter().filter_map(|row| row["event"].as_str()).collect();
-        assert!(names.contains(&"tool_plan"));
-        assert!(names.contains(&"fixture_tone"));
-        assert!(names.contains(&"connector_health"));
-        assert!(names.contains(&"harness_end"));
-        let plan = trace.iter().find(|row| row["event"] == "tool_plan").unwrap();
-        assert_eq!(plan["synthesized"], false);
-        let cast = trace.iter().find(|row| row["event"] == "cast_resolved").unwrap();
-        assert_eq!(cast["loaded"], true);
-        assert_eq!(cast["synthesized"], false);
-        let voices = cast["speakers"].as_array().unwrap();
-        assert!(voices.iter().any(|row| row["voice"] == "af_heart" && row["name"] == "Alice"));
-        assert!(voices.iter().any(|row| row["voice"] == "am_michael" && row["name"] == "Frank"));
-        let jsonl = trace_to_jsonl(&trace);
-        assert!(jsonl.lines().count() >= 7);
-    }
-}

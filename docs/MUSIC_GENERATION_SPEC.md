@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Documentation-only proposal; no music implementation.** This draft defines future music, ambient-audio and layering work; it does not implement or enable any of it. No music crate, music MCP tool, model adapter, codec, MIDI path or frame server is added by this document. |
+| Status | **Partial implementation: `wingen.audio_mix` renders verified stereo float WAVs (§5.3.10).** It accepts authorized encoded audio/music, resamples, and supports authored dialogue sequencing as well as trims, gains, pan/balance, mute/solo and fades. It is not the complete Level-1 mixer. Music generation, MIDI, instruments, new asset kinds, ducking, loops, calibrated mastering and streaming remain proposed. Inventory below describes the historical baseline. |
 | Audience | DarbotLabs engineers and coding agents evaluating a future implementation |
 | Intended repo path | `docs/MUSIC_GENERATION_SPEC.md` |
 | Baseline inspected | Local `main` at `e7603537289f69e45199395cf9d6d4371896bb60`; `origin/main` is `7fa121cd9b79bf1382e7f80730f2555f8afdcb44`. `e760353` only updates desktop Vite and `fast-uri` dependencies, so the product-code facts below are current at both revisions. |
@@ -56,7 +56,7 @@ cue path are called out instead of being mistaken for a music subsystem.
 | Area | What exists | Current evidence |
 |---|---|---|
 | Mixing / joining | Narrow operations exist: turn concatenation in speech adapters; AgentYankers' mono bed add and loop; and `widen_band`, which blends a high-passed copy of the same buffer. There is no source graph, pan, mute/solo, offset/trim API, sidechain duck envelope, master bus or reusable mix project. AgentYankers' fixed `gain_db` is not a substitute. | `src/gen_audio/adapters.py`, `src/gen_audio/speakers.py`, `src/gen_audio/agentyankers/episode.py`, `src/gen_audio/cube_revision.py` |
-| “Layers” in the asset model | The current `layer` kind means one of four **analysis** layers (`signal`, `tonality`, `confidence`, `quality`) attached to a cube. It is not an audio track; the future mix layer/track naming collision still matters. | `docs/ASSET_OBJECT_MODEL.md`, `src/gen_audio/cube_layers.py` |
+| “Layers” in the asset model | The current `layer` kind means a measured acoustic plane (eight in revisions 4 and 5, four in historical cubes) attached to a cube. It is not an audio track; the future mix layer/track naming collision still matters. | `docs/ASSET_OBJECT_MODEL.md`, `src/gen_audio/cube_layers.py` |
 | Playback | One `HTMLAudioElement` per library clip is managed through a map, with play/pause/seek, a single clock source, cube synchronization and `ui_seek_report`. There is no Web Audio graph, gain node, pan node or live mix preview. | `apps/desktop/src/playback.ts`, `apps/desktop/src/play-control.ts`, `apps/desktop/src/livestrip.ts` |
 | Desktop CSP | `media-src 'self' blob:` is present. `connect-src` is limited to the app, IPC and explicit loopback ports 8765–8770; Web Audio is not yet used. | `apps/desktop/src-tauri/tauri.conf.json` |
 | Livetiles / cube / generated clips | The desktop reads the unified release `assets.json`; the user-library importer adds generated speech clips; voice-model cards have Cube tabs, and render code provides flipcards and transports. This UI has no music kinds. | `apps/desktop/src/library-assets.ts`, `apps/desktop/src/render.ts`, `crates/gen-audio-core/src/library_store.rs` |
@@ -259,7 +259,7 @@ See the **proposed** project JSON in §6.4. The mixer per block:
 
 ## 5. Proposed API surface
 
-Nothing in this section is registered in main's current 31-tool MCP surface.
+Except for `wingen.audio_mix` (§5.3.10), the music APIs in this section remain proposed.
 Level 0 is the first proposed point at which declarations could exist.
 
 ### 5.1 Conventions (inherited, normative)
@@ -338,8 +338,8 @@ gates are deliberately updated after review.
 
 ### 5.3 Tools
 
-All schemas below are proposed exact `inputSchema` candidates for a future
-implementation; none is currently advertised. Integers carry units in their
+Except for implemented `wingen.audio_mix` (§5.3.10), schemas below are proposed
+`inputSchema` candidates. Integers carry units in their
 names (`_ms`, `_hz`, `_mdb` = millidecibels, `_milli` = ×1000,
 `_bpm_milli`).
 
@@ -530,10 +530,132 @@ GEN_AUDIO_MODEL_DIR"}` and no audio asset is minted. `musicgen` without the
 non-commercial opt-in returns `license_blocked`. These failures are not a
 `synthesizedSpeech` claim.
 
-#### 5.3.10 `mix_validate` and `mix_render` (Level 1)
+#### 5.3.10 `wingen.audio_mix` (encoded-audio inputs → float-WAV mixes); full mixer remains Level 1
 
-- `mix_validate {project: <MixProject JSON object>}` → `{ok, normalized: MixProject, projectSha256, warnings:[...]}`. It performs no rendering.
-- `mix_render`:
+The public validation-only route has been replaced, not aliased.
+`wingen.audio_mix {project: <MixProject>, output: "name.wav"}` performs
+internal ga1 validation, canonical normalization and SHA256 hashing, then
+renders the requested source audio using the existing bounded native FFmpeg
+process runner. It does not invoke Python or the speech `improve()` chain.
+
+**Supported mode**
+
+The earlier PCM16-only, same-rate input restriction is retired. **Resampling
+is supported; encoded export is not.** The callable contract is:
+
+| Boundary | Supported contract |
+|---|---|
+| Catalog source | `source:"ga:audio_clip:<full uid>"`; the registered PCM16/float32 WAV must match its envelope's hash, byte count, rate, channels and duration. Existing UID callers remain supported. |
+| Operator-authorized file | `source:{"path":"relative/track.mp3","sha256":"<64 lowercase hex>"}` under the listener's absolute `GEN_AUDIO_INPUT_ROOT`. Supported extensions: `.wav`, `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, subject to installed native decoder support. |
+| Listener-issued file | `source:{"issued":"mix.wav","sha256":"<64 lowercase hex>"}`; the same listener must have issued that scratch file. A file from an earlier listener instead needs explicit operator-root authorization. |
+| Decode/resample | 1..16 mono/stereo layers; FFmpeg/FFprobe decode the selected audio stream using explicit demuxers and local-only protocols. MOV external data references are disabled. Input rates 8..192 kHz resample through SWR to project rates 16/24/44.1/48 kHz. Decoding preserves channel count. |
+| Output | A verified **stereo IEEE float32 WAV** plus production provenance JSON. Input MP3/FLAC support does not imply MP3/FLAC export. |
+
+- Exact round-half-up sample trims and offsets; layers are cut/padded to the
+  project length. Linear fades apply to each trimmed, timeline-clipped audible
+  span, then gain, mono constant-power pan (−3.01 dB center), or stereo balance.
+  Stereo balance attenuates each channel by `min(1, sqrt(2)*cos(theta))` /
+  `min(1, sqrt(2)*sin(theta))`, preserving both channels at center.
+- Mute always wins; any solo suppresses non-solo layers except `solo_safe`.
+  An entirely muted project intentionally produces silence, not a fixture.
+  Master gain and non-overlapping linear fades are supported.
+- Source paths are confined, symlinks/reparse points rejected, and the actual
+  WAV bytes, SHA256, rate, channels and duration must match catalog metadata.
+  Hash-verified source bytes are copied to private staging, including muted ones.
+  Baked sources require the locked library WAVs from the checkout (repository
+  WAVs are in Git LFS, including `apps/desktop/public/library`); generated
+  sources use the existing user library. General audio uses
+  `{"path":"relative/track.mp3","sha256":"<64 lowercase hex>"}` under the
+  listener's absolute `GEN_AUDIO_INPUT_ROOT`, or
+  `{"issued":"mix.wav","sha256":"<64 lowercase hex>"}` for an artifact issued
+  by that listener. Absolute paths, parent traversal, symlinks/reparse points,
+  unapproved extensions and hash mismatches refuse. The operator configures
+  the root; RPC callers cannot change it. File roles are authored, not inferred.
+- The rendered container, float format, exact frame count, finite PCM, full-scale
+  sample peak and persisted bytes are independently checked before success.
+  Over-full-scale output refuses instead of clipping. This is **not** a
+  calibrated true-peak or loudness measurement.
+
+**Explicitly unsupported:** loops, ducking, mono output, PCM16/24 or MP3/FLAC
+export, normalization, limiting, custom true-peak ceilings, overlapping fades,
+jobs/cancel/wait controls and Teams renditions. Set `master.limiter:false`,
+omit `target_lufs_milli`, leave the inactive `true_peak_mdbtp` at its default,
+and use `loop.mode:"off"` without `duck`. Unsupported options refuse before
+output staging; nothing is silently ignored.
+
+**Bounds and persistence:** 100..600000 ms, 64 KiB project JSON, 16 layers,
+256 MiB combined unique encoded sources and separately 256 MiB decoded sources,
+600 seconds per source, 256 MiB output, two concurrent renders,
+no queue, 120 seconds total deadline. Names must be unique scratch basenames.
+WAV and JSON provenance are published together with rollback on failure.
+Set the listener's `GEN_AUDIO_WORK_DIR` to a dedicated persistent directory
+(in a checkout, e.g. `artifacts\runtime\mixes`) to retain artifacts after exit.
+Default process scratch is temporary. An HTTP client timeout is not cancellation;
+use a client timeout longer than the render deadline.
+
+The result/provenance includes WAV SHA256, bytes, rate/channels/frames/duration,
+normalized project and project SHA256, verified source uids/hashes/honesty,
+audible layer spans and pan gains, sample peak/RMS, and
+`renderedAudio:true, synthesizedSpeech:false, assetMinted:false,
+libraryImported:false`. Inherited source speech/fixture facts are explicit.
+This is an **unregistered processing artifact**, not a fake ga1 `mix` asset;
+the §5.2 asset extension and import/release policy remain required future work.
+
+**Authored sequencing and section safety**
+
+An optional `project.sequence` has 1..64 ordered segments:
+
+```json
+{"id":"alice_turn_2","layer":"alice","source_start_ms":3200,
+ "duration_ms":1800,"gap_ms":170,"gain_mdb":-1000,
+ "fade_in_ms":30,"fade_out_ms":60}
+```
+
+- `layer` names a declared layer; every layer must be referenced. Each segment
+  has a unique id. Layer `offset_ms`, `trim_start_ms`, and `trim_end_ms` must
+  remain zero because sequencing replaces them.
+- Without `at_ms`, placement follows the preceding segment's end, plus
+  `gap_ms` (0..30000, default zero) or minus an explicit `overlap_ms`
+  (0..2500, shorter than the segment). Gap and overlap are mutually exclusive.
+  `at_ms` sets absolute placement and cannot combine with either field.
+  A voice intersection requires `overlap_ms` or `allow_overlap:true`;
+  no voice identity is guessed. Music placements may overlap voice.
+- `source_start_ms` slips into the source without changing output placement.
+  Durations are exact after resampling; unavailable source spans or project
+  overruns refuse instead of silently truncating authored segments.
+  Segment gain adds to layer gain; segment fades override layer fades.
+- `sections:[{"id":"riffs","start_ms":45000,"end_ms":60000,
+  "content":"music_only"}]` defines non-overlapping declared windows.
+  Sections require a sequence and unique ids, with positive ranges wholly
+  inside the project.
+  `music_only` rejects intersecting `role:"voice"` segments; `speech_only`
+  rejects other roles; `mixed` permits both. These are authored-role checks,
+  not acoustic proof of speech/music identity.
+- Without `sequence`, original manual layer offsets remain unchanged.
+  The production provenance's `audibleLayers` gives effective segment ids,
+  roles, source identities, start/source-start frame positions, exact frame
+  counts and gains, with `arrangementMode` distinguishing the two modes.
+
+The existing PowerShell MCP client calls a running built listener:
+
+```powershell
+$project = @{
+    schema = 'ga-mix-1'
+    sample_rate_hz = 24000
+    channels = 2
+    duration_ms = 10000
+    master = @{ limiter = $false; gain_mdb = -6000 }
+    layers = @(@{
+        id = 'voice'
+        source = 'ga:audio_clip:vtwxksrsuci7zygslimzfy7kdy'
+        role = 'voice'
+    })
+}
+.\scripts\mcp-call.ps1 -Tool wingen.audio_mix -TimeoutSec 150 -ArgsJson (@{ project = $project; output = 'mix.wav' } | ConvertTo-Json -Depth 12 -Compress)
+```
+
+- **Future full-mixer contract, not a registered tool or an alias for
+  `wingen.audio_mix`:** the original `mix_render` proposal remains below.
 
 ```json
 {"type":"object","additionalProperties":false,"required":["project"],
@@ -546,7 +668,48 @@ non-commercial opt-in returns `license_blocked`. These failures are not a
   "waitMs":{"$ref":"#/$defs/waitMs"}}}
 ```
 
-It returns a `mix` asset plus `loudness: {integratedLufsMilli, truePeakMdbtp, lraMilli, gainAppliedMdb}`.
+That future contract would return a `mix` asset plus
+`loudness: {integratedLufsMilli, truePeakMdbtp, lraMilli, gainAppliedMdb}`.
+The implemented tool does not mint that asset or claim those measurements.
+
+#### Native analysis companion: `wingen.bitcube`
+
+Implemented alongside the mixer, without a second execution owner:
+
+```powershell
+$source = @{ path = 'evaluation/mix.wav'; sha256 = '<lowercase SHA256>' }
+.\scripts\mcp-call.ps1 -Tool wingen.bitcube -TimeoutSec 150 -ArgsJson (
+    @{ source = $source; output = 'mix-bitcube.json'; startMs = 0; durationMs = 60000 } |
+    ConvertTo-Json -Depth 8 -Compress)
+```
+
+Sources use the same operator-root/issued-file/UID authorization as mixing.
+`output` is an unused JSON basename (at most 100 characters); companion files
+are `<stem>-cube.png` and `<stem>-spectrogram.png`. Both PNGs and the point JSON
+are hash-checked and published together. The example therefore produces
+`mix-bitcube.json`, `mix-bitcube-cube.png`, and `mix-bitcube-spectrogram.png`,
+with matching titles and filename/hash references in the JSON.
+Omitting `durationMs` analyzes the
+remaining source only if it fits 60 seconds; longer inputs require an explicit
+window. Two concurrent analyses, a 120-second deadline and the shared encoded/
+decoded input caps apply.
+
+The existing native F# `CubeLayers` implementation produces the analysis:
+the PNG projection actually uses Z (layer plus strength), labels all axes and
+eight acoustic layers (revision 5), and the separate spectrogram plots Hann-windowed, one-sided FFT
+amplitude. JSON preserves source/decoded-window SHA256, channel metadata,
+generator identity, time/frequency/layer coordinates and measured channel
+RMS/peak/DC/full-scale fraction. STFT allocation is capped at 6000 frames;
+the actual hop is recorded. At 24 kHz analysis rate, the Nyquist limit is 12 kHz.
+Stereo is averaged only for metrics, with cancellation measured and the original
+audio left untouched. `recommended_gain_mdb` is an attenuation-only starting
+point for −6 dBFS **sample** headroom and can be applied to a mixer layer; it
+does not claim loudness normalization or true-peak limiting. Spectral tonality,
+confidence and quality are heuristics, never inferred speaker identity.
+
+Per-track and final-mix analyses use the same tool. No video, hosted service,
+model weights or Python wrapper is involved. This does not establish cross-studio
+or model-evaluation parity.
 
 #### 5.3.11 `audio_encode` (Level 2)
 
@@ -686,9 +849,23 @@ The table distinguishes that current boundary from proposed music I/O.
 - Written files always contain: `MThd` with the correct length 6; track 0 (in format 1) carrying tempo/time-sig/key-sig and a track name `gen-audio`; End-of-Track in every track; and a GM System On SysEx at tick 0 only when `gmReset: true`.
 - Text metas written by Gen Audio are ASCII, ≤ 64 bytes, and contain no user free text beyond the sanitized track `name`.
 
-### 6.4 Proposed mix project JSON (`schemas/mix-project.schema.json`)
+### 6.4 Mix project JSON (`schemas/mix-project.schema.json`)
 
-Integers only (so the normalized project can be JCS-hashed into `mix.fields.project_sha256` under the same rules as asset identity). Units are in the key names.
+Validation/normalization and the bounded WAV mode in §5.3.10 are implemented;
+the full mixer and `mix` asset writer remain proposed. Integers only (so the normalized project can later be
+JCS-hashed into `mix.fields.project_sha256` under the same rules as asset
+identity). Units are in the key names.
+
+Current normalization fills 48 kHz/stereo, an optional master object, zero
+gains/pan/offsets/trims/fades, `mute:false`, `solo:false`, and `loop.mode:"off"`.
+`solo_safe` defaults true only for a `voice` role; `true_peak_mdbtp` defaults
+−1000 and `limiter` true. Omitting `target_lufs_milli` keeps it omitted (skip
+normalization), rather than silently choosing a loudness target. Active loops
+default to a 500 ms crossfade, which must not exceed the trimmed source span.
+Fades/crossfades and duck attack/release/hold are bounded to 0..30000 ms;
+lookahead is 0..100 ms. All duck fields are required when ducking is supplied.
+The renderer supports only the subset in §5.3.10; other valid plan parameters
+are rejected rather than silently skipped.
 
 ```jsonc
 {
@@ -739,14 +916,16 @@ Integers only (so the normalized project can be JCS-hashed into `mix.fields.proj
 
 The `source` uid in the example is the real misaki clip uid cited in `docs/ASSET_OBJECT_MODEL.md` §2. It is used for illustration only.
 
-Proposed validation rules (future Rust `mix::validate`, mirrored by the schema
-where expressible):
+Validation rules (`gen_audio_core::mix::validate`, mirrored by the schema
+where expressible; future asset/rendering checks explicitly noted):
 
 - No unknown keys at any level.
 - Layer ids are unique. Every duck key exists and is not the layer itself. The duck graph is acyclic.
-- Every `source` resolves via the catalog or the scratch set, and has an allowed kind.
-- Nested `mix` sources: depth ≤ 2, no self-reference (the uid DAG makes cycles impossible, but the check stays).
-- Memory never scales with layer length × layer count, because rendering is streamed (§9).
+- Every current `source` resolves via the existing release/user-library catalog
+  and passes its envelope checks. Scratch music assets await their writers.
+- Future nested `mix` sources: depth ≤ 2, no self-reference (the uid DAG makes cycles impossible, but the check stays). They currently refuse as `not_configured`.
+- Future rendering memory must never scale with layer length × layer count,
+  because rendering will be streamed (§9). Validation allocates no audio.
 - `trim_start_ms + trim_end_ms < source duration`.
 - Normalization: defaults filled in, keys sorted by JCS, `null` duck removed (the identity rule omits null). The result is hashed to `project_sha256`.
 
@@ -983,7 +1162,7 @@ their additional CI must be approved when introduced.
 
 Scope:
 
-- Add tool declarations (§5.3) to `tool_defs()` / `tool()` / `allowed_arguments()` for: `music_capabilities`, `noise_generate`, `ambient_generate`, `midi_import`, `midi_compose`, `midi_export`, `instrument_list`, `instrument_render`, `music_generate`, `mix_validate`, `mix_render`, `audio_encode`, `music_job_status`, `music_job_cancel`, `music_stream_open`, `music_stream_status`, `music_stream_close`.
+- Original declaration milestone (§5.3): `music_capabilities`, `noise_generate`, `ambient_generate`, `midi_import`, `midi_compose`, `midi_export`, `instrument_list`, `instrument_render`, `music_generate`, mix validation/rendering, `audio_encode`, `music_job_status`, `music_job_cancel`, `music_stream_open`, `music_stream_status`, `music_stream_close`. The implemented public mix entry is now `wingen.audio_mix`; validation is internal, and no additional public mix alias is registered.
 - Dispatch: `music_capabilities` returns every capability with `status:"not_configured"`. Every other tool validates its arguments (schema-level only) and returns `{ok:false, code:"not_configured", reason:"<capability> is declared but not implemented in this build"}`.
 - Writes no files, mints no assets, and creates no WAV or fixture.
 - No schema kind changes yet; proposed kinds arrive only with an actual writer.
@@ -1005,7 +1184,7 @@ Scope:
 - New crate `crates/gen-audio-music` with modules `noise`, `ambient`, `wav`, `resample`, `midi` (`midly` + caps + fuzz target), `gm`, `mix`, `loudness` (BS.1770-4 K-weighting, gating, true-peak 4× oversampling) and `limiter`.
 - Schema minor bump: kinds `ambient_bed`, `midi_sequence`, `mix`; roles `smf`, `mix_json`; claims `procedural_audio`, `symbolic_composition`, `mix_render`. Vectors added to `v1.json` and asserted in both Rust and TS. `UID_PROP.maxLength` → 48.
 - `schemas/mix-project.schema.json` + Rust validator + TS validator (UI never mints; parity only, as in the existing asset model).
-- Tools live: `noise_generate`, `ambient_generate`, `midi_import`, `midi_compose`, `midi_export`, `instrument_list` (data only), `mix_validate`, `mix_render` (WAV only), `music_job_*`. `music_capabilities` reports `noise`, `ambient`, `midi_io`, `midi_compose` and `mix` as `ok`, the rest `not_configured`.
+- Target tools: `noise_generate`, `ambient_generate`, `midi_import`, `midi_compose`, `midi_export`, `instrument_list` (data only), full validated mixing (public name `wingen.audio_mix`), `music_job_*`. The bounded WAV mode does not satisfy this full milestone. `music_capabilities` is intended to report `noise`, `ambient`, `midi_io`, `midi_compose` and `mix` as `ok` only when those requirements pass, the rest `not_configured`.
 - The current AgentYankers bed/stinger implementation remains unchanged unless a separate migration is approved.
 
 Acceptance tests:

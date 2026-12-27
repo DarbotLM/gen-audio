@@ -19,7 +19,7 @@ pwsh -NoProfile -File scripts\pack-windows-msix-nuget.ps1
 [CmdletBinding()]
 param(
     [string]$CertificateThumbprint,
-    [string]$TimestampUrl = 'https://timestamp.digicert.com',
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [ValidateRange(0, 65535)]
     [int]$MsixRevision = 0,
     [string]$ExpectedExeSha256,
@@ -42,8 +42,11 @@ $bundleDir = Join-Path $releaseDir 'bundle'
 $confPath = Join-Path $root 'apps\desktop\src-tauri\tauri.conf.json'
 $conf = Get-Content -LiteralPath $confPath -Raw | ConvertFrom-Json
 $version = [string]$conf.version
-if ($version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "tauri.conf.json version '$version' is not major.minor.patch"
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version '$version'. Expected major.minor.patch." }
+if ([version]$version -lt [version]'1.5.0') { throw "Desktop version $version is below the minimum 1.5.0." }
+foreach ($binaryName in 'gen-audio.exe','wingen.audio.exe') {
+    $product = (Get-Item -LiteralPath (Join-Path $releaseDir $binaryName) -ErrorAction Stop).VersionInfo.ProductVersion
+    if (($product -split '\+', 2)[0] -ne $version) { throw "$binaryName is $product, expected $version." }
 }
 
 function Get-SdkTool([string]$Name) {
@@ -56,22 +59,6 @@ function Get-SdkTool([string]$Name) {
             Sort-Object { [version]$_.Directory.Parent.Name })
     if ($found.Count -eq 0) { return $null }
     return $found[-1].FullName
-}
-
-function Invoke-Native([string]$File, [string[]]$Arguments) {
-    & $File @Arguments | Out-Host
-    if ($LASTEXITCODE -ne 0) {
-        throw "$([IO.Path]::GetFileName($File)) failed with exit code $LASTEXITCODE"
-    }
-}
-
-function Get-StreamSha256([IO.Stream]$Stream) {
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        return ([BitConverter]::ToString($sha.ComputeHash($Stream))).Replace('-', '').ToLowerInvariant()
-    } finally {
-        $sha.Dispose()
-    }
 }
 
 function Assert-ArchivePayload(
@@ -122,7 +109,7 @@ $binaries = @(
     foreach ($spec in $payloadSpecs) {
         $path = Join-Path $releaseDir $spec.Name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            throw "$path is missing; run scripts\build-tauri-windows.ps1 -Mode Full first"
+            throw "Missing package input: $path"
         }
         $item = Get-Item -LiteralPath $path
         $hash = Get-Sha256 -LiteralPath $item.FullName
@@ -138,6 +125,25 @@ $binaries = @(
     }
 )
 $appExe = $binaries[0]
+
+# These are the CEF distribution files shipped by the pinned Tauri NSIS/MSI bundler.
+$cefFiles = @(
+    'libcef.dll', 'chrome_elf.dll', 'icudtl.dat', 'v8_context_snapshot.bin',
+    'chrome_100_percent.pak', 'chrome_200_percent.pak', 'resources.pak',
+    'd3dcompiler_47.dll', 'dxcompiler.dll', 'vk_swiftshader.dll', 'vk_swiftshader_icd.json',
+    'vulkan-1.dll', 'bootstrap.exe', 'bootstrapc.exe', 'CREDITS.html',
+    'locales/en-US.pak', 'locales/en-US_FEMININE.pak', 'locales/en-US_MASCULINE.pak', 'locales/en-US_NEUTER.pak'
+)
+foreach ($name in $cefFiles) {
+    # cef-dll-sys 156 leaves CREDITS.html in target\release\build rather than next to libcef.dll.
+    $source = @((Join-Path $releaseDir $name), (Join-Path (Join-Path $releaseDir 'build') $name)) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $source) { throw "Missing Chromium distribution file: $name" }
+    $file = Get-Item -LiteralPath $source -ErrorAction Stop
+    if ($file.Length -le 0) { throw "Empty Chromium distribution file: $name" }
+    $binaries += [pscustomobject]@{
+        Name = $name; Path = $file.FullName; Length = $file.Length; Sha256 = Get-Sha256 -LiteralPath $file.FullName
+    }
+}
 
 $certificateStore = $null
 $certificate = $null
@@ -177,6 +183,7 @@ if (Test-Path -LiteralPath $msixDir) {
 New-Item -ItemType Directory -Force -Path (Join-Path $layout 'Assets') | Out-Null
 foreach ($binary in $binaries) {
     $copy = Join-Path $layout $binary.Name
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $copy)) | Out-Null
     Copy-Item -LiteralPath $binary.Path -Destination $copy
     if ((Get-Sha256 -LiteralPath $copy) -ne $binary.Sha256) {
         throw "MSIX layout copy $copy changed the verified $($binary.Name) payload"
@@ -207,19 +214,20 @@ try {
 }
 
 $publisher = if ($certificate) { $certificate.Subject } else {
-    'CN=Darbot Labs, OID.2.25.311729368913984317654407730594956997722=1'
+    'CN=DarbotLabs, OID.2.25.311729368913984317654407730594956997722=1'
 }
 $escapeXml = { param($Text) [Security.SecurityElement]::Escape([string]$Text) }
+$id = 'DarbotLabs.GenAudio'
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="DarbotLabs.GenAudio" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
+  <Identity Name="$id" Publisher="$(& $escapeXml $publisher)" Version="$version.$MsixRevision" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Gen-Audio</DisplayName>
-    <PublisherDisplayName>Darbot Labs</PublisherDisplayName>
+    <DisplayName>$(& $escapeXml $conf.productName)</DisplayName>
+    <PublisherDisplayName>DarbotLabs</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -230,7 +238,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="GenAudio" Executable="$($appExe.Name)" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Gen-Audio" Description="Darbot Gen-Audio desktop" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="$(& $escapeXml $conf.productName)" Description="$(& $escapeXml $conf.productName) desktop" BackgroundColor="transparent"
                           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
     </Application>
   </Applications>
@@ -246,7 +254,7 @@ if (-not $makeappx) {
     throw 'makeappx.exe was not found; install the Windows 10/11 SDK'
 }
 $msix = Join-Path $msixDir "$($conf.productName)_$($version)_x64.msix"
-Invoke-Native $makeappx @('pack', '/d', $layout, '/p', $msix, '/o')
+Invoke-Checked $makeappx pack /d $layout /p $msix /o
 Remove-Item -LiteralPath $layout -Recurse -Force
 if ($certificate) {
     $signtool = Get-SdkTool 'signtool.exe'
@@ -256,12 +264,21 @@ if ($certificate) {
     $signArgs = @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, '/tr', $TimestampUrl, '/td', 'SHA256')
     if ($certificateStore -eq 'LocalMachine') { $signArgs += '/sm' }
     $signArgs += $msix
-    Invoke-Native $signtool $signArgs
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            $handle = [IO.File]::Open($msix, 'Open', 'ReadWrite', 'None')
+            $handle.Dispose()
+            break
+        } catch [IO.IOException] {
+            if ($attempt -eq 5) { throw }
+            Start-Sleep -Seconds $attempt
+        }
+    }
+    Invoke-Checked $signtool @signArgs
 }
 Assert-ArchivePayload -Kind 'msix' -Path $msix -Prefix '' -Binaries $binaries
 Write-Package 'msix' $msix $signed
 
-$id = 'DarbotLabs.GenAudio'
 $nugetDir = Join-Path $bundleDir 'nuget'
 if (Test-Path -LiteralPath $nugetDir) {
     Remove-Item -LiteralPath $nugetDir -Recurse -Force
@@ -274,10 +291,10 @@ $nuspec = @"
   <metadata>
     <id>$id</id>
     <version>$version</version>
-    <title>Gen-Audio</title>
-    <authors>Darbot Labs</authors>
-    <description>$(& $escapeXml 'Darbot Gen-Audio desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.')</description>
-    <projectUrl>https://github.com/darbotlabs/gen-audio</projectUrl>
+    <title>$(& $escapeXml $conf.productName)</title>
+    <authors>DarbotLabs</authors>
+    <description>$(& $escapeXml $conf.productName) desktop for Windows x64. tools/ contains gen-audio.exe, the MCP and ACP sidecars, and the self-contained wingen.audio Windows execution host; the MSIX carries the same verified binaries.</description>
+    <projectUrl>https://github.com/DarbotLM/gen-audio</projectUrl>
     <license type="expression">MIT</license>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <tags>gen-audio tts tauri desktop mcp acp windows</tags>
@@ -318,8 +335,8 @@ try {
     & $writeEntry $coreProps @"
 <?xml version="1.0" encoding="utf-8"?>
 <coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
-  <dc:creator>Darbot Labs</dc:creator>
-  <dc:description>Darbot Gen-Audio desktop</dc:description>
+  <dc:creator>DarbotLabs</dc:creator>
+  <dc:description>$(& $escapeXml $conf.productName) desktop</dc:description>
   <dc:identifier>$id</dc:identifier>
   <version>$version</version>
   <keywords>gen-audio tts tauri desktop mcp acp windows</keywords>
@@ -331,7 +348,13 @@ try {
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />
   <Default Extension="nuspec" ContentType="application/octet" />
-  <Default Extension="exe" ContentType="application/octet" />
+  <Default Extension="exe" ContentType="application/octet-stream" />
+  <Default Extension="dll" ContentType="application/octet-stream" />
+  <Default Extension="dat" ContentType="application/octet-stream" />
+  <Default Extension="bin" ContentType="application/octet-stream" />
+  <Default Extension="pak" ContentType="application/octet-stream" />
+  <Default Extension="html" ContentType="text/html" />
+  <Default Extension="json" ContentType="application/octet-stream" />
   <Default Extension="psmdcp" ContentType="application/vnd.openxmlformats-package.core-properties+xml" />
 </Types>
 "@
@@ -345,13 +368,13 @@ if ($certificate) {
     }
     $nugetSignArgs = @(
         'nuget', 'sign', $nupkg,
-        '--certificate-fingerprint', $certificate.Thumbprint,
+        '--certificate-fingerprint', $certificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256),
         '--certificate-store-name', 'My',
         '--certificate-store-location', $certificateStore,
         '--timestamper', $TimestampUrl,
         '--overwrite'
     )
-    Invoke-Native $dotnet.Source $nugetSignArgs
+    Invoke-Checked $dotnet.Source @nugetSignArgs
 }
 Assert-ArchivePayload -Kind 'nupkg' -Path $nupkg -Prefix 'tools/' -Binaries $binaries
 Write-Package 'nupkg' $nupkg $signed

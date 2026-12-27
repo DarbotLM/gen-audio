@@ -25,6 +25,22 @@ from gen_audio.guards import enforce_text_limit
 from gen_audio.speakers import concatenate_turns, roster
 
 _KOKORO_TORCH_LOCK = threading.Lock()
+POCKET_REPO = "kyutai/pocket-tts-without-voice-cloning"
+POCKET_REVISION = "a7056f505a4a8ca72d8b5fb1440071d6f1a35739"
+_WORKER_TIMEOUT_S = 1_800
+_TURN_GAP_S = 0.15
+_CHILD_ENV_DROP = (
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "COPILOT_GITHUB_TOKEN",
+    "HF_TOKEN",
+    "GEN_AUDIO_MCP_TOKEN",
+    "GEN_AUDIO_MCP_BOOT_NONCE",
+)
 
 
 class EngineRefusal(RuntimeError):
@@ -60,7 +76,14 @@ def probe(engine: str) -> Probe:
     return Probe(engine=engine, available=not missing, missing=missing)
 
 
-def synthesize(engine: str, turns: list[Turn], cast: CastMap, output: Path) -> dict:
+def synthesize(
+    engine: str,
+    turns: list[Turn],
+    cast: CastMap,
+    output: Path,
+    *,
+    gap_seconds: float | None = None,
+) -> dict:
     """Render ``turns`` to ``output``. Raises ``EngineRefusal`` when the engine cannot run.
 
     A successful adapter returns ``engine``, ``sample_rate``, ``samples``, and
@@ -86,7 +109,12 @@ def synthesize(engine: str, turns: list[Turn], cast: CastMap, output: Path) -> d
     if engine == "kokoro_onnx":
         return _synth_kokoro(turns, cast, output)
     if engine == "kokoro_dayour":
-        return _synth_kokoro_torch(turns, cast, output)
+        return _synth_kokoro_torch(
+            turns,
+            cast,
+            output,
+            gap_seconds=0.3 if gap_seconds is None else gap_seconds,
+        )
     if engine == "vibevoice":
         return _synth_vibevoice(turns, cast, output)
     if engine in {"vibevoice_realtime", "livevoice"}:
@@ -129,6 +157,34 @@ def _module_present(name: str) -> bool:
         return importlib.util.find_spec(name) is not None
     except (ModuleNotFoundError, ValueError):
         return False
+
+
+def _setting(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def _child_env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key not in _CHILD_ENV_DROP}
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
+    return env
+
+
+def _pocket_model_dir() -> Path | None:
+    explicit = _setting("GEN_AUDIO_POCKET_MODEL_DIR")
+    if explicit:
+        return Path(explicit)
+    base = _setting("GEN_AUDIO_MODEL_DIR")
+    return Path(base) / POCKET_REPO.split("/", 1)[1] / POCKET_REVISION if base else None
+
+
+def _remove_or_raise(engine: str, path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise EngineRefusal(engine, [f"temporary render {path.name} could not be removed: {exc}"]) from exc
 
 
 def _plugin(engine: str, action: str, request: dict | None = None, output: Path | None = None) -> dict:
@@ -261,13 +317,20 @@ def _missing_kokoro_torch() -> list[str]:
     return missing
 
 
-def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
+def _synth_kokoro_torch(
+    turns: list[Turn],
+    cast: CastMap,
+    output: Path,
+    *,
+    gap_seconds: float = 0.3,
+) -> dict:
     """Run DarbotLM Kokoro with one shared KModel and explicit Misaki configs."""
     import torch
 
     from gen_audio.voices.errors import VoiceError
     from gen_audio.voices.runtime import (
         KokoroTorchSession,
+        kokoro_bank_tensor,
         kokoro_torch_voice_argument,
         resolve_g2p_descriptor,
         resolve_voice_descriptor,
@@ -278,6 +341,7 @@ def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     with _KOKORO_TORCH_LOCK:
         try:
             session = KokoroTorchSession()
+            character_styles = {}
 
             def render(turn, assignment):
                 framework = assignment_framework(assignment, cast)
@@ -294,7 +358,13 @@ def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
                         [f"language {lang} has no Kokoro pipeline code"],
                     )
                 descriptor = resolve_voice_descriptor(assignment.voice_id)
-                if descriptor is not None:
+                if assignment.blend:
+                    if assignment.blend not in character_styles:
+                        character_styles[assignment.blend] = kokoro_bank_tensor(assignment.blend)
+                    voice_arg = character_styles[assignment.blend]
+                    g2p = resolve_g2p_descriptor(_KOKORO_G2P[lang])
+                    speed = assignment.speed
+                elif descriptor is not None:
                     if descriptor.framework != "kokoro":
                         raise VoiceError(
                             f"{descriptor.id} is not a kokoro torch voice",
@@ -342,7 +412,7 @@ def _synth_kokoro_torch(turns: list[Turn], cast: CastMap, output: Path) -> dict:
                 output,
                 render,
                 trim=True,
-                gap_seconds=0.3,
+                gap_seconds=gap_seconds,
             )
         except (VoiceError, ValueError, OSError, RuntimeError) as exc:
             if isinstance(exc, EngineRefusal):
@@ -370,8 +440,22 @@ def _missing_kokoro() -> list[str]:
 
 def _missing_pocket() -> list[str]:
     missing: list[str] = []
-    if not _module_present("pocket_tts"):
-        missing.append("pocket-tts package is not installed")
+    python = _setting("GEN_AUDIO_POCKET_PYTHON")
+    if not python:
+        missing.append(
+            "GEN_AUDIO_POCKET_PYTHON is unset (expected an isolated pocket-tts interpreter)"
+        )
+    elif not Path(python).is_file():
+        missing.append("GEN_AUDIO_POCKET_PYTHON does not name an interpreter file")
+    model_dir = _pocket_model_dir()
+    if model_dir is None:
+        missing.append("GEN_AUDIO_POCKET_MODEL_DIR and GEN_AUDIO_MODEL_DIR are unset")
+    else:
+        for name in ("model.safetensors", "tokenizer.json"):
+            if not (model_dir / name).is_file():
+                missing.append(
+                    f"Pocket TTS {name} ({POCKET_REPO}@{POCKET_REVISION[:8]}) is not present"
+                )
     return missing
 
 
@@ -525,48 +609,107 @@ def _synth_kokoro(turns: list[Turn], cast: CastMap, output: Path) -> dict:
 
 
 def _synth_pocket(turns: list[Turn], cast: CastMap, output: Path) -> dict:
+    speakers, index_of = roster(turns, cast)
+    model_dir = _pocket_model_dir()
+    if model_dir is None:
+        raise EngineRefusal("pocket_tts", ["Pocket TTS model directory is not configured"])
+    lines = []
+    for turn in turns:
+        voice = resolve_turn(turn, cast).voice
+        embedding = model_dir / "embeddings" / f"{voice}.safetensors"
+        if not embedding.is_file():
+            raise EngineRefusal(
+                "pocket_tts",
+                [f"Pocket TTS voice embedding {voice}.safetensors is not present"],
+            )
+        lines.append(
+            {
+                "speaker_idx": index_of[str(turn.speaker_id)],
+                "voice": voice,
+                "text": turn.text,
+            }
+        )
+    staged = output.with_name(f"{output.stem}.pocket-render.wav")
+    _remove_or_raise("pocket_tts", staged)
+    request = {
+        "model_dir": str(model_dir),
+        "output": str(staged),
+        "gap_s": _TURN_GAP_S,
+        "turns": lines,
+    }
+    worker = Path(__file__).resolve().parent / "pocket_worker.py"
     try:
-        from pocket_tts import TTSModel
-    except ImportError as exc:
-        raise EngineRefusal("pocket_tts", ["pocket-tts package is not installed"]) from exc
-    try:
-        model = TTSModel.load_model()
-    except Exception as exc:
-        raise EngineRefusal("pocket_tts", [f"Pocket TTS model failed to load: {exc}"]) from exc
-    rate = int(model.sample_rate)
-    voice_states = {}
-
-    def render(turn, voice):
-        if voice.voice not in voice_states:
-            voice_states[voice.voice] = _pocket_voice_state(model, voice.voice)
-        audio = model.generate_audio(voice_states[voice.voice], turn.text)
-        return _as_float_mono("pocket_tts", audio), rate
-
-    return _render_turns("pocket_tts", turns, cast, output, render)
-
-
-def _pocket_voice_state(model, voice: str):
-    """Resolve a Pocket TTS voice. Named presets are tried before a wav prompt path."""
-    preset_dirs = []
-    voices_root = os.environ.get("GEN_AUDIO_POCKET_VOICES", "").strip()
-    if voices_root:
-        preset_dirs.append(Path(voices_root))
-    # Built-in voice names used by kyutai/pocket-tts. A missing preset is a refusal.
-    try:
-        if hasattr(model, "get_state_for_audio_prompt"):
-            candidate = voice
-            for root in preset_dirs:
-                wav = root / f"{voice}.wav"
-                if wav.is_file():
-                    candidate = str(wav)
-                    break
-            return model.get_state_for_audio_prompt(candidate)
-    except Exception as exc:
+        ran = subprocess.run(
+            [_setting("GEN_AUDIO_POCKET_PYTHON"), "-I", str(worker)],
+            input=json.dumps(request),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=_WORKER_TIMEOUT_S,
+            env=_child_env(),
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        _remove_or_raise("pocket_tts", staged)
         raise EngineRefusal(
             "pocket_tts",
-            [f"Pocket TTS voice {voice!r} could not be loaded: {exc}"],
+            [f"Pocket TTS worker did not finish: {exc}"],
         ) from exc
-    raise EngineRefusal("pocket_tts", ["TTSModel.get_state_for_audio_prompt is missing"])
+    reply_line = ran.stdout.strip().splitlines()[-1] if ran.stdout.strip() else ""
+    try:
+        reply = json.loads(reply_line) if reply_line else {}
+    except ValueError:
+        reply = {}
+    if ran.returncode != 0 or reply.get("ok") is not True:
+        _remove_or_raise("pocket_tts", staged)
+        detail = reply.get("message") or (ran.stderr.strip().splitlines() or ["no output"])[-1]
+        raise EngineRefusal("pocket_tts", [f"Pocket TTS worker failed: {detail}"])
+    try:
+        sample_rate = int(reply["sample_rate"])
+        sample_count = int(reply["samples"])
+        segments = reply["segments"]
+    except (KeyError, TypeError, ValueError) as exc:
+        _remove_or_raise("pocket_tts", staged)
+        raise EngineRefusal(
+            "pocket_tts",
+            ["Pocket TTS worker returned an invalid receipt"],
+        ) from exc
+    if (
+        sample_rate <= 0
+        or sample_count <= 0
+        or not isinstance(segments, list)
+        or len(segments) != len(turns)
+        or any(
+            not isinstance(segment, dict)
+            or not isinstance(segment.get("speaker_idx"), int)
+            or not isinstance(segment.get("start_sample"), int)
+            or not isinstance(segment.get("end_sample"), int)
+            for segment in segments
+        )
+    ):
+        _remove_or_raise("pocket_tts", staged)
+        raise EngineRefusal("pocket_tts", ["Pocket TTS worker returned invalid audio timing"])
+    audio, rate = read_wav(staged)
+    _remove_or_raise("pocket_tts", staged)
+    if int(rate) != sample_rate or int(audio.size) != sample_count:
+        raise EngineRefusal("pocket_tts", ["Pocket TTS WAV does not match the worker report"])
+    write_wav(output, audio, int(rate), subtype="FLOAT")
+    return {
+        "engine": "pocket_tts",
+        "sample_rate": int(rate),
+        "samples": int(audio.size),
+        "turns": len(turns),
+        "metadata": {
+            "model": f"{POCKET_REPO}@{POCKET_REVISION}",
+            "license": "CC-BY-4.0",
+            "agentNames": [item["persona"] for item in speakers],
+        },
+        "speech": {
+            "speakers": speakers,
+            "segments": segments,
+            "sample_rate": int(rate),
+        },
+    }
 
 
 def vibevoice_profile(size: str | None = None) -> dict:
@@ -638,8 +781,6 @@ def run_vibevoice_generate(model, processor, inputs: dict, steps: int, cfg_scale
 
 def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     """Run 1.5B in-process or delegate 7B to its isolated hybrid worker."""
-    import torch
-
     profile = vibevoice_profile()
     model_dir = os.environ.get(profile["local_env"], "").strip()
     from gen_audio.model_clients import worker_url
@@ -680,7 +821,45 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
             "worker": receipt,
         }
     device = _vibevoice_device()
+    tokenizer = _setting("GEN_AUDIO_VIBEVOICE_TOKENIZER")
+    local_cpu = profile["id"] == "1.5B" and device == "cpu"
+    dtype_name = _vibevoice_dtype_name(device)
+    if local_cpu:
+        import psutil
+        from gen_audio.model_workers.contracts import GIB, Request
+        from gen_audio.model_workers.preflight import _vibevoice_assets
+
+        assets, _ = _vibevoice_assets(Request(
+            engine="vibevoice", model_dir=Path(model_dir), tokenizer=Path(tokenizer) if tokenizer else None,
+        ))
+        decoder = assets["config"]["decoder_config"]
+        if (decoder["hidden_size"], decoder["num_hidden_layers"]) != (1536, 28):
+            raise EngineRefusal("vibevoice", ["Expected a VibeVoice 1.5B checkpoint for CPU synthesis"])
+        fp32_bytes = assets["architecture_fp32_bytes"]
+        minimum = (fp32_bytes + 1) // 2 + 2 * GIB
+        if psutil.virtual_memory().available < minimum:
+            raise EngineRefusal("vibevoice", [
+                f"VibeVoice 1.5B CPU needs at least {minimum/GIB:.1f} GiB free for 16-bit weights"
+            ])
+        try:
+            import torch
+        except ImportError as exc:
+            raise EngineRefusal("vibevoice", [f"PyTorch import failed: {exc}"]) from exc
+        available = psutil.virtual_memory().available
+        native_bf16 = getattr(getattr(torch, "cpu", None), "_is_avx512_bf16_supported", None)
+        if (not os.environ.get("GEN_AUDIO_VIBEVOICE_DTYPE", "").strip()
+                and available < fp32_bytes + 2 * GIB
+                and callable(native_bf16) and native_bf16()):
+            dtype_name = "bfloat16"
+        dtype = _vibevoice_torch_dtype(torch, dtype_name)
+        required = (fp32_bytes + 3) // 4 * torch.empty((), dtype=dtype).element_size() + 2 * GIB
+        if available < required:
+            raise EngineRefusal("vibevoice", [
+                f"VibeVoice 1.5B CPU {dtype_name} needs {required/GIB:.1f} GiB free, "
+                f"{available/GIB:.1f} GiB available"
+            ])
     try:
+        import torch
         from vibevoice.modular.modeling_vibevoice_inference import (
             VibeVoiceForConditionalGenerationInference,
         )
@@ -688,14 +867,31 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
     except ImportError as exc:
         raise EngineRefusal("vibevoice", [f"vibevoice import failed: {exc}"]) from exc
     try:
-        processor = VibeVoiceProcessor.from_pretrained(model_dir)
-        dtype_name = _vibevoice_dtype_name(device)
+        if local_cpu:
+            from vibevoice.modular.modular_vibevoice_text_tokenizer import VibeVoiceTextTokenizerFast
+            from vibevoice.processor.vibevoice_tokenizer_processor import VibeVoiceTokenizerProcessor
+
+            torch.manual_seed(31)
+            config = assets["processor_config"]
+            processor = VibeVoiceProcessor(
+                tokenizer=VibeVoiceTextTokenizerFast.from_pretrained(
+                    assets["tokenizer"], local_files_only=True, trust_remote_code=False,
+                ),
+                audio_processor=VibeVoiceTokenizerProcessor(**config["audio_processor"]),
+                speech_tok_compress_ratio=config.get("speech_tok_compress_ratio", 3200),
+                db_normalize=config.get("db_normalize", True),
+            )
+        else:
+            processor = VibeVoiceProcessor.from_pretrained(model_dir)
         load_kwargs = {
             "torch_dtype": _vibevoice_torch_dtype(torch, dtype_name),
             "attn_implementation": "sdpa",
         }
         if device == "cpu":
             load_kwargs["device_map"] = "cpu"
+        if local_cpu:
+            load_kwargs.update(local_files_only=True, trust_remote_code=False, low_cpu_mem_usage=True,
+                               use_safetensors=True, weights_only=True)
         model = VibeVoiceForConditionalGenerationInference.from_pretrained(model_dir, **load_kwargs)
         if device != "cpu":
             model = model.to(device)
@@ -711,6 +907,8 @@ def _synth_vibevoice(turns: list[Turn], cast: CastMap, output: Path) -> dict:
         plan = vibevoice_call_plan(profile, script, wavs)
         inputs = processor(**plan["processor"])
         moved = {key: value.to(device) if hasattr(value, "to") else value for key, value in inputs.items()}
+        if local_cpu:
+            moved["max_new_tokens"] = 1024
         with torch.no_grad():
             generated = run_vibevoice_generate(
                 model,

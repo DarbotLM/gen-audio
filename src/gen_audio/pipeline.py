@@ -15,10 +15,12 @@ import numpy as np
 from gen_audio.asr_wer import AsrError, recognizer_name, transcribe, word_error_rate
 from gen_audio.assets import asset_object, sha256_file
 from gen_audio.audio_io import read_wav, write_wav
-from gen_audio.cube_layers import library_cube, write_cube_png
+from gen_audio.audio_metadata import tag_wav
+from gen_audio.cube_layers import write_cube_png
+from gen_audio.full_cube import full_cube
 from gen_audio.cube_revision import bandwidth_95, measure
 from gen_audio.identity import ms_from_frames, round_half_up
-from gen_audio.improve import improve
+from gen_audio.improve import improve, measure_audio_quality
 from gen_audio.speakers import (
     UNRESOLVED,
     SpeechTimeline,
@@ -43,7 +45,13 @@ def fit_duration(audio: np.ndarray, sample_rate: int, target_s: float) -> tuple[
 
     Longer speech is kept, not trimmed. Padding never counts as an honoured duration.
     """
+    if isinstance(sample_rate, (bool, np.bool_)) or not isinstance(sample_rate, (int, np.integer)) or not 0 < sample_rate <= 192_000:
+        raise ValueError("sample rate must be an integer in 1..192000")
+    if isinstance(target_s, (bool, np.bool_)) or not 0 < float(target_s) <= 7200:
+        raise ValueError("target duration must be finite, positive and at most 7200 seconds")
     target = int(round(float(target_s) * int(sample_rate)))
+    if not 0 < target <= 7200 * 24_000:
+        raise ValueError("target must fit the two-hour 24 kHz sample budget")
     if audio.size < target:
         pad = np.zeros(target - audio.size, dtype=np.float32)
         return np.concatenate([audio.astype(np.float32), pad]), True
@@ -56,9 +64,10 @@ def run_pipeline(
     out_dir: Path,
     engine: str,
     reference_text: str,
-    duration_target_s: float,
+    duration_target_s: float | None,
     script_asset: dict,
     speech: SpeechTimeline | None = None,
+    cleanup_profile: str = "agentvoice_24k",
 ) -> dict:
     """Run improve → spectrogram → cube → compare → video on one WAV."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -73,16 +82,23 @@ def run_pipeline(
         n_frames=int(raw_audio.size),
     )
 
-    improved = improve(raw_audio, raw_sr)
+    raw_quality = measure_audio_quality(raw_audio, raw_sr)
+    natural = duration_target_s is None
+    improved = improve(raw_audio, raw_sr, profile=cleanup_profile, trim=not natural)
     speech_timeline = _timeline_after_improve(speech, raw_sr, improved)
     speech_s = duration_seconds(improved.audio, improved.sample_rate)
-    fitted, padded = fit_duration(improved.audio, improved.sample_rate, duration_target_s)
+    if duration_target_s is None:
+        fitted, padded = improved.audio, False
+    else:
+        fitted, padded = fit_duration(improved.audio, improved.sample_rate, duration_target_s)
     duration_s = duration_seconds(fitted, improved.sample_rate)
     fitted_path = out_dir / "fitted.wav"
     write_wav(fitted_path, fitted, improved.sample_rate, subtype="PCM_16")
+    metadata = tag_wav(fitted_path, [speaker["persona"] for speaker in speech.speakers]) if natural and speech else None
     # Re-read so the stored duration matches the file on disk, including PCM rounding.
     written_len = int(fitted.size)
     fitted, fitted_sr = read_wav(fitted_path)
+    fitted_quality = measure_audio_quality(fitted, fitted_sr)
     duration_s = duration_seconds(fitted, fitted_sr)
     if speech_timeline is not None:
         segments = speech_timeline.segments
@@ -101,6 +117,7 @@ def run_pipeline(
         engine=engine,
         sample_rate=fitted_sr,
         n_frames=int(fitted.size),
+        fields={"channels": 1},
     )
 
     spec_png = out_dir / "spectrogram.png"
@@ -252,10 +269,18 @@ def run_pipeline(
         "sha256": wav_asset["sha256"],
         "duration_s": duration_s,
         "speech_s": speech_s,
-        "durationTarget_s": float(duration_target_s),
-        "durationHonoured": (not padded) and abs(duration_s - float(duration_target_s)) < 0.05,
+        "durationTarget_s": duration_target_s,
+        "durationHonoured": None if natural else (not padded) and abs(duration_s - float(duration_target_s)) < 0.05,
+        **({"durationMode": "natural", "metadata": metadata} if natural else {}),
         "sample_rate": fitted_sr,
         "engine": engine,
+        "cleanup": {
+            "profile": cleanup_profile,
+            "stages": improved.stages,
+            "quality_before": raw_quality.as_dict(),
+            "quality_after": fitted_quality.as_dict(),
+            "spectral_entropy": fitted_quality.spectral_entropy,
+        },
         "assets": {
             "script": script_asset,
             "raw": raw_asset,
@@ -311,7 +336,7 @@ def cube_document(
     rate = int(sample_rate)
     if values.size == 0 or rate <= 0:
         raise ValueError("audio is too short for a cube")
-    doc, cloud = library_cube(
+    doc, cloud = full_cube(
         values,
         rate,
         stem="pipeline",
@@ -319,7 +344,9 @@ def cube_document(
         source_sha256=source_sha256,
     )
     document = {key: value for key, value in doc.items() if key not in _LIBRARY_STEM_KEYS}
-    document["duration_s"] = float(duration_s)
+    if abs(float(duration_s) - values.size / rate) > 1 / rate:
+        raise ValueError("Cube duration differs from its WAV")
+    document["duration_s"] = values.size / rate
     document["bw95_hz"] = measure(values, rate).bw95_hz
     document["source_sha256"] = source_sha256
     document["derived_from"] = list(derived_from)

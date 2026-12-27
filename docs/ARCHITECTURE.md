@@ -2,7 +2,7 @@
 
 gen-audio is a small Python 3.15.2 toolkit (`requires-python` is `>=3.15,<3.16`). The installable import name is `gen_audio`. It turns a labeled script into a mono WAV through DarbotLM Kokoro ONNX or Kokoro PyTorch when the corresponding real weights are available, and it can process a WAV you already have without any model.
 
-The same floor applies to the spectrogram, the genaid-audio URL helpers, podcast script parsing, and any compare-list engine this package scores (VibeVoice, the PersonaPlex CPU stand-in `pocket_tts`, Magpie). genlm-audio, Gradio, and PersonaPlex are not vendored here. A process that imports `gen_audio` uses `>=3.15,<3.16`. Request limits, voice and model path confinement, checksum pins, and `/health` versus `/ready` live in `gen_audio.guards` and are described in `docs/genlm-audio/REVIEW-2026-10-06.md`.
+The same floor applies to the spectrogram, the genaid-audio URL helpers, podcast script parsing, and any compare-list engine this package scores (VibeVoice, the PersonaPlex CPU stand-in `pocket_tts`, Magpie). genlm-audio, Gradio, and PersonaPlex are not vendored here. A process that imports `gen_audio` uses `>=3.15,<3.16`. Request limits, voice and model path confinement, checksum pins, and `/health` versus `/ready` live in `gen_audio.guards` and the release requirements in [PRODUCTION_COMPLETION_SPEC.md](PRODUCTION_COMPLETION_SPEC.md).
 
 [darbotlabs/genaid](https://github.com/darbotlabs/genaid) is a different project (a JavaScript prompting framework). Nothing in that repository is imported here.
 
@@ -14,7 +14,7 @@ The same floor applies to the spectrogram, the genaid-audio URL helpers, podcast
 | --- | --- | --- |
 | `kokoro_onnx` | waveform synth | `KokoroOnnxSynthesizer` uses pinned DarbotLM `kokoro-onnx 0.6.1`: timed, streaming, continuous-window, provider-selected, Misaki-capable ONNX synthesis. |
 | `kokoro_dayour` | waveform synth | DarbotLM `Kokoro 0.9.4`: one shared `KModel`, one `KPipeline` per language, explicit Misaki G2P, CPU/CUDA/MPS selection, and local `.pt`/weighted-blend support. |
-| `misaki` | grapheme-to-phoneme | DarbotLM `Misaki 0.9.4+py315.1` for English, Japanese, Chinese, Korean, Vietnamese, and Kokoro eSpeak languages. It is never a waveform synth. |
+| `misaki` | grapheme-to-phoneme | DarbotLM `Misaki 0.9.4+py315.2` for English, Japanese, Chinese, Korean, Vietnamese, and Kokoro eSpeak languages. It is never a waveform synth. |
 | `vibevoice` | waveform synth | Adapter calls the local VibeVoice processor when `GEN_AUDIO_VIBEVOICE_MODEL` is set. Weights stay on disk. |
 | `magpie` | waveform synth | NVIDIA NeMo Speech CLI with Magpie and NanoCodec. The configured NeMo Python adapter can also run on CUDA. |
 | `pocket_tts` | waveform synth | Kyutai Pocket TTS model with local CPU inference. |
@@ -77,13 +77,13 @@ device is unavailable.
 
 ## 24 kHz publish path
 
-Podcast delivery in this toolkit is mono, 24 kHz. `improve()` is the only function that defines that deliverable. Cube revision does not resample and does not replace this chain.
+Podcast delivery in this toolkit is mono, 24 kHz. `improve()` is the only function that defines that deliverable. Cube revision does not resample and does not replace this chain. `improve(profile="agentvoice_24k")` is the shared synthesis-and-clean path for recovered AgentVoice audio and generated speech; `adapters.synthesize_and_clean()` applies it after any registered synthesis engine.
 
 `PUBLISH_SAMPLE_RATE` is 24000. Resampling uses `scipy.signal.resample_poly` with the integer up/down ratio of the two rates.
 
 Float arrays inside the library are amplitude units, about [-1, 1]. `read_wav` asks soundfile for float32. Integer arrays passed straight into `as_mono` are divided by the integer full-scale value.
 
-`write_wav` defaults to PCM_16. A 0.89 peak can move by about one 16-bit step on the way back in. Pass `subtype="FLOAT"` if you need the float32 samples preserved.
+`write_wav` defaults to PCM_16. A 0.89 peak can move by about one 16-bit step on the way back in. Pass `subtype="FLOAT"` if you need the float32 samples preserved. The AgentVoice profile instead targets −22 dBFS RMS with a −3 dBFS peak ceiling.
 
 ## Improve pipeline order
 
@@ -93,6 +93,10 @@ The order is intentional. Do not reorder the stages in callers by running them a
 2. **High-pass at 70 Hz.** Butterworth order 2, zero-phase (`sosfiltfilt`, so the magnitude response is applied twice). This runs before peak normalization so a low-frequency thump does not decide the gain. Speech at a normal fundamental is above this cutoff; the stage is a rumble trim, not a telephone filter.
 3. **Peak normalize to 0.89 linear.** That is about −1.0 dBFS (`20 log10(0.89)`). Silence (peak under `1e-12`) is left alone, but the trim stage already refuses an all-silent file.
 4. **Resample to 24 kHz.** Last, so every engine lands on the same grid. The resampler can move the peak a little. The 0.89 target applies to the pre-resample signal.
+
+The `agentvoice_24k` profile keeps the same trim/high-pass/resample boundaries but inserts a phase-preserving presence profile: +2 dB at 200 Hz, −2.5 dB at 650 Hz, and +2.5 dB at 2.5 kHz. It records spectral entropy, flatness, centroid, crest factor, speech contrast, and energy ratios before and after cleanup. `realtime_spectral_entropy()` performs the same bounded calculation on the newest 250 ms for streaming decoders. These are deterministic acceptance measurements, not a MOS score.
+
+Kokoro and Kokoro-ONNX emit waveforms and can use either profile through `--improve`. VibeVoice emits 24 kHz PCM and uses the same profile through `adapters.synthesize_and_clean()` or the generation pipeline. Misaki is G2P-only; it improves Kokoro pronunciation but never emits or cleans an audio waveform itself.
 
 An empty file, a non-finite sample, or a file that is entirely under the trim threshold raises `ValueError` instead of writing a substitute tone.
 
@@ -167,11 +171,33 @@ Do not point the artifact directory at a folder you then commit. Generated audio
 
 ## Desktop shell
 
-`apps/desktop` is a Vite + TypeScript viewport. `apps/desktop/src-tauri` is the Tauri 2 shell (Windows WebView2, macOS WebKit, Linux webkit2gtk 4.1). Its MCP IPC status returns the loopback address and boot credential for an owned listener only after an authenticated initialize proves the child's boot nonce. Debug IPC also provides the fixture commands. `run_fixture_improve` writes a fixture tone into the process work directory and calls `scripts/improve.py`; it does not accept a shell string.
+`apps/desktop` is a Vite + TypeScript viewport. `apps/desktop/src-tauri/Cargo.toml` pins the DarbotLM Tauri shell and CEF runtime to `3.0.0-alpha.7`. Its MCP IPC status returns the loopback address and boot credential for an owned listener only after an authenticated initialize proves the child's boot nonce. Debug IPC also provides the fixture commands. `run_fixture_improve` writes a fixture tone into the process work directory and calls `scripts/improve.py` without accepting a shell string.
 
 The browser checker in `apps/desktop/src/validate.ts` enforces the same honesty rules as `gen_audio_core::cards`: fixture visuals, `sampleScript: true`, unprobed versus probed serve rows, connector ids, and benchmark notes that say the figures were not remeasured. A rejected document replaces the board with that error. An empty card list keeps the empty-state sentence. Cards are validated again in `gen_audio_core::cards` before a document is treated as renderable. `SpectrogramPanel` and `Cube3D` must set `source` to `fixture-tone` and `notPodcast` to true. `BenchmarkCompare.measuredHere` must be false. Figures in the example board are copied from the 2026-10-06 compare notes (`gen_audio_core::benchmark`) and are not recomputed here. Inverse-HDR is not a publish ranking: those notes preferred the wider VibeVoice final even when Kokoro's inv-HDR rose more.
 
-The in-window spectrogram is a browser DFT of the side-pane voice profile: persona ids (up to 8), the Voice TTS model, duration, and the engine dropped into the load slot. Connector ids are not personas. The caption says that map is not the Python `specgram` and not a podcast. The pipeline cube card stays a WebGL sketch of the sine fixture. The spatial slide draws `points_preview` from a library cube JSON (signal, tonality, confidence, quality) when a clip has one. The Python chain remains the publish path.
+The setup pane draws a browser DFT of the voice profile, including up to eight personas, the Voice model, duration and loaded engine. The demo pipeline cube uses a sine fixture. During playback, Studio and Video share the selected WAV's media clock. The desktop can measure its spectrogram directly and load the matching cube JSON. The [eight-layer guide](EIGHT_LAYER_AUDIO.md) explains how to inspect the measurements.
+
+For saved recordings, `library_list` in `crates/gen-audio-mcp/src/control.rs` exposes available `durationMs`, `sampleRateHz`, `channels`, `wavBytes` and `wavSha256` from the asset record. When a listener omits duration, sample rate or channels, `apps/desktop/src/main.ts` requests `asset_resolve`. The desktop converts duration to seconds for playback and updates it from the media element once loaded.
+
+Saved clips appear newest first. `savedAt` is the WAV modification time in Unix milliseconds, so editing a caption file leaves the order unchanged. A clip without a timestamp follows dated clips. When loading a saved WAV, the desktop checks its size and SHA-256 against the available catalog fields before creating a playback URL. If either check fails, playback reports the mismatch.
+
+### Desktop caption files
+
+Studio reads `captionCards` and `captionReview` from `apps/desktop/public/library/manifest.json` for eight built-in clips. The offline review used Whisper base.en, Whisper small.en and Wav2Vec2 ASR Base 960h. Four tracks used the script and audio, and four used audio consensus. Nine additional reviewed tracks were local to the development library. These files stay with their saved recordings.
+
+For a saved recording, place `captions.json` beside `fitted.wav`. A minimal file for one two-word caption looks like this.
+
+```json
+{
+  "captionCards": [
+    [[0, 320, "Play"], [320, 850, "again."]]
+  ]
+}
+```
+
+`apps/desktop/src/video.ts` accepts up to 10,000 cards of 1–128 words each. Each word is a `[startMs, endMs, text]` tuple. Use nonnegative integer milliseconds from the start of the clip, positive intervals in order across cards, no overlaps, and nonblank text up to 256 characters. Check that the final word ends within the recording.
+
+Optional `captionReview` records `models`, `source` and `spellChecked`. Studio reads this provenance without running transcription or spell checking during playback. **Data** shows the current card and playhead. **Schema** describes that live object, which includes the card number and preview in addition to the stored words.
 
 ## Connectors
 

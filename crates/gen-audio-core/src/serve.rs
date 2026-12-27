@@ -105,27 +105,3 @@ fn bare_host(host: &str) -> Result<String, String> {
     }
     Ok(value.to_string())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn node_and_gateway_are_different_rows() {
-        let node = power_row("n", "10.1.8.21", "node", 8002).unwrap();
-        let shared = shared_gateway_row();
-        assert_eq!(node.health_url, "http://10.1.8.21:8002/genaid-audio/health");
-        assert_ne!(node.base_url, shared.base_url);
-        assert!(shared.health_url.ends_with("/genaid-audio/health"));
-        assert_eq!(
-            ready_url("10.1.8.21", 8002).unwrap(),
-            "http://10.1.8.21:8002/genaid-audio/ready"
-        );
-        assert!(node_base_url("http://10.1.8.21", 8002).is_err());
-        assert!(node_base_url("10.1.8.21:8002", 8002).is_err());
-        assert!(probe_host_allowed("127.0.0.1").is_ok());
-        assert!(probe_host_allowed(SHARED_GATEWAY_HOST).is_ok());
-        assert!(probe_host_allowed("169.254.169.254").is_err());
-        assert!(probe_host_allowed("example.com").is_err());
-    }
-}

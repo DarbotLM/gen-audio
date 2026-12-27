@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PowerTorchProjectRoot Condition="'$(PowerTorchProjectRoot)' == '' and '$(WINGEN_POWERTORCH_ROOT)' != ''">$(WINGEN_POWERTORCH_ROOT)</PowerTorchProjectRoot>
+    <PowerTorchProjectRoot Condition="'$(PowerTorchProjectRoot)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\..\PowerTorch\PowerTorch.slnx')">$(MSBuildThisFileDirectory)..\..\..\PowerTorch</PowerTorchProjectRoot>
     <PowerTorchProjectRoot Condition="'$(PowerTorchProjectRoot)' == '' and Exists('G:\PowerTorch\PowerTorch.slnx')">G:\PowerTorch</PowerTorchProjectRoot>
     <PowerTorchProjectRoot Condition="'$(PowerTorchProjectRoot)' == '' and Exists('D:\PowerTorch\PowerTorch.slnx')">D:\PowerTorch</PowerTorchProjectRoot>
   </PropertyGroup>

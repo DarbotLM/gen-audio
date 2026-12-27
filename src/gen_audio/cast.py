@@ -16,7 +16,8 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
@@ -79,6 +80,8 @@ class VoiceAssignment:
     framework: str = ""
     voice_id: str | None = None
     character: str | None = None
+    # Resolved from a shipped character recipe, never from arbitrary cast-map fields.
+    blend: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -326,6 +329,12 @@ def resolve_character(cast: CastMap, character_id: str, framework: str) -> str:
         ) from None
 
 
+@cache
+def _kokoro_characters() -> dict:
+    data = Path(__file__).with_name("data") / "kokoro-characters.json"
+    return json.loads(data.read_text(encoding="utf-8"))
+
+
 def resolve_turn(turn: Turn, cast: CastMap) -> VoiceAssignment:
     """Return the cast-map voice for a turn.
 
@@ -333,13 +342,20 @@ def resolve_turn(turn: Turn, cast: CastMap) -> VoiceAssignment:
     a speaker the map does not define.
     """
     try:
-        return cast.speakers[turn.speaker_id]
+        assignment = cast.speakers[turn.speaker_id]
     except KeyError:
         known = ", ".join(sorted(cast.speakers, key=int))
         raise KeyError(
             f"Speaker {turn.speaker_id} at line {turn.line} is not in the cast map; "
             f"known speakers: {known}"
         ) from None
+    if not assignment.voice_id and assignment_framework(assignment, cast) in _KOKORO_FRAMEWORKS | {"kokoro_dayour"}:
+        recipe = _kokoro_characters().get(assignment.voice)
+        if recipe is not None:
+            return replace(
+                assignment, lang=recipe["lang"], speed=recipe["speed"], blend=tuple(recipe["blend"].items())
+            )
+    return assignment
 
 
 def _normalize_speaker_id(raw_id: object) -> str:

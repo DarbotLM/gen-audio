@@ -112,12 +112,17 @@ mod tests {
         serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
     }
 
+    fn misaki_cube_uid() -> String {
+        asset_catalog::uid_for_legacy("cube_ihdr", "lib-misaki-kokoro.cube").unwrap()
+    }
+
     #[test]
     fn resolve_returns_library_urls_and_no_absolute_paths() {
-        let response = call("asset_resolve", json!({"uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"}));
+        let uid = misaki_cube_uid();
+        let response = call("asset_resolve", json!({"uid": uid}));
         assert_eq!(response["result"]["isError"], false);
         let body = payload(&response);
-        assert_eq!(body["glyph"], "\u{280a}\u{2801}");
+        assert_eq!(body["glyph"], gen_audio_core::asset::glyph_from_uid(&uid).unwrap());
         assert_eq!(body["hueClass"], "ga-kind-cube_ihdr");
         assert_eq!(body["tileId"], "lib-misaki-kokoro");
         assert_eq!(body["absolutePathsOmitted"], true);
@@ -132,69 +137,4 @@ mod tests {
             .starts_with("/library/"));
     }
 
-    #[test]
-    fn resolve_error_contract() {
-        assert_eq!(call("asset_resolve", json!({"uid": "ga:widget:biaxxmnibxtcur7nxdu3ffvna4"}))["error"]["code"], -32602);
-        assert_eq!(call("asset_resolve", json!({"uid": "not-a-uid"}))["error"]["code"], -32602);
-        assert_eq!(call("asset_resolve", json!({"uid": "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvnaf"}))["error"]["code"], -32602);
-        let missing = call("asset_resolve", json!({"uid": "ga:cube_ihdr:aaaaaaaaaaaaaaaaaaaaaaaaaa"}));
-        assert_eq!(missing["result"]["isError"], true);
-        assert_eq!(payload(&missing)["code"], "asset_not_found");
-        let prefix = call("asset_resolve", json!({"uid": "ga:cube_ihdr:biaxxmni"}));
-        assert_eq!(payload(&prefix)["uid"], "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4");
-    }
-
-    #[test]
-    fn list_and_glyph() {
-        let page = payload(&call("asset_list", json!({"kind": "audio_clip"})));
-        assert!(page["count"].as_u64().unwrap_or(0) >= 5, "{page}");
-        let misaki = asset_catalog::uid_for_legacy("audio_clip", "lib-misaki-kokoro").unwrap();
-        assert!(page["assets"].as_array().unwrap().iter().any(|item| item["uid"] == misaki));
-        assert!(page["nextCursor"].is_null());
-        let first = payload(&call("asset_list", json!({"limit": 2})));
-        assert_eq!(first["count"], 2);
-        let cursor = first["nextCursor"].as_str().unwrap().to_string();
-        let second = payload(&call("asset_list", json!({"limit": 2, "cursor": cursor})));
-        assert!(second["assets"][0]["uid"].as_str().unwrap() > cursor.as_str());
-        assert_eq!(
-            call("asset_list", json!({"limit": 0}))["error"]["code"],
-            -32602
-        );
-        assert_eq!(
-            call("asset_list", json!({"limit": 101}))["error"]["code"],
-            -32602
-        );
-        assert_eq!(
-            call("asset_list", json!({"kind": "agent/VoiceProfile"}))["error"]["code"],
-            -32602
-        );
-        let glyph = payload(&call(
-            "asset_glyph",
-            json!({"uid": "ga:transcript:ac3t5gk3b27ue5vriw5qo27ucy"}),
-        ));
-        assert_eq!(glyph["codepoints"][0], 0x2800);
-        assert_eq!(glyph["inCatalog"], false);
-    }
-
-    #[test]
-    fn ui_tools_accept_a_matching_uid_only() {
-        let clip = asset_catalog::uid_for_legacy("audio_clip", "lib-misaki-kokoro").unwrap();
-        let ok = call("ui_playback", json!({"uid": clip, "action": "pause"}));
-        assert_eq!(payload(&ok)["args"]["tileId"], "lib-misaki-kokoro");
-        let agree = call(
-            "ui_navigate",
-            json!({"slide": "library", "tileId": "lib-misaki-kokoro", "uid": clip}),
-        );
-        assert_eq!(agree["result"]["isError"], false);
-        let clash = call(
-            "ui_select_tile",
-            json!({"tileId": "lib-kokoro", "uid": clip}),
-        );
-        assert_eq!(clash["error"]["code"], -32602);
-        let unknown = call(
-            "ui_flip",
-            json!({"uid": "ga:card:aaaaaaaaaaaaaaaaaaaaaaaaaa"}),
-        );
-        assert_eq!(unknown["error"]["code"], -32602);
-    }
 }

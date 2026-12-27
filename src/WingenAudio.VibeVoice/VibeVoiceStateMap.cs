@@ -209,10 +209,13 @@ public sealed class VibeVoiceStateMap : IDisposable
             "model.language_model.norm.weight",
             [Configuration.Decoder.HiddenSize],
             errors);
-        RequireDecoderShape(
-            "lm_head.weight",
-            [Configuration.Decoder.VocabularySize, Configuration.Decoder.HiddenSize],
-            errors);
+        if (!Configuration.Decoder.TieWordEmbeddings || Entries.Any(entry => entry.Name == "lm_head.weight"))
+        {
+            RequireDecoderShape(
+                "lm_head.weight",
+                [Configuration.Decoder.VocabularySize, Configuration.Decoder.HiddenSize],
+                errors);
+        }
         for (int layer = 0; layer < Configuration.Decoder.Layers; layer++)
         {
             string prefix = $"model.language_model.layers.{layer}.";

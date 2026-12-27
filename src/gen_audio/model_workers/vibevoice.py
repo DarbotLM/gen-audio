@@ -6,6 +6,7 @@ import hashlib
 import math
 import os
 import tempfile
+import time
 from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
@@ -13,7 +14,8 @@ from pathlib import Path
 import psutil
 
 from .contracts import MAX_REFERENCE_SECONDS, SAMPLE_RATE, Request, WorkerError
-from .execution import max_memory
+from .checkpoints import current_headers, validate_meta_model, vibevoice_architecture
+from .execution import attention_context, max_memory
 from .preflight import normalized_script
 from .runtime import check_deadline, checked_audio, read_pcm
 
@@ -34,6 +36,7 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         VibeVoiceTokenizerProcessor,
     )
 
+    load_started = time.perf_counter()
     torch.manual_seed(request.seed)
     configured_threads = int(os.environ.get("GEN_AUDIO_VIBEVOICE_CPU_THREADS", "24"))
     if not 1 <= configured_threads <= 32:
@@ -93,6 +96,12 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     with init_empty_weights(include_buffers=False), no_init_weights():
         shape_model = VibeVoiceForConditionalGenerationInference(config)
     shape_model.tie_weights()
+    architecture = vibevoice_architecture(assets["config"])
+    expected_bytes = validate_meta_model(
+        shape_model,
+        current_headers(assets["weights"]),
+        architecture["aliases"],
+    )
     del shape_model
     check_deadline(deadline)
     offload = Path(
@@ -120,6 +129,9 @@ def load(request: Request, report: dict, deadline: float) -> dict:
     if any(loading.get(key) for key in ("missing_keys", "unexpected_keys", "mismatched_keys", "error_msgs")):
         raise WorkerError("invalid_weights", "VibeVoice checkpoint did not load completely")
     model.eval()
+    from .attention import configure
+
+    configure(model, execution)
     if any(parameter.is_meta for parameter in model.parameters()):
         raise WorkerError("invalid_weights", "VibeVoice left unloaded meta parameters")
     if execution["mode"] == "hybrid" and strategy == "streaming_offload":
@@ -246,8 +258,10 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "tokenizer_path": tokenizer_path,
         "device_map": dict(getattr(model, "hf_device_map", {})),
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
+        "model_load_seconds": time.perf_counter() - load_started,
         "placement_strategy": strategy,
         "cpu_threads": torch.get_num_threads(),
+        "expected_checkpoint_bytes": expected_bytes,
     }
 
 
@@ -295,13 +309,13 @@ def generate(
             else:
                 inputs[name] = value.to(device=device)
     model.set_ddpm_inference_steps(num_steps=request.inference_steps)
-    started = __import__("time").perf_counter()
+    started = time.perf_counter()
 
     def stop_check():
         check_deadline(deadline)
         return False
 
-    with torch.inference_mode():
+    with torch.inference_mode(), attention_context(report["execution"]):
         outputs = model.generate(
             **inputs,
             max_new_tokens=token_cap,
@@ -314,7 +328,7 @@ def generate(
             stop_check_fn=stop_check,
             max_length_times=token_cap,
         )
-    generation_seconds = __import__("time").perf_counter() - started
+    generation_seconds = time.perf_counter() - started
     check_deadline(deadline)
     if not outputs.speech_outputs or outputs.speech_outputs[0] is None:
         raise WorkerError("no_generated_speech", "VibeVoice returned no decoded speech")
@@ -335,6 +349,8 @@ def generate(
         "generation_seconds": generation_seconds,
         "device_map": runtime["device_map"],
         "load_memory": runtime["load_memory"],
+        "model_load_seconds": runtime["model_load_seconds"],
+        "peak_working_set_bytes": getattr(psutil.Process().memory_info(), "peak_wset", None),
         "placement_strategy": runtime["placement_strategy"],
         "cpu_threads": runtime["cpu_threads"],
     }

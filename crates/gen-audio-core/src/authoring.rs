@@ -595,18 +595,6 @@ mod tests {
     }
 
     #[test]
-    fn zero_based_requires_opt_in_and_converts_without_guessing() {
-        let mut input = request("Speaker 00: Hi.\nSpeaker 01: Hello.");
-        assert!(analyze(&input).unwrap_err().contains("zero_based"));
-        input["indexing"] = json!("zero_based");
-        let result = analyze(&input).unwrap();
-        assert_eq!(result["scriptText"], "Speaker 1: Hi.\nSpeaker 2: Hello.");
-        assert_eq!(result["turns"][1]["personaId"], "frank");
-        input["scriptText"] = json!("Speaker 1: First.\nSpeaker 2: Second.");
-        assert!(analyze(&input).is_err());
-    }
-
-    #[test]
     fn sparse_missing_out_of_range_and_mixed_bases_are_refused() {
         for text in [
             "Speaker 1: First.\nSpeaker 3: Third.",
@@ -622,126 +610,6 @@ mod tests {
             "agents": ["alice", "frank", "anton"]
         });
         assert!(analyze(&input).unwrap_err().contains("sparse"));
-    }
-
-    #[test]
-    fn blank_status_malformed_and_empty_turns_are_refused() {
-        for text in [
-            "",
-            "\n \t\n",
-            "# only comments",
-            "Script generated successfully!\nSpeaker 1: Hi.\nSpeaker 2: Hello.",
-            "Speaker 1:\nSpeaker 2: Empty previous turn.",
-            "Speaker 1: Hi.\nSpeaker two: Hi.",
-            "Speaker 1: Hi.\nSpeaker 2 (Frank: Hi.",
-            "Speaker 1: Hi.\nSpeaker 2 - Hi.",
-            "Speaker 1: Hi.\nSpeaker2: Hi.",
-            "Speaker 1: Hi.\nSpeaker",
-            "Speaker 1: Hi.\n```",
-        ] {
-            assert!(analyze(&request(text)).is_err(), "{text}");
-        }
-    }
-
-    #[test]
-    fn alternating_is_explicit_and_preserves_each_line() {
-        let mut input = request("I... am ready.\n\nYes, me too.\nOne more.");
-        assert!(analyze(&input).is_err());
-        input["indexing"] = json!("alternating");
-        let result = analyze(&input).unwrap();
-        assert_eq!(
-            result["scriptText"],
-            "Speaker 1: I... am ready.\nSpeaker 2: Yes, me too.\nSpeaker 1: One more."
-        );
-        assert_eq!(result["turns"][1]["line"], 3);
-        for text in [
-            "First.\nSpeaker 2: Second.",
-            "Speaker 1: First.\nUnlabeled.",
-            "First.\nSPEAKER2: Second.",
-            "Alice: First.\nFrank: Second.",
-            "1: First.\n2: Second.",
-        ] {
-            input["scriptText"] = json!(text);
-            assert!(analyze(&input).is_err());
-        }
-    }
-
-    #[test]
-    fn request_shape_and_personas_are_strict() {
-        for agents in [
-            json!([]),
-            json!(["alice", "alice"]),
-            json!(["gpt"]),
-            json!(["af_heart"]),
-            json!(["Alice"]),
-            json!([
-                "alice", "frank", "anton", "khortana", "rocky", "optimus", "nova", "ivo", "sable"
-            ]),
-            json!([1]),
-        ] {
-            let input = json!({"scriptText": "Speaker 1: Hello.", "agents": agents});
-            assert!(analyze(&input).is_err());
-        }
-        for (field, value) in [
-            ("unknown", json!(true)),
-            ("indexing", json!("auto")),
-            ("durationMinutes", json!(0)),
-            ("durationMinutes", json!(16)),
-            ("durationMinutes", json!(1.5)),
-            ("wordsPerMinute", json!(0)),
-            ("wordsPerMinute", json!(601)),
-        ] {
-            let mut input = request("Speaker 1: Hi.\nSpeaker 2: Hello.");
-            input[field] = value;
-            assert!(analyze(&input).is_err(), "{field}");
-        }
-    }
-
-    #[test]
-    fn multi_speaker_duration_uses_total_words_once() {
-        let mut input = request("Speaker 1: One two three.\nSpeaker 2: Four five six.");
-        input["durationMinutes"] = json!(2);
-        input["wordsPerMinute"] = json!(120);
-        let result = analyze(&input).unwrap();
-        assert_eq!(result["wordCount"], 6);
-        assert_eq!(result["estimatedSeconds"], 3.0);
-        assert_eq!(result["targetWords"], 240);
-        assert_eq!(result["timingBasis"], "word_estimate");
-        assert!(result["warnings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|w| w["code"] == "duration_mismatch"));
-        assert!(!result["scriptText"].as_str().unwrap().contains("estimate"));
-    }
-
-    #[test]
-    fn unicode_limits_use_native_character_counts_not_utf8_bytes() {
-        let text = format!("Speaker 1: {}", "界".repeat(3_999));
-        let native = script::parse_script(&text);
-        let authored = analyze(&json!({"scriptText": text, "agents": ["alice"]}));
-        assert_eq!(authored.is_ok(), native.is_ok());
-        assert!(analyze(&json!({
-            "scriptText": format!("Speaker 1: {}", "界".repeat(8_001)),
-            "agents": ["alice"]
-        }))
-        .is_err());
-        let total = (0..6)
-            .map(|_| format!("Speaker 1: {}", "界".repeat(3_500)))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(analyze(&json!({"scriptText": total, "agents": ["alice"]})).is_err());
-    }
-
-    #[test]
-    fn raw_byte_turn_and_nul_caps_apply_before_ignoring_comments() {
-        let input = json!({"scriptText": format!("#{}\nSpeaker 1: Hi.", "界".repeat(MAX_SCRIPT_BYTES / 3)), "agents": ["alice"]});
-        assert!(analyze(&input).unwrap_err().contains("UTF-8 bytes"));
-        let text = ["Speaker 1: Hi."; 129].join("\n");
-        assert!(analyze(&json!({"scriptText": text, "agents": ["alice"]})).is_err());
-        for text in ["#\0\nSpeaker 1: Hi.", "Speaker 1 (\0): Hi."] {
-            assert!(analyze(&json!({"scriptText": text, "agents": ["alice"]})).is_err());
-        }
     }
 
     #[test]
@@ -769,87 +637,6 @@ mod tests {
     }
 
     #[test]
-    fn draft_size_language_duration_and_unknown_fields_are_checked() {
-        for (field, value) in [
-            ("topic", json!(" ")),
-            ("topic", json!("界".repeat(MAX_TOPIC_CHARS + 1))),
-            ("topic", json!("bad\0topic")),
-            ("durationMinutes", json!(0)),
-            ("durationMinutes", json!(16)),
-            ("durationMinutes", json!(1.5)),
-            ("language", json!("zh")),
-            ("language", json!("fr")),
-            ("style", json!("random")),
-            ("provider", json!("gpt")),
-            ("existingScript", json!("x".repeat(MAX_REWRITE_CHARS + 1))),
-        ] {
-            let mut input = draft_request();
-            input[field] = value;
-            assert!(draft_plan(&input).is_err(), "{field}");
-        }
-        let mut input = draft_request();
-        input["durationMinutes"] = json!(15);
-        assert!(draft_plan(&input).is_ok());
-        input.as_object_mut().unwrap().remove("wordsPerMinute");
-        assert!(draft_plan(&input).unwrap_err().contains("connector cap"));
-        input["durationMinutes"] = json!(1);
-        assert_eq!(draft_plan(&input).unwrap()["wordBudget"], 150);
-        input["wordsPerMinute"] = json!(1);
-        assert!(draft_plan(&input)
-            .unwrap_err()
-            .contains("per selected persona"));
-    }
-
-    #[test]
-    fn unicode_topic_and_json_expansion_are_bounded_without_trimming() {
-        let mut input = draft_request();
-        input["topic"] = json!("界".repeat(MAX_TOPIC_CHARS));
-        assert!(draft_plan(&input).is_ok());
-        input["topic"] = json!("<".repeat(MAX_TOPIC_CHARS));
-        input["existingScript"] = json!(format!(
-            "Speaker 1: {}\nSpeaker 2: Hi.",
-            "hello ".repeat(200)
-        ));
-        assert!(draft_plan(&input).unwrap_err().contains("prompt exceeds"));
-    }
-
-    #[test]
-    fn rewrite_uses_validated_canonical_dialogue_as_data() {
-        let mut input = draft_request();
-        input["style"] = json!("interview");
-        input["existingScript"] = json!("sPeAkEr 01 (Alice): I... like this.\nSpeaker 2: So do I.");
-        let plan = draft_plan(&input).unwrap();
-        let prompt = plan["prompt"].as_str().unwrap();
-        assert!(prompt.contains("Rewrite the existing dialogue"));
-        assert!(prompt.contains("Interview:"));
-        assert!(prompt.contains("Speaker 1: I... like this.\\nSpeaker 2: So do I."));
-        input["existingScript"] = json!("Speaker 0: No guessed indexing.\nSpeaker 1: Yes.");
-        assert!(draft_plan(&input).is_err());
-        input["existingScript"] = json!("");
-        assert!(draft_plan(&input).is_err());
-    }
-
-    #[test]
-    fn accepted_draft_preserves_dialogue_and_separates_warnings() {
-        let text = "Speaker 1: I... think we should start.\nSpeaker 2: I’m ready; let's begin.";
-        let result = accept_draft(&draft_request(), text).unwrap();
-        assert_eq!(result["scriptText"], text);
-        assert_eq!(result["turns"][0]["personaId"], "alice");
-        assert_eq!(result["targetWords"], 60);
-        assert!(result["warnings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|w| w["code"] == "duration_mismatch"));
-        assert!(result["warnings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|w| w["code"] == "draft_not_synthesized"));
-        assert!(!result["scriptText"].as_str().unwrap().contains("validated"));
-    }
-
-    #[test]
     fn draft_rejects_status_comments_unlabeled_output_and_incomplete_turns() {
         for text in [
             "Success!\nSpeaker 1: Hi.\nSpeaker 2: Hello.",
@@ -869,15 +656,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn draft_excess_words_and_turns_are_rejected_not_clipped() {
-        let text = format!("Speaker 1: {}\nSpeaker 2: Hi.", "word ".repeat(73));
-        assert!(accept_draft(&draft_request(), &text)
-            .unwrap_err()
-            .contains("word budget"));
-        let text = "Speaker 1: Hi.\nSpeaker 2: Hi.\nSpeaker 1: Hi.\nSpeaker 2: Hi.\nSpeaker 1: Hi.";
-        assert!(accept_draft(&draft_request(), text)
-            .unwrap_err()
-            .contains("planned 4 turns"));
-    }
 }

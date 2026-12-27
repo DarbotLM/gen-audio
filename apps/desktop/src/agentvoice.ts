@@ -11,16 +11,23 @@
 // spectrogram or cube is borrowed.
 
 import { checkMediaPath, isUid } from "./asset";
-import { LAYER_COLORS, parseCubeDoc, type CubePoint } from "./cubeview";
+import { createTileCube, type TileCube } from "./tile-cube";
 import { copyUidButton, flipGlyph, glyphMark } from "./glyph";
 import { mediaUrl, type AssetEnvelope } from "./library-assets";
 import { emptyStrip, spectrogramStrip } from "./livestrip";
-import { playClip, renderTransport, seekClip } from "./playback";
+import { pauseClip, playClip, renderTransport, seekClip } from "./playback";
+import { formatClock } from "./cubeview";
 import { setTileFaceState } from "./render";
+import { renderVoiceEditor } from "./voice-editor";
 
 export const AGENTVOICE_CATALOG_URL = "/library/agentvoice/assets.json";
 export const AGENTVOICE_PAGE_SIZE = 6;
 const APPEARANCE_PAGE = 6;
+declare const __AGENTVOICE_AUDIO__: Record<string, { url: string; preview: boolean; bitdot?: boolean }>;
+declare const __AGENTVOICE_CUBES__: Record<string, { url: string; cube: string; uid: string; duration: number }>;
+declare const __AGENTVOICE_PROFILES__: Record<string, {
+  url: string; direction: string; text: string; engine: string; voice: string; duration: number;
+}>;
 
 export interface Appearance {
   start_s: number;
@@ -198,121 +205,53 @@ function timeline(model: AgentVoiceModel): HTMLElement {
   return bar;
 }
 
-interface MiniCube {
-  root: HTMLElement;
-  start(): void;
+/** Mirror the existing media element. Moving or cloning the element would restart playback. */
+export function backTransport(audio: HTMLAudioElement, label: string, hint: number) {
+  const key = audio.dataset.clipId!;
+  const row = el("div", "transport");
+  const toggle = el("button", "", "Play");
+  const time = el("span", "transport-time");
+  const scrub = el("input", "");
+  scrub.type = "range"; scrub.min = "0"; scrub.max = "1000"; scrub.value = "0";
+  scrub.setAttribute("aria-label", "Scrub " + label);
+  const duration = () => Number.isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration : Number(audio.dataset.duration) || hint;
+  const sync = () => {
+    toggle.textContent = audio.paused ? "Play" : "Pause";
+    toggle.disabled = scrub.disabled = !audio.src || !!audio.error;
+    time.textContent = formatClock(audio.currentTime, true) + " / " + formatClock(duration(), true);
+    if (!scrub.matches(":active")) scrub.value = String(1000 * audio.currentTime / (duration() || 1));
+  };
+  toggle.onclick = event => {
+    event.stopPropagation();
+    if (audio.paused) void playClip(key, "user");
+    else pauseClip(key);
+  };
+  scrub.oninput = () => { void seekClip(key, duration() * scrub.valueAsNumber / 1000); };
+  for (const name of ["loadedmetadata","durationchange","timeupdate","play","pause","seeked","ended","error"]) {
+    audio.addEventListener(name, sync);
+  }
+  sync();
+  row.append(toggle, time, scrub);
+  const editor = audio.closest(".voice-editor")?.querySelector<HTMLButtonElement>("[data-voice-open]");
+  if (editor) {
+    const eq = el("button", "", "EQ");
+    eq.type = "button";
+    eq.title = "Open the full 3D equalizer";
+    eq.onclick = event => { event.stopPropagation(); editor.click(); };
+    row.append(eq);
+  }
+  return row;
 }
 
 /** The voice's cube drawn from its own cube JSON, with the time slice on this tile's audio clock. */
-function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: string, options: AgentVoiceOptions): MiniCube {
-  const root = el("div", "av-cube");
+function miniCube(model: AgentVoiceModel, audio: HTMLAudioElement | null, id: string, options: AgentVoiceOptions): TileCube {
   const url = model.cube ? mediaUrl(model.cube, "cube_json") : null;
-  if (!model.cube || !url || !model.clip) {
-    root.dataset.state = "none";
-    root.append(el("p", "av-cube-label", `No cube \u2014 ${model.status === "ok" ? "no cube was computed for this voice." : "this voice has no WAV."}`));
-    return { root, start() {} };
-  }
-  const canvas = el("canvas", "av-cube-canvas");
-  canvas.setAttribute("role", "img");
-  const label = el("p", "av-cube-label", "Inverse-HDR cube \u00b7 loading");
-  const legend = el("ul", "av-cube-legend");
-  for (const name of ["signal", "tonality", "confidence", "quality"]) {
-    const item = el("li", "", name);
-    item.dataset.layer = name;
-    legend.append(item);
-  }
-  const open = el("button", "av-open-cube", "Open in Cube tab");
-  open.type = "button";
-  open.addEventListener("click", (event) => {
-    event.stopPropagation();
-    options.openCube?.(id, url, model.clip?.uid ?? "", model.alias);
+  return createTileCube({
+    url: model.cube && model.clip ? url : null, uid: model.cube?.uid, audio: () => audio, interactive: true,
+    unavailable: `No cube \u2014 ${model.status === "ok" ? "no cube was computed for this voice." : "this voice has no WAV."}`,
+    open: url ? () => options.openCube?.(id, url, model.clip?.uid ?? "", model.alias) : undefined,
   });
-  root.dataset.state = "loading";
-  root.dataset.uid = model.cube.uid;
-  root.append(canvas, legend, label, open);
-  let points: CubePoint[] = [];
-  let coversS = 0;
-  let timeBins = 0;
-  let loaded: Promise<void> | null = null;
-  let frame = 0;
-  const seconds = () => (audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
-  const draw = () => {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.max(1, Math.round((canvas.clientWidth || 240) * ratio));
-    const height = Math.max(1, Math.round((canvas.clientHeight || 110) * ratio));
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    ctx.fillStyle = "#06090f";
-    ctx.fillRect(0, 0, width, height);
-    const depthX = width * 0.16;
-    const depthY = height * 0.2;
-    const spanX = width - depthX - 12 * ratio;
-    const spanY = height - depthY - 10 * ratio;
-    const project = (t: number, f: number, z: number) => [6 * ratio + t * spanX + z * depthX, height - 6 * ratio - f * spanY - z * depthY];
-    const now = seconds();
-    const slice = coversS > 0 ? Math.min(1, now / coversS) : 0;
-    const near = timeBins > 0 ? 1.5 / timeBins : 0.01;
-    const dot = Math.max(1.5, 1.6 * ratio);
-    // Back layers first, as in the cube PNG.
-    for (const point of [...points].sort((a, b) => b.z - a.z)) {
-      const [x, y] = project(point.t, point.f, point.z);
-      const [r, g, b] = LAYER_COLORS[point.layer] ?? [1, 1, 1];
-      const lit = Math.abs(point.t - slice) <= near;
-      const alpha = lit ? 1 : 0.25 + 0.55 * Math.max(0, Math.min(1, point.v));
-      ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha.toFixed(3)})`;
-      ctx.fillRect(x - dot / 2, y - dot / 2, lit ? dot * 1.8 : dot, lit ? dot * 1.8 : dot);
-    }
-    // The time-slice plane through all four layers at the playhead.
-    const [x0, y0] = project(slice, 0, 0);
-    const [x1, y1] = project(slice, 1, 0);
-    const [x2, y2] = project(slice, 1, 1);
-    const [x3, y3] = project(slice, 0, 1);
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(244,251,255,0.10)";
-    ctx.strokeStyle = now > coversS + 0.001 && coversS > 0 ? "#ff8a3d" : "rgba(244,251,255,0.75)";
-    ctx.lineWidth = Math.max(1, ratio);
-    ctx.fill();
-    ctx.stroke();
-    root.dataset.slice = slice.toFixed(4);
-    root.dataset.seconds = now.toFixed(2);
-  };
-  const loop = () => {
-    draw();
-    frame = audio && !audio.paused && !audio.ended ? window.requestAnimationFrame(loop) : 0;
-  };
-  const kick = () => {
-    if (!frame) frame = window.requestAnimationFrame(loop);
-  };
-  const load = () => {
-    loaded ??= fetch(url)
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`cube JSON ${response.status}`))))
-      .then((data) => {
-        const parsed = parseCubeDoc(url, data);
-        if (typeof parsed === "string") throw new Error(parsed);
-        points = parsed.points;
-        coversS = parsed.meta.coversS ?? 0;
-        timeBins = parsed.meta.timeBins;
-        root.dataset.state = "ready";
-        const inv = parsed.meta.invHdr === null ? "?" : parsed.meta.invHdr.toFixed(4);
-        label.textContent = `Inverse-HDR cube rev ${parsed.meta.revision ?? "?"} \u00b7 inv_hdr ${inv} \u00b7 ${parsed.meta.points} points \u00b7 ${parsed.meta.freqBins}\u00d7${parsed.meta.timeBins} bins \u00b7 slice follows this tile's audio`;
-        canvas.setAttribute("aria-label", label.textContent);
-        draw();
-      })
-      .catch((error: unknown) => {
-        root.dataset.state = "missing";
-        label.textContent = `No cube \u2014 the cube JSON did not load (${String(error instanceof Error ? error.message : error)}).`;
-      });
-  };
-  if (audio) for (const name of ["play", "playing", "seeked", "timeupdate"]) audio.addEventListener(name, kick);
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => draw()).observe(canvas);
-  return { root, start: load };
 }
 
 function appearanceList(model: AgentVoiceModel, id: string): HTMLElement {
@@ -387,9 +326,35 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
   front.dataset.faceId = "voice";
   const row = el("div", "live-row");
   row.append(el("div", "kind", "AgentVoice"));
-  const badge = el("span", model.status === "ok" ? "live-mark" : "live-mark is-unavailable", model.status === "ok" ? "Real WAV" : "Unavailable");
+  const original = model.clip && mediaUrl(model.clip, "wav");
+  const media = model.clip && (typeof __AGENTVOICE_AUDIO__ === "undefined"
+    ? (original ? { url: original, preview: false, bitdot: false } : null)
+    : __AGENTVOICE_AUDIO__[model.clip.uid]);
+  const previewLabel = media?.bitdot ? "Bitdot preview" : "Spectrogram preview";
+  const badge = el("span", media ? "live-mark" : "live-mark is-unavailable",
+    media?.preview ? previewLabel : media ? "Original WAV" : "Unavailable");
+  article.dataset.audioSource = media?.preview ? "spectrogram" : media ? "original" : "missing";
+  if (model.clip && !media) article.dataset.status = "wav-missing";
   row.append(badge);
   front.append(row, el("h2", "", model.alias));
+  const profile = typeof __AGENTVOICE_PROFILES__ === "undefined" ? undefined : __AGENTVOICE_PROFILES__[model.alias];
+  const agent = { id: "agentvoice:" + model.set + ":" + model.alias, name: model.alias, voice: profile?.voice };
+  const editor = renderVoiceEditor({
+    key: agent.id, label: model.alias, personaId: model.alias,
+    sample: profile ? { url: profile.url, label: model.alias, kind: "synthesized", text: profile.text, engine: profile.engine, voice: profile.voice }
+      : media ? { url: media.url, label: model.alias, kind: media.preview ? "reconstructed" : "recorded" } : undefined,
+  });
+  front.append(editor);
+  const archive = el("details", "av-archive");
+  archive.append(el("summary", "", "Source recording + analysis"), badge);
+  row.append(el("span", "live-mark", profile ? "Voice profile" : "Casting sample"));
+  front.append(archive);
+  if (profile) {
+    article.dataset.voiceProfile = profile.voice;
+    archive.append(el("p", "av-summary", profile.direction),
+      renderTransport("profile-" + id, profile.url, profile.duration, { label: model.alias + " profile", queue: "profile", profile: agent }),
+      el("p", "av-profile-script", profile.text), el("p", "av-hint", profile.engine + " · " + profile.voice));
+  }
   if (model.clip) {
     const identity = el("div", "clip-identity");
     const mark = glyphMark(model.clip.uid, { role: "clip" });
@@ -398,13 +363,12 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
     if (mark) identity.append(mark);
     identity.append(code);
     if (copy) identity.append(copy);
-    front.append(identity);
+    archive.append(identity);
   }
-  front.append(el("p", "av-summary", summaryLine(model)), timeline(model));
+  archive.append(el("p", "av-summary", summaryLine(model)), timeline(model));
   let audio: HTMLAudioElement | null = null;
   if (model.clip) {
-    const wavUrl = mediaUrl(model.clip, "wav") ?? undefined;
-    const transport = renderTransport(id, wavUrl, num(model.clip.body?.duration_s));
+    const transport = renderTransport(id, media?.url, num(model.clip.body?.duration_s), { label: model.alias + " source", queue: "source", profile: agent });
     audio = transport.querySelector("audio");
     if (audio) audio.preload = "none";
     audio?.addEventListener("error", () => {
@@ -412,22 +376,64 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
       badge.classList.add("is-unavailable");
       article.dataset.status = "wav-missing";
     });
-    front.append(el("p", "av-hint", "Combined source excerpts"), transport);
-    front.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio).root : emptyStrip("no spectrogram was computed for this voice."));
+    const hint = media?.bitdot ? "Spectrogram reconstruction with inverse-HDR cleanup."
+      : media?.preview ? "Approximate audio reconstructed from frequency bands."
+      : media ? "Combined source excerpts" : "Audio unavailable in this library.";
+    archive.append(el("p", "av-hint", hint), transport);
+    archive.append(model.spectrogram ? spectrogramStrip(model.spectrogram, model.clip, audio, media?.preview ? previewLabel : undefined).root : emptyStrip("no spectrogram was computed for this voice."));
   } else {
-    front.append(el("p", "av-reason", model.reason), el("p", "av-hint", "No WAV \u2014 honest empty tile."));
-    front.append(emptyStrip("this voice has no WAV, so there is nothing to analyze."));
+    archive.append(el("p", "av-reason", model.reason));
+    archive.append(emptyStrip("this voice has no recording."));
   }
 
   const back = el("div", "face back");
   back.dataset.faceId = "cube";
-  back.append(el("div", "kind", `AgentVoice \u00b7 ${model.alias}`));
-  const cube = miniCube(model, audio, id, options);
-  back.append(cube.root, appearanceList(model, id));
+  const header = el("div", "av-back-header");
+  header.append(el("strong", "", model.alias));
+  const source = el("div", "av-back-panel");
+  const originalCube = miniCube(model, audio, id, options);
+  if (audio && originalCube.root.dataset.cubeUrl) audio.dataset.cubeUrl = originalCube.root.dataset.cubeUrl;
+  source.append(originalCube.root);
+  if (audio) source.append(backTransport(audio, model.alias + " source", model.totalS));
+  source.append(appearanceList(model, id));
+  let cube = originalCube;
+  const sample = typeof __AGENTVOICE_CUBES__ === "undefined" ? undefined : __AGENTVOICE_CUBES__[model.alias];
+  back.append(header, source);
+  if (sample) {
+    const casting = el("div", "av-back-panel");
+    const track = editor.querySelector("audio")!;
+    track.dataset.cubeUrl = sample.cube;
+    const key = track.dataset.clipId!;
+    const player = backTransport(track, model.alias + " casting", sample.duration);
+    const castingCube = createTileCube({
+      url: sample.cube, audio: () => track, interactive: true, spectrumWav: sample.url,
+      open: () => options.openCube?.(key, sample.cube, sample.uid, model.alias + " casting sample"),
+    });
+    casting.dataset.id = key;
+    casting.dataset.wavUrl = sample.url;
+    casting.append(castingCube.root, player);
+    back.append(casting);
+    const castButton = el("button", "", "Casting · 8");
+    const sourceButton = el("button", "", "Source");
+    castButton.title = "Casting sample analysis · time slice follows editor playback, scaled to its duration";
+    sourceButton.title = "Archived source analysis and appearances";
+    header.append(castButton, sourceButton);
+    function switchPanel(original: boolean) {
+      source.hidden = !original;
+      casting.hidden = original;
+      castButton.setAttribute("aria-pressed", String(!original));
+      sourceButton.setAttribute("aria-pressed", String(original));
+      cube = original ? originalCube : castingCube;
+      if (article.dataset.faceIndex === "1") cube.start();
+    }
+    castButton.onclick = event => { event.stopPropagation(); if (audio) pauseClip(id); switchPanel(false); };
+    sourceButton.onclick = event => { event.stopPropagation(); pauseClip(key); switchPanel(true); };
+    switchPanel(false);
+  }
   flip.append(front, back);
   article.append(flip);
 
-  const faces = { ids: ["voice", "cube"], names: ["Voice", "Cube + appearances"] };
+  const faces = { ids: ["voice", "cube"], names: ["Voice", "Interactive cube and appearances"] };
   const glyph = model.clip
     ? flipGlyph(model.clip.uid, () => {
         const next = article.dataset.faceIndex === "1" ? 0 : 1;
@@ -435,7 +441,7 @@ export function renderAgentVoiceTile(model: AgentVoiceModel, placement: Placemen
         setTileFaceState(article, { face_index: next, ...faces });
       })
     : null;
-  const button = el("button", "av-flip", "Flip to cube + appearances");
+  const button = el("button", "av-flip", "Interactive cube");
   button.type = "button";
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -484,7 +490,9 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     const tiles = models.map((model) => renderAgentVoiceTile(model, placement, options));
     const pages = pageCount(tiles.length, AGENTVOICE_PAGE_SIZE);
     let page = 0;
-    const withAudio = models.filter((model) => model.status === "ok").length;
+    const originals = tiles.filter(tile => tile.dataset.audioSource === "original").length;
+    const previews = tiles.filter(tile => tile.dataset.audioSource === "spectrogram").length;
+    const profileCount = tiles.filter(tile => tile.dataset.voiceProfile).length;
     const pager = el("span", "av-slide-pager");
     const prev = el("button", "", "\u2039 Prev");
     const next = el("button", "", "Next \u203a");
@@ -509,7 +517,8 @@ export function fillAgentVoiceSlides(board: HTMLElement, doc: AgentVoiceCatalogD
     });
     pager.append(prev, where, next);
     const sets = [...new Set(models.map((model) => model.set))].join(", ");
-    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) \u00b7 ${withAudio} with real WAV, spectrogram and cube`;
+    if (status) status.textContent = `${models.length} Yumlog Studio voices (${sets}) · ${originals} original WAVs · ${previews} spectrogram previews` +
+      (profileCount ? ` · ${profileCount} generated profiles` : "");
     section?.querySelector(".slide-banner")?.append(pager);
     slot.append(...tiles);
     slot.dataset.count = String(tiles.length);

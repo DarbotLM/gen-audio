@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0.0",
+  "id": "claimsassist-cast-2026-12-06",
+  "note": "Eight Copilot ClaimsAssist for Auto character voices (claims processor point of view). Descriptors are voices/agents/claims-*.json. Clips are not shipped; sha256, duration and command identify each local render. Every clip was synthesized by kokoro_onnx (Kokoro v1.0 ONNX); Misaki supplied G2P only where the g2p field says so.",
+  "gen_audio_base": "4b0b6db6ffd29a4b24a1d11dcf2070ce170f728c",
+  "environment": {
+    "python": "3.15.2",
+    "kokoro_onnx": "0.9.5 (editable, DarbotLM/kokoro-onnx 1e16515481ff933711961d62fedb71cb87473766)",
+    "misaki": "0.9.5 (editable, DarbotLM/misaki c958ff7c3846493672b0fcc5001ab7c5214afba2)",
+    "model": "kokoro-v1.0.onnx",
+    "voices_pack": "voices-v1.0.bin",
+    "env": [
+      "GEN_AUDIO_ROOT",
+      "GEN_AUDIO_REPO",
+      "GEN_AUDIO_KOKORO_MODEL",
+      "GEN_AUDIO_KOKORO_VOICES"
+    ],
+    "asr": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)"
+  },
+  "voices": [
+    {
+      "id": "kokoro_onnx.agent-claims-dana",
+      "agent_voice": "claims-dana",
+      "role": "Claims Processor",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot has drafted the claim summary. I review it, and I decide what happens next.",
+      "clip_sha256": "4dc9c507c3e40d568a8fd10b4dd71991fc13007c2b65e5c0d20c9d66a4fe226c",
+      "clip_duration_s": 5.31,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-dana.script.txt --engine kokoro_onnx --cast-map <work>\\claims-dana.cast.json --misaki-g2p -o <work>\\claims-dana.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot has drafted the claim summary. I review it, and I decide what happens next.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-ruiz",
+      "agent_voice": "claims-ruiz",
+      "role": "FNOL Intake Specialist",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot captured the first notice of loss. I confirm each field with the policyholder.",
+      "clip_sha256": "38f780eaa3da091320ec5dca3075bf88de046a9e3418cfae6ac4d29a62ee6a60",
+      "clip_duration_s": 5.567,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-ruiz.script.txt --engine kokoro_onnx --cast-map <work>\\claims-ruiz.cast.json --misaki-g2p -o <work>\\claims-ruiz.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot captured the first notice of loss. I confirm each field with the policy holder.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-okafor",
+      "agent_voice": "claims-okafor",
+      "role": "Damage Estimate Reviewer",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot flags two line items that look high in this estimate. I decide whether to adjust them.",
+      "clip_sha256": "75d62b5099f21e982555185974c1bb1d1a0771ef1fe41d0d9b4d0254d18ec93a",
+      "clip_duration_s": 5.856,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-okafor.script.txt --engine kokoro_onnx --cast-map <work>\\claims-okafor.cast.json --misaki-g2p -o <work>\\claims-okafor.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot flags two line items that look high in this estimate. I decide whether to adjust them.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-lin",
+      "agent_voice": "claims-lin",
+      "role": "Fraud Signals Analyst",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot highlights a possible fraud signal. I investigate, and I make the call.",
+      "clip_sha256": "40e8dd213f2c0fc1d9d7bbe51dcd9f2134b0a9d87f1f5d019d2962a2fdd096a4",
+      "clip_duration_s": 5.823,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-lin.script.txt --engine kokoro_onnx --cast-map <work>\\claims-lin.cast.json --misaki-g2p -o <work>\\claims-lin.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot highlights a possible fraud signal. I investigate and I make the call.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-maya",
+      "agent_voice": "claims-maya",
+      "role": "Customer Communication Lead",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot drafts a clear message for the customer. I edit it and send it myself.",
+      "clip_sha256": "736bb22d857fe5bb974442defaf20db6d0886a9723217c66c4c363029113bdfe",
+      "clip_duration_s": 4.544,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-maya.script.txt --engine kokoro_onnx --cast-map <work>\\claims-maya.cast.json --misaki-g2p -o <work>\\claims-maya.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot drafts a clear message for the customer, I edit it and send it myself.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-brooks",
+      "agent_voice": "claims-brooks",
+      "role": "Settlement Lead",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot summarizes the settlement options. I choose the amount and approve the payment.",
+      "clip_sha256": "aa1590199e4b16bbf13700b0c81c7a2d2c8e7bdecb0cec8e20b9c468cdb93a2c",
+      "clip_duration_s": 4.864,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-brooks.script.txt --engine kokoro_onnx --cast-map <work>\\claims-brooks.cast.json --misaki-g2p -o <work>\\claims-brooks.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Copilot summarizes the settlement options, I choose the amount and approve the payment.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-patel",
+      "agent_voice": "claims-patel",
+      "role": "Coverage Reviewer",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot points to the policy sections that may apply. I make the coverage determination.",
+      "clip_sha256": "cb212570f63e28e76543a7b6163e75a06047dd726be275e5a75c717ef304d4c0",
+      "clip_duration_s": 5.427,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-patel.script.txt --engine kokoro_onnx --cast-map <work>\\claims-patel.cast.json --misaki-g2p -o <work>\\claims-patel.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot points to the policy sections that may apply. I make the coverage determination.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    },
+    {
+      "id": "kokoro_onnx.agent-claims-nguyen",
+      "agent_voice": "claims-nguyen",
+      "role": "Claims Supervisor",
+      "framework": "kokoro_onnx",
+      "synth_engine": "kokoro_onnx",
+      "g2p": "misaki.en-us (G2P only; phonemes fed to kokoro_onnx)",
+      "text": "Copilot assembles the review packet. I stay in control and sign off on every claim.",
+      "clip_sha256": "6b305f28cb3f3b24bbb0bdc46d13763c5aa2fdab11d87677e61957a24d7d9c55",
+      "clip_duration_s": 5.027,
+      "sample_rate": 24000,
+      "command": ".venv-kokoro-onnx\\Scripts\\python.exe <work>\\run_with_misaki_site.py scripts\\synth_kokoro_onnx.py <work>\\claims-nguyen.script.txt --engine kokoro_onnx --cast-map <work>\\claims-nguyen.cast.json --misaki-g2p -o <work>\\claims-nguyen.wav",
+      "asr": {
+        "engine": "faster-whisper 1.2.1 small.en (Systran/faster-whisper-small.en, int8, CPU, beam 5)",
+        "wer": 0.0,
+        "hypothesis": "Co-pilot assembles the review packet. I stay in control and sign off on every claim.",
+        "note": "WER on normalized text (lowercase, punctuation stripped, digits expanded with num2words, script speaker labels removed, compounds co-pilot/policy holder/walk through/claims assist folded on both sides); G:\\parity-evidence\\clips\\asr_fw.py"
+      }
+    }
+  ],
+  "blocked": [
+    {
+      "framework": "vibevoice",
+      "reason": "no local model directory; render_speech refusal: vibevoice package is not installed; GEN_AUDIO_VIBEVOICE_MODEL is unset (expected a local VibeVoice model directory)."
+    },
+    {
+      "framework": "vibevoice_realtime",
+      "reason": "render_speech refusal: set GEN_AUDIO_DLM_SPEECH_URL to the dlm_speech HTTP(S) base URL."
+    },
+    {
+      "framework": "personaplex",
+      "reason": "no local weights; render_speech refusal: unknown engine personaplex (no render_speech adapter)."
+    },
+    {
+      "framework": "kokoro_dayour",
+      "reason": "no local torch checkpoint; refusal: cannot find the requested files in the local cache (Hugging Face forced offline)."
+    }
+  ]
+}

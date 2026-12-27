@@ -71,8 +71,10 @@ function Read-GenAudioRuntimeConfig {
         runtime = $runtime
         models = $models
         python = Resolve-CheckoutPath $root $defaults.paths.python
+        onnxPython = Resolve-CheckoutPath $root $defaults.paths.onnxPython
         mcpExecutable = Resolve-CheckoutPath $root $defaults.paths.mcpExecutable
         desktopExecutable = Resolve-CheckoutPath $root $defaults.paths.desktopExecutable
+        wingenExecutable = Resolve-CheckoutPath $root $defaults.paths.wingenExecutable
         mcpAddressFile = Resolve-CheckoutPath $root $defaults.paths.mcpAddress
         descriptor = $descriptorPath
     }
@@ -115,6 +117,7 @@ function Get-GenAudioRuntimeEnvironment {
     [ordered]@{
         GEN_AUDIO_REPO = $Config.checkout
         GEN_AUDIO_PYTHON = $Config.python
+        GEN_AUDIO_KOKORO_ONNX_PYTHON = $Config.onnxPython
         GEN_AUDIO_MODEL_DIR = $Config.models
         GEN_AUDIO_KOKORO_MODEL = $kokoroModel
         GEN_AUDIO_KOKORO_VOICES = $kokoroVoices
@@ -125,6 +128,7 @@ function Get-GenAudioRuntimeEnvironment {
         ONNX_PROVIDER = $onnxProvider
         GENAID_MODEL_BASE = $Config.models
         GEN_AUDIO_WORK_DIR = Join-Path $Config.runtime 'mcp'
+        WINGEN_AUDIO_EXE = $Config.wingenExecutable
         GEN_AUDIO_MCP_ADDR = "127.0.0.1:$($Config.ports.Mcp)"
         GEN_AUDIO_MCP_ADDR_FILE = $Config.mcpAddressFile
         GEN_AUDIO_NODE_PORT = "$($Config.ports.Node)"

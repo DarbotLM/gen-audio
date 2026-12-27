@@ -7,12 +7,12 @@ Seven surfaces are registered with `gen_audio_connectors::roster`, the MCP `list
 | `mcp` | `local` | This process. No vendor call. |
 | `acp` | `local` | This process. No vendor call. |
 | `harness` | `local` | This process. No vendor call. |
-| `copilot` | `mock` | HTTPS call to GitHub Models, or to `COPILOT_STUDIO_ENDPOINT` if set. |
-| `claude` | `mock` | HTTPS call to the Anthropic Messages API, or the Claude Code CLI when explicitly enabled. |
-| `gpt` | `mock` | HTTPS call to the OpenAI chat completions URL. |
-| `gemini` | `mock` | HTTPS call to Gemini `generateContent`. |
+| `copilot` | `unconfigured` | HTTPS call to GitHub Models, or to `COPILOT_STUDIO_ENDPOINT` if set. |
+| `claude` | `unconfigured` | HTTPS call to the Anthropic Messages API, or the Claude Code CLI when explicitly enabled. |
+| `gpt` | `unconfigured` | HTTPS call to the OpenAI chat completions URL. |
+| `gemini` | `unconfigured` | HTTPS call to Gemini `generateContent`. |
 
-`complete` on a vendor connector returns text that says it is **not model output** whenever it did not perform the HTTP call. A credential alone does not send the prompt. Set `GEN_AUDIO_CONNECTOR_LIVE=1` as well. With live calls enabled, health reports `configured` and `authenticated: false`: health does not contact a vendor, so only a successful completion proves authentication. The registry validates plugin ids and duplicate factories at startup.
+Vendor completions return an error when the provider is unavailable. Set the provider credentials and `GEN_AUDIO_CONNECTOR_LIVE=1` to enable requests. The local configuration check cannot verify vendor authentication. Only a completed provider call verifies access.
 
 `complete_one_with_limit` is the bounded completion path used by script
 authoring. Its output budget is 256 through 4096 tokens; the legacy
@@ -68,7 +68,7 @@ MCP exposes three authoring tools without adding a speech-synthesis path:
   more than the connector's verified token cap is refused rather than clipped.
 - `draft_generate` may contact only the selected configured vendor connector.
   It first rebuilds the plan and requires both `confirmed: true` and the exact
-  current `promptSha256`. Mock, local, wrong-connector, provider-truncated, and
+  current `promptSha256`. Simulated, local, wrong-connector, provider-truncated, and
   malformed dialogue outputs are refused. Accepted dialogue still needs human
   review and always returns `needsReview: true` and `synthesizedSpeech: false`.
 
@@ -81,8 +81,59 @@ module never invokes the speech bridge or a local model worker.
 `script_analyze`, `draft_plan`, `draft_generate`, `synth`, `improve`,
 `spectrogram`, `cube_revision`, `serve_health`, `connector_health`,
 `list_connectors`, `list_engines`, `fixture_tone`, `benchmark_reference`,
-`harness_plan`.
+`harness_plan`, `model_status`, `model_preflight`, `model_load`, `model_unload`, `model_generate`.
 
 `serve_health` builds `http://<host>:8002/genaid-audio/health`. An unprobed row sets `healthy` and `probed` to false and does not set `ok`, so `isError` stays false without claiming the node is up. A probe sets `healthy` only when the JSON body has `"service": "genaid-audio"`. `GET /health` on the MCP port is the MCP process, not the node speech route. That body says `"service": "gen-audio-mcp"`. `initialize` accepts protocol versions `2024-11-05` and `2025-03-26` and stores no session. The harness `cast_resolved` event reads `voices/cast_map.example.json` and sets `synthesized` to false. ACP `session/new` requires `cwd` and does not open that directory. Its typed session-store interface explicitly advertises process-lifetime in-memory semantics in the default binary; durable stores can be injected without changing protocol handling. Intent plugins are registry-validated, and unrecognized prompts return an unsupported-intent error instead of falling back to a fake list action.
 
 Synth from MCP reads `GEN_AUDIO_KOKORO_MODEL` and `GEN_AUDIO_KOKORO_VOICES` from the environment, and both files must sit under `GEN_AUDIO_MODEL_DIR`. `script` and `castMap` may only name files under `examples/` or `voices/`. The Claude Code prompt is written to the CLI stdin, not argv. `CLAUDE_CODE_BIN` must be a file named `claude`. The desktop capability set allows the three app commands and does not grant shell or filesystem plugins. `run_fixture_improve` returns status fields only, not Python stdout.
+
+## Desktop plugins
+
+Open **Plugins**, then **Details & tools** on a card. **Details** checks local configuration. **Tools** exposes the desktop MCP registry, including input schemas. Each card starts with its own connector ID. The other tools operate on the shared desktop session. **Pipeline** accepts a JSON array of one to sixteen tool calls and stops at the first failed call. A queued UI action can finish later. Check the viewport or job state before depending on its output.
+
+For a local test, select **synth**, choose a preset, change the text and press **Run tool**. Use a fresh WAV name each time. The player uses the preview in `voice-samples`. A successful save returns `librarySaved` and `assetUid`. Reopen that recording from **Studio → Library → Saved**. A later `library_list` call returns the saved WAV and cube URLs, duration in milliseconds, sample rate, channels and byte count.
+
+| Engine | personaId | Runtime |
+| --- | --- | --- |
+| `pocket_tts` | `alba` | Pocket TTS and the Alba embedding |
+| `magpie` | `aria` | NeMo Speech with Magpie and NanoCodec |
+| `vibevoice` | `alice` | VibeVoice 1.5B with the bundled synthetic Alice reference |
+
+### Generate a voice clip in Studio
+
+In the sidepane, open **Agent Voice Model** and choose Pocket TTS, Magpie or VibeVoice 1.5B. Enter one line of 1–500 characters and select **Generate clip**. The preset supplies the speaker and uses the recording’s actual length. For a multi-speaker script, select a podcast model to restore the cast, files, duration and **Generate podcast** controls.
+
+With the desktop app open, call `ui_generate` with the matching engine and speaker from the table. Omit the duration for these presets.
+
+```json
+{"voice":"vibevoice","agents":["alice"],"prompt":"The music fades and the room goes quiet.","focus":false}
+```
+
+Find the returned job ID in the `jobs` array from `viewport_get`. When its phase is `done`, match its `target` to the clip’s `uid` in `library_list`. Open **Studio → Library → Saved** to play the clip or inspect the spectrogram and eight-layer cube. The WAV Artist field records the preset speaker. The VibeVoice 1.5B preset runs locally without starting the separate 7B service.
+
+### Local model settings
+
+For VibeVoice on CPU, the worker reserves 2 GiB beyond the model estimate. It uses FP32 by default. If FP32 would exceed available memory and PyTorch reports native AVX-512 BF16 support, it tries BF16 and checks memory again. Set `GEN_AUDIO_VIBEVOICE_DTYPE` to `fp32` or `bf16` to request a specific precision. The memory check still applies.
+
+For local transcript scoring, set `GEN_AUDIO_NEMO_SPEECH` to the NeMo Speech executable and `GEN_AUDIO_NEMOTRON_ASR_MODEL` to the Nemotron 3.5 ASR streaming model. For mono or stereo WAVs up to 30 seconds at up to 192 kHz with audio in the final half second, the scorer appends half a second of silence to a temporary copy so the decoder can finish the last word. The saved recording, cube and timed captions retain their original duration.
+
+These presets accept one line of up to 500 characters at the default delivery, energy and speed. The CLI loads workers from its own `gen_audio` package. Point `GEN_AUDIO_PYTHON` at the application interpreter and `GEN_AUDIO_MODEL_DIR` at the local model directory. Install the engines and weights separately.
+
+| Runtime | Local settings |
+| --- | --- |
+| Pocket TTS | Set `GEN_AUDIO_POCKET_PYTHON` to the interpreter with Pocket TTS and the Alba preset. |
+| Magpie | Set `GEN_AUDIO_NEMO_SPEECH` to the executable and `NEMO_SPEECH_MODEL_DIR` to its model directory. |
+| VibeVoice | Set `GEN_AUDIO_VIBEVOICE_PYTHON`, `GEN_AUDIO_VIBEVOICE_MODEL_DIR` and `GEN_AUDIO_VIBEVOICE_TOKENIZER`. The 1.5B CPU adapter checks the checkpoint and available memory before loading weights. The resident 7B worker has separate requirements. |
+
+The vendor tool `connector_agent` sends validation cases to the selected provider. It requires that provider’s credential and `GEN_AUDIO_CONNECTOR_LIVE=1`. Keep live requests disabled for local playback and synthesis checks.
+
+The Windows build emits [Agent Plugins 1.0](https://agent-plugins.org/specification) metadata in `target/release/plugin.json` and [MCP configuration](https://agent-plugins.org/plugin-authors/mcp-servers) in `target/release/mcp.json`. Launch the matching app first. The stdio server uses `--desktop` and the matching repository's owner-restricted session file. Keep the files local to the install and regenerate them if the checkout moves.
+
+The `labs.darbot.acp` manifest extension describes the ACP executable for clients that recognize this extension. Other ACP clients can launch `gen-audio-acp.exe` directly with the same `GEN_AUDIO_REPO`. Use ACP v1 `initialize`, `session/new`, then [session/prompt](https://agentclientprotocol.com/protocol/v1/prompt-turn) with one of these text commands.
+
+```text
+/tool {"name":"connector_health","arguments":{"id":"mcp"}}
+/pipeline [{"name":"list_engines"},{"name":"library_list"}]
+```
+
+The slash commands are specific to this agent. Inspect each tool update and the final success flag. For vendor drafting, review the exact output from `draft_plan` before a separate confirmed `draft_generate` request. Never put credentials in the pipeline.

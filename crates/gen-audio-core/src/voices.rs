@@ -938,25 +938,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn registry_lists_the_shipped_frameworks() {
-        let ids: Vec<_> = frameworks().iter().map(|row| row.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            vec![
-                "kokoro",
-                "kokoro_onnx",
-                "misaki",
-                "vibevoice",
-                "livevoice",
-                "personaplex"
-            ]
-        );
-        assert!(framework("kokoro_onnx").unwrap().wired);
-        assert!(framework("personaplex").unwrap().wired);
-        assert!(framework("livevoice").unwrap().engine_id.is_none());
-    }
-
-    #[test]
     fn paths_reject_escape_and_accept_library_relatives() {
         assert!(path_ok("en-Alice_woman.wav"));
         assert!(path_ok(

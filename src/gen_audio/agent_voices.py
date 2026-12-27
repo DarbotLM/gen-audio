@@ -25,8 +25,10 @@ The appearance timeline (source-recording seconds) is unhashed data under
 ``extensions["x-yumlog-agent-voice"]``. ``body.segments`` holds the same
 appearances in the combined-excerpt WAV's own time, so a tile can seek to one.
 
-The WAVs are gitignored (``*.wav``). Only the catalog, the strip PNGs and the
-cube JSON/PNG files are committed.
+Source meeting WAVs under ``agentvoice/<set>/<alias>.wav`` are produced at
+import time. Spectrogram-preview WAVs under ``agentvoice/previews/`` are
+tracked via Git LFS with the other repository WAVs. The catalog, strip PNGs
+and cube JSON/PNG files are also committed.
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ from pathlib import Path
 import numpy as np
 
 from gen_audio.audio_io import read_wav
-from gen_audio.cube_layers import LAYER_COLORS, LAYER_NAMES, library_cube
+from gen_audio.cube_layers import LIBRARY_LAYER_COLORS as LAYER_COLORS, LIBRARY_LAYER_NAMES as LAYER_NAMES, library_cube
 from gen_audio.identity import mint, ms_from_frames, round_half_up
 from gen_audio.spectrogram_strip import StripParams, colormap, strip, write_png
 
@@ -289,8 +291,8 @@ def write_spectrogram(samples: np.ndarray, rate: int, png: Path, params: StripPa
 def write_cube_png(path: Path, points: list[dict], size: tuple[int, int] = CUBE_PNG_SIZE) -> None:
     """Small isometric raster of the cube's ``points_preview`` (the points the cube viewport draws).
 
-    Same axes as the viewport: time to the right, frequency up, the four layers
-    stacked in depth, layer colors from :data:`gen_audio.cube_layers.LAYER_COLORS`.
+    Same axes as the viewport: time to the right, frequency up, and layers
+    stacked in depth using their recorded plane positions.
     Written with zlib (no matplotlib), so it stays small per voice.
     """
     width, height = size
@@ -302,7 +304,7 @@ def write_cube_png(path: Path, points: list[dict], size: tuple[int, int] = CUBE_
         layer = index.get(point.get("layer"))
         if layer is None:
             continue
-        depth = layer / 3.0
+        depth = float(point["z"])
         px = int(round(36 + float(point["t"]) * (width - 150) + depth * 96))
         py = int(round(height - 28 - float(point["f"]) * (height - 130) - depth * 72))
         value = min(1.0, max(0.0, float(point.get("v", 0.0))))
@@ -323,7 +325,7 @@ def _honesty_real() -> dict:
 def import_set(source_dir: Path | str, set_name: str, library: Path | str = LIBRARY) -> dict:
     """Import one Yumlog AgentVoice set. Returns ``{"voices": [...], "assets": [...], "source": {...}}``.
 
-    WAVs are copied to ``<library>/agentvoice/<set>/<alias>.wav`` (gitignored);
+    Source WAVs are copied to ``<library>/agentvoice/<set>/<alias>.wav``;
     strips and cubes are written beside them.
     """
     if not _SET.match(set_name):
@@ -588,7 +590,7 @@ def write_catalog(imported: list[dict], library: Path | str = LIBRARY, keep_exis
     ordered = [sets[name] for name in sorted(sets)]
     doc = {
         "schema_version": SCHEMA_VERSION,
-        "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. WAVs are gitignored.",
+        "note": "Yumlog Studio AgentVoice sets imported by `python -m gen_audio.cli.agent_voices import`. One row in voices per source voice; audio-backed voices carry an audio_clip, its spectrogram_2d and its rev 3 cube_ihdr. Spectrogram-preview WAVs under agentvoice/previews/ are tracked via Git LFS.",
         "sources": [one["source"] for one in ordered],
         "voices": [row for one in ordered for row in one["voices"]],
         "assets": [asset for one in ordered for asset in one["assets"]],

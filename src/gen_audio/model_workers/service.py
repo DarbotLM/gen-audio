@@ -72,6 +72,8 @@ class WorkerService:
 
     def _load(self) -> dict:
         with self.lock:
+            if self.runtime is not None and self.status.loaded:
+                return self.metadata()
             request = self._base_request()
             report = preflight(request, load_only=True)
             if not report["ready"]:
@@ -113,7 +115,7 @@ class WorkerService:
                     "cpu": sum(value == "cpu" for value in device_map.values()),
                 },
             }
-            return dict(self.status.metadata)
+            return self.metadata()
 
     async def load(self) -> dict:
         loop = asyncio.get_running_loop()
@@ -141,7 +143,7 @@ class WorkerService:
                     torch.cuda.empty_cache()
             except ImportError:
                 pass
-            return {"engine": self.engine, "loaded": False, "phase": "unloaded"}
+            return self.metadata()
 
     async def unload(self) -> dict:
         return await asyncio.get_running_loop().run_in_executor(self.executor, self._unload)
@@ -184,6 +186,12 @@ class WorkerService:
         return candidate
 
     def _request(self, body: dict) -> Request:
+        from gen_audio.audio_metadata import agent_metadata
+
+        try:
+            metadata = agent_metadata(body.get("agentNames", []))
+        except ValueError as exc:
+            raise WorkerError("invalid_agents", str(exc)) from exc
         output_raw = body.get("output")
         if not output_raw:
             output_raw = (
@@ -191,7 +199,10 @@ class WorkerService:
             )
         output = _path_under(self.output_root, output_raw)
         output.parent.mkdir(parents=True, exist_ok=True)
-        refs = tuple(self._resolve_voice(str(value)) for value in body.get("voiceRefs", []))
+        references = body.get("voiceRefs", [])
+        if not isinstance(references, list) or (body.get("voiceCode") is not None and references):
+            raise WorkerError("invalid_voice", "Provide a voiceRefs array or a stock voiceCode, not both")
+        refs = tuple(self._resolve_voice(str(value)) for value in references)
         input_raw = body.get("inputAudio")
         input_audio = None
         if input_raw:
@@ -203,15 +214,20 @@ class WorkerService:
                 for root in (self.voice_root, self.output_root)
             ):
                 raise WorkerError("invalid_audio_path", "Input audio escapes configured roots")
+        starts = body.get("wordStarts", [])
+        if not isinstance(starts, list):
+            raise WorkerError("invalid_script", "wordStarts must be an array of seconds")
         return Request(
             engine=self.engine,
             model_dir=self.model_dir,
             tokenizer=self.tokenizer,
             output=output,
-            text=body.get("scriptText") if self.engine == "vibevoice" else None,
+            text=body.get("scriptText"),
+            word_starts=tuple(starts),
             input_audio=input_audio,
             persona=body.get("persona") if self.engine == "personaplex" else None,
             voice_refs=refs,
+            voice_code=body.get("voiceCode"),
             max_new_tokens=int(body.get("maxNewTokens", 256)),
             max_seconds=float(body.get("maxSeconds", 30)),
             timeout_seconds=float(body.get("timeoutSeconds", 900)),
@@ -219,7 +235,7 @@ class WorkerService:
             cfg_scale=float(body.get("cfgScale", 1.3)),
             inference_steps=int(body.get("inferenceSteps", 10)),
             execution=self.execution,
-            agent_names=tuple(body.get("agentNames", [])),
+            agent_names=tuple(metadata.get("agentNames", [])),
             device_index=int(self.execution.get("device_index", 0)),
         )
 
@@ -227,8 +243,13 @@ class WorkerService:
         with self.lock:
             if self.runtime is None:
                 raise WorkerError("model_not_loaded", f"{self.engine} is not loaded")
-            request = self._request(body)
-            return execute(request, resident=self.runtime)
+            if self.active_stream is not None:
+                raise WorkerError("worker_busy", "PersonaPlex realtime session is already active")
+            self.status.phase = "generating"
+            try:
+                return execute(self._request(body), resident=self.runtime)
+            finally:
+                self.status.phase = "ready"
 
     async def generate(self, body: dict) -> dict:
         return await asyncio.get_running_loop().run_in_executor(
@@ -290,6 +311,7 @@ class WorkerService:
     def metadata(self) -> dict:
         if not self.status.loaded or self.runtime is None:
             return {
+                "ok": True,
                 "schema_version": "1.0",
                 "engine": self.engine,
                 "pid": os.getpid(),
@@ -299,6 +321,8 @@ class WorkerService:
             }
         return {
             **self.status.metadata,
+            "ok": True,
+            "phase": "streaming" if self.active_stream is not None else self.status.phase,
             "uptime_seconds": time.time() - self.started_at,
         }
 
@@ -333,7 +357,7 @@ def application(service: WorkerService):
     from aiohttp import web
 
     async def status(_request):
-        return web.json_response({"ok": True, **service.metadata()})
+        return web.json_response(service.metadata())
 
     async def root(_request):
         metadata = service.metadata()
@@ -429,7 +453,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--host", default="127.0.0.1")
     result.add_argument("--port", type=int, required=True)
     result.add_argument("--device-index", type=int, required=True)
-    result.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
+    result.add_argument("--backend", choices=("cuda", "cpu", "rocm"), default="cuda")
     result.add_argument("--gpu-memory-gib", type=float, default=6.5)
     result.add_argument("--cpu-memory-gib", type=float, default=48)
     result.add_argument("--preload", action="store_true")
@@ -446,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
         device = "gpu"
         precision = "float16"
     else:
-        device = "cpu"
+        device = "gpu" if args.backend == "rocm" else "cpu"
         precision = "bfloat16"
     execution = asdict(preferences(Request(
         engine=args.engine,

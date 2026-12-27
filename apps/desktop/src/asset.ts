@@ -34,6 +34,17 @@ export const ROOT_KEYS = [
 ] as const;
 const DISPLAY_KEYS = ["title", "summary", "semantic_name", "face_name", "glyph", "display_rev"];
 
+/** Read the producer's recorded cube method across envelope generations. */
+export function assetCubeMethod(asset: {
+  kind: string;
+  fields?: Record<string, unknown>;
+  provenance?: { [key: string]: unknown; params?: Record<string, unknown> };
+}): string | null {
+  if (asset.kind !== "cube_ihdr") return null;
+  const method = asset.provenance?.layer_method ?? asset.fields?.layer_method ?? asset.provenance?.params?.layer_method;
+  return typeof method === "string" ? method : null;
+}
+
 export class AssetError extends Error {
   constructor(
     readonly code: string,

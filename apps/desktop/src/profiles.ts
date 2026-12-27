@@ -44,7 +44,7 @@ export function profilePreview(selection: VoiceSelection): ProfilePreview {
   const primary = people[0] ?? personaById("alice");
   const voice = voiceById(selection.voice);
   const engine = engineShape(selection.engineId || selection.voice);
-  const minutes = clamp(selection.durationMin, 1, 30);
+  const minutes = clamp(selection.durationMin, 5 / 60, 120);
   const bursts = Math.min(8, 1 + Math.round(minutes / 4));
   const before = primary
     ? renderLayers(layersFor(primary, people.slice(1), engine), bursts, minutes)

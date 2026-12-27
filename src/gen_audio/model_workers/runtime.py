@@ -5,23 +5,36 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import socket
+import sys
+import threading
 import time
 import wave
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
 from uuid import uuid4
 
 from .contracts import SAMPLE_RATE, Request, WorkerError
 from .preflight import preflight
 
 
-@contextmanager
-def offline_runtime():
-    def deny(*args, **kwargs):
+_offline_lock = threading.RLock()
+_offline_depth = 0
+
+
+def _deny_network(event, _args):
+    if _offline_depth and event in {
+        "socket.connect", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr",
+        "socket.getnameinfo", "socket.sendto", "socket.sendmsg",
+    }:
         raise WorkerError("network_forbidden", "Network access is disabled in model workers")
 
+
+sys.addaudithook(_deny_network)
+
+
+@contextmanager
+def offline_runtime():
+    global _offline_depth
     flags = {
         key: "1"
         for key in (
@@ -34,13 +47,19 @@ def offline_runtime():
         )
     }
     flags["TOKENIZERS_PARALLELISM"] = "false"
-    with ExitStack() as stack:
-        stack.enter_context(patch.dict(os.environ, flags))
-        for name in ("connect", "connect_ex", "sendto", "sendall", "send"):
-            stack.enter_context(patch.object(socket.socket, name, deny))
-        stack.enter_context(patch.object(socket, "create_connection", deny))
-        stack.enter_context(patch.object(socket, "getaddrinfo", deny))
-        yield
+    with _offline_lock:
+        previous = {key: os.environ.get(key) for key in flags}
+        _offline_depth += 1
+        try:
+            os.environ.update(flags)
+            yield
+        finally:
+            _offline_depth -= 1
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
 
 def check_deadline(deadline: float) -> None:
@@ -106,11 +125,16 @@ def _replace_staged(staged: Path, destination: Path) -> None:
 def publish(request: Request, audio, provenance: dict) -> dict:
     import numpy as np
 
+    from gen_audio.assets import asset_object
+    from gen_audio.audio_metadata import tag_wav
+    from gen_audio.full_cube import full_cube
+
     if request.output is None:
         raise WorkerError("missing_output", "Generation requires an output WAV")
     output = request.output
     manifest = output.with_suffix(".synth.json")
-    for destination in (output, manifest):
+    cube_path = output.with_suffix(".cube.json")
+    for destination in (output, manifest, cube_path):
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(f"Refusing to overwrite {destination}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +145,7 @@ def publish(request: Request, audio, provenance: dict) -> dict:
     token = uuid4().hex
     staged_wav = output.with_name(f".{output.name}.{token}.partial")
     staged_manifest = manifest.with_name(f".{manifest.name}.{token}.partial")
+    staged_cube = cube_path.with_name(f".{cube_path.name}.{token}.partial")
     receipt = {
         "schema_version": "1.0",
         "ok": True,
@@ -134,11 +159,11 @@ def publish(request: Request, audio, provenance: dict) -> dict:
     }
     record = {
         **receipt,
-        "task": "speech_to_speech" if request.engine == "personaplex" else "script_tts",
+        "task": "speech_to_speech" if request.input_audio else "script_tts",
         "transcript_verified": False,
         "output_semantics": (
             "generated_conversation_speech"
-            if request.engine == "personaplex"
+            if request.input_audio
             else "generated_script_speech"
         ),
         "clipped_samples": int(np.count_nonzero(np.abs(audio) > 1)),
@@ -152,19 +177,48 @@ def publish(request: Request, audio, provenance: dict) -> dict:
             handle.setsampwidth(2)
             handle.setframerate(SAMPLE_RATE)
             handle.writeframes(pcm.tobytes())
+        receipt["metadata"] = tag_wav(staged_wav, request.agent_names)
         with wave.open(str(staged_wav), "rb") as handle:
             if handle.getnframes() != pcm.size or handle.getframerate() != SAMPLE_RATE:
                 raise WorkerError("publication_failed", "Written WAV failed verification")
-        receipt["sha256"] = hashlib.sha256(staged_wav.read_bytes()).hexdigest()
-        record["sha256"] = receipt["sha256"]
+            measured = np.frombuffer(handle.readframes(pcm.size), dtype="<i2")
+            if not np.array_equal(measured, pcm):
+                raise WorkerError("publication_failed", "Written PCM samples failed verification")
+        clip = asset_object(
+            staged_wav, kind="wav", derived_from=[], engine=request.engine,
+            sample_rate=SAMPLE_RATE, n_frames=int(measured.size),
+        )
+        cube, _ = full_cube(
+            measured.astype(np.float32) / 32768.0, SAMPLE_RATE,
+            stem=output.stem, engine=request.engine, source_sha256=clip["sha256"],
+        )
+        cube["derived_from"] = [clip["uid"]]
+        cube["source_wav"] = output.name
+        cube.pop("wavUrl", None)
+        cube.pop("pngUrl", None)
+        encoded = json.dumps(cube, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > 8 * 1024 * 1024:
+            raise WorkerError("publication_failed", "Generated cube exceeds the library size limit")
+        staged_cube.write_bytes(encoded)
+        receipt["sha256"] = clip["sha256"]
+        receipt["cubeSha256"] = hashlib.sha256(encoded).hexdigest()
+        receipt["cube"] = {
+            "name": cube_path.name,
+            "sha256": receipt["cubeSha256"],
+            "source_sha256": clip["sha256"],
+            "covers_s": cube["cube_covers_s"],
+        }
+        record.update(receipt)
         staged_manifest.write_text(
             json.dumps(record, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
         )
         _replace_staged(staged_wav, output)
+        _replace_staged(staged_cube, cube_path)
         _replace_staged(staged_manifest, manifest)
     finally:
         staged_wav.unlink(missing_ok=True)
+        staged_cube.unlink(missing_ok=True)
         staged_manifest.unlink(missing_ok=True)
     return receipt
 
@@ -183,7 +237,25 @@ def execute(request: Request, *, resident: dict | None = None) -> dict:
         audio, details = generate(request, report, deadline, resident=resident)
     check_deadline(deadline)
     elapsed = time.perf_counter() - started
-    return publish(
+    real_time_factor = elapsed / (audio.size / SAMPLE_RATE)
+    execution = report["execution"]
+    # Only expose placement and timing to remote hosts, not model paths or the device map.
+    summary = {
+        "execution": {
+            "requested": {"backend": execution["requested"]["backend"]},
+            "backend": execution["backend"],
+            "precision": execution["precision"],
+            "hardware": {"name": execution.get("hardware", {}).get("name")},
+        },
+        "timing": {"real_time_factor": real_time_factor},
+    }
+    for key in (
+        "model_load_seconds", "peak_working_set_bytes", "time_to_first_audio_seconds",
+        "voice_format", "voice_code", "voice_prompt_sha256",
+    ):
+        if key in details:
+            summary[key] = details[key]
+    receipt = publish(
         request,
         audio,
         {
@@ -192,14 +264,16 @@ def execute(request: Request, *, resident: dict | None = None) -> dict:
             "runtime_requirements": report["runtime"]["requirements"],
             "model_dir": report["model_dir"],
             "weights": report["assets"]["weights"],
-            "execution": report["execution"],
+            "execution": execution,
             "offline": True,
             "timing": {
                 "generation_seconds": elapsed,
                 "includes_model_load": resident is None,
-                "real_time_factor": elapsed / (audio.size / SAMPLE_RATE),
+                "real_time_factor": real_time_factor,
             },
             "seed": request.seed,
             **details,
         },
     )
+    receipt["provenance"] = summary
+    return receipt

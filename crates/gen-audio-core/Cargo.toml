@@ -8,15 +8,16 @@ publish.workspace = true
 description = "Shared Gen-Audio types: engines, serve URLs, card viewport checks, fixture tones, and the Python CLI bridge."
 
 [dependencies]
+base64 = "0.22.1"
+flate2 = "1"
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
-unicode-normalization = "0.1"
+unicode-normalization = "0.1.26"
+jsonschema = { version = "0.64", default-features = false }
 
 [features]
 # NoKokoroEnv, ViewportHandle::bind_viewport, and the library-root override.
 # Enabled only from [dev-dependencies]; never in a normal or release build.
 test-support = []
 
-[dev-dependencies]
-jsonschema = { version = "0.61", default-features = false }

@@ -34,7 +34,7 @@ public sealed record VibeVoiceConfiguration(
         }
 
         var result = new VibeVoiceConfiguration(
-            Integer(config, "acostic_vae_dim"),
+            Integer(config, config.TryGetProperty("acoustic_vae_dim", out _) ? "acoustic_vae_dim" : "acostic_vae_dim"),
             Integer(config, "semantic_vae_dim"),
             new Qwen2DecoderConfiguration(
                 Integer(decoder, "hidden_size"),
@@ -47,7 +47,7 @@ public sealed record VibeVoiceConfiguration(
                 Double(decoder, "rms_norm_eps"),
                 Double(decoder, "rope_theta"),
                 String(decoder, "hidden_act"),
-                Boolean(config, "tie_word_embeddings")),
+                Boolean(config.TryGetProperty("tie_word_embeddings", out _) ? config : decoder, "tie_word_embeddings")),
             ParseTokenizer(acoustic),
             ParseTokenizer(semantic),
             new DiffusionHeadConfiguration(

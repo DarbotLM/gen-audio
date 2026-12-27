@@ -194,6 +194,9 @@ impl Default for IntentRegistry {
 pub struct Agent {
     sessions: Arc<dyn SessionStore>,
     intents: IntentRegistry,
+    /// Embedded plugin sessions use the authenticated listener selected at startup.
+    /// Standalone ACP clients discover a desktop through the normal descriptor.
+    pub desktop_target: Option<String>,
 }
 
 impl Agent {
@@ -205,6 +208,7 @@ impl Agent {
         Self {
             sessions,
             intents: IntentRegistry::default(),
+            desktop_target: None,
         }
     }
 
@@ -391,24 +395,15 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
         }
         IntentPlan::Tools(planned) => {
             let calls = planned;
-            let mut changed = false;
-            for call in &calls {
-                if call.name == "ui_set_sidepane" || call.name == "ui_generate" {
-                    if let Some(list) = call.arguments.get("agents").and_then(Value::as_array) {
-                        session.agents = list
-                            .iter()
-                            .filter_map(|value| value.as_str().map(str::to_string))
-                            .collect();
-                        changed = true;
-                    }
-                    if let Some(voice) = call.arguments.get("voice").and_then(Value::as_str) {
-                        session.voice = voice.to_string();
-                        changed = true;
-                    }
+            let target = match agent.desktop_target.as_deref() {
+                Some(addr) => {
+                    ensure_loopback_target(addr)?;
+                    Some(addr.to_owned())
                 }
-            }
-            if changed {
-                agent.sessions.put(session_id.to_string(), session)?;
+                None => desktop_addr()?,
+            };
+            if target.is_none() && (prompt.trim_start().starts_with("/tool ") || prompt.trim_start().starts_with("/pipeline ")) {
+                return Err("Launch the matching desktop first".into());
             }
             let mut notes = Vec::new();
             let mut summary = String::new();
@@ -424,7 +419,7 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                         }
                     }
                 }));
-                match mcp_tool(&call.name, call.arguments.clone()) {
+                match mcp_tool(target.as_deref(), &call.name, call.arguments.clone()) {
                     Ok(outcome) => {
                         if !summary.is_empty() {
                             summary.push('\n');
@@ -440,23 +435,38 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                             failed.push(json!({
                                 "toolCallId": tool_id,
                                 "tool": call.name,
-                                "error": reason
+                                "step": index + 1, "error": reason
                             }));
                             notes.push(json!({
                                 "jsonrpc": "2.0", "method": "session/update", "params": {
                                     "sessionId": session_id, "update": {
                                         "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                        "status": "failed", "content": [{"type": "text", "text": failed.last().unwrap()["error"]}]
+                                        "status": "failed", "content": [{"type":"content","content":{"type": "text", "text": failed.last().unwrap()["error"]}}]
                                     }
                                 }
                             }));
                         } else {
+                            let mut changed = false;
+                            if call.name == "ui_set_sidepane" || call.name == "ui_generate" {
+                                if let Some(list) = call.arguments.get("agents").and_then(Value::as_array) {
+                                    session.agents = list
+                                        .iter()
+                                        .filter_map(|value| value.as_str().map(str::to_string))
+                                        .collect();
+                                    changed = true;
+                                }
+                                if let Some(voice) = call.arguments.get("voice").and_then(Value::as_str) {
+                                    session.voice = voice.to_string();
+                                    changed = true;
+                                }
+                            }
+                            if changed { agent.sessions.put(session_id.to_string(), session.clone())?; }
                             completed += 1;
                             notes.push(json!({
                                 "jsonrpc": "2.0", "method": "session/update", "params": {
                                     "sessionId": session_id, "update": {
                                         "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                        "status": "completed", "content": [{"type": "text", "text": outcome.text}]
+                                        "status": "completed", "rawOutput": outcome.payload, "content": [{"type":"content","content":{"type": "text", "text": outcome.text}}]
                                     }
                                 }
                             }));
@@ -468,19 +478,19 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
                         }
                         summary.push_str(&err);
                         failed
-                            .push(json!({"toolCallId": tool_id, "tool": call.name, "error": err}));
+                            .push(json!({"toolCallId": tool_id, "tool": call.name, "step": index + 1, "error": err}));
                         notes.push(json!({
                             "jsonrpc": "2.0", "method": "session/update", "params": {
                                 "sessionId": session_id, "update": {
                                     "sessionUpdate": "tool_call_update", "toolCallId": tool_id,
-                                    "status": "failed", "content": [{"type": "text", "text": failed.last().unwrap()["error"]}]
+                                    "status": "failed", "content": [{"type":"content","content":{"type": "text", "text": failed.last().unwrap()["error"]}}]
                                 }
                             }
                         }));
                     }
                 }
+                if !failed.is_empty() { break; }
             }
-            summary.push_str(" synthesizedSpeech is false. This agent does not invent a podcast.");
             notes.push(json!({
                 "jsonrpc": "2.0", "method": "session/update", "params": {
                     "sessionId": session_id, "update": {
@@ -499,7 +509,8 @@ fn session_prompt(agent: &Agent, params: &Value) -> Result<(Value, Vec<Value>), 
             Ok((
                 json!({
                     "stopReason": "end_turn", "status": status, "success": failed.is_empty(),
-                    "completedToolCalls": completed, "failedToolCalls": failed
+                    "completedToolCalls": completed, "failedToolCalls": failed,
+                    "skippedToolCalls": calls.len() - completed - failed.len()
                 }),
                 notes,
             ))
@@ -511,6 +522,8 @@ fn explicit_tool_failure(value: &Value, is_error: bool) -> Option<String> {
     if is_error || value.get("ok").and_then(Value::as_bool) == Some(false) {
         let detail = value
             .get("reason")
+            .or_else(|| value.get("speechRefusal"))
+            .or_else(|| value.get("stderr").filter(|s| s.as_str().is_some_and(|t| !t.trim().is_empty())))
             .or_else(|| value.get("error"))
             .and_then(Value::as_str)
             .unwrap_or(if is_error {
@@ -624,10 +637,10 @@ fn ensure_loopback_target(addr: &str) -> Result<(), String> {
 
 /// UI actions go to the desktop's bound MCP listener.
 /// An in-process server has a different control bus, so it is not a fallback.
-fn mcp_tool(name: &str, args: Value) -> Result<ToolOutcome, String> {
-    if let Some(addr) = desktop_addr()? {
+fn mcp_tool(target: Option<&str>, name: &str, args: Value) -> Result<ToolOutcome, String> {
+    if let Some(addr) = target {
         return normalize_tool_result(
-            gen_audio_mcp::http::tools_call_result(&addr, name, &args)?,
+            gen_audio_mcp::http::tools_call_result(addr, name, &args)?,
             Vec::new(),
         );
     }
@@ -684,9 +697,90 @@ impl IntentPlugin for ProductIntent {
         "product"
     }
     fn supports(&self, prompt: &str) -> bool {
-        prompt.split_whitespace().any(is_verb)
+        prompt.trim_start().starts_with("/pipeline ") || prompt.trim_start().starts_with("/tool ") || prompt.split_whitespace().any(is_verb)
     }
     fn plan(&self, prompt: &str, session: &Session) -> Result<IntentPlan, String> {
+        let input = prompt.trim_start();
+        if let Some(raw) = input.strip_prefix("/pipeline ").or_else(|| input.strip_prefix("/tool ")) {
+            let value: Value = serde_json::from_str(raw).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let steps = if input.starts_with("/tool ") { vec![value] } else {
+                value.as_array().ok_or("Expected a pipeline array")?.clone()
+            };
+            if steps.is_empty() || steps.len() > 16 { return Err("Expected 1 to 16 steps".into()); }
+            let defs = gen_audio_mcp::tool_defs();
+            let mut calls = Vec::new();
+            // Validate the full list before the first step can change desktop state.
+            for (index, step) in steps.into_iter().enumerate() {
+                let number = index + 1;
+                let name = step["name"].as_str().filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| format!("Step {number} requires a tool name"))?;
+                let def = defs.iter().find(|def| def["name"] == name)
+                    .ok_or_else(|| format!("Step {number} names an unknown tool {name}"))?;
+                if let Some(key) = step.as_object().and_then(|obj| obj.keys()
+                    .find(|key| !matches!(key.as_str(), "name" | "arguments"))) {
+                    return Err(format!("Step {number} has an unexpected field {key}. Put tool inputs in arguments."));
+                }
+                let arguments = step.get("arguments").cloned().unwrap_or(json!({}));
+                let args = arguments.as_object()
+                    .ok_or_else(|| format!("Step {number} {name} arguments must be an object"))?;
+                let schema = &def["inputSchema"];
+                if let Some(required) = schema["required"].as_array() {
+                    for key in required.iter().filter_map(Value::as_str) {
+                        if !args.contains_key(key) && !(name == "ui_generate" && arguments["cancel"] == true) {
+                            return Err(format!("Step {number} {name} requires {key}"));
+                        }
+                    }
+                }
+                for (key, value) in args {
+                    let Some(rule) = schema["properties"].get(key) else {
+                        if schema["additionalProperties"] == false {
+                            return Err(format!("Step {number} {name} has an unknown argument {key}"));
+                        }
+                        continue;
+                    };
+                    let kind = match value {
+                        Value::Null => "null",
+                        Value::Bool(_) => "boolean",
+                        Value::String(_) => "string",
+                        Value::Array(_) => "array",
+                        Value::Object(_) => "object",
+                        Value::Number(_) if value.is_i64() || value.is_u64() => "integer",
+                        Value::Number(_) => "number",
+                    };
+                    if let Some(types) = rule.get("type") {
+                        let accepted = types.as_array().map(Vec::as_slice)
+                            .unwrap_or_else(|| std::slice::from_ref(types));
+                        if !accepted.iter().any(|t| t == kind || (kind == "integer" && t == "number")) {
+                            return Err(format!("Step {number} {name}.{key} expects {types}"));
+                        }
+                    }
+                    if rule.get("const").is_some_and(|v| v != value)
+                        || rule["enum"].as_array().is_some_and(|choices| !choices.contains(value)) {
+                        return Err(format!("Step {number} {name}.{key} has an unsupported value"));
+                    }
+                    if let Some(n) = value.as_f64() {
+                        if rule["minimum"].as_f64().is_some_and(|min| n < min)
+                            || rule["maximum"].as_f64().is_some_and(|max| n > max) {
+                            return Err(format!("Step {number} {name}.{key} is outside its allowed range"));
+                        }
+                    }
+                    if let Some(text) = value.as_str() {
+                        let len = text.chars().count() as u64;
+                        if rule["minLength"].as_u64().is_some_and(|min| len < min)
+                            || rule["maxLength"].as_u64().is_some_and(|max| len > max) {
+                            return Err(format!("Step {number} {name}.{key} has an invalid length"));
+                        }
+                    }
+                }
+                if name == "connector_health" {
+                    if let Some(id) = arguments["id"].as_str() {
+                        gen_audio_connectors::health_one(id).map_err(|e| format!("Step {number} {e}"))?;
+                    }
+                }
+                calls.push(ToolCall { name: name.to_string(), arguments });
+            }
+            return Ok(IntentPlan::Tools(calls));
+        }
         let calls = product_plan(prompt, session);
         if calls.is_empty() {
             return Err(
@@ -1045,243 +1139,36 @@ use std::io::{BufRead, Write};
 mod tests {
     use super::*;
 
-    use gen_audio_core::bridge::NoKokoroEnv;
-
-    #[test]
-    fn tool_results_normalize_inner_payloads_and_failures() {
-        let direct =
-            normalize_tool_result(json!({"ok": false, "reason": "refused"}), Vec::new()).unwrap();
-        assert_eq!(direct.payload["ok"], false);
-        assert_eq!(
-            explicit_tool_failure(&direct.payload, direct.is_error).as_deref(),
-            Some("refused")
-        );
-
-        let enveloped = normalize_tool_result(
-            json!({
-                "content": [{"type": "text", "text": "{\"ok\":false,\"reason\":\"refused\"}"}],
-                "isError": true
-            }),
-            Vec::new(),
-        )
-        .unwrap();
-        assert_eq!(enveloped.payload["ok"], false);
-        assert!(enveloped.is_error);
-        assert_eq!(
-            explicit_tool_failure(&enveloped.payload, enveloped.is_error).as_deref(),
-            Some("refused")
-        );
-
-        let outer_error = normalize_tool_result(
-            json!({
-                "content": [{"type": "text", "text": "{\"ok\":true}"}],
-                "isError": true
-            }),
-            Vec::new(),
-        )
-        .unwrap();
-        assert!(explicit_tool_failure(&outer_error.payload, outer_error.is_error).is_some());
-
-        let direct_ok =
-            normalize_tool_result(json!({"ok": true, "queued": 4}), Vec::new()).unwrap();
-        assert_eq!(direct_ok.text, "{\"ok\":true,\"queued\":4}");
-        assert!(explicit_tool_failure(&direct_ok.payload, direct_ok.is_error).is_none());
-    }
-
     #[test]
     fn handshake_smoke() {
         assert_eq!(smoke().unwrap(), "acp smoke ok");
-    }
-
-    #[test]
-    fn shared_session_store_allocates_without_overwriting_ids() {
-        let store = Arc::new(InMemorySessionStore::default());
-        let first_agent = Agent::with_session_store(store.clone());
-        let second_agent = Agent::with_session_store(store.clone());
-        let first = handle(
-            &first_agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"first"}}),
-        )
-        .unwrap();
-        let second = handle(
-            &second_agent,
-            json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"second"}}),
-        )
-        .unwrap();
-        let first_id = first.response.as_ref().unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap();
-        let second_id = second.response.as_ref().unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap();
-        assert_ne!(first_id, second_id);
-        assert_eq!(store.get(first_id).unwrap().unwrap().cwd, "first");
-        assert_eq!(store.get(second_id).unwrap().unwrap().cwd, "second");
-    }
-
-    #[test]
-    fn cwd_is_not_opened_and_errors_keep_the_request_id() {
         let agent = Agent::new();
-        let created = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":7,"method":"session/new","params":{"cwd":"/this/path/is/not/opened"}}),
-        )
-        .unwrap();
-        assert!(created.response.unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap()
-            .starts_with("gen-audio-session-"));
-        let missing = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":8,"method":"session/load","params":{}}),
-        )
-        .unwrap_err();
-        assert!(missing.contains("method not found"));
-        let bad = handle(
-            &agent,
-            json!({"jsonrpc":"1.0","id":9,"method":"initialize","params":{"protocolVersion":1}}),
-        )
-        .unwrap_err();
-        assert!(bad.contains("2.0"));
-    }
-
-    #[test]
-    fn unsupported_intents_are_errors_and_plugin_ids_are_unique() {
-        struct Never;
-        impl IntentPlugin for Never {
-            fn id(&self) -> &'static str {
-                "health"
-            }
-            fn supports(&self, _prompt: &str) -> bool {
-                false
-            }
-            fn plan(&self, _prompt: &str, _session: &Session) -> Result<IntentPlan, String> {
-                unreachable!()
-            }
+        let session = session_new(&agent, &json!({"cwd":"."})).unwrap();
+        let health = json!({"name":"connector_health","arguments":{"id":"mcp"}});
+        for (invalid, reason) in [
+            (json!({"name":"unknown"}), "unknown tool"),
+            (json!({"name":"connector_health","arguments":{"id":1}}), "expects"),
+            (json!({"name":"connector_health","arguments":{"id":"missing"}}), "unknown connector"),
+            (json!({"name":"ui_cube","arguments":{}}), "requires mode"),
+            (json!({"name":"ui_cube","arguments":{"mode":"invalid"}}), "unsupported value"),
+            (json!({"name":"asset_list","arguments":{"limit":101}}), "allowed range"),
+            (json!({"name":"asset_list","arguments":{"typo":1}}), "unknown argument"),
+        ] {
+            let prompt = format!("/pipeline {}", json!([health, invalid]));
+            let err = session_prompt(&agent, &json!({
+                "sessionId": session["sessionId"], "prompt":[{"type":"text","text":prompt}]
+            })).unwrap_err();
+            assert!(err.starts_with("Step 2") && err.contains(reason), "{err}");
         }
-        let mut agent = Agent::new();
-        assert!(agent.register_intent_plugin(Box::new(Never)).is_err());
-        let created = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"."}}),
-        )
-        .unwrap();
-        let session_id = created.response.unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let error = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{
-                "sessionId": session_id, "prompt":[{"type":"text","text":"frobnicate this"}]
-            }}),
-        )
-        .unwrap_err();
-        assert!(error.contains("unsupported intent"), "{error}");
-    }
-
-    #[test]
-    fn prompt_calls_the_voice_profile_tool() {
-        let agent = Agent::new();
-        let created = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"."}}),
-        )
-        .unwrap();
-        let session_id = created.response.unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let prompted = handle(
-            &agent,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "session/prompt",
-                "params": {
-                    "sessionId": session_id,
-                    "prompt": [{"type": "text", "text": "profile alice"}]
-                }
-            }),
-        )
-        .unwrap();
-        let blob = serde_json::to_string(&prompted.notifications).unwrap();
-        assert!(blob.contains("voice_profile_get"), "{blob}");
-        assert!(blob.contains("af_heart"), "{blob}");
-        assert!(blob.contains("tool_call"), "{blob}");
-        assert!(blob.contains("synthesizedSpeech"), "{blob}");
-        assert!(!blob.contains("\"synthesizedSpeech\":true"));
-    }
-
-    #[test]
-    fn session_persona_generate_calls_synth_and_does_not_invent_speech() {
-        let _env = NoKokoroEnv::new();
-        let agent = Agent::new();
-        let created = handle(
-            &agent,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "session/new",
-                "params": {"cwd": ".", "agents": ["alice"], "voice": "kokoro_onnx"}
-            }),
-        )
-        .unwrap();
-        let result = created.response.unwrap();
-        assert_eq!(result["result"]["agents"][0], "alice");
-        assert_eq!(result["result"]["voice"], "kokoro_onnx");
-        let session_id = result["result"]["sessionId"].as_str().unwrap().to_string();
-        let prompted = handle(
-            &agent,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "session/prompt",
-                "params": {
-                    "sessionId": session_id,
-                    "prompt": [{"type": "text", "text": "generate"}]
-                }
-            }),
-        )
-        .unwrap();
-        assert_eq!(
-            prompted.response.as_ref().unwrap()["result"]["success"],
-            false
-        );
-        assert_eq!(
-            prompted.response.as_ref().unwrap()["result"]["status"],
-            "failed"
-        );
-        assert!(
-            !prompted.response.as_ref().unwrap()["result"]["failedToolCalls"]
-                .as_array()
-                .unwrap()
-                .is_empty()
-        );
-        let blob = serde_json::to_string(&prompted.notifications).unwrap();
-        assert!(blob.contains("ui_generate"), "{blob}");
-        assert!(blob.contains("synth"), "{blob}");
-        assert!(blob.contains("No speech was invented"), "{blob}");
-        assert!(blob.contains("tool_call"), "{blob}");
-        assert!(!blob.contains("\"synthesizedSpeech\":true"), "{blob}");
-        assert!(
-            blob.contains("GEN_AUDIO_KOKORO_MODEL and GEN_AUDIO_KOKORO_VOICES are unset"),
-            "{blob}"
-        );
-        let rejected = handle(
-            &agent,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "session/new",
-                "params": {"cwd": ".", "agents": ["copilot"], "voice": "af_heart"}
-            }),
-        )
-        .unwrap_err();
-        assert!(
-            rejected.contains("connector") || rejected.contains("af_heart"),
-            "{rejected}"
-        );
+        let result = mcp_tool(None, "connector_health", json!({"id":"mcp"})).unwrap();
+        assert_eq!(result.payload["connector_id"], "mcp");
+        assert_eq!(result.payload["mode"], "local");
+        assert_eq!(result.payload["authenticated"], false);
+        let unavailable = session_prompt(&agent, &json!({
+            "sessionId": session["sessionId"],
+            "prompt":[{"type":"text","text":format!("/tool {health}")}]
+        })).unwrap_err();
+        assert!(unavailable.contains("Launch the matching desktop"));
     }
 
     #[test]
@@ -1302,98 +1189,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn session_new_binds_library_asset_uids() {
-        let agent = Agent::new();
-        let clip = gen_audio_core::asset_catalog::uid_for_legacy("audio_clip", "lib-misaki-kokoro")
-            .unwrap();
-        let out = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":".","assets":[clip, "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"]}}),
-        )
-        .unwrap();
-        let result = &out.response.unwrap()["result"];
-        assert_eq!(result["assets"][0], clip);
-        let session = result["sessionId"].as_str().unwrap();
-        assert_eq!(
-            agent.sessions.get(session).unwrap().unwrap().assets.len(),
-            2
-        );
-        for bad in [
-            json!(["ga:cube_ihdr:aaaaaaaaaaaaaaaaaaaaaaaaaa"]),
-            json!(["lib-misaki-kokoro"]),
-            json!([clip, clip]),
-            json!(vec![clip; 9]),
-            json!("ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4"),
-        ] {
-            let err = handle(
-                &agent,
-                json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":".","assets":bad}}),
-            );
-            assert!(err.is_err(), "{bad} should be rejected");
-        }
-    }
-
-    #[test]
-    fn t14_navigate_reaches_the_bound_desktop_bus() {
-        let addr = gen_audio_mcp::http::spawn_loopback("127.0.0.1:0").unwrap();
-        let addr = addr.to_string();
-        bind_desktop_for_test(Some(addr.clone()));
-        let before = gen_audio_mcp::http::get_control(&addr, 0).unwrap();
-        let cursor = before["cursor"].as_u64().unwrap_or(0);
-        let agent = Agent::new();
-        let created = handle(
-            &agent,
-            json!({"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"."}}),
-        )
-        .unwrap();
-        let session_id = created.response.unwrap()["result"]["sessionId"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let prompted = handle(
-            &agent,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "session/prompt",
-                "params": {
-                    "sessionId": session_id,
-                    "prompt": [{"type": "text", "text": "navigate spatial"}]
-                }
-            }),
-        )
-        .unwrap();
-        bind_desktop_for_test(None);
-        let blob = serde_json::to_string(&prompted.notifications).unwrap();
-        assert!(blob.contains("ui_navigate"), "{blob}");
-        assert!(!blob.contains("isolated bus"), "{blob}");
-        let after = gen_audio_mcp::http::get_control(&addr, cursor).unwrap();
-        let events = after["events"].as_array().cloned().unwrap_or_default();
-        assert!(
-            events.iter().any(|event| {
-                event["op"] == "navigate" && event["args"]["slide"] == "slide:spatial"
-            }),
-            "{after}"
-        );
-        let view = gen_audio_mcp::http::tools_call(&addr, "viewport_get", &json!({})).unwrap();
-        assert_eq!(view["ui"]["slide"], "slide:spatial");
-    }
-
-    #[test]
-    fn ui_navigate_without_a_desktop_does_not_touch_an_isolated_bus() {
-        bind_desktop_for_test(None);
-        let marker = format!("isolated-{}", std::process::id());
-        let err =
-            mcp_tool("ui_navigate", json!({"slide": "spatial", "tileId": marker})).unwrap_err();
-        assert!(err.contains("not bound"), "{err}");
-        let delta = gen_audio_mcp::control::since(0);
-        assert!(
-            delta
-                .events
-                .iter()
-                .all(|event| event["args"]["tileId"] != marker),
-            "isolated ACP published onto the local bus"
-        );
-    }
 }

@@ -9,8 +9,10 @@
     "runtime": "artifacts/runtime",
     "models": "models",
     "python": ".venv/Scripts/python.exe",
+    "onnxPython": ".venv-kokoro-onnx/Scripts/python.exe",
     "mcpExecutable": "target/release/gen-audio-mcp.exe",
     "desktopExecutable": "target/release/gen-audio.exe",
+    "wingenExecutable": "target/wingen.audio/publish/wingen.audio.exe",
     "mcpAddress": "artifacts/runtime/mcp.addr"
   }
 }

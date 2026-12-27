@@ -3,7 +3,7 @@ param(
     [ValidateSet('all', 'darbot', 'dayour', 'darbotlm', 'darbotlabs')]
     [string]$Node = 'all',
     [string]$ConfigPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'runtimes\cluster.windows.json'),
-    [ValidatePattern('^[A-Za-z0-9._/-]+$')]
+    [ValidatePattern('^[A-Za-z0-9_][A-Za-z0-9._/-]*$')]
     [string]$GitRef,
     [switch]$StageModels,
     [switch]$SkipRuntimeInstall
@@ -24,6 +24,7 @@ function ConvertTo-EncodedCommand([string]$Script) {
     [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
 }
 
+$cloneBranch = if ($GitRef) { $GitRef } else { 'main' }
 $results = foreach ($node in $nodes) {
     $quotedRoot = $node.root.Replace("'", "''")
     $powerTorchCommit = (Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'runtimes\powertorch.version.json') -Raw |
@@ -44,13 +45,13 @@ if (Test-Path -LiteralPath (Join-Path `$root '.git')) {
     } else {
       git -C `$root switch -c '$GitRef' --track 'origin/$GitRef'
     }
-    if (`$LASTEXITCODE -ne 0) { throw "git switch $GitRef failed; preserve local work and resolve the checkout before deployment" }
+    if (`$LASTEXITCODE -ne 0) { throw "git switch $GitRef failed (exit `$LASTEXITCODE)." }
   }
   git -C `$root pull --ff-only
   if (`$LASTEXITCODE -ne 0) { throw 'git pull --ff-only failed' }
 } else {
   New-Item -ItemType Directory -Path (Split-Path -Parent `$root) -Force | Out-Null
-  git clone https://github.com/darbotlabs/gen-audio.git `$root
+  git clone --branch '$cloneBranch' -- https://github.com/DarbotLM/gen-audio.git `$root
   if (`$LASTEXITCODE -ne 0) { throw 'git clone failed' }
 }
 if (Get-Command cmake.exe -ErrorAction SilentlyContinue) {
@@ -64,7 +65,7 @@ if (Test-Path -LiteralPath (Join-Path `$powerRoot '.git')) {
   git -C `$powerRoot fetch origin --prune
   if (`$LASTEXITCODE -ne 0) { throw 'PowerTorch fetch failed' }
   git -C `$powerRoot pull --ff-only origin main
-  if (`$LASTEXITCODE -ne 0) { throw 'PowerTorch has local work or diverged history; preserve and merge it before deployment' }
+  if (`$LASTEXITCODE -ne 0) { throw "PowerTorch git pull --ff-only origin main failed (exit `$LASTEXITCODE)." }
 } else {
   New-Item -ItemType Directory -Path (Split-Path -Parent `$powerRoot) -Force | Out-Null
   git clone https://github.com/DarbotLM/PowerTorch.git `$powerRoot
@@ -81,11 +82,17 @@ if (-not `$powerHealth.Healthy) { throw "PowerTorch health failed: `$(`$powerHea
 if (-not `$SkipRuntimeInstall) {
   Set-Location -LiteralPath `$root
   & uv venv --python 3.15.2 --seed .venv
+  if (`$LASTEXITCODE -ne 0) { throw 'Gen-Audio app venv creation failed' }
   & uv pip install --python .venv\Scripts\python.exe -e '.[dev]'
+  if (`$LASTEXITCODE -ne 0) { throw 'Gen-Audio app dependency installation failed' }
   & uv venv --python 3.12 --seed .venv-vibevoice-hybrid
+  if (`$LASTEXITCODE -ne 0) { throw 'VibeVoice worker venv creation failed' }
   & uv pip install --python .venv-vibevoice-hybrid\Scripts\python.exe -r runtimes\requirements-vibevoice-hybrid.txt --index-strategy unsafe-best-match
+  if (`$LASTEXITCODE -ne 0) { throw 'VibeVoice worker dependency installation failed' }
   & uv venv --python 3.12 --seed .venv-personaplex-hybrid
+  if (`$LASTEXITCODE -ne 0) { throw 'PersonaPlex worker venv creation failed' }
   & uv pip install --python .venv-personaplex-hybrid\Scripts\python.exe -r runtimes\requirements-personaplex-hybrid.txt
+  if (`$LASTEXITCODE -ne 0) { throw 'PersonaPlex worker dependency installation failed' }
 }
 & (Join-Path `$root 'scripts\start-speech-7b.ps1') -Engine both -SkipDlmSpeech
 "@

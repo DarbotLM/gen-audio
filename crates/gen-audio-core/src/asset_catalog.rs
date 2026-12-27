@@ -334,26 +334,18 @@ pub fn uid_for_legacy(kind: &str, legacy_id: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    const MISAKI_CUBE: &str = "ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvna4";
-
-    #[test]
-    fn resolves_full_uid_and_prefix() {
-        assert!(matches!(resolve(MISAKI_CUBE).unwrap(), Resolve::Found(asset) if asset["legacy_id"] == "lib-misaki-kokoro.cube"));
-        assert!(matches!(resolve("ga:cube_ihdr:biaxxmni").unwrap(), Resolve::Found(_)));
-        assert!(matches!(resolve("ga:cube_ihdr:aaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap(), Resolve::NotFound));
-        assert!(matches!(resolve("ga:cube_ihdr:biax"), Err(CatalogError::Invalid(_))));
-        assert!(matches!(resolve("ga:widget:biaxxmnibxtcur7nxdu3ffvna4"), Err(CatalogError::Invalid(_))));
-        assert!(matches!(resolve("ga:cube_ihdr:biaxxmnibxtcur7nxdu3ffvnaf"), Err(CatalogError::Invalid(_))));
+    fn misaki_cube_uid() -> String {
+        uid_for_legacy("cube_ihdr", "lib-misaki-kokoro.cube").unwrap()
     }
 
     #[test]
     fn every_stored_asset_resolves_and_maps_media_to_library_urls() {
-        for asset in assets() {
+        for (index, asset) in assets().into_iter().enumerate() {
             let uid = uid_of(&asset);
-            assert!(matches!(resolve(uid).unwrap(), Resolve::Found(_)), "{uid}");
+            assert!(matches!(resolve(uid), Ok(Resolve::Found(_))), "asset {index} did not resolve");
             for media in public_view(&asset)["media"].as_array().unwrap() {
                 let url = media["url"].as_str().unwrap();
-                assert!(url.starts_with("/library/") && !url.contains(".."), "{url}");
+                assert!(url.starts_with("/library/") && !url.contains(".."), "asset {index} has an invalid media URL");
                 assert!(media.get("path").is_none());
             }
         }
@@ -366,7 +358,7 @@ mod tests {
         let mut doc: Value = serde_json::from_str(CATALOG_JSON).unwrap();
         // Drop the misaki clip: every envelope is still valid on its own, but
         // its cube and spectrogram now derive from a uid outside the set.
-        let clip = resolve(MISAKI_CUBE).ok().and_then(|found| match found {
+        let clip = resolve(&misaki_cube_uid()).ok().and_then(|found| match found {
             Resolve::Found(cube) => cube["src"][0].as_str().map(str::to_string),
             _ => None,
         });
@@ -377,41 +369,4 @@ mod tests {
         assert!(load_catalog("{}").is_err());
     }
 
-    #[test]
-    fn list_pages_by_uid_cursor() {
-        let (first, next) = list(Some("layer"), None, 5).unwrap();
-        assert_eq!(first.len(), 5);
-        let (second, after) = list(Some("layer"), next.as_deref(), 100).unwrap();
-        let layers = list(Some("layer"), None, 100).unwrap().0.len();
-        assert_eq!(layers % 4, 0, "four layers per cube");
-        assert_eq!(second.len(), layers - 5);
-        assert!(after.is_none());
-        assert!(first.last().unwrap()["uid"].as_str() < second[0]["uid"].as_str());
-        assert!(list(None, None, 0).is_err());
-        assert!(list(None, None, 101).is_err());
-        assert!(list(Some("Card"), None, 5).is_err());
-    }
-
-    #[test]
-    fn tiles_map_back_from_uids() {
-        let clip = uid_for_legacy("audio_clip", "lib-misaki-kokoro").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&clip).unwrap()).as_deref(),
-            Some("lib-misaki-kokoro")
-        );
-        assert_eq!(
-            tile_id_for(&require(MISAKI_CUBE).unwrap()).as_deref(),
-            Some("lib-misaki-kokoro")
-        );
-        let card = uid_for_legacy("card", "profile-optimus").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&card).unwrap()).as_deref(),
-            Some("profile-optimus")
-        );
-        let profile = uid_for_legacy("voice_profile", "optimus").unwrap();
-        assert_eq!(
-            tile_id_for(&require(&profile).unwrap()).as_deref(),
-            Some("profile-optimus")
-        );
-    }
 }

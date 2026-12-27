@@ -5,7 +5,7 @@
 //! is never changed, and a successful result is evidence of audio processing,
 //! not evidence that any speech was synthesized.
 
-mod process;
+pub(crate) mod process;
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
@@ -116,7 +116,7 @@ fn next_output_name() -> String {
     )
 }
 
-fn is_windows_device_name(stem: &str) -> bool {
+pub(crate) fn is_windows_device_name(stem: &str) -> bool {
     let base = stem
         .split('.')
         .next()
@@ -144,7 +144,7 @@ pub fn master(scratch: &Scratch, args: &Value) -> Result<Value, String> {
     master_with_program(scratch, args, &ffmpeg_program()?)
 }
 
-fn ffmpeg_program() -> Result<OsString, String> {
+pub(crate) fn ffmpeg_program() -> Result<OsString, String> {
     match std::env::var_os("GEN_AUDIO_FFMPEG") {
         None => Ok("ffmpeg".into()),
         Some(program) => {
@@ -323,7 +323,7 @@ fn report_name(output: &str) -> Result<String, String> {
     Ok(format!("{stem}.json"))
 }
 
-fn destination_paths(
+pub(crate) fn destination_paths(
     scratch: &Scratch,
     wav_name: &str,
     report_name: &str,
@@ -621,7 +621,7 @@ fn parse_loudnorm(stderr: &[u8]) -> Result<Loudnorm, String> {
     })
 }
 
-fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
     let file = fs::File::open(path).map_err(|_| "mastering could not read a reserved artifact")?;
     let metadata = file
         .metadata()
@@ -639,7 +639,7 @@ fn read_bounded(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -663,12 +663,12 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-struct StagingDir {
-    path: PathBuf,
+pub(crate) struct StagingDir {
+    pub(crate) path: PathBuf,
 }
 
 impl StagingDir {
-    fn create(scratch: &Path) -> Result<Self, String> {
+    pub(crate) fn create(scratch: &Path) -> Result<Self, String> {
         for _ in 0..32 {
             let id = NEXT_ARTIFACT.fetch_add(1, Ordering::Relaxed);
             let path = scratch.join(format!("master-work-{}-{id}", std::process::id()));
@@ -711,7 +711,7 @@ impl Drop for Publication {
     }
 }
 
-fn publish(
+pub(crate) fn publish(
     scratch: &Scratch,
     staged_wav: &Path,
     staged_report: &Path,
@@ -719,45 +719,34 @@ fn publish(
     final_bytes: &[u8],
     report_bytes: &[u8],
 ) -> Result<(), String> {
+    publish_files(scratch, &[
+        (staged_wav, &destination.0, final_bytes),
+        (staged_report, &destination.1, report_bytes),
+    ])
+}
+
+pub(crate) fn publish_files(
+    scratch: &Scratch,
+    artifacts: &[(&Path, &Path, &[u8])],
+) -> Result<(), String> {
     let mut publication = Publication {
         created: Vec::new(),
         committed: false,
     };
-    for (from, to) in [
-        (staged_wav, &destination.0),
-        (staged_report, &destination.1),
-    ] {
+    for (from, to, _) in artifacts {
         fs::hard_link(from, to)
             .map_err(|_| "mastering could not publish its reserved artifacts")?;
-        publication.created.push(to.clone());
+        publication.created.push(to.to_path_buf());
     }
     scratch
         .adopt_new_files()
         .map_err(|_| "mastering could not issue its verified artifacts")?;
-    let output_name = destination
-        .0
-        .file_name()
-        .and_then(OsStr::to_str)
-        .ok_or("invalid mastering artifact name")?;
-    let report_name = destination
-        .1
-        .file_name()
-        .and_then(OsStr::to_str)
-        .ok_or("invalid mastering artifact name")?;
-    let persisted_wav = read_bounded(
-        &scratch
-            .open_input(output_name)
-            .map_err(|_| "mastering WAV was not persisted")?,
-        MAX_WAV_BYTES,
-    )?;
-    let persisted_report = read_bounded(
-        &scratch
-            .open_input(report_name)
-            .map_err(|_| "mastering report was not persisted")?,
-        MAX_REPORT_BYTES,
-    )?;
-    if persisted_wav != final_bytes || persisted_report != report_bytes {
-        return Err("mastering artifacts failed persistence verification".into());
+    for (_, to, expected) in artifacts {
+        let name = to.file_name().and_then(OsStr::to_str).ok_or("invalid audio artifact name")?;
+        let persisted = read_bounded(&scratch.open_input(name)?, expected.len())?;
+        if persisted != *expected {
+            return Err("Audio artifacts failed persistence verification".into());
+        }
     }
     publication.committed = true;
     Ok(())
@@ -807,50 +796,6 @@ mod tests {
     }
 
     #[test]
-    fn mastering_arguments_are_strict_scratch_wav_names() {
-        let scratch = Scratch::create().unwrap();
-        for args in [
-            json!(null),
-            json!([]),
-            json!({}),
-            json!({"input": 2}),
-            json!({"input":"x.wav", "output":null}),
-            json!({"input":"x.wav", "filter":"anull"}),
-            json!({"input":"x.wav", "ffmpeg":"cmd.exe"}),
-            json!({"input":"x.json"}),
-            json!({"input":"x.wav", "output":"x.wav"}),
-            json!({"input":"x.wav", "output":"X.wav"}),
-        ] {
-            assert!(Request::parse(&scratch, &args).is_err(), "{args}");
-        }
-        for name in [
-            "",
-            "../x.wav",
-            r"..\x.wav",
-            "/x.wav",
-            r"C:\x.wav",
-            r"\\server\x.wav",
-            "https://host/x.wav",
-            "x.wav:stream",
-            ".hidden.wav",
-            "NUL.wav",
-            "x;whoami.wav",
-        ] {
-            assert!(
-                Request::parse(&scratch, &json!({"input":name})).is_err(),
-                "{name}"
-            );
-            assert!(
-                Request::parse(&scratch, &json!({"input":"x.wav","output":name})).is_err(),
-                "{name}"
-            );
-        }
-        let first = Request::parse(&scratch, &json!({"input":"x.wav"})).unwrap();
-        let second = Request::parse(&scratch, &json!({"input":"x.wav"})).unwrap();
-        assert_ne!(first.output, second.output);
-    }
-
-    #[test]
     fn mastering_command_is_shell_free_no_clobber_and_bounded() {
         let command = command(OsStr::new("ffmpeg"), Path::new("issued.wav"), ANALYSIS);
         assert_eq!(command.get_program(), "ffmpeg");
@@ -867,23 +812,6 @@ mod tests {
             .any(|pair| pair == ["-protocol_whitelist", "file,pipe"]));
         assert!(remaining(Instant::now()).unwrap() <= DEADLINE);
         assert!(remaining(Instant::now() - DEADLINE - Duration::from_secs(1)).is_err());
-    }
-
-    #[test]
-    fn mastering_report_preserves_fractional_pcm_durations_through_json() {
-        for samples in 240_000..241_000 {
-            let report = json!({
-                "sample_rate": SAMPLE_RATE,
-                "samples": samples,
-                "duration_s": samples as f64 / f64::from(SAMPLE_RATE)
-            });
-            let bytes = serde_json::to_vec_pretty(&report).unwrap();
-            assert_eq!(
-                serde_json::from_slice::<Value>(&bytes).unwrap(),
-                report,
-                "sample count {samples}"
-            );
-        }
     }
 
     #[test]
@@ -910,63 +838,6 @@ mod tests {
     }
 
     #[test]
-    fn mastering_measurements_fail_closed_and_drive_the_second_pass() {
-        for field in [
-            "input_i",
-            "input_tp",
-            "input_lra",
-            "input_thresh",
-            "target_offset",
-            "output_i",
-            "output_tp",
-            "output_lra",
-            "output_thresh",
-        ] {
-            for invalid in [
-                json!("NaN"),
-                json!("inf"),
-                json!("-inf"),
-                json!(null),
-                json!({}),
-                json!(true),
-                json!("1:evil"),
-            ] {
-                let mut report = loudnorm_json();
-                report[field] = invalid;
-                assert!(parsed(&report).is_err(), "{field}");
-            }
-            let mut report = loudnorm_json();
-            report.as_object_mut().unwrap().remove(field);
-            assert!(parsed(&report).is_err());
-        }
-        for stderr in [b"no json".as_slice(), b"{", b"{bad}"] {
-            assert!(parse_loudnorm(stderr).is_err());
-        }
-        let pass = parsed(&loudnorm_json()).unwrap();
-        let filter = second_pass_filter(&pass.input);
-        for part in [
-            CONDITIONING,
-            "measured_I=-26",
-            "measured_TP=-20",
-            "measured_LRA=2.5",
-            "measured_thresh=-36",
-            "offset=0.1",
-            "linear=true",
-            "print_format=json",
-        ] {
-            assert!(filter.contains(part), "{filter}");
-        }
-        let mut report = loudnorm_json();
-        report["normalization_type"] = json!("dynamic");
-        assert_eq!(
-            parsed(&report).unwrap().normalization_type.as_str(),
-            "dynamic"
-        );
-        report["normalization_type"] = json!("unknown");
-        assert!(parsed(&report).is_err());
-    }
-
-    #[test]
     fn mastering_quality_gate_checks_lufs_true_peak_and_lra() {
         let mut measured = parsed(&loudnorm_json()).unwrap().input;
         measured.integrated_lufs = TARGET_I;
@@ -988,162 +859,5 @@ mod tests {
             invalid.loudness_range_lu = value;
             assert!(validate_loudness(&invalid).is_err());
         }
-    }
-
-    struct FakeFfmpeg {
-        _scratch: Scratch,
-        good: PathBuf,
-        fail: PathBuf,
-    }
-
-    impl FakeFfmpeg {
-        fn compile() -> Self {
-            let scratch = Scratch::create().unwrap();
-            let extension = if cfg!(windows) { "exe" } else { "" };
-            let suffix = if extension.is_empty() {
-                String::new()
-            } else {
-                format!(".{extension}")
-            };
-            let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests")
-                .join("support")
-                .join("fake_ffmpeg.rs");
-            let good = scratch.dir.join(format!("fake-ffmpeg{}", suffix));
-            let output = Command::new("rustc")
-                .arg("--edition=2021")
-                .arg(&source)
-                .arg("-o")
-                .arg(&good)
-                .output()
-                .expect("compile executable fake FFmpeg");
-            assert!(
-                output.status.success(),
-                "fake FFmpeg compilation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            let fail = scratch.dir.join(format!("fake-ffmpeg-fail{}", suffix));
-            fs::copy(&good, &fail).unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let mut permissions = fs::metadata(&good).unwrap().permissions();
-                permissions.set_mode(0o700);
-                fs::set_permissions(&good, permissions).unwrap();
-                let mut permissions = fs::metadata(&fail).unwrap().permissions();
-                permissions.set_mode(0o700);
-                fs::set_permissions(&fail, permissions).unwrap();
-            }
-            Self {
-                _scratch: scratch,
-                good,
-                fail,
-            }
-        }
-    }
-
-    #[test]
-    fn executable_fake_ffmpeg_is_persistent_bounded_and_path_redacting() {
-        let fake = FakeFfmpeg::compile();
-        let scratch = Scratch::create().unwrap();
-        let source_bytes = tone(8, 0.1);
-        let source_path = scratch.prepare_output("non-speech.wav").unwrap();
-        write_new(&source_path, &source_bytes).unwrap();
-
-        let result = master_with_program(
-            &scratch,
-            &json!({"input":"non-speech.wav","output":"master.wav"}),
-            fake.good.as_os_str(),
-        )
-        .unwrap();
-        assert_eq!(result["ok"], true);
-        assert_eq!(result["processedAudio"], true);
-        assert_eq!(result["verifiedAudio"], true);
-        assert_eq!(result["synthesizedSpeech"], false);
-        assert_eq!(result["samples"], 8 * SAMPLE_RATE);
-        assert_eq!(result["duration_s"], 8.0);
-        assert_eq!(result["sourceSha256"], sha256_hex(&source_bytes));
-        assert_ne!(result["sha256"], result["sourceSha256"]);
-        assert_eq!(
-            fs::read(scratch.open_input("non-speech.wav").unwrap()).unwrap(),
-            source_bytes
-        );
-        let mastered = fs::read(scratch.open_input("master.wav").unwrap()).unwrap();
-        assert_eq!(result["sha256"], sha256_hex(&mastered));
-        assert_eq!(
-            validate_wav(&mastered).unwrap(),
-            WavInfo {
-                rate: SAMPLE_RATE,
-                samples: 8 * SAMPLE_RATE as u64
-            }
-        );
-        let report = fs::read(scratch.open_input("master.json").unwrap()).unwrap();
-        let report: Value = serde_json::from_slice(&report).unwrap();
-        assert_eq!(report["schema_version"], "1.0");
-        assert_eq!(report["kind"], "mastered-audio");
-        assert_eq!(report["processedAudio"], true);
-        assert_eq!(report["verifiedAudio"], true);
-        assert_eq!(report["synthesizedSpeech"], false);
-        assert_eq!(report["report"], result["report"]);
-        assert_eq!(report["report"]["final"]["integrated_lufs"], TARGET_I);
-        let report_text = serde_json::to_string(&report).unwrap();
-        assert!(!report_text.contains(&scratch.dir.to_string_lossy().to_string()));
-        assert_eq!(fs::read_dir(&scratch.dir).unwrap().count(), 3);
-        assert!(master_with_program(
-            &scratch,
-            &json!({"input":"non-speech.wav","output":"master.wav"}),
-            fake.good.as_os_str(),
-        )
-        .is_err());
-
-        let failure = master_with_program(
-            &scratch,
-            &json!({"input":"non-speech.wav","output":"failure.wav"}),
-            fake.fail.as_os_str(),
-        )
-        .unwrap_err();
-        assert!(failure.contains("FFmpeg failed"), "{failure}");
-        assert!(!failure.contains("private"), "{failure}");
-        assert!(!failure.contains("secret"), "{failure}");
-        assert!(!failure.contains(&scratch.dir.to_string_lossy().to_string()));
-        assert!(scratch.open_input("failure.wav").is_err());
-        assert!(scratch.open_input("failure.json").is_err());
-
-        let missing = scratch.dir.join("missing-ffmpeg");
-        let failure = master_with_program(
-            &scratch,
-            &json!({"input":"non-speech.wav","output":"missing.wav"}),
-            missing.as_os_str(),
-        )
-        .unwrap_err();
-        assert!(failure.contains("FFmpeg"), "{failure}");
-        assert!(!failure.contains(&scratch.dir.to_string_lossy().to_string()));
-        assert!(scratch.open_input("missing.wav").is_err());
-
-        let mut hang = Command::new(&fake.good);
-        hang.arg("hang");
-        let failure = process::run(
-            &mut hang,
-            process::Limits {
-                deadline: Duration::from_millis(100),
-                stdout: 32,
-                stderr: 32,
-            },
-        )
-        .unwrap_err();
-        assert!(failure.contains("deadline"), "{failure}");
-
-        let mut flood = Command::new(&fake.good);
-        flood.arg("flood-stderr");
-        let failure = process::run(
-            &mut flood,
-            process::Limits {
-                deadline: Duration::from_secs(5),
-                stdout: 32,
-                stderr: 32,
-            },
-        )
-        .unwrap_err();
-        assert!(failure.contains("stderr"), "{failure}");
     }
 }

@@ -1,5 +1,5 @@
-// Release vs dev deck (PR #5 review, fix 5). Naming follows PR #4
-// (`VITE_GEN_AUDIO_FIXTURES`, `fixturesRequested`, `selectViewport`). DOM-free.
+// Release vs dev deck. Naming: `VITE_GEN_AUDIO_FIXTURES`, `fixturesRequested`,
+// `selectViewport`. DOM-free.
 
 /** Fixture cards load only when the dev/test flag is exactly "1". */
 export function fixturesRequested(flag: string | undefined): boolean {

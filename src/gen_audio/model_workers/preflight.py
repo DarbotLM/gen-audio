@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import math
 import os
 import re
 import struct
+import sys
 import wave
+from importlib import metadata
 from pathlib import Path
 
+from .checkpoints import (
+    combine_headers,
+    validate_shapes,
+    vibevoice_architecture,
+)
 from .contracts import (
     GIB,
     MAX_JSON_BYTES,
@@ -19,6 +27,7 @@ from .contracts import (
     MAX_SECONDS,
     MAX_TEXT_BYTES,
     MAX_TEXT_CHARS,
+    PERSONAPLEX_PROMPTS,
     SAMPLE_RATE,
     Request,
     WorkerError,
@@ -27,10 +36,82 @@ from .contracts import (
 from .execution import preferences, resolve
 
 
+def _runtime_versions(spec: dict) -> dict[str, str]:
+    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 12):
+        raise WorkerError("runtime_mismatch", "Use the isolated CPython 3.12 worker, not the app interpreter")
+    try:
+        from packaging.requirements import Requirement
+    except ImportError as exc:
+        raise WorkerError("missing_dependency", "Worker dependency validation requires packaging") from exc
+
+    if "wheel_sha256" in spec:
+        lines = spec["requirements"]
+    else:
+        manifest = Path(__file__).resolve().parents[3] / spec["requirements"]
+        try:
+            lines = manifest.read_text(encoding="utf-8-sig").splitlines()
+        except OSError as exc:
+            raise WorkerError("missing_runtime_manifest", f"Cannot read {manifest}") from exc
+    versions = {}
+    try:
+        provider = metadata.distribution(spec["distribution"])
+        origin = json.loads(provider.read_text("direct_url.json") or "{}")
+        vcs = origin.get("vcs_info") if isinstance(origin, dict) else None
+        if "wheel_sha256" in spec:
+            from importlib.util import find_spec
+
+            module = find_spec("moshi")
+            archive = origin.get("archive_info") if isinstance(origin, dict) else None
+            hashes = archive.get("hashes") if isinstance(archive, dict) else None
+            if (not isinstance(hashes, dict) or hashes.get("sha256") != spec["wheel_sha256"]
+                    or module is None or not module.origin
+                    or Path(module.origin).resolve() != provider.locate_file("moshi/__init__.py").resolve()):
+                raise WorkerError("runtime_mismatch", "Use the pinned PersonaPlex ROCm wheel without Kyutai Moshi")
+        elif not isinstance(vcs, dict) or vcs.get("commit_id") != spec["revision"]:
+            raise WorkerError("runtime_mismatch", f"{provider.name} must be installed from {spec['revision']}")
+        # Check the provider's mandatory constraints as well: matching the top-level
+        # pins alone does not make a --no-deps installation compatible.
+        for source, entries in ((spec["requirements"], lines), (provider.name, provider.requires or [])):
+            for line in entries:
+                line = re.split(r"\s+#", line, maxsplit=1)[0].strip()
+                if not line or line.startswith(("#", "--extra-index-url ")):
+                    continue
+                req = Requirement(line)
+                if req.marker and not req.marker.evaluate({"extra": ""}):
+                    continue
+                if req.url and (
+                    req.name != spec["distribution"]
+                    or not req.url.partition("#")[0].endswith("@" + spec["revision"])
+                ):
+                    raise WorkerError("runtime_mismatch", f"Unexpected provider reference in {source}: {req.name}")
+                if req.name not in versions:
+                    versions[req.name] = metadata.version(req.name)
+                if req.specifier and not req.specifier.contains(versions[req.name], prereleases=True):
+                    raise WorkerError("runtime_mismatch", f"{source} requires {req}; installed {versions[req.name]}")
+    except metadata.PackageNotFoundError as exc:
+        raise WorkerError("missing_dependency", f"Missing worker distribution: {exc.name}") from exc
+    return versions
+
+
 def read_json(path: Path) -> dict:
     path = local_file(path, max_bytes=MAX_JSON_BYTES)
     try:
-        value = json.loads(path.read_text(encoding="utf-8-sig"))
+        def unique_object(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise WorkerError("invalid_asset", f"Duplicate JSON key: {key}")
+                result[key] = value
+            return result
+
+        def reject_constant(value):
+            raise WorkerError("invalid_asset", f"Nonfinite JSON constant: {value}")
+
+        value = json.loads(
+            path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=unique_object,
+            parse_constant=reject_constant,
+        )
     except json.JSONDecodeError as exc:
         raise WorkerError("invalid_asset", f"Invalid JSON in {path}: {exc.msg}") from exc
     if not isinstance(value, dict):
@@ -99,7 +180,7 @@ def inspect_wav(
     minimum: float = 0.0,
     allowed_rates: tuple[int, ...] = (SAMPLE_RATE,),
 ) -> dict:
-    path = local_file(path, max_bytes=int(SAMPLE_RATE * maximum * 2) + 65_536)
+    path = local_file(path, max_bytes=int(max(allowed_rates) * maximum * 2) + 65_536)
     if path.suffix.lower() != ".wav":
         raise WorkerError("unsupported_audio", "Only raw PCM WAV audio is accepted")
     try:
@@ -170,49 +251,152 @@ def validate_request(request: Request, *, load_only: bool = False) -> None:
     if type(request.seed) is not int or not 0 <= request.seed <= 2**32 - 1:
         raise WorkerError("resource_limit", "seed must be 0..2**32-1")
     for text in (request.text, request.persona):
+        if text is not None and not isinstance(text, str):
+            raise WorkerError("invalid_request", "Text and persona must be strings")
         if text is not None and (len(text) > MAX_TEXT_CHARS or len(text.encode()) > MAX_TEXT_BYTES):
             raise WorkerError("resource_limit", "Text/persona exceeds the 8192-character limit")
+    if request.voice_code is not None and (
+        request.engine != "personaplex" or request.voice_refs
+        or not isinstance(request.voice_code, str) or request.voice_code not in PERSONAPLEX_PROMPTS
+    ):
+        raise WorkerError("invalid_voice", "Stock voiceCode requires PersonaPlex and no WAV references")
     if load_only:
         return
     if request.output is None:
         raise WorkerError("missing_output", "Generation requires an output WAV")
     if request.engine == "vibevoice":
-        if request.input_audio is not None or request.persona is not None:
+        if request.input_audio is not None or request.persona is not None or request.word_starts:
             raise WorkerError("incompatible_capability", "VibeVoice takes a script and WAV references")
         normalized_script(request.text or "", len(request.voice_refs))
         if not 1 <= len(request.voice_refs) <= 4:
             raise WorkerError("missing_voice", "VibeVoice requires 1..4 voice references")
     else:
-        if request.text is not None:
-            raise WorkerError(
-                "incompatible_capability",
-                "PersonaPlex is speech-to-speech; provide input_audio and persona",
-            )
-        if request.input_audio is None or not request.persona or not request.persona.strip():
-            raise WorkerError("missing_conversation_input", "PersonaPlex requires input_audio and persona")
-        if len(request.voice_refs) != 1:
-            raise WorkerError("missing_voice", "PersonaPlex requires one raw WAV voice reference")
+        if request.word_starts:
+            if request.input_audio is not None or len((request.text or "").split()) != len(request.word_starts):
+                raise WorkerError("invalid_script", "Provide one wordStarts onset per word and no inputAudio")
+            previous = -1.0
+            for onset in request.word_starts:
+                if type(onset) not in (int, float) or not previous < onset < request.max_seconds or onset < 0:
+                    raise WorkerError("invalid_script", "Word starts must increase within the requested duration")
+                previous = onset
+            if math.ceil(request.max_seconds * SAMPLE_RATE / 1920) > request.max_new_tokens:
+                raise WorkerError("resource_limit", "Narration exceeds the stream-step cap")
+        elif request.text is not None:
+            raise WorkerError("incompatible_capability", "PersonaPlex scriptText requires wordStarts")
+        elif request.input_audio is None:
+            raise WorkerError("missing_conversation_input", "PersonaPlex requires input_audio or timed narration")
+        if not request.persona or not request.persona.strip():
+            raise WorkerError("missing_conversation_input", "PersonaPlex requires a persona")
+        if request.voice_code is None and len(request.voice_refs) != 1:
+            raise WorkerError("missing_voice", "PersonaPlex requires one WAV reference or stock voiceCode")
 
 
-def _safetensors_header(path: Path) -> dict:
+def safetensors_header(path: Path) -> dict:
     path = local_file(path)
+    size = path.stat().st_size
     with path.open("rb") as handle:
         raw = handle.read(8)
         if len(raw) != 8:
             raise WorkerError("invalid_weights", f"Truncated safetensors header: {path}")
         length = struct.unpack("<Q", raw)[0]
-        if not 2 <= length <= MAX_JSON_BYTES or length + 8 > path.stat().st_size:
-            raise WorkerError("invalid_weights", f"Invalid safetensors header: {path}")
-        header = json.loads(handle.read(length))
-    if not isinstance(header, dict) or not any(key != "__metadata__" for key in header):
-        raise WorkerError("invalid_weights", f"Empty safetensors checkpoint: {path}")
-    return {"path": str(path), "bytes": path.stat().st_size, "tensor_count": len(header) - 1}
+        if not 2 <= length <= MAX_JSON_BYTES or length + 8 > size:
+            raise WorkerError("invalid_weights", f"Invalid safetensors header (or LFS pointer): {path}")
+        header = read_json_bytes(handle.read(length), path)
+    if not isinstance(header, dict):
+        raise WorkerError("invalid_weights", f"Invalid safetensors object: {path}")
+    widths = {
+        "F64": 8,
+        "F32": 4,
+        "F16": 2,
+        "BF16": 2,
+        "I64": 8,
+        "I32": 4,
+        "I16": 2,
+        "I8": 1,
+        "U8": 1,
+        "BOOL": 1,
+    }
+    intervals = []
+    fp32_bytes = 0
+    tensors = {}
+    for name, entry in header.items():
+        if name == "__metadata__":
+            continue
+        if not isinstance(entry, dict):
+            raise WorkerError("invalid_weights", f"Invalid tensor metadata: {path}")
+        shape, offsets, dtype = (
+            entry.get("shape"),
+            entry.get("data_offsets"),
+            entry.get("dtype"),
+        )
+        if (
+            not isinstance(shape, list)
+            or len(shape) > 8
+            or any(type(item) is not int or item < 0 for item in shape)
+            or not isinstance(offsets, list)
+            or len(offsets) != 2
+            or any(type(item) is not int or item < 0 for item in offsets)
+            or dtype not in widths
+        ):
+            raise WorkerError("invalid_weights", f"Unsupported tensor metadata: {path}")
+        elements = math.prod(shape)
+        if offsets[1] - offsets[0] != elements * widths[dtype]:
+            raise WorkerError("invalid_weights", f"Inconsistent tensor size: {path}")
+        intervals.append(tuple(offsets))
+        fp32_bytes += elements * max(4, widths[dtype])
+        tensors[name] = entry
+    end = 0
+    for start, stop in sorted(intervals):
+        if start != end:
+            raise WorkerError("invalid_weights", f"Overlapping or sparse tensor offsets: {path}")
+        end = stop
+    if not tensors or end != size - length - 8:
+        raise WorkerError("invalid_weights", f"Truncated or inconsistent checkpoint: {path}")
+    return {
+        "path": str(path),
+        "bytes": size,
+        "fp32_bytes": fp32_bytes,
+        "tensor_count": len(tensors),
+        "tensors": tensors,
+    }
+
+
+def read_json_bytes(raw: bytes, path: Path) -> dict:
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise WorkerError("invalid_weights", f"Duplicate safetensors key: {key}")
+            result[key] = value
+        return result
+
+    try:
+        return json.loads(
+            raw,
+            object_pairs_hook=unique_object,
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                WorkerError("invalid_weights", f"Nonfinite safetensors constant: {value}")
+            ),
+        )
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise WorkerError("invalid_weights", f"Invalid safetensors header JSON: {path}: {exc}") from exc
+
+
+def contained_file(root: Path, name: str) -> Path:
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        raise WorkerError("invalid_asset", "Asset index contains an invalid local path")
+    root = root.resolve()
+    path = (root / name).resolve()
+    if path != root and root not in path.parents:
+        raise WorkerError("invalid_asset", "Asset index escapes the model directory")
+    return local_file(path)
 
 
 def _vibevoice_assets(request: Request) -> tuple[dict, list[dict]]:
     root = request.model_dir.resolve()
     config = read_json(root / "config.json")
     processor = read_json(root / "preprocessor_config.json")
+    architecture = vibevoice_architecture(config)
     decoder = config.get("decoder_config")
     if (
         config.get("model_type") != "vibevoice"
@@ -236,32 +420,48 @@ def _vibevoice_assets(request: Request) -> tuple[dict, list[dict]]:
         if not isinstance(mapping, dict) or not mapping:
             raise WorkerError("invalid_weights", "VibeVoice shard index is empty")
         names = set(mapping.values())
-        if any(not isinstance(name, str) or Path(name).is_absolute() for name in names):
-            raise WorkerError("invalid_weights", "VibeVoice shard paths must be local filenames")
-        headers = [_safetensors_header(root / name) for name in sorted(names)]
+        headers = [safetensors_header(contained_file(root, name)) for name in sorted(names)]
+        for name in names:
+            expected = {key for key, shard in mapping.items() if shard == name}
+            header = next(item for item in headers if item["path"] == str(contained_file(root, name)))
+            if expected != set(header["tensors"]):
+                raise WorkerError("invalid_weights", f"VibeVoice shard keys do not match index: {name}")
     else:
-        headers = [_safetensors_header(root / "model.safetensors")]
+        headers = [safetensors_header(local_file(root / "model.safetensors"))]
+    validate_shapes(combine_headers(headers), architecture["shapes"], architecture["aliases"])
     return {
         "config": config,
         "processor_config": processor,
         "tokenizer": str(tokenizer),
         "model_precision": config["torch_dtype"],
+        "architecture_fp32_bytes": architecture["fp32_bytes"],
     }, headers
 
 
 def _personaplex_assets(request: Request) -> tuple[dict, list[dict]]:
     root = request.model_dir.resolve()
     headers = [
-        _safetensors_header(root / "model.safetensors"),
-        _safetensors_header(root / "tokenizer-e351c8d8-checkpoint125.safetensors"),
+        safetensors_header(local_file(root / "model.safetensors")),
+        safetensors_header(local_file(root / "tokenizer-e351c8d8-checkpoint125.safetensors")),
     ]
     tokenizer = (request.tokenizer or root / "tokenizer_spm_32k_3.model").resolve()
     local_file(tokenizer, max_bytes=MAX_JSON_BYTES)
-    return {"tokenizer": str(tokenizer), "model_precision": "bfloat16"}, headers
+    assets = {"tokenizer": str(tokenizer), "model_precision": "bfloat16"}
+    code = request.voice_code
+    if isinstance(code, str) and code in PERSONAPLEX_PROMPTS:
+        prompt = root / "voices" / f"{code}.pt"
+        if prompt.resolve() != prompt:
+            raise WorkerError("invalid_voice", "Stock prompts must be local files under the model's voices directory")
+        with local_file(prompt, max_bytes=1024**2).open("rb") as handle:
+            if hashlib.sha256(handle.read(1024**2 + 1)).hexdigest() != PERSONAPLEX_PROMPTS[code]:
+                raise WorkerError("invalid_voice", f"Stock prompt checksum mismatch: {code}")
+        assets["voice_prompt"] = str(prompt)
+    return assets, headers
 
 
 def preflight(request: Request, *, load_only: bool = False, resident: dict | None = None) -> dict:
     errors: list[dict] = []
+    spec = runtime_spec(request.engine)
     report: dict = {
         "schema_version": "1.0",
         "ok": False,
@@ -269,10 +469,10 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
         "preflight": True,
         "synthesizedSpeech": False,
         "engine": request.engine,
-        "capability": runtime_spec(request.engine)["capability"],
+        "capability": spec["capability"],
         "inference_validated": False,
         "assets": {},
-        "runtime": runtime_spec(request.engine),
+        "runtime": spec,
         "errors": errors,
     }
 
@@ -284,6 +484,23 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
             return None
 
     check(lambda: validate_request(request, load_only=load_only))
+    options = check(lambda: preferences(request))
+    rocm = options is not None and options.backend == "rocm"
+    if rocm:
+        if request.engine != "personaplex":
+            errors.append({"code": "unsupported_backend", "message": "The ROCm worker profile is PersonaPlex only"})
+            return report
+        if options.cpu_memory_gib < 6:
+            errors.append({"code": "insufficient_memory", "message": "ROCm requires at least 6 GiB of host budget"})
+        spec.pop("cuda_build")
+        spec.update(
+            revision="0.1.0+genaudio.1",
+            wheel_sha256="7e5603aaeab6131369c77dd7b6859007df61897524557c63128887c820ae7ac6",
+            requirements=["moshi-personaplex==0.1.0+genaudio.1", "torch==2.9.1+rocm7.2.1",
+                          "safetensors==0.8.0", "accelerate==1.15.0", "psutil==7.2.2"],
+        )
+    versions = check(lambda: _runtime_versions(spec))
+    spec["versions"] = versions or {}  # Installed versions, not a second copy of the manifest.
     assets_result = check(
         lambda: _vibevoice_assets(request)
         if request.engine == "vibevoice"
@@ -323,14 +540,30 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
                             "message": "PersonaPlex input needs more stream steps than max_new_tokens",
                         }
                     )
-    execution = resident["execution"] if resident is not None else check(
-        lambda: resolve(preferences(request))
-    )
+    execution = None
+    if versions is not None and options is not None:
+        execution = resident["execution"] if resident is not None else check(lambda: resolve(options))
+        if execution is not None and execution["backend"] != options.backend:
+            errors.append({"code": "runtime_changed", "message": "Reload the worker to change backend"})
+            execution = None
+    if execution is not None and execution["backend"] == "cuda":
+        actual = execution.get("runtime", {}).get("cuda")
+        if actual != spec["cuda_build"]:
+            errors.append({
+                "code": "runtime_mismatch",
+                "message": f"Worker requires a CUDA {spec['cuda_build']} torch build; found {actual!r}",
+            })
+            execution = None
     if execution is not None:
         report["execution"] = execution
         report["device"] = execution["torch_device"]
         report["dtype"] = execution["precision"]
     required = (26 if request.engine == "vibevoice" else 18) * GIB
+    if rocm:
+        # BF16 weights stream from disk directly to the device, not a host-side LM.
+        required = 6 * GIB
+        if execution and sum(item["bytes"] for item in weights) + 6 * GIB > execution["gpu_memory_bytes"]:
+            errors.append({"code": "insufficient_gpu_memory", "message": "Weights and stream state exceed the ROCm budget"})
     memory = (
         {
             **memory_snapshot(),
@@ -347,8 +580,10 @@ def preflight(request: Request, *, load_only: bool = False, resident: dict | Non
         output = request.output
         if output.suffix.lower() != ".wav":
             errors.append({"code": "invalid_output", "message": "Output must end in .wav"})
-        if output.exists():
-            errors.append({"code": "output_exists", "message": f"Refusing to overwrite {output}"})
+        else:
+            for destination in (output, output.with_suffix(".synth.json"), output.with_suffix(".cube.json")):
+                if destination.exists() or destination.is_symlink():
+                    errors.append({"code": "output_exists", "message": f"Refusing to overwrite {destination}"})
         if not output.parent.is_dir():
             errors.append({"code": "missing_output_directory", "message": f"Output directory does not exist: {output.parent}"})
     report["limits"] = {

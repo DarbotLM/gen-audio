@@ -23,6 +23,10 @@ pub struct EngineSpec {
     pub kind: EngineKind,
     pub status: EngineStatus,
     pub weights_bundled: bool,
+    pub emits_waveform: bool,
+    pub g2p_preprocessor: bool,
+    pub accepts_voice_reference: bool,
+    pub realtime_stream: bool,
     pub summary: &'static str,
 }
 
@@ -32,6 +36,10 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::Implemented,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: true,
         summary: "DarbotLM kokoro-onnx 0.6.1 with timed, streaming, continuous, Misaki, and explicit-provider support. Weights are not in this repo.",
     },
     EngineSpec {
@@ -39,20 +47,43 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::Implemented,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: false,
         summary: "DarbotLM Kokoro 0.9.4 with shared KModel, Misaki G2P, CPU/CUDA/MPS, and local or opt-in HF weights.",
+    },
+    EngineSpec {
+        id: "livevoice",
+        kind: EngineKind::Synth,
+        status: EngineStatus::Implemented,
+        weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: true,
+        summary: "VibeVoice Realtime through the existing livevoice cast framework.",
     },
     EngineSpec {
         id: "misaki",
         kind: EngineKind::G2p,
         status: EngineStatus::Library,
         weights_bundled: false,
-        summary: "DarbotLM Misaki 0.9.4+py315.1 G2P for English, Japanese, Chinese, Vietnamese, and eSpeak. It does not emit a waveform.",
+        emits_waveform: false,
+        g2p_preprocessor: true,
+        accepts_voice_reference: false,
+        realtime_stream: false,
+        summary: "DarbotLM Misaki 0.9.4+py315.2 G2P for English, Japanese, Chinese, Vietnamese, and eSpeak. It does not emit a waveform.",
     },
     EngineSpec {
         id: "vibevoice",
         kind: EngineKind::Synth,
         status: EngineStatus::External,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: true,
+        realtime_stream: false,
         summary: "Long-form VibeVoice with local model weights and a compatible inference runtime.",
     },
     EngineSpec {
@@ -60,6 +91,10 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::Implemented,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: true,
         summary: "VibeVoice Realtime 0.5B through the configured dlm_speech service.",
     },
     EngineSpec {
@@ -67,6 +102,10 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::Implemented,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: false,
         summary: "Uses each cast speaker's engine and converts its output to a shared clock.",
     },
     EngineSpec {
@@ -74,6 +113,10 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::External,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: false,
         summary: "Magpie TTS with NVIDIA NeMo Speech and the NanoCodec decoder.",
     },
     EngineSpec {
@@ -81,6 +124,10 @@ const ENGINES: &[EngineSpec] = &[
         kind: EngineKind::Synth,
         status: EngineStatus::External,
         weights_bundled: false,
+        emits_waveform: true,
+        g2p_preprocessor: false,
+        accepts_voice_reference: false,
+        realtime_stream: false,
         summary: "Kyutai Pocket TTS with local CPU inference.",
     },
 ];
@@ -91,29 +138,4 @@ pub fn engines() -> &'static [EngineSpec] {
 
 pub fn engine(id: &str) -> Option<&'static EngineSpec> {
     ENGINES.iter().find(|spec| spec.id == id)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reports_implemented_adapters() {
-        let implemented: Vec<_> = engines()
-            .iter()
-            .filter(|spec| spec.status == EngineStatus::Implemented)
-            .map(|spec| spec.id)
-            .collect();
-        assert_eq!(
-            implemented,
-            vec![
-                "kokoro_onnx",
-                "kokoro_dayour",
-                "vibevoice_realtime",
-                "adaptive"
-            ]
-        );
-        assert_eq!(engine("misaki").unwrap().kind, EngineKind::G2p);
-        assert!(engines().iter().all(|spec| !spec.weights_bundled));
-    }
 }

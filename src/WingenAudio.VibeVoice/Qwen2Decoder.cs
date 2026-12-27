@@ -59,13 +59,15 @@ public sealed class Qwen2DecoderModel
     public Qwen2DecoderStep ForwardCached(
         Tensor embeddings,
         Tensor positions,
-        Qwen2DecoderCache cache)
+        Qwen2DecoderCache cache,
+        CancellationToken cancellationToken = default)
     {
         Tensor hidden = embeddings.Clone();
         try
         {
             for (int layerIndex = 0; layerIndex < _layers.Length; layerIndex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 Qwen2LayerStep step = _layers[layerIndex].ForwardCached(
                     hidden,
                     positions,

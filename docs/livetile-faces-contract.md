@@ -19,6 +19,33 @@ validators, and release gate tests:
 - `apps/desktop/src/validate.ts`
 - `schemas/card-viewport.schema.json`
 
+## AgentCard wiki
+
+The glyph beside **Live Tiles** represents the current AgentCard. Activate it
+to flip the whole dashboard, including the sidepane, to the wiki. The
+[navigation table](ASSET_OBJECT_MODEL.md#agentcard-navigation) maps the eight
+tabs and ten default positions to the existing `slide:<slug>` protocol.
+
+- The index opens on the current AgentCard. Its stacked sections occupy twice
+  the width of Studio’s widget rail. On narrow screens the index sits above
+  the reader.
+- Expand a section to reveal a rectangular preview with its glyph and heading.
+  The reader shows the full wiki card, instructions and available items.
+  Collapsing a preview keeps the reader in place.
+- **Open** followed by a page name navigates to that AgentCard. For example,
+  **Open Plugins** goes to the page after Studio. **Esc** or **Live tiles**
+  returns without navigating to the section being previewed.
+- Use **Tab** and **Shift+Tab** to reach controls and **Enter** or **Space**
+  to activate them. On the front, **Page Up** and **Page Down** move one
+  AgentCard at a time. **Home** and **End** jump to the ends. **Left** and
+  **Right** move between tiles when the dashboard has focus.
+
+The wiki leaves the board mounted. Its index and reader scroll independently
+of the live tiles. Opening the wiki does not issue `ui_flip` or change a
+tile’s `face_index`. A tile’s own glyph activates the individual face
+controls described below. Explicit MCP navigation, selection or focus
+returns to the live dashboard.
+
 ## 1. Card identity
 
 Every card in a viewport document has two identifiers:
@@ -52,7 +79,7 @@ A face is an ordered `{id, name}` pair. `front` and `back` are aliases for posit
 |---|---|
 | Audio clip (`LibraryClip` / `audio_clip`) | `clip: Clip`, `cube: Cube`, `layers: Layers`, `spectrogram: Spectrogram`, `relations: Relations` |
 | Voice model (`EngineStatus` / `voice_model`) | `model: Model`, `cubes: Cubes`, `relations: Relations` |
-| Connector (`ConnectorStatus` / `connector`) | `connector: Connector` |
+| Connector (`ConnectorStatus` / `connector`) | `connector: Connector`, `details: Details`, `tools: Tools`, `pipeline: Pipeline` |
 | Voice profile (`VoiceProfile` / `voice_profile`) | `profile: Profile`, `persona: Persona`, `relations: Relations` |
 | Generated cube view | `cube: Cube` |
 | Generated spectrogram view | `spectrogram: Spectrogram` |
@@ -83,20 +110,19 @@ faces. They are excluded from production by the release fixture gate.
 | `persona` | The persona has profile facts such as domain, accent, traits, or refs. |
 | `relations` | At least one relation applies. The current connector facts define no connector relation types. |
 
-The release face counts are:
+The release deck uses the following face counts.
 
 | Tile | Applicable ids | `face_count` |
 |---|---|---:|
 | `lib-misaki-kokoro`, `lib-cube-explainer`, `lib-kokoro`, `lib-kokoro-onnx`, `lib-bitdot-braille-vibevoice` | `clip`, `cube`, `layers`, `spectrogram`, `relations` | 5 |
-| `lib-magpie`, `lib-vibevoice`, `lib-pocket` | `clip`, `relations` | 2 |
+| `lib-magpie`, `lib-vibevoice`, `lib-pocket` | `clip`, `cube`, `layers`, `spectrogram`, `relations` | 5 |
 | `engine-kokoro`, `engine-kokoro-dayour`, `engine-vibevoice` | `model`, `cubes`, `relations` | 3 |
 | `engine-misaki` | `model`, `relations` | 2 |
-| `engine-magpie`, `engine-pocket` | `model` | 1 |
-| `conn-mcp`, `conn-acp`, `conn-harness`, `conn-copilot`, `conn-claude`, `conn-gpt`, `conn-gemini` | `connector` | 1 |
+| `engine-magpie`, `engine-pocket` | `model`, `cubes`, `relations` | 3 |
+| `conn-mcp`, `conn-acp`, `conn-harness`, `conn-copilot`, `conn-claude`, `conn-gpt`, `conn-gemini` | `connector`, `details`, `tools`, `pipeline` | 4 |
 | Each `profile-*` release tile | `profile`, `persona`, `relations` | 3 |
 
-`Viewport::release` creates all eight LibraryClip views: the five baked audio-clip envelopes in
-`apps/desktop/public/library/assets.json` plus the three envelope-less catalog tiles. The set is
+`Viewport::release` creates all eight LibraryClip views. The set is
 pinned against `schemas/examples/viewport.release.json` by
 `release_library_views_match_the_release_deck`.
 
@@ -307,8 +333,9 @@ Current fact sources:
   are real while unresolved formula text remains pending.
 - The spectrogram section reads the `spectrogram_2d` envelope and must agree with the source WAV.
 - `model_cubes` contains only real cube rows from `model_cube_rows`.
-- Magpie and Pocket TTS carry pending `cube` / `relations` facts with `reason: wav_missing` or
-  `reason: no_envelope`, while their omitted faces remain omitted.
+- Model status describes the current synthesis runtime. To audition a saved
+  example, flip the model tile and select **Cube** when available. An existing
+  recording can play even if the engine cannot synthesize a new clip.
 - Relation targets that are assets are `ga:` uids. Runtime tile ids belong in `tile_ids`, not in
   `target_uid`.
 - Generated video has a pending `video` section with `reason: no_video_asset_kind`; the facts do
@@ -351,9 +378,8 @@ title. It is never a copy or flip target.
 On a LibraryClip tile, `clipIdentity` in `apps/desktop/src/livestrip.ts` places a passive clip
 glyph, the clip uid, and a separate button labelled **`Copy clip uid`** on the `clip` face only.
 
-On the spatial slide, `fillCubeGlyph` in `apps/desktop/src/render.ts` places the passive bound-cube
-glyph and a separate button labelled **`Copy cube uid`**. If no cube is bound, the slot is empty:
-no stand-in text and no copy button.
+On the Cube AgentCard, `fillCubeGlyph` in `apps/desktop/src/render.ts` places the passive bound-cube
+glyph and a separate **Copy cube uid** button. The slot stays empty until a cube is bound.
 
 `copyUidButton` is the only desktop UID-copy control. Its click stops propagation, so copying does
 not also select or flip a tile.
@@ -500,14 +526,16 @@ only face transition path.**
 
 ## 12. AgentVoice tiles (desktop-owned)
 
-AgentVoice flipcards (AgentVoice slide, and the "Audio · AgentVoice" slide on the
-Audio tab) are built by the desktop from `/library/agentvoice/assets.json`, not by
-the reducer. They use the same face dataset, `hidden`/`inert` and glyph label as
-reducer tiles (`setTileFaceState`), with two faces: `voice` (name, appearances,
-total time, timeline, transport, spectrogram) and `cube` (the voice's own
-inverse-HDR cube, time slice on the tile's audio, appearance list). Card ids are
-`av-<set>-<alias>` and `audio-av-<set>-<alias>`.
+The desktop builds the AgentVoice and Audio · AgentVoice tiles from
+`/library/agentvoice/assets.json`. Their IDs are `av-<set>-<alias>` and
+`audio-av-<set>-<alias>`, respectively. They share the face dataset,
+`hidden`/`inert` handling and glyph labels of reducer tiles (`setTileFaceState`).
 
-Not yet in the reducer: `viewport_get` does not list them and `ui_flip` cannot
+- The `voice` face includes the voice editor. Expand **Source recording + analysis**
+  to check for an original WAV or a reconstructed preview.
+- The `cube` face shows the voice’s inverse-HDR cube, a time slice synchronized
+  to the tile’s audio and the speaker’s appearances.
+
+`viewport_get` does not list these desktop-owned tiles and `ui_flip` cannot
 address them. For tests and screenshots the window exposes
 `window.genAudioAgentVoice.flip(tileId, 0|1)` and `.goTo(slideId)`.

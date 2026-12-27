@@ -1,111 +1,75 @@
-# Production completion
+# Production acceptance contract
 
-Python is `requires-python = ">=3.15,<3.16"` with the classifier `Programming Language :: Python :: 3.15` only. Length caps, path confinement, checksum pins, `/health` versus `/ready`, and TTS error classes are Gen-Audio code in `gen_audio.guards` (see `docs/genlm-audio/REVIEW-2026-10-06.md`). This file lists what is still open before a Windows install is the product.
+This document defines release requirements, not a running project status report.
+Implementation and operator instructions belong in [ARCHITECTURE.md](ARCHITECTURE.md),
+[WINGEN_AUDIO.md](WINGEN_AUDIO.md), [NODE_RUNBOOK.md](NODE_RUNBOOK.md) and
+[RELEASES.md](RELEASES.md). Build and runtime evidence must come from actual
+commands, artifacts, CI and security findings; a document is not proof.
 
-## Blockers
+## Windows release
 
-### Windows package and tray service
+- Use `scripts/build-tauri-windows.ps1 -Mode Full` for the native release;
+  the existing build owns staging, MCP/ACP handshakes, native host publication,
+  frontend compilation, payload hashes and NSIS/MSI/MSIX/NuGet packaging.
+- A packaged launch must display the window and tray, start the owned MCP
+  listener, hide on close and terminate the sidecar on Quit. Exercise actual
+  tray behavior or the equivalent packaged `--quit` path and verify PIDs
+  and ports are released.
+- The embedded frontend must use the shipped distribution, never a development
+  Vite server. Library media must match the locked byte identities.
+- Run the canonical validation path in [RELEASES.md](RELEASES.md); do not
+  replace failed native checks with mock output or additional launcher scripts.
 
-Acceptance:
+## Runtime, security and media acceptance
 
-- `scripts/build-tauri-windows.ps1` builds `gen-audio-mcp.exe`, runs an MCP `initialize` handshake on `127.0.0.1:8765`, stages `apps/desktop/src-tauri/binaries/gen-audio-mcp-<triple>.exe`, runs `npm ci` and `npm run build` in `apps/desktop`, and fails if `apps/desktop/dist/index.html` is missing. Only then does it invoke `tauri build --bundles nsis,msi`. It does not `cargo build` the desktop crate first. It fails unless an NSIS `*setup.exe` and an `.msi` exist. Launch the installer, not a pre-dist `gen-audio-desktop.exe` (that WebView is `http://localhost:1420`).
-- The installer ships `gen-audio.exe` and `gen-audio-mcp.exe` side by side. Launch starts the sidecar, shows the window on the taskbar, and keeps a tray icon. If the sidecar binary is absent, the process falls back to the in-process listener. Closing the window hides it. Quit stops the sidecar.
-- The NSIS hook adds a Startup shortcut. A packaged sidecar start also writes `HKCU\...\Run\DarbotGenAudio` unless `GEN_AUDIO_AUTOSTART=0`.
-- `mcp_status` reports the bound address, `mode` (`sidecar`, `in-process`, `existing`, or `failed`), and whether `initialize` returned protocol `2025-03-26` and server name `gen-audio`.
+- Enforce bounded text, script, audio, response and model-resource contracts;
+  confine paths and validate pinned model hashes. Environment overrides may
+  tighten limits, never raise hard ceilings.
+- Keep liveness distinct from model readiness. Unavailable speech backends
+  must not produce synthetic success receipts. Keep request text and credentials
+  out of logs.
+- Authorize loopback MCP and control endpoints; verify origin checks, path
+  confinement, and cancellation behavior. Authenticate any non-loopback
+  worker transport before treating it as production-ready.
+- Preserve real audio and generated-media identities. Fixture signals and
+  example documents must remain explicitly labeled and outside release speech
+  claims. Never substitute a different clip's cube or an invented waveform.
+- Verify the actual output bitstream before advertising codec support. Verify
+  loudness and true peak for the mastering path; distinguish a timed-out
+  request from a confirmed stopped worker.
+- Verify the locked dependency graph on the shipping targets. Linux desktop
+  release acceptance includes resolving the GTK/glib iterator advisory
+  (GHSA-wrw7-89jp-8q8g) in the actual consuming graph, not adding an unrelated
+  parallel package version. Security closure is established in the GitHub
+  security scanner, not by an assertion in this file.
 
-`scripts/build-tauri-windows.ps1` is the only build script; SMAX runs it. There is no Linux or macOS build script (the Linux `build-tauri.sh` was retired). CI's rust job checks the desktop crate on Linux with `cargo check -p gen-audio-desktop` and builds no installer.
+## Native worker cutover
 
-### GenAID Audio limits on the production path
+The stable worker contract remains the boundary. PowerShell owns Windows
+operations, F# owns typed contracts and placement, and the native C# host and
+pinned PowerTorch/MXC runtime own execution. Keep the currently working
+provider path until end-to-end parity and recovery gates pass.
 
-Acceptance:
+Before retiring a provider dependency, inventory its actual inference-time
+use and demonstrate its replacement on supported hardware. In particular,
+verify tokenizer IDs, checkpoint hashes, cache equivalence, finite PCM output,
+generation performance, accelerator residency, cancellation, repeat generation,
+unload and rollback. Synthetic graph checks and successful HTTP relay do not
+establish model-generation parity.
 
-- The Rust guard, path, mastering, and HTTP contracts cover the production ceilings.
-- Speaker scripts parsed by `gen_audio.cast` and the Rust harness reject oversized segments. Environment variables may tighten the caps and cannot raise the hard ceilings.
-- Kokoro model resolution honors `GENAID_MODEL_BASE`, `GENAID_LOCAL_FILES_ONLY`, and the SHA256 pin.
-- `GET /genaid-audio/health` is liveness. `GET /genaid-audio/ready` is readiness. Gateway health stays HTTP 200 when speech is down; gateway ready is 503. TTS proxy failures are 504, 503, forwarded 4xx, or 502, and the log line has no user-text prefix.
-- Generate holds `model_lock`. Podcast disk IO uses `run_off_loop`.
+| Order | Worker package: old to new | Implementation task | Evidence required before removing it |
+|---|---|---|---|
+| 1 | `datasets`: `3.5.0` to `5.0.1` | Inventory inference-time reads separately from provider demo/training imports. For required inputs, stream local manifest entries with path confinement, length bounds, and hash checks. If no reads are required, remove the provider import rather than implementing a dataset service. | With downloads disabled and Datasets absent, both workers read the same approved records and reject a missing or mismatched asset. |
+| 2 | `sentencepiece`: `0.2.0` to `0.2.1` | Load the pinned PersonaPlex `.model` through a native tokenizer. Preserve normalization, whitespace pieces, unknown IDs, and piece-to-text behavior from `model_workers/personaplex.py`. | Compare IDs and decoded pieces with the reference on multilingual, whitespace, empty, and unknown-token cases. Reject incompatible vocabulary or model hashes before allocation. |
+| 3 | `torch`: `2.4.1+cu121` to `2.13.0` | Export the actual VibeVoice and PersonaPlex inference graphs as immutable artifacts. Load a pinned native execution provider, verify tensor shapes and precision at load, and stream bounded PCM on generate. | On an approved GPU node, record provider, device, peak memory, sample rate, channels, output duration, and numerical/audio parity against the reference. Cancel and unload must release the allocation; an unavailable provider must fail explicitly. |
+| 4 | `accelerate`: `1.6.0` to `1.15.0` | Extend F# node scoring to a per-model placement plan. Account for host and GPU memory, reserves, and tensor residency; have the C# loader enforce it before loading weights. | Compare plans with the current worker for GPU-only, allowed hybrid, and insufficient-memory cases. No oversubscription or implicit provider change. |
+| 5 | `transformers`: `4.51.3` to `5.10.1` | Implement the VibeVoice processor, special-token checks, masks, and generation loop against the approved graphs. Keep ASR and other independent consumers out of the removal decision. | Golden token IDs, mask shapes, cache bounds, stop conditions, and fixed-seed output agree with the reference; incompatible model/tokenizer pairs fail preflight. |
+| 6 | `diffusers`: `0.32.2` to `0.38.0` | Read the scheduler parameters from the pinned graph manifest and implement the denoising step schedule used by VibeVoice. Honor the request's inference-step limit and cancellation between steps. | Compare timesteps and intermediate latents at a fixed seed under recorded tolerances, then compare decoded PCM. Unknown schedules fail before generation. |
+| 7 | `gradio`: `5.50.0` to `6.16.0` | Use the existing Studio/MCP clients and native `/v1` JSON receipts instead of importing the upstream demo UI. Remove Gradio from the worker dependency graph, not just from the top-level requirements file. | Run status, load, generate, cancel where supported, and unload through the shipped interfaces with no Gradio import, demo listener, or extra port. |
 
-## Gap inventory
-
-Hits of the starter-name, backup, fallback, backlog, intended, stub, mock, placeholder, TODO, FIXME, HACK, not implemented, WIP, temporary, residual, sketch, NYI, dummy, and fake. Cargo.lock and dependency lockfiles are excluded. Historical review prose in `docs/REVIEW_BUGBASH.md` is append-only and is not rewritten.
-
-| Location | Quote | Severity | Close plan |
-| --- | --- | --- | --- |
-| `docs/SERVE_APIM.md` (previous wording) | called the repo a starter that does not define an HTTP API | High | Closed. The doc now says this package does not start Serve and does not define a synthesis HTTP API. |
-| `src/gen_audio/cube_revision.py`, CLI, README, `pyproject.toml` description | "cube-revision sketch" | Low | Keep. The inverse-HDR loop is a heuristic, not a mastering spec. The review says not to pretend it is the missing spectrogram benchmark. |
-| `docs/ARCHITECTURE.md` desktop section | "browser DFT / WebGL sketch" | Low | Keep. The window drawing is not matplotlib `specgram`. The Python PNG path is the full spectrogram. |
-| `crates/gen-audio-connectors` and connector docs | `mock` | Medium | Keep until a credential and `GEN_AUDIO_CONNECTOR_LIVE=1` are both set. Live calls are implemented behind that gate. |
-| `schemas/examples/viewport.example.json` connector cards | `"mode": "mock"` | Low | Example data. The desktop replaces mode from `connector_statuses` when the shell is up. |
-| `crates/gen-audio-core/src/bridge.rs` | `fallback` python program name | Low | Keep. It selects `python` or `python3`, then the basename allowlist. It is not a second synthesizer. |
-| `docs/SERVE_APIM.md` shared gateway step | "explicit fallback" | Low | Keep. The shared gateway is not the catalog. |
-| `src/gen_audio/artifacts.py` | "temporary" job directory | Low | Keep. Scratch disks are why `GEN_AUDIO_ARTIFACT_DIR` exists. |
-| `docs/REVIEW_BUGBASH.md` | "Residual risk", "placeholder host", "sketch" | Info | Append-only review log. Do not edit prior rounds. |
-| `crates/gen-audio-mcp` serve_health note | "Placeholder host" | Low | Keep. `<node>` is not probed. |
-| VibeVoice / PersonaPlex resident workers | Isolated upstream ABI runtimes during cutover | High | Exposed through loopback 7B workers, `plugins.ps1`, PowerShell lifecycle, and `wingen.audio.exe`. CPU, DirectML, CUDA, or hybrid placement is selected explicitly; the current Python compute backend is retained only until the pinned PowerTorch graph reaches parity. |
-| Real MP3, LUFS, auth on `/genaid-audio`, GPU cancel, chunk-and-stitch | Review P0/P1 unchecked boxes | High | Open. Listed in the review. Not claimed fixed. |
-| Packaged installer executed on this Linux agent | no MSI here | Medium | `scripts/build-tauri-windows.ps1` is the SMAX path. This agent checks the crates and the MCP handshake. |
-
-No `TODO`, `FIXME`, `HACK`, `NYI`, `WIP`, `dummy`, or `fake` markers remain in product source. `backup` and `backlog` have no hits.
-
-## Workstreams
-
-1. **Guards.** Done when the Rust path/mastering/HTTP contracts pass and production parsing calls the same ceilings.
-2. **Node probes.** Done when `gen_audio.node_http.dispatch` returns 200 for `/genaid-audio/health` and `/genaid-audio/ready` with the model unloaded, and `gateway_ready(None)` is 503.
-3. **Desktop tray and MCP.** Done when `cargo check -p gen-audio-desktop` succeeds and the Windows script's handshake grep matches `protocolVersion` `2025-03-26`.
-4. **Installers.** Done when SMAX produces NSIS and MSI from `scripts/build-tauri-windows.ps1` and the tray icon is visible after launch.
-5. **Compare-list engines.** Open until an adapter exists. Do not mark VibeVoice, PersonaPlex, or Gradio implemented.
-
-## Wingen Audio native worker cutover
-
-The detailed architecture, commands, dependency pin, security boundary, and
-current proof state are in [WINGEN_AUDIO.md](WINGEN_AUDIO.md).
-
-Completed framework milestones:
-
-1. Pinned PowerTorch/MXC dependencies and a self-contained `.NET 11`
-   `wingen.audio.exe`.
-2. Added PowerShell `contracts`, `execution`, `preflight`, `vibevoice`,
-   `cluster`, `model_clients`, `plugins`, and service control surfaces.
-3. Enabled PowerShell-over-SSH using the existing Windows identity store; WinRM
-   is enabled on all four workers. WSL SSH activates automatically when a WSL
-   distribution becomes available.
-4. Added native BF16 checkpoint validation, 1,205-tensor/10-shard model mapping,
-   Qwen2/GQA/RoPE, tokenizer/BPE, PCM WAV input/resampling, acoustic/semantic
-   tokenizer graphs, diffusion graph, KV-cache primitives, and synthetic WAV
-   publication.
-5. Kept the public worker contract live through `plugins.ps1` and
-   `wingen.audio.exe worker-server`; VibeVoice and PersonaPlex production
-   services remain available during parity work.
-
-Current production gate:
-
-- A real VibeVoice 7B CPU load succeeds, but a 48-token generation exceeded the
-  bounded 20-minute real-run gate on the current host. The legacy workers are
-  restored after that test.
-- The remaining native work is measured generation performance, exact stream/KV
-  equivalence, sustained stop/cancel behavior, real WAV/manifest publication,
-  and accelerator transfer/residency.
-- Do not remove the isolated upstream compute workers or stamp VibeVoice/PersonaPlex
-  fully native until real 7B generation and rollback-soak gates pass.
-
-## D — Desktop honesty (fixtures ≠ podcast)
-
-### Done
-
-- Embedded Tauri release uses `frontendDist` (`../dist`) with `custom-protocol`; launch the installer / `gen-audio.exe` from `tauri build`, not a bare `cargo build` that loads `devUrl` (`http://localhost:1420`).
-- Tray: close hides to tray; tray **Quit** stops the sidecar and `app.exit(0)`. `tauri-plugin-single-instance` focuses the existing window on second start (no dual tray). A second start with `--quit` invokes the same `request_quit` path.
-- Library slide: livetiles backed by real synth WAVs on disk (`artifacts/library/`, served via `apps/desktop/public/library/`). WAVs are gitignored; JSON/PNG thumbs and `manifest.json` may ship in-tree. Manifest marks `synthesizedSpeech: true` only for real clips; unavailable engines stay `unavailable` with reasons — no fake speech.
-- Fixture / example viewport content is labeled as fixture theater in the UI (not podcast speech). Browser DFT / WebGL cube sketch is not the Python matplotlib spectrogram path.
-- Guards: Rust path, mastering, script, and HTTP contracts pass.
-
-### Open on purpose
-
-- `schemas/examples/viewport.example.json` remains example/fixture data for boot; it is not a generated podcast.
-- Connector cards may show `mode: mock` until credentials + `GEN_AUDIO_CONNECTOR_LIVE=1`.
-- Compare-list adapters (VibeVoice, PersonaPlex, Gradio, Magpie runtime on SMAX) stay open until a real harness exists — do not stamp them as podcast-ready.
-- Cube-revision / browser DFT stay labeled sketch / not-podcast where they are not the full Python PNG spectrogram.
-
-### Not done (product yellow)
-
-- Manual tray-menu Quit click-through on every new build when UI Automation cannot see the Win11 tray (document trigger + PIDs gone). Product also accepts `gen-audio.exe --quit` on a second start, which calls the same `request_quit` path as tray Quit (stop sidecar + `app.exit(0)`).
-- Fresh NSIS + MSI from `scripts/build-tauri-windows.ps1` after each dirty UI/tray change when Optimus re-stamps A.
+Pinned upstream provider constraints must be checked against the immutable
+worker manifests before changing package versions. Never resolve incompatible
+metadata by ignoring requirements, silently changing the provider, or claiming
+that a newer manifest proves a working installed runtime. The native worker
+must satisfy the same public contract and produce real, hashed audio artifacts
+before removing the compatibility compute path.

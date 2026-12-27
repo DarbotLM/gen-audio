@@ -260,8 +260,11 @@ through `src`.
     Unicode string is the text form.
   - The hue is a fixed CSS class per kind (`ga-kind-<kind>`, plus
     `ga-kind-unknown`), never derived from the hash.
-  - The SVG is `aria-hidden`; the badge's `aria-label` and tooltip carry the
-    kind and the uid (copy on click).
+  - The SVG is `aria-hidden`. The flip button announces the current face
+    number, the total, and the next face. On a saved speech clip it cycles
+    through Clip, Cube, Layers, Spectrogram, and Tags, then returns to Clip.
+    Use **Copy clip uid** under Tags or **Copy cube uid** beside the cube
+    mark to copy an identifier.
   - No style attributes are used (CSP `style-src 'self'`).
 
 ## 4. Kinds and back-compat
@@ -282,17 +285,13 @@ through `src`.
       - `absWav`, `wav` and `synth_wall_s` are dropped.
     - its nested `cube` → a separate `cube_ihdr` with `src:[clip]`, plus 4
       `layer` assets.
-  - Unavailable "clips" (Magpie, VibeVoice, Pocket) are **not** audio_clips:
-    they fold into `voice_model.body.availability`, so "no fake audio" is
-    structural.
-  - A voice model is `status: ok` only when Generate can produce it here
-    (`synth_adapter`, today `kokoro_onnx` and `kokoro_dayour`). A model with
-    no in-app adapter whose clips were rendered elsewhere (VibeVoice and the
-    G2P-only `misaki`) gets `availability {status: "offline_only", reason}` and
-    status `unavailable`; its historical clip provenance can still say "offline
-    run". Kokoro's historical clips keep that provenance, but its current voice
-    model is `ok` because this checkout can render new clips. Tested in
-    `asset_v1.rs` and the npm E test.
+  - An `audio_clip` describes an existing recording. The release catalog includes
+    Magpie, VibeVoice and Pocket TTS recordings. Playback requires access to
+    the corresponding WAV.
+  - A `voice_model` reports synthesis availability separately. A model marked
+    `unavailable` can have a playable clip and cube. Check the current runtime
+    status on **Agent Voice Models** before requesting new speech. Misaki
+    supplies pronunciation data to a speech engine.
   - VoiceProfile → `voice_profile`:
     - `fields` hold the persona text plus the voice_model uid.
     - `body` is the VoiceProfile document itself.
@@ -372,7 +371,7 @@ does through `relations.bound_to`.
 library_spectrogram, fixture_tone, persona_config, reference_only,
 not_a_podcast_render, engine_unavailable, g2p_only, status_only, sample_content`.
 
-**Release vs dev (PR #5 review).** An asset is dev/test-only when
+**Release vs dev.** An asset is dev/test-only when
 `honesty.fixture` is true, it claims `fixture_tone`, `reference_only` or
 `sample_content`, or it is a stand-in card (unprobed `ServeHealth`, a
 placeholder host, or `sampleScript`). Rust `is_dev_fixture` and TS
@@ -381,7 +380,7 @@ placeholder host, or `sampleScript`). Rust `is_dev_fixture` and TS
 `schemas/asset-object/fixtures/assets.dev.json` instead of the public
 `assets.json`, and writes `viewport.release.json` (the example deck minus
 those cards). Release builds boot `viewport.release.json`; only
-`VITE_GEN_AUDIO_FIXTURES=1` (PR #4's flag) loads the example deck and the dev
+`VITE_GEN_AUDIO_FIXTURES=1` loads the example deck and the dev
 envelopes, through dynamic imports that a release build does not emit. The
 desktop Vite plugin fails the build if a dev-only or stand-in card is still
 in the release deck or catalog. `fixtures_v1.json` still pins every uid
@@ -407,9 +406,10 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
   schema, Rust and TS (`bad_wav_url`).
 - **On load:** `verify_media` checks the size cap (256 MiB), the byte length
   and the sha256.
-- **Missing files:** a file absent on this machine (the WAVs are gitignored)
-  is reported as `missing` rather than failing. CI verifies every committed
-  file.
+- **Missing files:** a file absent on this machine is reported as `missing`
+  rather than failing. Repository WAVs are tracked with Git LFS (`git lfs pull`
+  on a fresh clone). CI checks out with `lfs: true` and verifies every
+  committed file.
 
 ## 7. MCP / ACP
 
@@ -429,24 +429,22 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
   - A kind/identity mismatch in stored data is `-32603`.
 - **Existing UI tools** keep `tileId`/`clipId` and accept an optional `uid`.
   If both are given, they must name the same asset.
-- **`ui_navigate {slide}` (C5)** takes the converged slide id
-  `slide:<slug>` (for example `slide:library`, `slide:spatial`). A bare slug
-  is a deprecated alias: it still resolves, the MCP server logs a deprecation
-  line on stderr, and the result carries `deprecation`. The queued event
-  always carries the canonical `slide:<slug>`; the UI accepts both forms.
-- **Play origin (C1, Optimus ruling on PR #5).** TS does not decide focus
+- **`ui_navigate {slide}` (C5)** takes a [navigation ID](#agentcard-navigation)
+  such as `slide:library` or `slide:spatial`. The server accepts a bare slug,
+  logs a deprecation warning to stderr and returns a `deprecation` field.
+  The queued event carries the canonical `slide:<slug>`.
+- **Play origin (C1).** TS does not decide focus
   and never rebinds the Cube tab or the shared clock on Play. A UI Play click
   (tile or Cube tab) plays locally and posts MCP `ui_playback
   {action:"play", origin:"user"}` on the control bus
   (`apps/desktop/src/play-control.ts`); `origin` is `user` (default) or
   `auto` and applies to `play` only. Autoplay and other programmatic starts
   call `playClip(..., "auto")` and change nothing but the audio. Focus and
-  rebind belong to the Rust viewport reducer (PR #4), which is not part of
-  this change. The playhead stays transport-local.
+  rebind belong to the Rust viewport reducer. The playhead stays transport-local.
 - **ACP `session/new`** accepts `assets:[uid]` (at most 8, resolved through
   the same catalog) and stores uids in the track, never paths.
 
-## 8. Reconciled choices (Optimus × Darbot)
+## 8. Design choices
 
 | topic | v1 choice |
 |---|---|
@@ -456,15 +454,13 @@ in the release deck or catalog. `fixtures_v1.json` still pins every uid
 | uid | first 128 bits, base32 lowercase, 26 chars, pad bits 0 (Optimus); `uid_scheme:"ga1"`; `supersedes` |
 | glyph | 2 cells from digest bytes 0–1, identity bit→dot mapping, SVG with faint empty dots, kind-class hue |
 | schema | hand-written 2020-12 is the source of truth; checked by the jsonschema crate (cargo test) and Ajv2020 (`npm test`); no schemars |
-| vectors | `schemas/asset-object/vectors/v1.json` shared by `cargo test` and `npm test` (CI step added) |
+| vectors | `schemas/asset-object/vectors/v1.json` shared by `cargo test` and `npm test` |
 
-## 9. Open items for the hardening review
+## 9. Current gaps
 
-Darbot's RED review of `c97a69e` (B1, B2, D1–D4, D6, C2, C3) is folded in
-above. D6: the `v0_manifest_clip_to_v1` migration vector now uses a real
-synthetic file, a 1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 =
-48044 bytes) whose sha256 matches its byte count; it is labelled
-`synthetic_media` in the vector.
+The `v0_manifest_clip_to_v1` migration vector uses a real synthetic file: a
+1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 = 48044 bytes) whose
+sha256 matches its byte count; it is labelled `synthetic_media` in the vector.
 
 - The TS side mirrors canonicalization, uid, glyph, uid parsing and media-path
   checks, and runs Ajv over every envelope vector. The v0→v1 migration and the
@@ -472,9 +468,8 @@ synthetic file, a 1.000 s 24 kHz mono 16-bit silent PCM WAV (44 + 48000 =
   pre-migrated `assets.json` and never mints, so a TS migrate would serve only
   parity.
 - `mcp_tool` envelopes are defined and covered by vectors, but the MCP server
-  does not publish its own tools as assets yet.
-- `podcast_script` and `transcript` have schemas but no library instances yet;
-  the P4 pipeline will be the first writer.
+  does not publish its own tools as assets.
+- `podcast_script` and `transcript` have schemas but no library instances.
 
 ## AgentVoice catalog (Yumlog Studio voices)
 
@@ -492,5 +487,34 @@ assets. WAVs (`agentvoice/<set>/<alias>.wav`) come from a real meeting
 recording and are not committed. `python -m gen_audio.cli.agent_voices check`
 re-mints every uid and glyph and checks counts and media hashes.
 
-The Audio slide keeps `slide:library`; `slide:audio` is an alias, and the
-AgentVoice slide is `slide:agentvoice`.
+## AgentCard navigation
+
+An AgentCard is a dashboard page. The page number describes its position in
+the rendered dashboard. Assets retain their UIDs and individual tiles retain
+their IDs and face state when the dashboard flips to the wiki.
+
+The default desktop has eight tabs and ten AgentCards. Use the `slide` field
+with `ui_navigate` for automation. For example, `{"slide":"slide:spatial"}`
+opens Cube. Position numbers can change when the viewport document changes.
+
+| Position | AgentCard | Tab | MCP navigation ID |
+| --- | --- | --- | --- |
+| 1 | Agent Voice Models | Agent Voice Models | `slide:models` |
+| 2 | Voice tools | Voice tools | `slide:profiles` |
+| 3 | AgentVoice | AgentVoice | `slide:agentvoice` |
+| 4 | Audio | Audio | `slide:library` |
+| 5 | Audio · AgentVoice | Audio | Desktop only |
+| 6 | Video | Video | `slide:video` |
+| 7 | Cube | Cube | `slide:spatial` |
+| 8 | Studio | Studio | `slide:studio` |
+| 9 | Plugins | Plugins | `slide:connectors` |
+| 10 | Pipeline | Position dot | `slide:pipeline` |
+
+The Audio tab opens the library. Use the next position dot, **Page Down** or
+**Open Audio · AgentVoice** in the wiki to reach the second Audio page.
+The viewport reducer recognizes `slide:audio` as an alias, but MCP validates
+its input against the catalog first. Send `slide:library` to `ui_navigate`.
+
+The [AgentCard wiki](livetile-faces-contract.md#agentcard-wiki) reads the
+current page’s tile and recording titles. A recorded model output can be
+available for playback independently of the model’s current synthesis status.

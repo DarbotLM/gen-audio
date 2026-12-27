@@ -6,7 +6,7 @@ BeforeAll {
     $script:Ok = @{ jsonrpc = '2.0'; id = 2; result = @{ content = @(@{ type = 'text'; text = "glyph $([char]0x2803)$([char]0x2817) ok" }); isError = $false } }
     $script:ErrorResponse = @{ jsonrpc = '2.0'; id = 2; error = @{ code = -32602; message = "unknown tool $([char]0x2803)" } }
 
-    function Start-TestJsonRpcServer {
+    function Open-TestJsonRpcServer {
         param(
             [hashtable]$ToolsCall,
             [string]$Token
@@ -81,7 +81,7 @@ BeforeAll {
         return [pscustomobject]@{ Port = $port; Listener = $listener; PowerShell = $ps; Handle = $handle }
     }
 
-    function Stop-TestJsonRpcServer {
+    function Close-TestJsonRpcServer {
         param($Server)
         try {
             $Server.Listener.Stop()
@@ -125,7 +125,7 @@ BeforeAll {
 
 Describe 'mcp-call.ps1 response handling' {
     It 'writes an exact UTF-8 response body without a BOM or stdout noise' {
-        $server = Start-TestJsonRpcServer -ToolsCall $script:Ok
+        $server = Open-TestJsonRpcServer -ToolsCall $script:Ok
         $out = Join-Path $TestDrive 'reply.json'
         try {
             $run = Invoke-McpCall -Port $server.Port -Extra @('-OutFile', $out)
@@ -137,12 +137,12 @@ Describe 'mcp-call.ps1 response handling' {
             $run.Output | Should -Match "MCP addr=127.0.0.1:$($server.Port) tool=viewport_get"
             $run.Output | Should -Not -Match '^127'
         } finally {
-            Stop-TestJsonRpcServer $server
+            Close-TestJsonRpcServer $server
         }
     }
 
     It 'writes JSON-RPC errors and exits nonzero' {
-        $server = Start-TestJsonRpcServer -ToolsCall $script:ErrorResponse
+        $server = Open-TestJsonRpcServer -ToolsCall $script:ErrorResponse
         $out = Join-Path $TestDrive 'error.json'
         try {
             $run = Invoke-McpCall -Port $server.Port -Extra @('-OutFile', $out)
@@ -150,12 +150,12 @@ Describe 'mcp-call.ps1 response handling' {
             (Get-Content -LiteralPath $out -Raw | ConvertFrom-Json).error.code | Should -Be -32602
             $run.Output | Should -Match 'JSON-RPC error -32602'
         } finally {
-            Stop-TestJsonRpcServer $server
+            Close-TestJsonRpcServer $server
         }
     }
 
     It 'streams response and error headers to stdout when OutFile is absent' {
-        $okServer = Start-TestJsonRpcServer -ToolsCall $script:Ok
+        $okServer = Open-TestJsonRpcServer -ToolsCall $script:Ok
         try {
             $ok = Invoke-McpCall -Port $okServer.Port
             $ok.ExitCode | Should -Be 0
@@ -163,23 +163,23 @@ Describe 'mcp-call.ps1 response handling' {
             $ok.Output | Should -Match '"jsonrpc":"2.0"'
             $ok.Output | Should -Match '"id":2'
         } finally {
-            Stop-TestJsonRpcServer $okServer
+            Close-TestJsonRpcServer $okServer
         }
 
-        $errorServer = Start-TestJsonRpcServer -ToolsCall $script:ErrorResponse
+        $errorServer = Open-TestJsonRpcServer -ToolsCall $script:ErrorResponse
         try {
-            $error = Invoke-McpCall -Port $errorServer.Port
-            $error.ExitCode | Should -Be 1
-            $error.Output | Should -Match '"code":-32602'
-            $error.Output | Should -Match 'JSON-RPC error -32602'
+            $failure = Invoke-McpCall -Port $errorServer.Port
+            $failure.ExitCode | Should -Be 1
+            $failure.Output | Should -Match '"code":-32602'
+            $failure.Output | Should -Match 'JSON-RPC error -32602'
         } finally {
-            Stop-TestJsonRpcServer $errorServer
+            Close-TestJsonRpcServer $errorServer
         }
     }
 
     It 'uses an authenticated descriptor without exposing its token' {
         $token = 'a' * 64
-        $server = Start-TestJsonRpcServer -ToolsCall $script:Ok -Token $token
+        $server = Open-TestJsonRpcServer -ToolsCall $script:Ok -Token $token
         $descriptor = Join-Path $TestDrive 'mcp.addr'
         Set-Content -LiteralPath $descriptor -Value @("127.0.0.1:$($server.Port)", '1234', $token) -Encoding UTF8
         try {
@@ -188,7 +188,7 @@ Describe 'mcp-call.ps1 response handling' {
             $run.Output | Should -Not -Match $token
             $run.Output | Should -Match '"id":2'
         } finally {
-            Stop-TestJsonRpcServer $server
+            Close-TestJsonRpcServer $server
         }
     }
 }

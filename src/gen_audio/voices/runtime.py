@@ -371,6 +371,18 @@ def _require_model_file(raw: str, env_name: str) -> str:
     return str(path)
 
 
+def kokoro_bank_tensor(parts: tuple[tuple[str, float], ...]):
+    """Use the same local style vectors as ONNX without writing intermediate .pt files."""
+    import torch
+    from gen_audio.voices.blend import blend_from_pack
+
+    raw = os.environ.get("GEN_AUDIO_KOKORO_VOICES", "").strip()
+    if not raw:
+        raise VoiceError("set GEN_AUDIO_KOKORO_VOICES to the local character style bank", code="bad_load")
+    bank = _require_model_file(raw, "GEN_AUDIO_KOKORO_VOICES")
+    return torch.from_numpy(blend_from_pack(bank, list(parts)))
+
+
 def build_kokoro_model(*, repo_id: str | None = None, device: str | None = None, model_cls=None):
     """Load one Kokoro model, from explicit local files or controlled HF cache."""
     with hf_offline_when_required():

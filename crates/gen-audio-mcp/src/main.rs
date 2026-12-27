@@ -2,9 +2,15 @@ use gen_audio_mcp::http;
 use gen_audio_mcp::Server;
 
 fn main() {
+    if cfg!(all(windows, not(debug_assertions)))
+        && option_env!("GEN_AUDIO_BUILD_SCRIPT") != Some("scripts/build-tauri-windows.ps1")
+    {
+        eprintln!("Use scripts\\build-tauri-windows.ps1 for Windows release builds");
+        std::process::exit(3);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--help") {
-        eprintln!("gen-audio-mcp [--smoke] [--http <loopback-address>]");
+        eprintln!("gen-audio-mcp [--smoke | --desktop | --http <loopback-address>]");
         std::process::exit(0);
     }
     if args.iter().any(|arg| arg == "--smoke") {

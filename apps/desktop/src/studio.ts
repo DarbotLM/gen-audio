@@ -1,3 +1,4 @@
+import mediaPresets from "./media-presets.json";
 import { MAX_AGENTS, PERSONAS, VOICE_MODELS, personaById, voiceById } from "./catalog";
 
 const files: File[] = [];
@@ -32,6 +33,16 @@ export function bindStudio(
     voice.append(option);
   }
   voice.value = "kokoro_onnx";
+  const duration = requiredSelect("#duration");
+  duration.replaceChildren(
+    ...mediaPresets.durationPresets.map((preset) => {
+      const option = document.createElement("option");
+      option.value = String(preset.seconds / 60);
+      option.textContent = preset.label;
+      return option;
+    }),
+  );
+  duration.value = "3";
   renderAgents(["alice"]);
 
   const ghost = document.createElement("div");
@@ -96,7 +107,7 @@ export function bindStudio(
 
   const finish = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.active && overDrop(drop, event.clientX, event.clientY)) {
+    if (event.type === "pointerup" && drag.active && overDrop(drop, event.clientX, event.clientY)) {
       const title = drag.card.dataset.engineTitle || "Engine";
       const id = drag.card.dataset.engineId || "";
       loaded.textContent = title;
@@ -105,7 +116,7 @@ export function bindStudio(
       loadedId.textContent = id;
       drop.classList.add("is-loaded");
       if (voiceById(id)) voice.value = id;
-      status.textContent = `Loaded voice model ${title} (${id}).`;
+      status.textContent = `Selected voice model ${title} (${id}).`;
       emit();
     }
     drop.classList.remove("is-hot");
@@ -117,6 +128,21 @@ export function bindStudio(
   board.addEventListener("pointercancel", finish);
 
   emitFn = () => {
+    const selected = voiceById(voice.value);
+    const fixed = Boolean(selected?.preset);
+    required("#agents").parentElement!.style.display = fixed ? "none" : "";
+    duration.parentElement!.style.display = fixed ? "none" : "";
+    fileInput.parentElement!.style.display = fixed ? "none" : "";
+    fileList.style.display = fixed ? "none" : "";
+    required("#voice-hint").textContent = selected?.preset
+      ? selected.note + " Duration follows the recording."
+      : "Choose a model for the selected voices.";
+    required("#generate-podcast").textContent = fixed ? "Generate clip" : "Generate podcast";
+    prompt.placeholder = fixed ? "Enter one line of 1–500 characters" : "Paste a document or write a prompt";
+    prompt.setAttribute("aria-label", fixed ? "Clip text, one line of 1–500 characters" : "Podcast prompt");
+    loaded.dataset.engineId = selected?.id ?? "";
+    loaded.dataset.engineTitle = selected?.label ?? "";
+    loaded.textContent = selected?.label ?? "Drop an engine card here";
     onChange(readSelection());
   };
   emit();
@@ -127,7 +153,8 @@ export function bindStudio(
 }
 
 export function applySidepane(next: { agents?: string[]; voice?: string; durationMin?: number }): void {
-  if (next.agents && next.agents.length > 0) {
+  const fixed = voiceById(next.voice ?? selectValue("#voice"))?.preset;
+  if (!fixed && next.agents && next.agents.length > 0) {
     const ids = next.agents.filter((id) => personaById(id)).slice(0, MAX_AGENTS);
     if (ids.length > 0) renderAgents(ids);
   }
@@ -135,7 +162,7 @@ export function applySidepane(next: { agents?: string[]; voice?: string; duratio
     const voice = document.querySelector<HTMLSelectElement>("#voice");
     if (voice) voice.value = next.voice;
   }
-  if (typeof next.durationMin === "number") {
+  if (!fixed && typeof next.durationMin === "number") {
     const duration = document.querySelector<HTMLSelectElement>("#duration");
     if (duration) duration.value = String(next.durationMin);
   }
@@ -145,11 +172,13 @@ export function applySidepane(next: { agents?: string[]; voice?: string; duratio
 export function readSelection(): StudioSelection {
   const loaded = document.querySelector<HTMLElement>("#loaded-model");
   const duration = Number(selectValue("#duration"));
+  const voice = selectValue("#voice") || "kokoro_onnx";
+  const preset = voiceById(voice)?.preset;
   return {
     engineId: loaded?.dataset.engineId || "",
     engineTitle: loaded?.dataset.engineTitle || "",
-    agents: readAgents(),
-    voice: selectValue("#voice") || "kokoro_onnx",
+    agents: preset ? [preset] : readAgents(),
+    voice,
     durationMin: Number.isFinite(duration) ? duration : 3,
   };
 }
@@ -159,11 +188,12 @@ export function describeRequest(): string {
   const names = files.map((file) => file.name).join(", ") || "no files";
   const personas = selection.agents.map((id) => personaById(id)?.name ?? id).join(", ");
   const voice = voiceById(selection.voice);
+  if (voice?.preset) return voice.note + " Duration follows the recording.";
   const model = selection.engineTitle || "none";
   return (
     `Podcast request recorded: agents ${personas}, voice model ${voice?.label ?? selection.voice}, ` +
-    `loaded card ${model}, duration ${selection.durationMin} min, files ${names}. ` +
-    "synthesizedSpeech is false until a synth tool returns audio."
+    `selected card ${model}, duration ${selection.durationMin} min, files ${names}. ` +
+    "No audio generated yet."
   );
 }
 
@@ -186,7 +216,7 @@ function renderAgents(ids: string[]): void {
     row.className = "agent-row";
     const select = document.createElement("select");
     select.className = "agent-slot";
-    select.setAttribute("aria-label", `Agent ${index + 1}`);
+    select.setAttribute("aria-label", `Agent Voice Profile ${index + 1}`);
     for (const persona of PERSONAS) {
       const option = document.createElement("option");
       option.value = persona.id;

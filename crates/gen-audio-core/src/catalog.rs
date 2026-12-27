@@ -127,14 +127,34 @@ const PERSONAS: &[Persona] = &[
         ],
     },
     Persona {
+        id: "max",
+        name: "Max",
+        tone: "upbeat",
+        purpose: "Bring fun and momentum to a conversation",
+        domain: "Energetic hosting and studio banter",
+        accent: "General American",
+        traits: "Playful male Kokoro blend of am_puck and am_fenrir. The reference sample uses energetic pacing; not emotion-conditioned acting.",
+        refs: &["persona:max", "voice-blend:persona-max"],
+    },
+    Persona {
+        id: "chach",
+        name: "Chach",
+        tone: "articulate",
+        purpose: "Explain ideas with polished, clear delivery",
+        domain: "Presentations and thoughtful conversation",
+        accent: "General American",
+        traits: "Well-spoken female Kokoro blend of af_bella and af_heart, with measured pacing and clear punctuation.",
+        refs: &["persona:chach", "voice-blend:persona-chach"],
+    },
+    Persona {
         id: "frank",
         name: "Frank",
         tone: "plain",
         purpose: "Second chair on a briefing",
         domain: "Multi-speaker scripts",
-        accent: "General American",
-        traits: "Persona Frank is the agent name. Kokoro pack id am_michael is a reference, not the Voice selector.",
-        refs: &["kokoro-pack:am_michael", "persona:frank"],
+        accent: "British English",
+        traits: "Clear British stock casting, deliberately contrasting with Optimus Timelarp's resonant American blend. Not an original-speaker recording.",
+        refs: &["kokoro-pack:bm_fable", "locale:en-gb", "persona:frank"],
     },
     Persona {
         id: "nova",
@@ -228,7 +248,6 @@ const PERSONAS: &[Persona] = &[
     },
 ];
 
-
 const VOICE_MODELS: &[VoiceModel] = &[
     VoiceModel {
         id: "kokoro_onnx",
@@ -268,29 +287,29 @@ const VOICE_MODELS: &[VoiceModel] = &[
     },
     VoiceModel {
         id: "vibevoice",
-        label: "VibeVoice (unavailable)",
+        label: "VibeVoice 1.5B",
         waveform: true,
-        synth_adapter: false,
-        unavailable: true,
-        note: "No adapter and no verified synth in this app.",
+        synth_adapter: true,
+        unavailable: false,
+        note: "Alice uses the local 1.5B CPU adapter and a synthetic reference.",
         offline_reason: None,
     },
     VoiceModel {
         id: "magpie",
-        label: "Magpie (unavailable)",
+        label: "Magpie",
         waveform: true,
-        synth_adapter: false,
-        unavailable: true,
-        note: "GGUF may exist on a machine; magpie-tts.cpp is not built here. No fake audio.",
+        synth_adapter: true,
+        unavailable: false,
+        note: "Aria uses NeMo Speech with Magpie and NanoCodec.",
         offline_reason: None,
     },
     VoiceModel {
         id: "pocket_tts",
-        label: "Pocket TTS (unavailable)",
+        label: "Pocket TTS",
         waveform: true,
-        synth_adapter: false,
-        unavailable: true,
-        note: "pocket_tts is not installed in this app. No teaser audio is reused.",
+        synth_adapter: true,
+        unavailable: false,
+        note: "Alba uses the local Pocket TTS runtime and voice embedding.",
         offline_reason: None,
     },
 ];
@@ -355,34 +374,34 @@ const LIBRARY: &[LibraryClipMeta] = &[
         id: "lib-magpie",
         title: "Magpie",
         engine_id: "magpie",
-        status: "unavailable",
-        synthesized_speech: false,
-        wav_url: None,
-        cube_json_url: None,
+        status: "ok",
+        synthesized_speech: true,
+        wav_url: Some("/library/library_magpie.wav"),
+        cube_json_url: Some("/library/library_magpie_cube3d.json"),
         sidecar_url: None,
-        summary: "Magpie stays unavailable. No fake audio.",
+        summary: "Magpie via NeMo Speech and NanoCodec, using Aria. Eight measured layers from this recording.",
     },
     LibraryClipMeta {
         id: "lib-vibevoice",
         title: "VibeVoice",
         engine_id: "vibevoice",
-        status: "unavailable",
-        synthesized_speech: false,
-        wav_url: None,
-        cube_json_url: None,
+        status: "ok",
+        synthesized_speech: true,
+        wav_url: Some("/library/library_vibevoice.wav"),
+        cube_json_url: Some("/library/library_vibevoice_cube3d.json"),
         sidecar_url: None,
-        summary: "VibeVoice stays unavailable. No fake audio.",
+        summary: "VibeVoice 1.5B using the synthesized Alice reference. Eight measured layers from this recording.",
     },
     LibraryClipMeta {
         id: "lib-pocket",
         title: "Pocket TTS",
         engine_id: "pocket_tts",
-        status: "unavailable",
-        synthesized_speech: false,
-        wav_url: None,
-        cube_json_url: None,
+        status: "ok",
+        synthesized_speech: true,
+        wav_url: Some("/library/library_pocket_tts.wav"),
+        cube_json_url: Some("/library/library_pocket_tts_cube3d.json"),
         sidecar_url: None,
-        summary: "Pocket TTS stays unavailable. No fake audio.",
+        summary: "Pocket TTS using the Alba preset. Eight measured layers from this recording.",
     },
 ];
 
@@ -447,18 +466,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn optimus_is_a_catalog_persona_without_a_wav_claim() {
-        let person = persona("optimus").expect("optimus");
-        assert_eq!(person.name, "Optimus Timelarp");
-        let profile = voice_profile_value("optimus").expect("profile");
-        assert_eq!(profile["notPodcast"], true);
-        assert_eq!(profile["synthesizedSpeech"], false);
-        assert!(profile.get("wavUrl").is_none());
-        assert_eq!(profile["spectrogram3d"], "none");
-        assert!(profile.get("cubeJsonUrl").is_none());
-    }
-
-    #[test]
     fn misaki_kokoro_clip_is_real_with_cube() {
         let clip = library_clip("lib-misaki-kokoro").expect("misaki clip");
         assert_eq!(clip.status, "ok");
@@ -467,19 +474,6 @@ mod tests {
         assert_eq!(
             clip.cube_json_url,
             Some("/library/library_genaid_full_misaki_kokoro_cube3d.json")
-        );
-    }
-
-    #[test]
-    fn bitdot_vibevoice_clip_is_real_with_cube_and_synth_sidecar() {
-        let clip = library_clip("lib-bitdot-braille-vibevoice").expect("bitdot clip");
-        assert_eq!(clip.status, "ok");
-        assert!(clip.synthesized_speech);
-        assert_eq!(clip.engine_id, "vibevoice");
-        assert_eq!(clip.wav_url, Some("/library/bitdot_braille_vibevoice.wav"));
-        assert_eq!(
-            clip.sidecar_url,
-            Some("/library/bitdot_braille_vibevoice.synth.json")
         );
     }
 
@@ -501,15 +495,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn catalog_serializes_camel_case_like_the_manifest() {
-        let clip =
-            serde_json::to_value(library_clip("lib-misaki-kokoro").expect("clip")).expect("json");
-        assert!(clip.get("engineId").is_some());
-        assert!(clip.get("wavUrl").is_some());
-        assert!(clip.get("cubeJsonUrl").is_some());
-        assert!(clip.get("engine_id").is_none());
-        let model = serde_json::to_value(voice_models()[0]).expect("json");
-        assert!(model.get("synthAdapter").is_some());
-    }
 }

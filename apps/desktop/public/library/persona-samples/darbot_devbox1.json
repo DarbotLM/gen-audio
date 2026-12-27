@@ -1,0 +1,98 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 257981,
+  "seconds": 10.749208333333334,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "darbot_devbox1",
+      "voice": "darbot_devbox1",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 10.749208333333334
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.794666666666666,
+      "rms_dbfs": -21.858033070379257,
+      "peak_dbfs": -2.0866214568883126,
+      "crest_db": 19.771411613490947,
+      "spectral_entropy": 0.7050462893528042,
+      "spectral_flatness": 0.14370774703032874,
+      "spectral_centroid_hz": 722.8903692389127,
+      "speech_contrast_db": 40.57082034103384,
+      "band_energy": {
+        "80-300Hz": 0.32664057201655194,
+        "300-1200Hz": 0.5527271331457503,
+        "1200-3500Hz": 0.04720182648983452,
+        "3500-8000Hz": 0.04952580471703206
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 10.749208333333334,
+      "rms_dbfs": -21.999999998634866,
+      "peak_dbfs": -4.069873254490347,
+      "crest_db": 17.93012674414452,
+      "spectral_entropy": 0.7188687501197774,
+      "spectral_flatness": 0.20398429681946723,
+      "spectral_centroid_hz": 852.0757514400751,
+      "speech_contrast_db": 39.637320225945786,
+      "band_energy": {
+        "80-300Hz": 0.46379192119128876,
+        "300-1200Hz": 0.3455720693756869,
+        "1200-3500Hz": 0.09354741982423621,
+        "3500-8000Hz": 0.0709579247226109
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "darbot_devbox1",
+      "voice": "darbot_devbox1",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Hello, I'm darbot_devbox1. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+      "samples": 259072,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "output": "apps/desktop/public/library/persona-samples/darbot_devbox1.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "darbot_devbox1",
+    "engine": "kokoro_onnx",
+    "voice": "darbot_devbox1",
+    "text": "Hello, I'm darbot_devbox1. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "punctuationPausesApplied": true,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

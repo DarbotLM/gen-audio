@@ -2,13 +2,12 @@ import { surfaceUiError } from "./play-control";
 
 // Seeking a library WAV, honestly.
 //
-// Root cause this module fixes (PR #5, SMAX install 2026-10-07): the release
-// app serves /library/*.wav through Tauri's embedded-asset protocol
-// (tauri-2.12.1 src/protocol/tauri.rs). It answers every request 200 with the
+// The release app serves /library/*.wav through Tauri's embedded-asset
+// protocol (tauri src/protocol/tauri.rs). It answers every request 200 with the
 // whole body: no Range handling, no Accept-Ranges. Chromium (WebView2) then
 // reports `seekable` as 0-0, and `currentTime = 60` lands at 0 while the
 // `seeked` event still fires. The dev server (vite/sirv) answers 206, which
-// is why dev never showed it. The same bytes as a blob: URL are fully
+// so this does not show up in dev. The same bytes as a blob: URL are fully
 // seekable.
 //
 // So: wait for metadata before seeking (deferred seek), check `seekable`
@@ -23,7 +22,7 @@ import { surfaceUiError } from "./play-control";
 // survives a seek that interrupts another seek's reload.
 //
 // Transport-agnostic on purpose: it takes a MediaLike and injectable source
-// ops, so a unified transport (and later the PR #4 reducer clock) can own it.
+// ops, so a unified transport can own it.
 
 /** readyState HAVE_METADATA. */
 export const HAVE_METADATA = 1;

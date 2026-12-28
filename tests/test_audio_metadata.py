@@ -10,7 +10,7 @@ from unittest import mock
 import numpy as np
 import soundfile as sf
 
-from gen_audio.asr_wer import transcribe
+from gen_audio.asr_wer import transcribe, word_error_rate
 from gen_audio.audio_io import read_wav, write_wav
 from gen_audio.audio_metadata import agent_metadata, read_artist, tag_wav
 from gen_audio.cli.improve import main
@@ -19,6 +19,11 @@ from gen_audio.model_workers.runtime import publish
 
 
 class AudioMetadataTests(unittest.TestCase):
+    def test_spoken_form_wer_normalizes_clocks_years_and_ordinals(self):
+        reference = "Meet at 3:05 p.m. on November 2nd, 2025."
+        hypothesis = "Meet at three oh five p m on November second twenty twenty-five."
+        self.assertEqual(word_error_rate(reference, hypothesis, spoken_forms=True), 0.0)
+
     def test_tags_preserve_exact_pcm_and_replace_artist_without_growth(self):
         path = Path(self.enterContext(TemporaryDirectory())) / "sample.wav"
         samples = np.sin(np.arange(2400) * 0.05).astype(np.float32) * 0.1

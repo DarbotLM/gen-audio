@@ -149,6 +149,9 @@ mono 16 kHz samples, CPU int8 inference and beam size 5. Raw WER retains digits;
 `--spoken-forms` additionally uses `num2words` for English clock times, years
 1000-2099, ordinals and cardinals. Dotted `a.m.` and `p.m.` become separate
 letters; the word `am` stays a word. Neither score corrects homophones.
+Comparator rows pin the source with SHA-256, byte size, frame count, channels,
+container, and codec subtype. Transcript scores identify the faster-whisper
+package version and requested model alongside the transcript and WER fields.
 For different lines, score each against its own reference. `--timbre` can be
 used without ASR: entry *j* of `mfcc_distance_to_prior` is the cosine distance
 to input *j* (zero-based, earlier inputs only). Silence has no distance

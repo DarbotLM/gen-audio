@@ -28,7 +28,7 @@ kokoro-torch = []
 kokoro-gpu = []
 misaki = []
 dev = []
-asr = []
+asr = ["num2words>=0.5.14"]
 # VibeVoice-1.5B inference runtime (VibeVoice-community @ 952326d, which is
 # located by env/config and never vendored). Inference only: datasets, gradio,
 # peft, ml-collections, absl-py, av and aiortc from upstream's pyproject are

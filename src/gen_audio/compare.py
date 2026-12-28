@@ -6,9 +6,12 @@ engine). This does not synthesize, and it does not pick a winner.
 
 from __future__ import annotations
 
+import hashlib
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
+import soundfile as sf
 
 from gen_audio.asr_wer import load_local_whisper, samples_16k, whisper_transcript, word_error_rate
 from gen_audio.audio_io import read_wav
@@ -31,6 +34,9 @@ def _read_score(engine_id: str, audio_path: Path) -> tuple[dict, np.ndarray, int
     if not engine:
         raise ValueError("engine id is empty")
     audio, sample_rate = read_wav(audio_path)
+    file_info = sf.info(audio_path)
+    with audio_path.open("rb") as source:
+        sha256 = hashlib.file_digest(source, "sha256").hexdigest()
     metrics = measure(audio, sample_rate)
     spec = ENGINES.get(engine)
     seconds = (audio.size / sample_rate) if sample_rate else 0.0
@@ -40,6 +46,14 @@ def _read_score(engine_id: str, audio_path: Path) -> tuple[dict, np.ndarray, int
         "engine_kind": None if spec is None else spec.kind,
         "engine_status": None if spec is None else spec.status,
         "path": str(audio_path),
+        "source": {
+            "sha256": sha256,
+            "bytes": audio_path.stat().st_size,
+            "frames": file_info.frames,
+            "channels": file_info.channels,
+            "format": file_info.format,
+            "subtype": file_info.subtype,
+        },
         "sample_rate": sample_rate,
         "seconds": seconds,
         "metrics": metrics.to_dict(),
@@ -87,6 +101,10 @@ def score_files(
     models = {}
     if reference is not None:
         models = {name: load_local_whisper(name) for name in dict.fromkeys(whisper_models or ("tiny.en",))}
+    try:
+        whisper_version = version("faster-whisper")
+    except PackageNotFoundError:
+        whisper_version = None
     rows = []
     signatures = []
     for engine, path in items:
@@ -100,7 +118,15 @@ def score_files(
             row["whisper_scores"] = {}
             for name, model in models.items():
                 hypothesis = whisper_transcript(model, mono)
-                score = {"transcript": hypothesis, "wer_raw": word_error_rate(reference, hypothesis)}
+                score = {
+                    "recognizer": {
+                        "package": "faster-whisper",
+                        "package_version": whisper_version,
+                        "model": name,
+                    },
+                    "transcript": hypothesis,
+                    "wer_raw": word_error_rate(reference, hypothesis),
+                }
                 if spoken_forms:
                     score["wer_normalized"] = word_error_rate(reference, hypothesis, spoken_forms=True)
                 row["whisper_scores"][name] = score

@@ -372,6 +372,19 @@ internal static class WingenAudioHost
             using var client = factory.CreateClient("wingen-worker");
             using var upstreamResponse = await client.SendAsync(upstreamRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             var responseBody = await ReadWorkerResponseAsync(upstreamResponse, cancellationToken);
+            if (responseBody is not null && upstreamResponse.IsSuccessStatusCode)
+            {
+                var reply = JsonNode.Parse(responseBody) as JsonObject;
+                if (reply?["ok"]?.GetValue<bool>() != false && reply?["engine"]?.ToString() != WorkerDomain.EngineId(engine))
+                {
+                    context.Response.StatusCode = StatusCodes.Status502BadGateway;
+                    await context.Response.WriteAsJsonAsync(new {
+                        ok = false, synthesizedSpeech = false,
+                        errors = new[] { new { code = "worker_identity_mismatch", message = "Unexpected upstream engine." } }
+                    }, cancellationToken);
+                    return;
+                }
+            }
             if (responseBody is not null && upstreamResponse.IsSuccessStatusCode && path is ("/generate" or "/v1/generate"))
             {
                 var node = JsonNode.Parse(responseBody)?.AsObject() ?? throw new JsonException("Invalid generation receipt.");
@@ -484,6 +497,10 @@ internal static class WingenAudioHost
 
         var receipt = JsonNode.Parse(responseBody) as JsonObject
             ?? throw new JsonException("Worker returned a non-object response.");
+        if (!response.IsSuccessStatusCode && receipt["ok"]?.GetValue<bool>() != false)
+            throw new InvalidDataException($"Worker returned HTTP {(int)response.StatusCode} with a success receipt.");
+        if (receipt["ok"]?.GetValue<bool>() != false && receipt["engine"]?.ToString() != WorkerDomain.EngineId(engine))
+            throw new InvalidDataException("Worker identity differs from the requested engine.");
         ValidateReceipt(action, receipt);
         if (receipt["ok"]?.GetValue<bool>() == false)
         {

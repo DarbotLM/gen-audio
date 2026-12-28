@@ -144,6 +144,13 @@ on stdout without changing the recordings:
 gen-audio-compare torch=first.wav onnx=second.wav --reference "The curtains deserved a bow." --whisper-model tiny.en --whisper-model small.en --spoken-forms --timbre
 ```
 
+With `--reference`, the default scorer requires exactly one of
+`GEN_AUDIO_NEMOTRON_ASR_MODEL` and `GEN_AUDIO_VIBEVOICE_ASR_MODEL`. The
+`asr_score` field identifies the recognizer and model. A missing or failing
+recognizer stops scoring. Use `--whisper-model` to explicitly select Whisper.
+Rows marked `caller_supplied` carry an unverified engine label. A matching
+synthesis receipt must agree with the engine label and WAV digest.
+
 Each requested faster-whisper model must be cached locally. Each gets the same
 mono 16 kHz samples, CPU int8 inference and beam size 5. Raw WER retains digits;
 `--spoken-forms` additionally uses `num2words` for English clock times, years
@@ -253,7 +260,7 @@ Public model card and README for `nvidia/personaplex-7b-v1` (Hugging Face, gated
 * The text prompt is free text passed as `--text-prompt`. It is not a role enum. The project's prompting guide uses an assistant role ("You are a wise and friendly teacher..."), customer-service roles, and casual conversation roles.
 * The offline entry point is `python -m moshi.offline` with `--voice-prompt`, `--text-prompt`, `--input-wav`, `--output-wav`, `--output-text`, and `--seed`.
 
-The license string is `NVIDIA Open Model License`. `access` is gated, provider `huggingface`, repo `nvidia/personaplex-7b-v1`, `requires_acceptance` true. `mock_offline_request` returns `input_wav`, `output_wav`, and `output_text` as null, `weights_loaded: false`, and `runnable: false`, because the model is gated and the request has no input wav. PersonaPlex is speech-to-speech and fails `validate_cast` on a text-to-speech slot. `pocket_tts` remains the compare-list CPU stand-in; it is not a PersonaPlex voice.
+The license string is `NVIDIA Open Model License`. Access to `nvidia/personaplex-7b-v1` is gated. The catalog helper `mock_offline_request` describes an empty request with `weights_loaded: false` and `runnable: false`. For inference, use the resident PersonaPlex worker with audio input or timed text and a voice prompt. CPU inference uses the same 7B checkpoint. Record Pocket TTS runs separately under `pocket_tts`.
 
 ## Cast map
 

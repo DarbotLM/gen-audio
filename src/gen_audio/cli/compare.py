@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--list-engines", action="store_true", help="print the compare-list ids and exit")
     parser.add_argument("--reference", help="exact English text shared by these renders; enables offline WER")
     parser.add_argument("--whisper-model", action="append", choices=("tiny.en", "small.en"),
-                        help="local recognizer for --reference (repeatable; default: tiny.en)")
+                        help="explicitly use Whisper instead of the configured ASR for --reference (repeatable)")
     parser.add_argument("--spoken-forms", action="store_true", help="also report number-normalized WER (num2words)")
     parser.add_argument("--timbre", action="store_true", help="compare MFCC profiles of the inputs, in order")
     parser.add_argument("--artifact-dir", help="copy the JSON here (or set GEN_AUDIO_ARTIFACT_DIR)")

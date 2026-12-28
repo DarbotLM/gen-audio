@@ -16,6 +16,7 @@ import soundfile as sf
 
 from gen_audio.audio_metadata import read_artist
 from gen_audio import cluster
+from gen_audio.model_clients import generate_worker, require_worker
 from gen_audio.cli import generate, synth
 from gen_audio.pipeline import AsrError, VideoError
 from gen_audio.legacy_adapters import EngineRefusal, _child_env, _missing_pocket, _synth_vibevoice
@@ -25,6 +26,28 @@ from gen_audio.model_workers.preflight import read_json, safetensors_header
 
 
 class ModelWorkerPreflightTests(unittest.TestCase):
+    def test_wrong_worker_cannot_report_personaplex_readiness_or_generation(self):
+        with mock.patch.dict(os.environ, {"GEN_AUDIO_PERSONAPLEX_WORKER_URL": "http://127.0.0.1:8997"}), \
+                mock.patch("gen_audio.model_clients.urlopen") as request:
+            for identity in ({}, {"engine": "pocket_tts"}, {"engine": "vibevoice"}):
+                reply = {"ok": True, "loaded": True, "synthesizedSpeech": True, **identity}
+                request.return_value.__enter__.return_value.read.return_value = json.dumps(reply).encode()
+                with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                    require_worker("personaplex")
+                with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                    generate_worker("personaplex", {})
+
+    def test_wrong_output_digest_stops_worker_copy(self):
+        with tempfile.TemporaryDirectory() as root:
+            src, dest = Path(root) / "input.wav", Path(root) / "output.wav"
+            src.write_bytes(b"changed")
+            reply = {"ok": True, "engine": "personaplex", "synthesizedSpeech": True,
+                     "output": str(src), "sha256": "0" * 64}
+            with mock.patch("gen_audio.model_clients.worker_request", return_value=reply), \
+                    self.assertRaisesRegex(ValueError, "digest mismatch"):
+                generate_worker("personaplex", {}, local_output=dest)
+            self.assertFalse(dest.exists())
+
     @staticmethod
     def cluster_node(name, **changes):
         value = {

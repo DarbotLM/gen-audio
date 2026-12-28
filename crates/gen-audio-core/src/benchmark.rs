@@ -23,7 +23,7 @@ pub fn reference_rows() -> &'static [BenchmarkRow] {
             metric: "teaser_wer",
             value: "22.22%",
             unit: "WER",
-            note: "Nemotron ASR on the short teaser. PersonaPlex-family stand-in.",
+            note: "Pocket TTS teaser. The historical notes attribute transcription to Nemotron ASR.",
         },
         BenchmarkRow {
             engine: "vibevoice",

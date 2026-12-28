@@ -241,6 +241,8 @@ def execute(request: Request, *, resident: dict | None = None) -> dict:
     execution = report["execution"]
     # Only expose placement and timing to remote hosts, not model paths or the device map.
     summary = {
+        "runtime_repository": report["runtime"]["repository"],
+        "runtime_revision": report["runtime"]["revision"],
         "execution": {
             "requested": {"backend": execution["requested"]["backend"]},
             "backend": execution["backend"],

@@ -107,7 +107,11 @@ function Invoke-WingenAudioNativeWorkerAction {
     }
     $json = @($output | Where-Object { $_ -match '^\s*\{' }) | Select-Object -Last 1
     if (-not $json) { throw 'wingen.audio.exe returned no worker receipt.' }
-    return ConvertFrom-WingenAudioWorkerJson -Json $json
+    $receipt = ConvertFrom-WingenAudioWorkerJson -Json $json
+    if ($Engine -in @('personaplex','vibevoice') -and $receipt.engine -ne $Engine) {
+        throw "Worker receipt does not identify the requested $Engine engine."
+    }
+    return $receipt
 }
 
 function Get-WingenAudioWorkerUrl {
@@ -199,6 +203,9 @@ function Invoke-WingenAudioWorkerRequest {
                         $buffer.Dispose()
                     }
                     $receipt = ConvertFrom-WingenAudioWorkerJson -Json $json
+                    if ($receipt.ok -eq $true -and (-not $response.IsSuccessStatusCode -or $receipt.engine -ne $Engine)) {
+                        throw "Invalid $Engine worker success receipt."
+                    }
                     if ($response.IsSuccessStatusCode -or $null -ne $receipt.PSObject.Properties['errors']) {
                         return $receipt
                     }

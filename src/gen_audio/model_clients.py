@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -46,7 +47,7 @@ def worker_request(
         with urlopen(request, timeout=timeout) as response:
             raw = response.read(_MAX_JSON + 1)
     except HTTPError as exc:
-        raw = exc.read(_MAX_JSON + 1)
+        raise ValueError(f"{engine} worker returned HTTP {exc.code}: {exc.read(1024).decode(errors='replace')}") from exc
     except URLError as exc:
         raise ValueError(f"{engine} worker is unavailable: {exc.reason}") from exc
     if len(raw) > _MAX_JSON:
@@ -59,6 +60,8 @@ def worker_request(
         raise ValueError(  # noqa: TRY004
             f"{engine} worker returned a non-object response"
         )
+    if value.get("ok") is not False and value.get("engine") != engine:
+        raise ValueError(f"{engine} worker identity mismatch: {value.get('engine')!r}")
     return value
 
 
@@ -107,10 +110,15 @@ def generate_worker(
         errors = receipt.get("errors", [])
         detail = errors[0].get("message") if errors and isinstance(errors[0], dict) else "unknown generation failure"
         raise ValueError(f"{engine} worker failed to generate: {detail}")
+    if not receipt.get("output") or not receipt.get("sha256"):
+        raise ValueError(f"{engine} worker receipt lacks output or SHA-256")
     if local_output is not None:
         source = Path(receipt["output"])
         if not source.is_file():
             raise ValueError(f"{engine} worker receipt names a missing WAV")
+        with source.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != receipt["sha256"]:
+                raise ValueError(f"{engine} worker WAV digest mismatch")
         local_output.parent.mkdir(parents=True, exist_ok=True)
         if source.resolve() != local_output.resolve():
             shutil.copy2(source, local_output)

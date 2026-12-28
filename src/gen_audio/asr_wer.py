@@ -56,10 +56,22 @@ def word_error_rate(reference: str, hypothesis: str, *, spoken_forms: bool = Fal
     return _levenshtein(ref, hyp) / float(len(ref))
 
 
+def configured_recognizer() -> tuple[str, str]:
+    """Use one explicit recognizer for both inference and reported scores."""
+    nemo = os.environ.get("GEN_AUDIO_NEMOTRON_ASR_MODEL", "").strip()
+    vibe = os.environ.get("GEN_AUDIO_VIBEVOICE_ASR_MODEL", "").strip()
+    if nemo and vibe:
+        raise AsrError("Conflicting ASR settings. Select either Nemotron or VibeVoice ASR.")
+    if nemo:
+        return "nemo-speech", nemo
+    if vibe:
+        return "VibeVoice ASR-HF", vibe
+    raise AsrError("Set GEN_AUDIO_NEMOTRON_ASR_MODEL or GEN_AUDIO_VIBEVOICE_ASR_MODEL for transcript QA")
+
+
 def recognizer_name() -> str:
-    if model_dir := os.environ.get("GEN_AUDIO_VIBEVOICE_ASR_MODEL"):
-        return "VibeVoice ASR-HF " + Path(model_dir).name
-    return os.environ.get("GEN_AUDIO_NEMOTRON_ASR_MODEL") or "faster-whisper tiny.en"
+    package, model = configured_recognizer()
+    return f"{package} {Path(model).name}"
 
 
 def transcribe(path: Path | str) -> str:
@@ -67,18 +79,18 @@ def transcribe(path: Path | str) -> str:
     wav = Path(path)
     if not wav.is_file():
         raise AsrError(f"ASR input is missing: {wav.name}")
-    if model_dir := os.environ.get("GEN_AUDIO_VIBEVOICE_ASR_MODEL"):
+    package, model_id = configured_recognizer()
+    if package == "VibeVoice ASR-HF":
         from gen_audio.audio_io import read_wav
 
         try:
             audio, rate = read_wav(wav)
             with _VIBEVOICE_LOCK:
-                recognizer = _vibevoice_recognizer(Path(model_dir).resolve())
+                recognizer = _vibevoice_recognizer(Path(model_id).resolve())
                 return recognizer.transcribe(audio, rate, context=os.environ.get("GEN_AUDIO_VIBEVOICE_ASR_CONTEXT"))["text"]
         except Exception as exc:
             raise AsrError(f"VibeVoice ASR failed: {exc}") from exc
-    model_id = os.environ.get("GEN_AUDIO_NEMOTRON_ASR_MODEL")
-    if model_id:
+    if package == "nemo-speech":
         encoder = os.environ.get("GEN_AUDIO_NEMOTRON_ASR_ENCODER")
         if not encoder and "nemotron-3.5-asr-streaming" in Path(model_id).name.lower() and wav.suffix.lower() == ".wav":
             import numpy as np
@@ -98,14 +110,7 @@ def transcribe(path: Path | str) -> str:
             except (OSError, sf.SoundFileError, ValueError) as exc:
                 raise AsrError(f"Could not prepare Nemotron input: {exc}") from exc
         return run_nemotron(wav, model_id, encoder=encoder)
-    from gen_audio.audio_io import read_wav
-
-    model = load_local_whisper("tiny.en")
-    try:
-        audio, rate = read_wav(wav)
-        return whisper_transcript(model, samples_16k(audio, rate), vad_filter=True)
-    except (OSError, RuntimeError, ValueError) as exc:
-        raise AsrError(f"faster-whisper failed on {wav.name}: {exc}") from exc
+    raise AsrError(f"Unsupported ASR package: {package}")
 
 
 def samples_16k(audio, rate: int):

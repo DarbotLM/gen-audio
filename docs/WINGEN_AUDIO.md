@@ -144,6 +144,23 @@ The public VibeVoice/PersonaPlex ports remain `8996` and `8997`. Isolated model
 workers use private local ports and are addressed through the native
 `worker-server` front end.
 
+For CPU-only PersonaPlex, install `runtimes/requirements-personaplex-hybrid.txt`
+in the isolated CPython 3.12 worker environment. The CUDA-capable wheel also
+supports `--backend cpu`. Start the worker on loopback before the native HTTP
+front end. From the checkout with `PYTHONPATH` set to the absolute `src` path,
+use these commands in separate terminals with your existing weights and voices.
+
+```powershell
+.\.venv-personaplex-hybrid\Scripts\python.exe -s -P -B -m gen_audio.model_workers.service --engine personaplex --backend cpu --device-index 0 --model-dir $env:GEN_AUDIO_PERSONAPLEX_MODEL --tokenizer "$env:GEN_AUDIO_PERSONAPLEX_MODEL\tokenizer_spm_32k_3.model" --voice-root $env:GENAID_VOICES_DIR --output-root .\outputs --port 18997
+wingen.audio.exe worker-server --engine personaplex --listen http://127.0.0.1:8997 --upstream http://127.0.0.1:18997
+```
+
+Set `GEN_AUDIO_PERSONAPLEX_WORKER_URL=http://127.0.0.1:8997` for the client.
+Run `gen-audio-7b load --engine personaplex`. Verify that status reports
+`engine=personaplex`, `loaded=true`, `execution.backend=cpu` and zero GPU
+layers. DLM Speech uses the direct WebSocket at `ws://127.0.0.1:18997/api/chat`.
+Verify generated speech separately against the WAV and synthesis receipt.
+
 ### Placement and queued speech
 
 In `runtimes\cluster.windows.json`, set a positive finite `weight` per node.

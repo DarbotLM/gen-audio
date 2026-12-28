@@ -228,7 +228,7 @@ class WorkerService:
             persona=body.get("persona") if self.engine == "personaplex" else None,
             voice_refs=refs,
             voice_code=body.get("voiceCode"),
-            max_new_tokens=int(body.get("maxNewTokens", 256)),
+            max_new_tokens=int(body.get("maxNewTokens", 512 if self.engine == "personaplex" and starts else 256)),
             max_seconds=float(body.get("maxSeconds", 30)),
             timeout_seconds=float(body.get("timeoutSeconds", 900)),
             seed=int(body.get("seed", 0)),

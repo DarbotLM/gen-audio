@@ -10,7 +10,8 @@ from unittest import mock
 import numpy as np
 import soundfile as sf
 
-from gen_audio.asr_wer import transcribe, word_error_rate
+from gen_audio.asr_wer import AsrError, transcribe, word_error_rate
+from gen_audio.compare import score_files, score_wav
 from gen_audio.audio_io import read_wav, write_wav
 from gen_audio.audio_metadata import agent_metadata, read_artist, tag_wav
 from gen_audio.cli.improve import main
@@ -19,6 +20,46 @@ from gen_audio.model_workers.runtime import publish
 
 
 class AudioMetadataTests(unittest.TestCase):
+    def test_compare_uses_configured_nemotron_and_never_retries_whisper(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "sample.wav"
+        write_wav(path, np.sin(np.arange(24000) * 0.05).astype(np.float32) * 0.1, 24000)
+        with mock.patch.dict(os.environ, {"GEN_AUDIO_NEMOTRON_ASR_MODEL": "nemotron-3.5"}, clear=True), \
+                mock.patch("gen_audio.compare.load_local_whisper") as whisper, \
+                mock.patch("gen_audio.asr_wer.run_nemotron", return_value="ready") as decode:
+            row, = score_files([("external", path)], reference="ready")
+            self.assertEqual(row["engine_source"], "caller_supplied")
+            self.assertEqual(row["asr_score"]["recognizer"], {"package": "nemo-speech", "model": "nemotron-3.5"})
+            self.assertEqual(row["asr_score"]["wer_raw"], 0.0)
+            self.assertNotIn("whisper_scores", row)
+            decode.side_effect = AsrError("unavailable")
+            with self.assertRaisesRegex(AsrError, "unavailable"):
+                score_files([("external", path)], reference="ready")
+            whisper.assert_not_called()
+
+    def test_conflicting_and_unconfigured_asr_fail_before_inference(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "sample.wav"
+        path.touch()
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(AsrError, "GEN_AUDIO_NEMOTRON_ASR_MODEL"):
+                transcribe(path)
+            os.environ.update(GEN_AUDIO_NEMOTRON_ASR_MODEL="nemotron-3.5", GEN_AUDIO_VIBEVOICE_ASR_MODEL="other")
+            with self.assertRaisesRegex(AsrError, "Conflicting"):
+                transcribe(path)
+
+    def test_personaplex_label_must_match_synthesis_receipt_and_audio(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "sample.wav"
+        write_wav(path, np.sin(np.arange(24000) * 0.05).astype(np.float32) * 0.1, 24000)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest = path.with_suffix(".synth.json")
+        manifest.write_text(json.dumps({"engine": "pocket_tts", "sha256": digest}))
+        with self.assertRaisesRegex(ValueError, "Engine label"):
+            score_wav("personaplex", path)
+        manifest.write_text(json.dumps({"engine": "personaplex", "sha256": "0" * 64}))
+        with self.assertRaisesRegex(ValueError, "digest"):
+            score_wav("personaplex", path)
+        manifest.write_text(json.dumps({"engine": "personaplex", "sha256": digest}))
+        self.assertEqual(score_wav("personaplex", path)["engine_source"], "matching_synthesis_receipt")
+
     def test_spoken_form_wer_normalizes_clocks_years_and_ordinals(self):
         reference = "Meet at 3:05 p.m. on November 2nd, 2025."
         hypothesis = "Meet at three oh five p m on November second twenty twenty-five."

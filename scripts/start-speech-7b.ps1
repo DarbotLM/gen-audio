@@ -59,15 +59,20 @@ function Start-ResidentWorker {
         [string[]]$Arguments,
         [int]$Port
     )
-    try {
+    $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($listener) {
         $existing = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/status" -TimeoutSec 2
-        $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        if ($existing -and $listener) {
-            return Get-Process -Id $listener.OwningProcess
+        if ($existing.engine -ne $Name -or $existing.ok -ne $true) {
+            throw "Port $Port did not return a healthy $Name worker."
         }
-    } catch {
-        Write-Verbose "No existing $Name worker is ready on port $Port."
+        $placement = if ($existing.loaded) { $existing } else {
+            Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/preflight" -TimeoutSec 30
+        }
+        if ($placement.engine -ne $Name -or $placement.execution.backend -ne $Backend) {
+            throw "The existing $Name worker does not match the requested $Backend backend."
+        }
+        return Get-Process -Id $listener.OwningProcess
     }
     $stdout = Join-Path $RuntimeRoot "$Name.stdout.log"
     $stderr = Join-Path $RuntimeRoot "$Name.stderr.log"
@@ -135,7 +140,7 @@ function Start-ResidentWorker {
         }
         try {
             $status = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/status" -TimeoutSec 2
-            if ($null -ne $status) {
+            if ($status.engine -eq $Name) {
                 $listener = Get-NetTCPConnection -LocalPort $Port -State Listen |
                     Select-Object -First 1
                 $process = Get-Process -Id $listener.OwningProcess
@@ -157,7 +162,7 @@ function Invoke-ResidentLoad {
         -ContentType "application/json" `
         -Body "{}" `
         -TimeoutSec 1800
-    if ($result.loaded -ne $true) {
+    if ($result.engine -ne $Name -or $result.loaded -ne $true -or $result.execution.backend -ne $Backend) {
         throw "$Name did not load: $($result | ConvertTo-Json -Compress)"
     }
 }
@@ -165,7 +170,10 @@ function Invoke-ResidentLoad {
 $VibePython = Join-Path $RepoRoot ".venv-vibevoice-hybrid\Scripts\python.exe"
 $PersonaPython = Join-Path $RepoRoot ".venv-personaplex-hybrid\Scripts\python.exe"
 $DlmPython = Join-Path $RepoRoot ".venv-dlm-speech\Scripts\dlm-speech.exe"
-foreach ($runtime in @($VibePython, $PersonaPython)) {
+$requiredRuntimes = @()
+if ($Engine -ne 'personaplex') { $requiredRuntimes += $VibePython }
+if ($Engine -ne 'vibevoice') { $requiredRuntimes += $PersonaPython }
+foreach ($runtime in $requiredRuntimes) {
     if (-not (Test-Path -LiteralPath $runtime -PathType Leaf)) {
         throw "Missing isolated 7B runtime: $runtime"
     }
@@ -228,9 +236,17 @@ if (-not $SkipDlmSpeech -and $persona) {
     if (-not (Test-Path -LiteralPath $DlmPython -PathType Leaf)) {
         throw "Missing DLM Speech executable: $DlmPython. Use -SkipDlmSpeech or install that isolated runtime."
     }
-    $env:DLM_SPEECH_PERSONAPLEX_DEVICE_PROFILE = "gpu"
-    $env:DLM_SPEECH_PERSONAPLEX_GPU_ENABLED = "1"
-    $env:DLM_SPEECH_PERSONAPLEX_GPU_URL = "ws://127.0.0.1:8997/api/chat"
+    # The WebSocket route is on the resident worker. The native HTTP proxy handles REST only.
+    $env:DLM_SPEECH_PERSONAPLEX_URL = "ws://127.0.0.1:18997/api/chat"
+    if ($Backend -eq 'cpu') {
+        $env:DLM_SPEECH_PERSONAPLEX_DEVICE_PROFILE = "cpu"
+        $env:DLM_SPEECH_PERSONAPLEX_GPU_ENABLED = "0"
+        $env:DLM_SPEECH_PERSONAPLEX_CPU_URL = $env:DLM_SPEECH_PERSONAPLEX_URL
+    } else {
+        $env:DLM_SPEECH_PERSONAPLEX_DEVICE_PROFILE = "gpu"
+        $env:DLM_SPEECH_PERSONAPLEX_GPU_ENABLED = "1"
+        $env:DLM_SPEECH_PERSONAPLEX_GPU_URL = $env:DLM_SPEECH_PERSONAPLEX_URL
+    }
     $env:DLM_SPEECH_VIBEVOICE_ENABLED = "0"
     $dlm = Start-Process `
         -FilePath $DlmPython `

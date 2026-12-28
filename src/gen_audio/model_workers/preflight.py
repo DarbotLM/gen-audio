@@ -69,6 +69,13 @@ def _runtime_versions(spec: dict) -> dict[str, str]:
                 raise WorkerError("runtime_mismatch", "Use the pinned PersonaPlex ROCm wheel without Kyutai Moshi")
         elif not isinstance(vcs, dict) or vcs.get("commit_id") != spec["revision"]:
             raise WorkerError("runtime_mismatch", f"{provider.name} must be installed from {spec['revision']}")
+        if spec["engine"] == "personaplex":
+            from importlib.util import find_spec
+
+            module = find_spec("moshi")
+            if (module is None or not module.origin
+                    or Path(module.origin).resolve() != provider.locate_file("moshi/__init__.py").resolve()):
+                raise WorkerError("runtime_mismatch", "PersonaPlex must load Moshi from the pinned provider")
         # Check the provider's mandatory constraints as well: matching the top-level
         # pins alone does not make a --no-deps installation compatible.
         for source, entries in ((spec["requirements"], lines), (provider.name, provider.requires or [])):

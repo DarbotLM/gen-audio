@@ -118,7 +118,7 @@
         <button type="button" class="fp-btn" id="fp-resize" title="Drag to resize, click to cycle sizes" aria-label="Resize player. Drag or use plus and minus. Click to cycle sizes.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V4h7M4 4l16 16M13 20h7v-7"/></svg>
         </button>
-        <div class="fp-face">
+        <div class="fp-face fp-player" data-fp-face="player">
           <span id="fp-time" class="fp-time">0:00 / 0:00</span>
           <span id="fp-title" class="fp-title">Library clip</span>
           <div class="fp-transport">
@@ -139,6 +139,43 @@
             </button>
           </div>
         </div>
+        <section class="fp-face fp-media-face" data-fp-face="video" hidden aria-label="Full video playback">
+          <video id="fp-video" playsinline muted preload="metadata" aria-label="Selected clip video"></video>
+          <div class="fp-media-empty" id="fp-video-empty">
+            <span>Select a clip with a rendered video or open a full video</span>
+            <button type="button" id="fp-video-open">Open full video</button>
+            <input id="fp-video-file" type="file" accept="video/*" hidden>
+          </div>
+          <div class="fp-media-caption">
+            <strong id="fp-video-title">Full video</strong>
+            <span id="fp-video-time">0:00 / 0:00</span>
+          </div>
+        </section>
+        <section class="fp-face fp-media-face fp-cube-face" data-fp-face="cube" hidden aria-label="Through-cube playback">
+          <canvas id="fp-cube-viewport" aria-label="Live through-cube Bitdot view synchronized to the active audio"></canvas>
+          <canvas id="fp-cube-labels" class="cube-labels" aria-hidden="true"></canvas>
+          <div class="fp-media-empty" id="fp-cube-empty">Select a clip with a measured Bitdot cube</div>
+          <div class="fp-cube-readout">
+            <strong id="fp-cube-title">Through cube</strong>
+            <span id="fp-cube-time">0:00 / 0:00</span>
+            <span id="fp-cube-slice">Time slice</span>
+          </div>
+        </section>
+        <section class="fp-face fp-text-face" data-fp-face="captions" hidden aria-label="Large synchronized captions">
+          <span class="fp-face-kicker">Closed captions</span>
+          <p id="fp-caption-text">Select a captioned recording</p>
+          <span id="fp-caption-meta">0:00 / 0:00</span>
+        </section>
+        <section class="fp-face fp-builder-face" data-fp-face="builder" hidden aria-label="Voice builder face"></section>
+        <section class="fp-face fp-content-face fp-genaid-face" data-fp-face="genaid" hidden aria-label="GenAid Audio face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="studio" data-fp-slide="studio" hidden aria-label="Studio face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="models" data-fp-slide="models" hidden aria-label="Agent Voice Models face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="profiles" data-fp-slide="profiles" hidden aria-label="Agent Voice Profiles face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="agentvoice" data-fp-slide="agentvoice" hidden aria-label="AgentVoice face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="audio" data-fp-slide="library" hidden aria-label="Audio face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="audio-agentvoice" data-fp-slide="audio-agentvoice" hidden aria-label="Audio AgentVoice face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="plugins" data-fp-slide="connectors" hidden aria-label="Plugins face"></section>
+        <section class="fp-face fp-content-face" data-fp-face="pipeline" data-fp-slide="pipeline" hidden aria-label="Pipeline face"></section>
         <div class="fp-back">
           <div class="fp-tabs" role="group" aria-label="Player details">
             <button type="button" data-fp-view="controls">Controls</button>
@@ -163,6 +200,44 @@
           <pre id="fp-data" aria-label="Live player data" tabindex="0"></pre>
           <pre id="fp-schema" aria-label="Player JSON schema" tabindex="0"></pre>
           <button type="button" class="fp-return" data-fp-view="player">Back to player</button>
+        </div>
+        <div class="fp-face-nav" role="group" aria-label="Floating widget face navigation">
+          <button type="button" class="fp-btn" data-fp-face-step="-1" aria-label="Previous face" title="Previous face">‹</button>
+          <label>
+            <span class="sr-only">Choose widget face</span>
+            <select id="fp-face-picker" aria-label="Choose widget face">
+              <option value="player">Player</option>
+              <option value="video">Full video</option>
+              <option value="cube">Through cube</option>
+              <option value="captions">Captions</option>
+              <option value="builder">Voice builder</option>
+              <option value="genaid">GenAid Audio</option>
+              <option value="studio">Studio</option>
+              <option value="models">Models</option>
+              <option value="profiles">Voice tools</option>
+              <option value="agentvoice">AgentVoice</option>
+              <option value="audio">Audio</option>
+              <option value="audio-agentvoice">Audio · AgentVoice</option>
+              <option value="plugins">Plugins</option>
+              <option value="pipeline">Pipeline</option>
+              <option value="controls">Controls</option>
+              <option value="data">Data</option>
+              <option value="schema">Schema</option>
+            </select>
+          </label>
+          <button type="button" class="fp-btn" data-fp-face-step="1" aria-label="Next face" title="Next face">›</button>
+        </div>
+        <div class="fp-floating-transport" role="group" aria-label="Floating playback controls">
+          <button type="button" class="fp-btn" data-fp-action="previous" aria-label="Previous track" title="Previous track">
+            <svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 8 12l11 7Z" /></svg>
+          </button>
+          <button type="button" class="fp-btn fp-overlay-play" data-fp-action="play" aria-label="Play" title="Play">
+            <svg class="solid play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
+            <svg class="solid pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          </button>
+          <button type="button" class="fp-btn" data-fp-action="next" aria-label="Next track" title="Next track">
+            <svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l11 7-11 7Z" /></svg>
+          </button>
         </div>
       </section>
     </div>

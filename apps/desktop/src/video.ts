@@ -542,6 +542,12 @@ export function bindVideo(section: HTMLElement, actions: VideoActions) {
   }
 
   async function select(clip: VideoClip) {
+    document.dispatchEvent(new CustomEvent("gen-audio:floating-clip", {
+      detail: {
+        ...clip,
+        loadVideo: clip.mp4 && clip.saved ? () => actions.loadSaved(clip.mp4!) : undefined,
+      },
+    }));
     if (current?.id === clip.id && current.cube === clip.cube && current.wav === clip.wav && current.spectrum === clip.spectrum) {
       current = clip;
       desk.querySelector("[data-st-title]")!.textContent = clip.title;

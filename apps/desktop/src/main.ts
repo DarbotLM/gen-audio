@@ -98,6 +98,10 @@ const loadShippedDocument = async (): Promise<ViewportDocument> => releaseDoc as
 const loadDevAssets = async (): Promise<unknown[]> => [];
 
 const board = required("#board");
+document.addEventListener("gen-audio:floating-open-slide", (event) => {
+  const slideId = (event as CustomEvent<{ slideId?: string }>).detail?.slideId;
+  if (slideId) goToSlideId(board, slideId);
+});
 setTileCubeOpener((url, id) => reportAsync(openCube(url, id), "cube"));
 new MutationObserver(() => { releaseDetachedVoiceEditors(); releaseDetachedActorTracks(); releaseDetachedTileCubes(); }).observe(board, { childList: true, subtree: true });
 const empty = required("#empty");

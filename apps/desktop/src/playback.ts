@@ -4,7 +4,10 @@ import { recordingProfiles, type AgentProfile } from "./library-meta";
 import { VOICE_BANDS } from "./voice-dsp";
 import { clipDrivesCube } from "./clock-bind";
 import { PlaybackOrder } from "./playback-order";
-import { getCubeMeta, setCubeScrub, startLiveCubeClock, stopLiveCubeClock } from "./cubeview";
+import {
+  bindFloatingCube, formatClock as cubeFormatClock, getCubeMeta, getFloatingCubeMeta, playheadAt, setCubeScrub,
+  setFloatingCubeCamera, setVideoCubeTime, startLiveCubeClock, stopLiveCubeClock,
+} from "./cubeview";
 import { surfaceUiError, type PlayOrigin } from "./play-control";
 import { Seeker, type MediaLike, type SeekResult } from "./seek";
 export type { PlayOrigin };
@@ -12,6 +15,35 @@ export type { PlayOrigin };
 export interface PlayInfo {
   origin: PlayOrigin;
 }
+
+const FLOATING_VIEWS = [
+  "player", "video", "cube", "captions", "builder", "genaid", "studio", "models", "profiles", "agentvoice",
+  "audio", "audio-agentvoice", "plugins", "pipeline", "controls", "data", "schema",
+] as const;
+const FLOATING_MODEL_LINKS = [
+  { title: "VibeVoice 1.5B", detail: "Microsoft · local CPU model card", href: "https://huggingface.co/microsoft/VibeVoice-1.5B" },
+  { title: "VibeVoice Realtime 0.5B", detail: "Microsoft · streaming model card", href: "https://huggingface.co/microsoft/VibeVoice-Realtime-0.5B" },
+  { title: "VibeVoice 7B", detail: "Hybrid/GPU model registry entry", href: "https://huggingface.co/vibevoice/VibeVoice-7B" },
+  { title: "PersonaPlex 7B v1", detail: "NVIDIA · gated weights", href: "https://huggingface.co/nvidia/personaplex-7b-v1" },
+  { title: "PersonaPlex code", detail: "NVIDIA · reference implementation", href: "https://github.com/NVIDIA/personaplex" },
+  { title: "GenAid", detail: "Episode prompting framework", href: "https://github.com/darbotlabs/genaid" },
+  { title: "GenAid voices", detail: "Voice and prompt library", href: "https://github.com/DarbotLM/genaid-voices" },
+] as const;
+type FloatingView = typeof FLOATING_VIEWS[number];
+type FloatingClip = {
+  id: string;
+  title: string;
+  mp4?: string;
+  cube?: string;
+  duration?: number;
+  saved?: boolean;
+  loadVideo?: (() => Promise<Blob | null>);
+};
+let floatingClip: FloatingClip | null = null;
+let floatingVideoUrl: string | null = null;
+let floatingVideoObjectUrl = "";
+let floatingStandaloneVideo = false;
+let floatingStandaloneVideoName = "";
 /** HTML audio transport for library tiles. Missing files stay missing. */
 
 export const voiceGains = new Map<string, readonly number[]>();
@@ -407,6 +439,370 @@ function floater(): {
   return { root, btn, title, scrub, time };
 }
 
+function floatingView(): FloatingView {
+  const value = document.querySelector<HTMLElement>("#fp-watch")?.dataset.view;
+  return FLOATING_VIEWS.includes(value as FloatingView) ? value as FloatingView : "player";
+}
+
+function showFloatingView(value: string): void {
+  const view: FloatingView = FLOATING_VIEWS.includes(value as FloatingView) ? value as FloatingView : "player";
+  const watch = document.querySelector<HTMLElement>("#fp-watch");
+  if (!watch) return;
+  watch.dataset.view = view;
+  for (const face of watch.querySelectorAll<HTMLElement>("[data-fp-face]")) {
+    face.hidden = face.dataset.fpFace !== view;
+  }
+  const picker = watch.querySelector<HTMLSelectElement>("#fp-face-picker");
+  if (picker && picker.value !== view) picker.value = view;
+  for (const tab of watch.querySelectorAll<HTMLButtonElement>(".fp-tabs button")) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.fpView === view));
+  }
+  if (view === "cube") {
+    setFloatingCubeCamera("through");
+    const canvas = watch.querySelector<HTMLCanvasElement>("#fp-cube-viewport");
+    canvas?.setAttribute("aria-label", "Live through-cube Bitdot view synchronized to the active audio");
+  }
+  refreshFloatingContent(view);
+}
+
+function stepFloatingView(direction: number): void {
+  const current = FLOATING_VIEWS.indexOf(floatingView());
+  showFloatingView(FLOATING_VIEWS[(current + direction + FLOATING_VIEWS.length) % FLOATING_VIEWS.length]);
+}
+
+function compactText(node: Element | null, fallback = ""): string {
+  return (node?.textContent ?? "").replace(/\s+/g, " ").trim() || fallback;
+}
+
+function renderFloatingContentFaces(): void {
+  const watch = document.querySelector<HTMLElement>("#fp-watch");
+  if (!watch) return;
+  for (const face of watch.querySelectorAll<HTMLElement>(".fp-content-face")) {
+    const slideId = face.dataset.fpSlide;
+    const slide = slideId ? document.querySelector<HTMLElement>(`.slide[data-slide="${slideId}"]`) : null;
+    const title = compactText(slide?.querySelector(".slide-banner h3") ?? null,
+      face.getAttribute("aria-label")?.replace(/ face$/, "") ?? face.dataset.fpFace ?? "Gen-Audio");
+    const description = compactText(slide?.querySelector(".slide-banner p") ?? null,
+      slideId === "studio" ? "Playback, captions, catalog, queue and connected tools in one round face." : "");
+    const cards = slide?.querySelectorAll<HTMLElement>(".card, .st-widget") ?? [];
+    const items = [...cards].slice(0, slideId === "models" ? 3 : cards.length).map((card) => {
+      const heading = compactText(card.querySelector("h2, h3, strong, [aria-label]") ?? null,
+        card.getAttribute("aria-label") ?? "Live tile");
+      const text = compactText(card.querySelector(".hint, .status, output, p") ?? null, card.dataset.kind ?? "");
+      return { heading: heading.slice(0, 96), text: text.slice(0, 150) };
+    });
+    face.replaceChildren();
+    const heading = document.createElement("header");
+    heading.className = "fp-content-heading";
+    const kicker = document.createElement("span");
+    kicker.textContent = "Gen-Audio faceplate";
+    const h2 = document.createElement("h2");
+    h2.textContent = title;
+    const copy = document.createElement("p");
+    copy.textContent = description;
+    heading.append(kicker, h2, copy);
+    const list = document.createElement("div");
+    list.className = "fp-content-items";
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "fp-content-item";
+      const name = document.createElement("strong");
+      name.textContent = item.heading;
+      const detail = document.createElement("span");
+      detail.textContent = item.text;
+      row.append(name, detail);
+      list.append(row);
+    }
+    if (!items.length) {
+      const row = document.createElement("div");
+      row.className = "fp-content-item";
+      row.textContent = "This AgentCard is available in the main workspace.";
+      list.append(row);
+    }
+    const modelLinks = document.createElement("div");
+    modelLinks.className = "fp-model-links";
+    if (slideId === "models") {
+      for (const model of FLOATING_MODEL_LINKS) {
+        const link = document.createElement("a");
+        link.href = model.href;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        link.title = model.detail;
+        link.textContent = model.title;
+        modelLinks.append(link);
+      }
+    }
+
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "fp-open-face";
+    open.textContent = `Open ${title}`;
+    open.addEventListener("click", () => {
+      document.dispatchEvent(new CustomEvent("gen-audio:floating-open-slide", { detail: { slideId } }));
+    });
+    face.append(heading, list, ...(slideId === "models" ? [modelLinks] : []), open);
+  }
+}
+
+function renderFloatingBuilder(): void {
+  const face = document.querySelector<HTMLElement>('[data-fp-face="builder"]');
+  const sourceVoice = document.querySelector<HTMLSelectElement>("#voice");
+  const sourceDuration = document.querySelector<HTMLSelectElement>("#duration");
+  const sourcePrompt = document.querySelector<HTMLTextAreaElement>("#prompt");
+  const generate = document.querySelector<HTMLButtonElement>("#generate-podcast");
+  if (!face || !sourceVoice || !sourceDuration || !sourcePrompt || !generate) return;
+  face.replaceChildren();
+  const heading = document.createElement("header");
+  heading.className = "fp-content-heading";
+  const kicker = document.createElement("span");
+  kicker.textContent = "Live Gen-Audio controls";
+  const title = document.createElement("h2");
+  title.textContent = "Voice Builder";
+  heading.append(kicker, title);
+  const form = document.createElement("div");
+  form.className = "fp-builder-form";
+  const profileLabel = document.createElement("label");
+  const profileTitle = document.createElement("span");
+  profileTitle.textContent = "Agent Voice Profile";
+  profileLabel.append(profileTitle);
+  for (const source of document.querySelectorAll<HTMLSelectElement>("#agents .agent-slot")) {
+    const select = source.cloneNode(true) as HTMLSelectElement;
+    select.removeAttribute("id");
+    select.value = source.value;
+    select.addEventListener("change", () => {
+      source.value = select.value;
+      source.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    profileLabel.append(select);
+  }
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "fp-builder-add";
+  add.textContent = "+ Add profile";
+  add.addEventListener("click", () => {
+    document.querySelector<HTMLButtonElement>("#add-agent")?.click();
+    renderFloatingBuilder();
+  });
+  profileLabel.append(add);
+  const modelLabel = document.createElement("label");
+  const modelTitle = document.createElement("span");
+  modelTitle.textContent = "Agent Voice Model";
+  const voice = sourceVoice.cloneNode(true) as HTMLSelectElement;
+  voice.removeAttribute("id");
+  voice.value = sourceVoice.value;
+  voice.addEventListener("change", () => {
+    sourceVoice.value = voice.value;
+    sourceVoice.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  modelLabel.append(modelTitle, voice);
+  const durationLabel = document.createElement("label");
+  const durationTitle = document.createElement("span");
+  durationTitle.textContent = "Duration";
+  const duration = sourceDuration.cloneNode(true) as HTMLSelectElement;
+  duration.removeAttribute("id");
+  duration.value = sourceDuration.value;
+  duration.addEventListener("change", () => {
+    sourceDuration.value = duration.value;
+    sourceDuration.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  durationLabel.append(durationTitle, duration);
+  const prompt = document.createElement("textarea");
+  prompt.value = sourcePrompt.value;
+  prompt.rows = 3;
+  prompt.placeholder = sourcePrompt.placeholder;
+  prompt.setAttribute("aria-label", "Voice builder prompt");
+  prompt.addEventListener("input", () => { sourcePrompt.value = prompt.value; });
+  form.append(profileLabel, modelLabel, durationLabel, prompt);
+  const actions = document.createElement("div");
+  actions.className = "fp-builder-actions";
+  const tools = document.createElement("button");
+  tools.type = "button";
+  tools.textContent = "Open Voice tools";
+  tools.addEventListener("click", () => showFloatingView("profiles"));
+  const build = document.createElement("button");
+  build.type = "button";
+  build.className = "primary";
+  build.textContent = generate.textContent ?? "Generate";
+  build.addEventListener("click", () => {
+    sourcePrompt.value = prompt.value;
+    generate.click();
+  });
+  actions.append(tools, build);
+  const help = document.createElement("p");
+  help.textContent = compactText(document.querySelector("#voice-hint"), "VibeVoice and PersonaPlex use their configured local runtimes.");
+  face.append(heading, form, actions, help);
+}
+
+function renderFloatingGenaid(): void {
+  const face = document.querySelector<HTMLElement>('[data-fp-face="genaid"]');
+  if (!face) return;
+  face.replaceChildren();
+  const heading = document.createElement("header");
+  heading.className = "fp-content-heading";
+  const kicker = document.createElement("span");
+  kicker.textContent = "GenAid Audio node";
+  const title = document.createElement("h2");
+  title.textContent = "AgentYankers · Episode";
+  const copy = document.createElement("p");
+  copy.textContent = "Consent-gated calls, voiceover plans, local VibeVoice/PersonaPlex rendering, and GenAid episode manifests.";
+  heading.append(kicker, title, copy);
+  const routes = document.createElement("div");
+  routes.className = "fp-genaid-routes";
+  for (const [label, route] of [
+    ["Health", "http://127.0.0.1:8002/genaid-audio/health"],
+    ["Ready", "http://127.0.0.1:8002/genaid-audio/ready"],
+    ["AgentYankers", "http://127.0.0.1:8002/genaid-audio/agentyankers"],
+  ] as const) {
+    const row = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = label;
+    const status = document.createElement("span");
+    status.textContent = "Checking…";
+    row.append(name, status);
+    routes.append(row);
+    void fetch(route, { signal: AbortSignal.timeout(2500) })
+      .then(async response => ({ response, body: await response.text() }))
+      .then(({ response, body }) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        status.textContent = body.length > 0 ? "Available" : "Ready";
+        status.dataset.status = "ready";
+      })
+      .catch(error => {
+        status.textContent = error instanceof Error ? `Unavailable · ${error.message}`.slice(0, 80) : "Unavailable";
+        status.dataset.status = "unavailable";
+      });
+  }
+  const links = document.createElement("div");
+  links.className = "fp-model-links";
+  for (const [label, href] of [
+    ["GenAid framework", "https://github.com/darbotlabs/genaid"],
+    ["GenAid voices", "https://github.com/DarbotLM/genaid-voices"],
+    ["AgentYankers guide", "https://github.com/DarbotLM/gen-audio/blob/main/docs/AGENT_YANKERS.md"],
+  ] as const) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = label;
+    links.append(link);
+  }
+  face.append(heading, routes, links);
+}
+
+function refreshFloatingVideo(): void {
+  const video = document.querySelector<HTMLVideoElement>("#fp-video");
+  const empty = document.querySelector<HTMLElement>("#fp-video-empty");
+  const title = document.querySelector<HTMLElement>("#fp-video-title");
+  if (!video || !empty || !title) return;
+  if (floatingStandaloneVideo && floatingVideoObjectUrl) {
+    title.textContent = floatingStandaloneVideoName;
+    empty.hidden = true;
+    return;
+  }
+  title.textContent = floatingClip?.title ?? "Full video";
+  const url = floatingClip?.mp4 ?? "";
+  if (!url) {
+    empty.hidden = false;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    floatingVideoUrl = null;
+    if (floatingVideoObjectUrl) URL.revokeObjectURL(floatingVideoObjectUrl);
+    floatingVideoObjectUrl = "";
+    return;
+  }
+  const key = floatingClip?.saved && floatingClip.loadVideo ? `saved:${floatingClip.id}:${url}` : url;
+  if (floatingVideoUrl !== key) {
+    floatingVideoUrl = key;
+    video.pause();
+    if (floatingClip?.saved && floatingClip.loadVideo) {
+      const selected = floatingClip;
+      const loadVideo = selected.loadVideo!;
+      empty.hidden = false;
+      empty.textContent = "Loading full video…";
+      void loadVideo().then((blob) => {
+        if (floatingClip !== selected || !blob) return;
+        if (floatingVideoObjectUrl) URL.revokeObjectURL(floatingVideoObjectUrl);
+        floatingVideoObjectUrl = URL.createObjectURL(blob);
+        video.src = floatingVideoObjectUrl;
+        video.load();
+        empty.hidden = true;
+      }).catch((error) => {
+        if (floatingClip !== selected) return;
+        empty.textContent = error instanceof Error ? error.message : "Full video unavailable";
+      });
+    } else {
+      video.src = url;
+      video.load();
+      empty.hidden = true;
+    }
+  }
+}
+
+function refreshFloatingContent(view: FloatingView): void {
+  if (view === "builder") renderFloatingBuilder();
+  if (view === "genaid") renderFloatingGenaid();
+  if (view === "models" || view === "profiles" || view === "agentvoice" || view === "audio" ||
+      view === "audio-agentvoice" || view === "studio" || view === "plugins" || view === "pipeline") {
+    renderFloatingContentFaces();
+  }
+  if (view === "video") refreshFloatingVideo();
+}
+
+function syncFloatingMedia(audio: HTMLAudioElement | undefined, label: string, duration: number, current: number): void {
+  const ui = document.querySelector<HTMLElement>("#fp-watch");
+  if (!ui) return;
+  const video = ui.querySelector<HTMLVideoElement>("#fp-video");
+  const standalone = floatingStandaloneVideo && floatingVideoUrl === "local";
+  const playing = standalone ? Boolean(video && !video.paused && !video.ended) :
+    Boolean(audio && !audio.paused && !audio.ended);
+  if (standalone && video) {
+    const ownDuration = Number.isFinite(video.duration) ? video.duration : 0;
+    const ownTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    ui.querySelector<HTMLElement>("#fp-video-title")!.textContent = floatingStandaloneVideoName;
+    ui.querySelector<HTMLElement>("#fp-video-time")!.textContent =
+      `${cubeFormatClock(ownTime, true)} / ${cubeFormatClock(ownDuration, ownDuration < 60)}`;
+    for (const button of ui.querySelectorAll<HTMLButtonElement>(".fp-overlay-play")) {
+      button.dataset.playing = String(playing);
+      button.setAttribute("aria-label", playing ? "Pause" : "Play");
+      button.title = playing ? "Pause" : "Play";
+    }
+    return;
+  }
+  if (video && floatingVideoUrl && video.readyState > 0) {
+    const drift = Math.abs(video.currentTime - current);
+    if (drift > .2 && Number.isFinite(current)) video.currentTime = current;
+    video.playbackRate = audio?.playbackRate ?? 1;
+    video.muted = true;
+    if (playing && video.paused && !video.ended) void video.play().catch(() => undefined);
+    if (!playing && !video.paused) video.pause();
+  }
+  setVideoCubeTime(current);
+  const cubeMeta = getFloatingCubeMeta();
+  const cubeHead = playheadAt(cubeMeta, current);
+  ui.querySelector<HTMLElement>("#fp-cube-empty")!.hidden = Boolean(cubeMeta);
+  const cubeTitle = ui.querySelector<HTMLElement>("#fp-cube-title")!;
+  const cubeTime = ui.querySelector<HTMLElement>("#fp-cube-time")!;
+  const cubeSlice = ui.querySelector<HTMLElement>("#fp-cube-slice")!;
+  cubeTitle.textContent = label;
+  cubeTime.textContent = `${cubeFormatClock(current, true)} / ${cubeFormatClock(duration, duration < 60)}`;
+  cubeSlice.textContent = cubeHead
+    ? `Slice ${cubeHead.bin + 1} of ${cubeHead.timeBins}${cubeHead.beyond ? " · beyond cube" : ""}`
+    : "Waiting for measured cube data";
+  const videoTime = ui.querySelector<HTMLElement>("#fp-video-time")!;
+  videoTime.textContent = `${cubeFormatClock(current, true)} / ${cubeFormatClock(duration, duration < 60)}`;
+  ui.querySelector<HTMLElement>("#fp-video-title")!.textContent = label;
+  const caption = document.querySelector<HTMLElement>("[data-st-caption]")?.textContent?.trim() ?? "";
+  ui.querySelector<HTMLElement>("#fp-caption-text")!.textContent = caption || "No synchronized caption at this playback position";
+  ui.querySelector<HTMLElement>("#fp-caption-meta")!.textContent =
+    `${cubeFormatClock(current, true)} / ${cubeFormatClock(duration, duration < 60)}`;
+  for (const button of ui.querySelectorAll<HTMLButtonElement>(".fp-overlay-play")) {
+    button.dataset.playing = String(playing);
+    button.setAttribute("aria-label", playing ? "Pause" : "Play");
+    button.title = playing ? "Pause" : "Play";
+  }
+}
+
 const order = new PlaybackOrder();
 let level = 100, muted = false, speed = 1;
 
@@ -548,6 +944,7 @@ export function syncFloater(clipId?: string): void {
   for (const btn of ui.root.querySelectorAll<HTMLButtonElement>("#fp-next, #fp-previous")) {
     btn.disabled = ids.length < 2 || !ids.includes(audio.dataset.clipId!);
   }
+  syncFloatingMedia(audio, label, duration, cur);
 }
 
 function setPlayingChrome(on: boolean): void {
@@ -583,12 +980,75 @@ export function bindFloatingPlayback(): void {
   const ui = floater();
   if (!ui || ui.root.dataset.bound === "1") return;
   ui.root.dataset.bound = "1";
+  const floatingCanvas = ui.root.querySelector<HTMLCanvasElement>("#fp-cube-viewport");
+  const floatingLabels = ui.root.querySelector<HTMLCanvasElement>("#fp-cube-labels");
+  if (floatingCanvas) {
+    bindFloatingCube(floatingCanvas, floatingLabels);
+    setFloatingCubeCamera("through");
+  }
+  document.addEventListener("gen-audio:floating-clip", (event) => {
+    const detail = (event as CustomEvent<FloatingClip>).detail;
+    floatingClip = detail ?? null;
+    floatingStandaloneVideo = false;
+    floatingStandaloneVideoName = "";
+    floatingVideoUrl = null;
+    if (floatingVideoObjectUrl) URL.revokeObjectURL(floatingVideoObjectUrl);
+    floatingVideoObjectUrl = "";
+    refreshFloatingVideo();
+    if (floatingClip?.cube === "") {
+      setVideoCubeTime(0);
+    }
+  });
   const button = (id: string) => ui.root.querySelector<HTMLButtonElement>("#fp-" + id)!;
   const volume = ui.root.querySelector<HTMLInputElement>("#fp-volume")!;
   const rate = ui.root.querySelector<HTMLSelectElement>("#fp-rate")!;
   const mute = button("mute"), shuffle = button("shuffle"), repeat = button("repeat");
   const bubble = button("bubble");
   const watch = ui.root.querySelector<HTMLElement>("#fp-watch")!;
+  const facePicker = watch.querySelector<HTMLSelectElement>("#fp-face-picker")!;
+  const floatingPlay = watch.querySelector<HTMLButtonElement>('[data-fp-action="play"]')!;
+  const openVideo = watch.querySelector<HTMLButtonElement>("#fp-video-open")!;
+  const videoFile = watch.querySelector<HTMLInputElement>("#fp-video-file")!;
+  const floatingVideo = watch.querySelector<HTMLVideoElement>("#fp-video")!;
+  openVideo.addEventListener("click", () => videoFile.click());
+  videoFile.addEventListener("change", () => {
+    const file = videoFile.files?.[0];
+    if (!file) return;
+    if (floatingVideoObjectUrl) URL.revokeObjectURL(floatingVideoObjectUrl);
+    floatingVideoObjectUrl = URL.createObjectURL(file);
+    floatingVideoUrl = "local";
+    floatingStandaloneVideo = true;
+    floatingStandaloneVideoName = file.name;
+    floatingVideo.pause();
+    floatingVideo.muted = false;
+    floatingVideo.src = floatingVideoObjectUrl;
+    floatingVideo.load();
+    watch.querySelector<HTMLElement>("#fp-video-empty")!.hidden = true;
+    showFloatingView("video");
+  });
+  for (const event of ["play", "pause", "ended", "timeupdate", "durationchange", "seeked"]) {
+    floatingVideo.addEventListener(event, () => {
+      if (floatingStandaloneVideo) syncFloatingMedia(undefined, floatingStandaloneVideoName, 0, 0);
+    });
+  }
+  facePicker.addEventListener("change", () => showFloatingView(facePicker.value));
+  floatingPlay.addEventListener("click", () => {
+    if (floatingView() === "video" && floatingStandaloneVideo && floatingVideo.src) {
+      if (floatingVideo.paused || floatingVideo.ended) {
+        void floatingVideo.play().catch(error => surfaceUiError(error, "video"));
+      } else floatingVideo.pause();
+      return;
+    }
+    if (!activeId) return;
+    if (isClipPlaying(activeId)) pauseClip(activeId);
+    else void playClip(activeId, "user").catch(error => surfaceUiError(error, "play"));
+  });
+  for (const step of watch.querySelectorAll<HTMLButtonElement>("[data-fp-face-step]")) {
+    step.addEventListener("click", () => stepFloatingView(Number(step.dataset.fpFaceStep)));
+  }
+  for (const action of watch.querySelectorAll<HTMLButtonElement>('[data-fp-action="previous"], [data-fp-action="next"]')) {
+    action.addEventListener("click", () => advance(action.dataset.fpAction as "previous" | "next"));
+  }
   const properties = {
     widget: { const: "media-player" }, clipId: { type: "string" }, title: { type: "string" },
     agentProfile: { type: "object", required: ["id", "name", "voice", "speakers", "frequenciesHz", "gainsDb"],
@@ -684,6 +1144,7 @@ export function bindFloatingPlayback(): void {
             if (full.maximized) await desktop.maximize();
             document.body.removeAttribute("data-mini-player");
             watch.hidden = full.hidden;
+            showFloatingView("player");
             bubble.setAttribute("aria-expanded", String(!watch.hidden));
             describe(bubble, watch.hidden ? "Open player" : "Minimize player");
             bubble.title += " · Drag to move";
@@ -698,7 +1159,7 @@ export function bindFloatingPlayback(): void {
             const size = await desktop.innerSize();
             full = { position, size, maximized, hidden: !!watch.hidden };
             watch.hidden = false;
-            watch.dataset.view = "player";
+            showFloatingView("player");
             syncFloater();
             const box = watch.getBoundingClientRect();
             const scale = window.devicePixelRatio;
@@ -792,7 +1253,7 @@ export function bindFloatingPlayback(): void {
       } else if (control === bubble || control === button("close")) {
         if (control !== bubble) stop();
         watch.hidden = !watch.hidden;
-        watch.dataset.view = "player";
+        showFloatingView("player");
         if (!watch.hidden) syncFloater();
         bubble.setAttribute("aria-expanded", String(!watch.hidden));
         describe(bubble, watch.hidden ? "Open player" : "Minimize player");
@@ -802,7 +1263,7 @@ export function bindFloatingPlayback(): void {
         return;
       } else if (control?.dataset.fpView) {
         const view = control.dataset.fpView;
-        watch.dataset.view = view;
+        showFloatingView(view);
         for (const tab of watch.querySelectorAll<HTMLButtonElement>(".fp-tabs button")) {
           tab.setAttribute("aria-pressed", String(tab.dataset.fpView === view));
           if (tab.dataset.fpView === view) tab.focus({ preventScroll: true });

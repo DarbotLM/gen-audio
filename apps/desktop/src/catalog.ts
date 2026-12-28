@@ -284,6 +284,14 @@ export const VOICE_MODELS: VoiceModel[] = [
     note: "Alice uses the local 1.5B CPU adapter and a synthetic reference.",
   },
   {
+    id: "personaplex",
+    label: "PersonaPlex 7B",
+    waveform: true,
+    synthAdapter: true,
+    unavailable: false,
+    note: "NVIDIA PersonaPlex full-duplex 7B through the configured resident DLM Speech worker. Weights are gated and remain local.",
+  },
+  {
     id: "magpie",
     label: "Magpie",
     waveform: true,

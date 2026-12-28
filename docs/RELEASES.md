@@ -145,6 +145,8 @@ The Windows desktop uses the DarbotLM Tauri 3 CEF runtime. Its library includes 
   `Gen-Audio_0.8.0_x64.msix`, and `DarbotLabs.GenAudio.0.8.0.nupkg` share the
   verified native `gen-audio.exe`, MCP, ACP, and `wingen.audio.exe` payload hashes.
 
+## v0.7.0
+
 ### Windows deployment artifacts
 
 | Artifact | Bytes | SHA-256 |

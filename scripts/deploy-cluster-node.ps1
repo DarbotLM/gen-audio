@@ -103,8 +103,9 @@ if (-not `$SkipRuntimeInstall) {
         $output = & 'C:\Program Files\PowerShell\7\pwsh.exe' `
             -NoProfile -NonInteractive -EncodedCommand $encoded
     } else {
-        $output = $script | & ssh -T -o BatchMode=yes -o IdentitiesOnly=yes $node.ssh `
-            pwsh.exe -NoProfile -NonInteractive -Command -
+        $encoded = ConvertTo-EncodedCommand '$ErrorActionPreference = ''Stop''; & ([scriptblock]::Create([Console]::In.ReadToEnd()))'
+        $output = $script | & ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 $node.ssh `
+            pwsh.exe -NoProfile -NonInteractive -EncodedCommand $encoded
     }
     if ($LASTEXITCODE -ne 0) {
         throw "Deployment to $($node.id) failed (exit $LASTEXITCODE)."

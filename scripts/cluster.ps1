@@ -211,9 +211,12 @@ function Invoke-WingenAudioRemoteJson {
                 ForEach-Object { "$_" })
         } else {
             $sshTarget = [string]$Node.ssh
+            # Parse the complete input once. PowerShell -Command - reads multiline blocks interactively.
+            $bootstrap = '$ErrorActionPreference = ''Stop''; & ([scriptblock]::Create([Console]::In.ReadToEnd()))'
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
             @($Script | & ssh '-T' '-o' 'BatchMode=yes' '-o' 'IdentitiesOnly=yes' '-o' `
                 "ConnectTimeout=$([Math]::Clamp([int]($TimeoutSeconds / 2), 5, 30))" `
-                $sshTarget 'pwsh.exe' '-NoProfile' '-NonInteractive' '-Command' '-' 2>&1 |
+                $sshTarget 'pwsh.exe' '-NoProfile' '-NonInteractive' '-EncodedCommand' $encoded 2>&1 |
                 ForEach-Object { "$_" })
         }
         $exitCode = $LASTEXITCODE

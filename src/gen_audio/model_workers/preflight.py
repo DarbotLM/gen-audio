@@ -174,8 +174,8 @@ def require_host_memory(required: int) -> dict:
     if not report["sufficient"]:
         raise WorkerError(
             "insufficient_memory",
-            f"Hybrid loading requires about {required / GIB:.1f} GiB; "
-            f"only {snapshot['available_bytes'] / GIB:.1f} GiB is currently available",
+            f"Loading requires {required / GIB:.1f} GiB. "
+            f"{safe / GIB:.1f} GiB is available after the host memory reserve.",
         )
     return report
 

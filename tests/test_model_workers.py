@@ -25,6 +25,67 @@ from gen_audio.model_workers.preflight import read_json, safetensors_header
 
 
 class ModelWorkerPreflightTests(unittest.TestCase):
+    def test_studio_english_prompt_matches_nemotron_dictionary(self):
+        from gen_audio.studio_nemotron import EN_US_PROMPT
+        from gen_audio.studio_voice import STREAMING
+
+        self.assertEqual(EN_US_PROMPT, 0)
+        if STREAMING.is_file():
+            with STREAMING.open("rb") as stream:
+                header = stream.read(8192)
+            self.assertIn(b"asr.rnnt.prompt_dictionary", header)
+            self.assertIn(f"en-US:{EN_US_PROMPT}".encode(), header)
+
+    def test_studio_route_and_worker_identity(self):
+        from gen_audio import studio_voice as studio
+
+        with mock.patch.object(studio, "missing", return_value=[]):
+            tools = studio.execute({"engine": "catalog"})["tools"]
+        routes = {tool["id"]: tool["action"] for tool in tools}
+        self.assertEqual(routes["livekit"], "speak")
+        self.assertEqual(routes["bitnet"], "transcribe")
+        self.assertEqual(routes["copilot"], "transcribe")
+        self.assertEqual(routes["nemotron-3-diarization"], "speakers")
+        self.assertFalse(any("pocket" in key for key in routes))
+        with self.assertRaisesRegex(ValueError, "Unknown voice"):
+            studio.execute({"engine": "not-an-engine"})
+        with mock.patch.object(Path, "is_file", return_value=True), mock.patch.object(
+            subprocess, "run", return_value=subprocess.CompletedProcess([], 0, '{"engine":"other"}', "")
+        ), self.assertRaisesRegex(RuntimeError, "identity mismatch"):
+            studio.execute({"engine":"livekit","text":"Ready."})
+
+    def test_studio_rejects_mislabeled_checkpoints(self):
+        from gen_audio import studio_voice as studio
+
+        with mock.patch.object(Path, "read_text", return_value='{"decoder_config":{"hidden_size":1536}}'):
+            studio.check_model("vibevoice-1.5b")
+            with self.assertRaisesRegex(ValueError, "checkpoint size"):
+                studio.check_model("vibevoice-7b")
+        with mock.patch.object(Path, "read_text", return_value='{"tts_model_type":"custom_voice","tts_model_size":"0b6"}'):
+            studio.check_model("qwen-custom")
+            with self.assertRaisesRegex(ValueError, "checkpoint size"):
+                studio.check_model("qwen-voice-design")
+
+    def test_studio_verifies_full_vibevoice_manifest_with_compact_cli_receipt(self):
+        from gen_audio import studio_voice as studio
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "voice.wav"
+            sf.write(output, np.ones(2400, dtype=np.float32) * 0.1, 24000)
+            summary = {
+                "engine": "vibevoice",
+                "synthesizedSpeech": True,
+                "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+            }
+            record = {**summary, "provenance": {"model_dir": str(studio.VV7)}}
+            output.with_suffix(".synth.json").write_text(json.dumps(record), encoding="utf-8")
+            studio.verify_vibevoice_receipt("vibevoice-7b", output, summary)
+            with self.assertRaisesRegex(ValueError, "wrong model"):
+                studio.verify_vibevoice_receipt("vibevoice-1.5b", output, summary)
+            output.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                studio.verify_vibevoice_receipt("vibevoice-7b", output, summary)
+
     @staticmethod
     def cluster_node(name, **changes):
         value = {

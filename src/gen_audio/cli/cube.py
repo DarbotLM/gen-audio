@@ -170,6 +170,15 @@ def layers_main(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "benchmark":
+        from gen_audio.studio_benchmark import report
+
+        parser = argparse.ArgumentParser(prog="cube benchmark", allow_abbrev=False)
+        parser.add_argument("directory", type=Path)
+        parser.add_argument("--host", type=Path, required=True)
+        options = parser.parse_args(argv[1:])
+        print(report(options.directory.resolve(strict=True),options.host.resolve(strict=True)))
+        return 0
     if argv and argv[0] == "layers":
         return layers_main(argv[1:])
     if argv and argv[0] == "manifest":

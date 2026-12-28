@@ -256,7 +256,8 @@ def load(request: Request, report: dict, deadline: float) -> dict:
         "execution": execution,
         "model_dir": request.model_dir.resolve(),
         "tokenizer_path": tokenizer_path,
-        "device_map": dict(getattr(model, "hf_device_map", {})),
+        "device_map": {key: str(value) if isinstance(value, torch.device) else value
+                       for key, value in getattr(model, "hf_device_map", {}).items()},
         "load_memory": {"allocated_bytes": allocated, "reserved_bytes": reserved},
         "model_load_seconds": time.perf_counter() - load_started,
         "placement_strategy": strategy,

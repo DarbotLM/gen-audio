@@ -1,0 +1,10 @@
+# Microsoft streaming provider for the sibling dlm_speech service (.venv-realtime, Python 3.12).
+vibevoice @ git+https://github.com/microsoft/VibeVoice.git@94da20d98b2fa7688e9cbfaf7692ddb4954f7600
+torch==2.8.0
+torchaudio==2.8.0
+transformers==4.51.3
+diffusers==0.34.0
+soundfile==0.14.0
+sphn
+aiohttp
+prometheus-client

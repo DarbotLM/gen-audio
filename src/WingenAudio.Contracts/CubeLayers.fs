@@ -636,7 +636,7 @@ module CubeLayers =
 
     let private writePng path (points: CubePoint[]) nf nt (duration: float) (maxFrequency: float) title =
         let pixels, pixel, line, text = canvas 1200 900
-        let project t f z = int (140.0 + t * 760.0 + f * 170.0), int (760.0 - f * 240.0 - z * 410.0)
+        let project t f z = int (140.0 + t * 665.0 + f * 170.0), int (760.0 - f * 240.0 - z * 410.0)
         let ink, grid = (35, 45, 60), (205, 213, 225)
         let zExtent = float (layerNames.Length - 1) + 0.85
         for layer = 0 to layerNames.Length - 1 do
@@ -661,19 +661,18 @@ module CubeLayers =
         text 50 25 3 "BITCUBE 3D" ink
         text 50 60 2 (title |> Seq.truncate 60 |> Seq.toArray |> String) ink
         text 410 825 2 "TIME (S)" ink
-        text 160 485 2 "FREQUENCY (HZ)" ink
+        text 50 95 2 ("DEPTH  0 TO " + maxFrequency.ToString("0", Globalization.CultureInfo.InvariantCulture) + " HZ") ink
         text 25 305 2 "LAYER + VALUE" ink
         for step = 0 to 4 do
             let t = float step / 4.0
             let x, y = project t 0.0 0.0
             text (x - 10) (y + 15) 2 ((duration * t).ToString("0.0", Globalization.CultureInfo.InvariantCulture)) ink
-        text 245 515 2 (maxFrequency.ToString("0", Globalization.CultureInfo.InvariantCulture)) ink
         for layer = 0 to layerNames.Length - 1 do
             let r, g, b = layerColors[layer]
             let color = int (r * 255.0), int (g * 255.0), int (b * 255.0)
             for y = 0 to 11 do
-                line (925, 100 + layer * 30 + y) (945, 100 + layer * 30 + y) color
-            text 955 (100 + layer * 30) 2 layerNames[layer] ink
+                line (1000, 150 + layer * 30 + y) (1020, 150 + layer * 30 + y) color
+            text 1030 (150 + layer * 30) 2 layerNames[layer] ink
             let _, y = project 0.0 0.0 (float layer / zExtent)
             text 115 (y - 7) 2 (string layer) ink
         text 50 870 1 "HEURISTIC METRICS - NOT SPEAKER IDENTITY OR A LOUDNESS CERTIFICATE" ink
@@ -696,9 +695,9 @@ module CubeLayers =
         for y = 0 to 539 do
             line (1070, 100 + y) (1090, 100 + y) (color (1.0 - float y / 539.0))
         text 45 25 3 "SPECTROGRAM" ink
-        text 45 65 2 "HANN WINDOW - ONE-SIDED AMPLITUDE DBFS" ink
+        text 100 65 2 "HANN WINDOW - ONE-SIDED AMPLITUDE DBFS" ink
         text 420 705 2 "TIME (S)" ink
-        text 10 90 2 "HZ" ink
+        text 10 65 2 "HZ" ink
         for step = 0 to 4 do
             text (85 + step * 235) 660 2 ((duration * float step / 4.0).ToString("0.0", Globalization.CultureInfo.InvariantCulture)) ink
             text 5 (630 - step * 135) 2 (string (sampleRate * step / 8)) ink

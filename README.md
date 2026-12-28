@@ -15,13 +15,17 @@ See the [1.7.0 downloads](https://github.com/DarbotLM/gen-audio/releases/tag/v1.
 
 The [latest release](https://github.com/DarbotLM/gen-audio/releases/latest) lists the Windows installers, tools NuGet package, Python wheel and source archive. The desktop uses DarbotLM’s Tauri 3 CEF runtime, Vite and .NET 11. It includes the five reference WAVs from the Git LFS library. Model weights are installed separately. For local development, use Node 26 and Python 3.15.2.
 
-All optional speech forks are unified on **Python 3.15.2** — including native
+The main SDK's optional Kokoro and ONNX forks use **Python 3.15.2**, including native
 `cp315`/`cp315t` ONNX Runtime 1.33.0 from
 [`DarbotLM/fonnx`](https://github.com/DarbotLM/fonnx/releases/tag/v0.9.5),
 [`DarbotLM/misaki`](https://github.com/DarbotLM/misaki/releases/tag/py315-2026.12.02),
 [`DarbotLM/kokoro`](https://github.com/DarbotLM/kokoro/releases/tag/py315-2026.12.02),
 and
 [`DarbotLM/kokoro-onnx`](https://github.com/DarbotLM/kokoro-onnx/releases/tag/v0.9.5).
+The optional FrameGen integration uses separate Python 3.12 environments for
+its PyTorch models and LiveKit plugin. See the
+[Windows voice setup](docs/WINGEN_AUDIO.md#framegen-voice-tools-on-windows)
+for the tested package combinations.
 
 See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASES.md](docs/RELEASES.md) for
 the full release matrix, verification procedure, known limitations, and complete
@@ -60,6 +64,32 @@ The **Widgets** arrow moves the shortcut pane to either side and remembers your 
 **Closed captions** has its own header tabs. In **Preview**, each word fills green as it plays. The bottom-right counter shows the current card and total. The list shows up to seven characters per card. Select a preview to jump to that card, or hover for the full text and start time. Flip to read full-width captions. **Data** shows the active words, timing and review details. **Schema** describes those fields.
 
 The [library manifest](apps/desktop/public/library/manifest.json) includes reviewed captions for eight built-in clips. Saved clips need a [local caption file](docs/ARCHITECTURE.md#desktop-caption-files) beside the WAV. Recording, generating or playing a clip does not automatically transcribe it.
+
+## FrameGen voice tools and benchmarks
+
+[FrameGen Studio in a2swe](https://github.com/DarbotLM/a2swe/blob/main/apps/desktop/README.md#framegen-studio)
+can use this checkout for 21 local operations. Place the checkouts side by
+side or set `GEN_AUDIO_HOME` to this directory before starting a2swe.
+
+| Task | Available paths |
+| --- | --- |
+| Generate or audition | Kokoro via FONNX, Magpie, VibeVoice 1.5B and 7B, VibeVoice Realtime, LiveKit Voice, PersonaPlex, Qwen3-TTS CustomVoice and VoiceDesign |
+| Transcribe | Nemotron 3.5 streaming GGUF or Copilot ONNX via FONNX, Nemotron 3.5 Transcribe 30B, BitNet Voice, Parakeet and Whisper |
+| Inspect or clean | Nemotron 3 Diarization, Sortformer, Silero, Wav2Vec2, ECAPA-TDNN and DeepFilterNet3 |
+
+After [setting up the local runtimes](docs/WINGEN_AUDIO.md#framegen-voice-tools-on-windows),
+check prerequisites from the root of the Gen-Audio checkout in PowerShell.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+'{"engine":"catalog"}' | .\.venv\Scripts\python.exe -B -P -s -m gen_audio.studio_voice
+```
+
+The catalog checks files and ports. Confirm inference with a short recording.
+The [benchmark guide](docs/WINGEN_AUDIO.md#comparing-studio-runs) explains
+how to compare outputs with a shared prompt, listen to A/B samples and
+inspect synchronized spectra, eight-layer BitCubes and worker timings.
+Recordings, model weights and generated reports stay local.
 
 ## Synthesis engines
 

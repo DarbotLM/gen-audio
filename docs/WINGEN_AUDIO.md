@@ -5,6 +5,130 @@ It is built for .NET 11 and packages the managed runtime, F# contracts,
 PowerTorch native dependencies, and the Microsoft eXecution Container (MXC)
 bindings into one Windows x64 executable.
 
+## FrameGen voice tools on Windows
+
+The Studio bridge runs `python -B -P -s -m gen_audio.studio_voice` from the
+Gen-Audio checkout with `PYTHONPATH` set to its `src` directory. It accepts one
+JSON object on stdin. Use `{"engine":"catalog"}` for discovery. The catalog
+checks file paths and loopback ports. Inference failures are reported under
+the requested engine. The bridge never picks another engine on failure.
+
+| Environment | Local resources |
+| --- | --- |
+| `.venv` (Python 3.15) | FONNX 0.9.5, its matching ONNX Runtime, kokoro-onnx 0.7.0, NumPy, SciPy and SoundFile. Place Kokoro and voices under `models`. Set `COPILOT_MODEL_DIR` to the directory containing the Microsoft generic CPU v3 encoder, decoder, joint, vocabulary and config if it is outside the Copilot CLI cache. |
+| `.venv-studio` (Python 3.12) | Install `runtimes/requirements-studio.txt` and the sibling `dlm_speech/sdk/livekit-plugins-dlm-speech` package. Use local directories `models/qwen-custom`, `models/qwen-voice-design`, `models/whisper-turbo`, `models/wav2vec2` and `models/ecapa`. Silero ships with its Python package. |
+| `.venv-vibevoice-hybrid` (Python 3.12) | Use the hybrid requirements and provider revision. The worker reads `models/vibevoice-1.5b` or `../models/VibeVoice-7B`, the latter's tokenizer and `../genaid-voices/en-Carter_man.wav`. Both use the host memory preflight. |
+| `.venv-realtime` (Python 3.12) | Install `runtimes/requirements-realtime.txt`. Use the Microsoft streaming checkpoint at `models/vibevoice-realtime`, the Carter preset under `voices`, and the local Qwen2.5-0.5B tokenizer path in the checkpoint's `preprocessor_config.json`. |
+
+Use the native NeMo Speech CPU executable specified by `GEN_AUDIO_NEMO_SPEECH`
+with preinstalled GGUFs under `%LOCALAPPDATA%/NeMoSpeech/models/nvidia`.
+The 30B transcriber requires both its IQ4_NL weights and F16 encoder.
+Magpie needs the NanoCodec decoder and tokenizer. Set `GEN_AUDIO_BITNET_HOME`
+to the BitNet Voice checkout with `build/bin/asr_infer.exe`, the matching
+LLVM runtime DLLs and both VibeVoice ASR GGUFs under `models/vibeasr`.
+Place the DeepFilterNet3 Windows CLI under `%LOCALAPPDATA%/Gen-Audio/toolbox/tools`.
+
+### Local services
+
+Keep the PersonaPlex synthesis worker on port 8997. For Realtime, start
+`python -B -m dlm_speech` in the realtime environment with the sibling
+`dlm_speech/src` on `PYTHONPATH`. Set `HF_HUB_OFFLINE=1`,
+`DLM_SPEECH_VIBEVOICE_ENABLED=1`, `DLM_SPEECH_VIBEVOICE_DEVICE=cpu` and
+set `DLM_SPEECH_VIBEVOICE_MODEL` and `DLM_SPEECH_VIBEVOICE_VOICES_DIR` to
+the absolute checkpoint and preset directories. Keep its default loopback
+port 8999. This runs the official streaming model, separately from the
+long-form VibeVoice worker.
+
+For a local LiveKit audition, also start the development server with
+`livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --rtc.use_external_ip=false --rtc.use_ice_lite=false`.
+Use development credentials only on loopback. The DLM Speech plugin buffers
+one utterance before publication. A second room participant decodes the
+published audio. If the streaming Nemotron GGUF is present, the tool compares
+sender and receiver transcripts. Listen to the output before publishing.
+Restart both services after reboot. The Studio installer leaves these
+development services and model directories under local operator control.
+
+### Comparing Studio runs
+
+The benchmark command analyzes an existing run and writes `comparison.json`
+and a self-contained `index.html` in the run directory. Open the HTML file
+directly in a browser. Select A and B to hear the outputs, compare
+shared-scale spectra or enlarge a native BitCube. The report embeds generated
+speech. Keep it with the same audience as its input audio.
+
+For a measured run in `outputs/generated/voice-benchmark`, use PowerShell
+from the root of this checkout with the Windows release build of Wingen.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+.\.venv\Scripts\python.exe -B -P -s -m gen_audio.cli.cube benchmark .\outputs\generated\voice-benchmark --host .\src\wingen.audio\bin\Release\net11.0\win-x64\wingen.audio.exe
+```
+
+The directory contains one `voice.json` with the text and per-engine voice
+settings, one WAV per synthesis or cleanup operation, and
+`measurements.jsonl` with one timed process result per Studio tool. Each
+line records the engine, UTC start, elapsed seconds, profile SHA-256, exit
+code and JSON result. Downstream operations must supply the SHA-256 of
+the Kokoro control in `sourceSha256`. Optional `telemetry.json` associates observed worker
+timings with WAV digests. A changed profile, unexpected engine, duplicate
+result, missing operation or altered WAV fails the comparison. Use
+`<engine>.wav` for each output. The analyzer generates missing sets of
+native plots and cube data. Keep each set together with its source WAV.
+
+The optional `fonnx-retest.jsonl` and `fonnx-english.jsonl` files record
+the padding-only and corrected language-prompt trials. Each line carries
+the source engine in `name`, elapsed `seconds`, the `copilot` worker
+`result` and `sourceSha256`. The report checks each trial against all nine
+source recordings and displays the original recognition result separately.
+
+The report uses native revision 5 measurements at each file's original
+rate. Its synchronized spectral overview uses a common 24 kHz analysis
+rate. The local streaming Nemotron GGUF checks every generated line.
+The report assumes a six-word English prompt and a clean Kokoro control
+for analysis. A short single-speaker trial cannot validate speaker
+separation, denoising on background noise or reliable long-form reading.
+
+### CPU reference run
+
+On an Intel Core i9-10980XE, all nine speech paths generated “The local
+audio system is ready.” The shared profile used the Carter reference WAV
+for both long-form VibeVoice models and PersonaPlex, the Carter streaming
+preset for Realtime and LiveKit, `am_michael` for Kokoro, Jason for Magpie
+and Ryan for CustomVoice. VoiceDesign received a description of a clear,
+friendly adult male voice speaking American English at a steady pace.
+These native controls do not produce identical voices.
+
+| Path | Wall time in seconds | Audio in seconds |
+| --- | ---: | ---: |
+| Kokoro FONNX | 2.65 | 2.26 |
+| Magpie | 4.14 | 2.04 |
+| VibeVoice Realtime | 5.98 | 2.53 |
+| LiveKit monitor | 21.21 | 3.40 |
+| VibeVoice 1.5B | 33.16 | 2.13 |
+| Qwen VoiceDesign | 33.57 | 1.84 |
+| VibeVoice 7B | 61.46 | 2.00 |
+| Qwen CustomVoice | 65.74 | 2.80 |
+| PersonaPlex 7B | 320.16 | 3.95 |
+
+These are single observations. Realtime and PersonaPlex were resident.
+Other paths included startup and loading. LiveKit included synthesis,
+room playback and transcript checks. The two warm DLM Speech requests
+averaged 0.283 seconds to first audio. PersonaPlex took 281.05 seconds
+to first audio even with a cached voice prompt.
+
+The streaming GGUF recognized all six words on every generated clip.
+On the clean Kokoro control, BitNet omitted the first word. The original
+Copilot adapter returned no words. Adding pre-roll and flushing the final
+window matched three of nine recordings. With those changes and the US
+English encoder prompt (`0` in the Nemotron prompt dictionary), the Copilot
+ONNX adapter matched all nine. Encoder prompt IDs and vocabulary token
+positions are separate. The earlier value `24` selected Swedish.
+
+When comparing native pitch measurements, the 1,024-sample analysis window
+limits the lowest detectable frequency to about 141 Hz at 48 kHz and
+71 Hz at 24 kHz. Check the shared-rate spectrum before interpreting a
+change in a cleaned file as a change in pitch.
+
 ## Native speech and execution evidence
 
 Build with the existing `scripts\build-tauri-windows.ps1`. Place the FONNX,

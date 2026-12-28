@@ -1,0 +1,14 @@
+# Isolated Python 3.12 CPU environment (.venv-studio). Install the sibling
+# dlm_speech/sdk/livekit-plugins-dlm-speech package in this environment as well.
+torch==2.8.0
+torchaudio==2.8.0
+transformers==4.57.3
+qwen-tts==0.1.1
+silero-vad==6.3
+onnxruntime
+speechbrain==1.0.3
+soundfile==0.14.0
+setuptools<81
+livekit==1.3.0
+livekit-api==2.1.0
+livekit-agents==1.9.7

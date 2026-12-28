@@ -17,6 +17,38 @@ from gen_audio.media_presets import catalog, resolve
 from gen_audio.voice_design import PERFORMANCE_NAMES, _sample_filename, _verify_performances
 
 
+class BenchmarkTests(unittest.TestCase):
+    def test_spectrum_uses_the_same_frequency_grid_across_rates(self):
+        from gen_audio.studio_benchmark import spectrum
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tone.wav"
+            for rate in (22050, 24000, 48000):
+                sf.write(path, 0.3 * np.sin(2*np.pi*6000*np.arange(rate)/rate), rate)
+                result = spectrum(path)
+                self.assertAlmostEqual(result["bw95"], 6000, delta=50)
+                self.assertGreater(result["high"], 99.0)
+                self.assertEqual(len(base64.b64decode(result["bins"])), 101*213)
+
+    def test_report_fails_closed_on_wrong_profile_or_audio(self):
+        from gen_audio.studio_benchmark import digest, measurements
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profile = root/"voice.json"
+            profile.write_text('{"engines":{"kokoro":"am_michael"}}')
+            wav = root/"kokoro.wav"
+            wav.write_bytes(b"changed")
+            record = {"elapsed":1, "exit":0, "engine":"kokoro", "profileSha256":digest(profile),
+                      "result":{"engine":"kokoro", "sha256":"mismatch"}}
+            (root/"measurements.jsonl").write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "Audio digest"):
+                measurements(root)
+            profile.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "profile mismatch"):
+                measurements(root)
+
+
 class MediaPresetTests(unittest.TestCase):
     def test_desktop_and_synthesis_share_duration_catalog(self):
         data = catalog()

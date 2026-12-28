@@ -136,6 +136,17 @@ Describe 'toolbox.ps1 ownership contracts' {
 }
 
 Describe 'PowerShell runtime contracts' {
+    It 'routes PersonaPlex plugin lifecycle actions through the Wingen worker' {
+        $text = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'scripts\plugins.ps1') -Raw
+        $preflight = $text.Substring($text.IndexOf("'Preflight' {"), $text.IndexOf("'Load' {") - $text.IndexOf("'Preflight' {"))
+        $load = $text.Substring($text.IndexOf("'Load' {"), $text.IndexOf("'Unload' {") - $text.IndexOf("'Load' {"))
+        $unload = $text.Substring($text.IndexOf("'Unload' {"), $text.IndexOf("'Generate' {") - $text.IndexOf("'Unload' {"))
+        $preflight | Should -Match ([regex]::Escape('Invoke-WingenAudioWorkerAction -Engine $Engine -Action Preflight'))
+        $load | Should -Match ([regex]::Escape('Invoke-WingenAudioWorkerAction -Engine $Engine -Action Load'))
+        $unload | Should -Match ([regex]::Escape('Invoke-WingenAudioWorkerAction -Engine $Engine -Action Unload'))
+        $preflight | Should -Not -Match 'not implemented'
+    }
+
     It 'resolves launch plans from a checkout with spaces for every service' {
         $repo = Join-Path $TestDrive 'checkout with spaces'
         $scripts = Join-Path $repo 'scripts'

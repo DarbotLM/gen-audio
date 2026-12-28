@@ -113,8 +113,10 @@ checkpoint and its reference WAVs.
 Install `nemo-speech` from NVIDIA to use Magpie and its NanoCodec decoder on
 CPU. Set `GEN_AUDIO_NEMO_SPEECH` to the executable or put it on PATH.
 `nemo-speech pull magpie` provisions the model, tokenizer, and codec.
-For optional transcript QA, set `GEN_AUDIO_NEMOTRON_ASR_MODEL`
-to an installed Nemotron model ID. Pocket TTS uses the separately installed
+For transcript QA, run `nemo-speech pull nemotron-3.5` and set
+`GEN_AUDIO_NEMOTRON_ASR_MODEL` to the returned GGUF path. The comparison
+command uses the configured recognizer unless you request `--whisper-model`.
+Pocket TTS uses the separately installed
 `pocket-tts` package and its own presets.
 
 For mixed narration use `engine: adaptive` in an authored cast map and name
@@ -367,7 +369,7 @@ AgentYankers episodes are a format in that SDK. `gen_audio.agentyankers` mixes a
 | ACP agent (`gen-audio-acp`) | Implemented handshake and `session/prompt` |
 | Harness traces (`gen-audio-harness`) | Implemented. Synth is skipped without weights |
 | Copilot, Claude, GPT, Gemini connectors | Provider requests require credentials and `GEN_AUDIO_CONNECTOR_LIVE=1` |
-| Agent Yankers (`gen_audio.shows.agent_yankers`) | Premise, marks, call-session plan, voiceover plan, and the genaid episode manifest are implemented. The call runner refuses a mark without recorded two-party consent. LiveKit, PersonaPlex, and VibeVoice host lines stay stubbed and write no audio |
+| Agent Yankers (`gen_audio.shows.agent_yankers`) | Premise, marks, call-session plan, voiceover plan, and the genaid episode manifest are implemented. The call runner refuses a mark without recorded two-party consent. LiveKit stays stubbed; VibeVoice host lines render through the configured local adapter, and PersonaPlex remains the call-voice integration boundary |
 
 kokoro-onnx voice ids in the example cast are `af_heart` (Alice, Speaker 1) and `am_michael` (Frank, Speaker 2). Those ids exist in the Kokoro v1 voice list. A voice id still has to be present in the voice pack you load; this repo does not check that until kokoro-onnx does.
 
@@ -377,7 +379,11 @@ Agent Yankers is a show module: a caller gets a premise outline and a mark, impr
 
 Every mark has `is_agent` and a consent record. `CallRunner` refuses a target unless both the caller and the mark have recorded consent, and it does that before a LiveKit session exists. The examples under `examples/agent_yankers/` are fictional agents.
 
-LiveKit, PersonaPlex, and VibeVoice host lines are stubs. They name the missing env vars (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `PERSONAPLEX_HF_TOKEN`, `GEN_AUDIO_VIBEVOICE_MODEL`) and write no audio. A laughter or stinger cue copies a wav you already put in `GEN_AUDIO_AGENT_YANKERS_SFX_DIR`. Do not commit credentials.
+LiveKit and the PersonaPlex call transport remain stubbed until their runtimes are
+configured. VibeVoice host lines render through the local VibeVoice adapter when
+`GEN_AUDIO_VIBEVOICE_MODEL` is available; missing configuration refuses instead of
+writing a substitute tone. A laughter or stinger cue copies a wav you already put
+in `GEN_AUDIO_AGENT_YANKERS_SFX_DIR`. Do not commit credentials.
 
 ```bash
 python -m gen_audio.cli.agent_yankers validate-marks examples/agent_yankers/marks.example.json

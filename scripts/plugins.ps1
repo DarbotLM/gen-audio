@@ -258,16 +258,18 @@ Invoke-RestMethod @parameters | ConvertTo-Json -Compress -Depth 32
     }
     switch ($PluginAction) {
         'Preflight' {
-            if ($Engine -ne 'vibevoice') { throw 'PersonaPlex native preflight orchestration is not implemented yet.' }
+            if ($Engine -eq 'personaplex') {
+                return Invoke-WingenAudioWorkerAction -Engine $Engine -Action Preflight -WorkerUrl $WorkerUrl -TimeoutSeconds $TimeoutSeconds
+            }
             return & $plugin.action_script -Action Preflight -RequestPath $RequestPath
         }
         'Load' {
             if ($Engine -eq 'vibevoice') { return & $plugin.action_script -Action Load -RequestPath $RequestPath }
-            return & $plugin.action_script -Engine personaplex -Action Start -TimeoutSeconds $TimeoutSeconds
+            return Invoke-WingenAudioWorkerAction -Engine $Engine -Action Load -WorkerUrl $WorkerUrl -TimeoutSeconds $TimeoutSeconds
         }
         'Unload' {
             if ($Engine -eq 'vibevoice') { return & $plugin.action_script -Action Unload }
-            return & $plugin.action_script -Engine personaplex -Action Stop
+            return Invoke-WingenAudioWorkerAction -Engine $Engine -Action Unload -WorkerUrl $WorkerUrl -TimeoutSeconds $TimeoutSeconds
         }
         'Generate' {
             Invoke-WingenAudioWorkerAction -Engine $Engine -Action Generate `

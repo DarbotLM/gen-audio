@@ -1153,10 +1153,8 @@ Size check: 10 min × 48 kHz × 2 ch × 4 B (f32) = 230.4 MB, under the 256 MiB 
 
 ## 10. Phased implementation plan and acceptance tests
 
-Everything in this section is a proposal. Updating this specification is the
-documentation-only action for this draft; it does not perform Level 0.
-Future levels should be separate reviewed changes with current CI green, and
-their additional CI must be approved when introduced.
+Level 0 declarations are implemented in `gen-audio-mcp`; later levels remain
+proposed until their implementation and evidence land as reviewed changes.
 
 ### Level 0: declarations only (honest `not_configured`)
 
@@ -1170,7 +1168,7 @@ Scope:
 
 Acceptance tests:
 
-1. `tools/list` includes all 17 names, and each `inputSchema` has `additionalProperties:false`. The existing "allowed_arguments == advertised properties" test passes for them.
+1. `tools/list` includes the 15 music/stream declaration names plus the existing `wingen.audio_mix`, and each `inputSchema` has `additionalProperties:false`. The existing "allowed_arguments == advertised properties" test passes for them.
 2. For each tool, a valid call returns `isError:true` and `code:"not_configured"`, and the scratch dir is byte-identical before and after (no files created).
 3. An unknown argument → `-32602`. An out-of-range `durationMs` (e.g. 600001) → `-32602`.
 4. `music_capabilities` → `level:0`, all statuses `not_configured`, `weightsBundled:false`.

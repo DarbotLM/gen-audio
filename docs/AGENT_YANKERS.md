@@ -52,12 +52,18 @@ Do not commit those values.
 
 `StubLiveKitTransport` is the default call transport. It does not import a LiveKit SDK and does not load PersonaPlex. `probe` lists unset variable names and the missing runtimes. `open_session` raises `IntegrationUnavailable` and writes no audio. Setting the four credential variables does not make it runnable.
 
-`StubVibeVoiceShowAudio` is the show-audio implementation.
+`VibeVoiceShowAudio` is the show-audio implementation.
 
-- Host cues are not rendered. This package does not call VibeVoice for them, and it does not write a substitute tone. `probe.runnable` stays false.
+- Host cues call the existing VibeVoice adapter only when its local model/worker
+  reports available. A successful cue returns `source: "vibevoice"`,
+  `status: "rendered"` and `synthesized_speech: true`. Missing model/runtime
+  configuration remains a refusal; the renderer never writes a substitute tone.
 - Laughter and stinger cues copy `<sfx_id>.wav` from `GEN_AUDIO_AGENT_YANKERS_SFX_DIR` when that file is already there (`crowd-laugh-short`, `crowd-laugh-long`, `stinger-open`, `stinger-button`). The copy reports `synthesized_speech: false` and `source: sfx`. A missing file is a refusal, not a generated bed.
 
-Swap either class for a real implementation of `CallTransport` or `ShowAudio` when those runtimes exist. The runners stay the same.
+`StubVibeVoiceShowAudio` remains a compatibility alias for
+`VibeVoiceShowAudio`; it is not a fake renderer. `StubLiveKitTransport` can be
+swapped for a real `CallTransport` when a call runtime exists. The runners stay
+the same.
 
 ## How genaid consumes the manifest
 

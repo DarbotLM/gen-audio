@@ -95,6 +95,11 @@ pub fn call(action: &str, args: &Value) -> Result<Value, String> {
             value["httpStatus"] = json!(status.as_u16());
             value
         }
+        Some(value) if value["ok"] != false && value["engine"].as_str() != Some(engine) => failure(
+            engine,
+            "worker_identity_mismatch",
+            "The worker did not identify itself as the requested engine",
+        ),
         Some(value) => value,
         None if !status.is_success() => failure(
             engine,
@@ -170,6 +175,22 @@ mod tests {
         std::env::remove_var("GEN_AUDIO_PERSONAPLEX_WORKER_URL");
         server.join().unwrap();
         value
+    }
+
+    #[test]
+    fn refuses_missing_or_different_worker_identity() {
+        for body in [
+            r#"{"ok":true,"loaded":true}"#,
+            r#"{"ok":true,"loaded":true,"engine":"pocket_tts"}"#,
+        ] {
+            let result = reply_once("200 OK", body);
+            assert_eq!(result["ok"], false);
+            assert_eq!(result["errors"][0]["code"], "worker_identity_mismatch");
+        }
+        assert_eq!(
+            reply_once("200 OK", r#"{"ok":true,"engine":"personaplex"}"#)["ok"],
+            true
+        );
     }
 
     #[test]

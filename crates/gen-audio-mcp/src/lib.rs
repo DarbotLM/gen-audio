@@ -305,6 +305,21 @@ pub fn tool_defs() -> Vec<Value> {
         tool("asset_resolve", "Resolve a ga1 asset uid (or a ga:<kind>: prefix of 8+ chars) from the library catalog. Media come back as /library URLs plus sha256."),
         tool("asset_list", "Page through library assets in uid order. Optional kind; limit 1 to 100 (default 50); cursor is the last uid returned."),
         tool("asset_glyph", "Braille glyph, dot pattern, kind hue class and aria label for a ga1 uid. Visual hint only; resolve by uid."),
+        tool("music_capabilities", "Return Level 0 music capabilities. No capability is claimed as configured."),
+        tool("noise_generate", "Declared Level 1 noise generator. This build returns not_configured without writing assets."),
+        tool("ambient_generate", "Declared Level 1 ambient generator. This build returns not_configured without writing assets."),
+        tool("midi_import", "Declared bounded MIDI import. This build returns not_configured without copying or decoding files."),
+        tool("midi_compose", "Declared structured MIDI composer. This build returns not_configured without evaluating note data."),
+        tool("midi_export", "Declared MIDI export. This build returns not_configured without reading assets."),
+        tool("instrument_list", "Declared instrument catalog. This build returns not_configured until a verified bank is configured."),
+        tool("instrument_render", "Declared Level 2 instrument renderer. This build returns not_configured without loading a bank."),
+        tool("music_generate", "Declared symbolic/model music generator. This build returns not_configured without loading weights."),
+        tool("audio_encode", "Declared audio encoder. This build returns not_configured without re-encoding or minting assets."),
+        tool("music_job_status", "Declared music job status. This build has no Level 0 job registry."),
+        tool("music_job_cancel", "Declared music job cancellation. This build has no Level 0 job registry."),
+        tool("music_stream_open", "Declared Teams-compatible music stream. This build returns not_configured without streaming."),
+        tool("music_stream_status", "Declared music stream status. This build has no active Level 0 streams."),
+        tool("music_stream_close", "Declared music stream close. This build has no active Level 0 streams."),
     ];
     tools.extend(authoring::definitions());
     tools
@@ -386,6 +401,10 @@ fn tool(name: &str, description: &str) -> Value {
                 "engine": {"type": "string", "enum": ["vibevoice", "personaplex"]},
                 "scriptText": {"type": "string", "maxLength": 8192},
                 "inputAudio": {"type": "string"},
+                "wordStarts": {"type": "array", "items": {"type": "number", "minimum": 0, "exclusiveMaximum": 60},
+                    "description": "For timed PersonaPlex narration, supply one increasing onset in seconds per scriptText word."},
+                "voiceCode": {"type": "string", "pattern": "^(NAT[FM][0-3]|VAR[FM][0-4])$",
+                    "description": "Verified PersonaPlex stock prompt. Omit voiceRefs when using a voiceCode."},
                 "persona": {"type": "string", "maxLength": 8192},
                 "voiceRefs": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
                 "agentNames": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 128}, "maxItems": 8},
@@ -399,6 +418,92 @@ fn tool(name: &str, description: &str) -> Value {
             }),
             json!(["engine"]),
         ),
+        "music_capabilities" => (json!({}), json!([])),
+        "noise_generate" => (json!({
+            "color":{"type":"string","enum":["white","pink","brown","blue","violet","grey"]},
+            "durationMs":{"type":"integer","minimum":100,"maximum":600000},
+            "sampleRate":{"type":"integer","enum":[16000,24000,44100,48000]},
+            "channels":{"type":"integer","enum":[1,2]},
+            "seed":{"type":"integer","minimum":0},
+            "levelMdbfs":{"type":"integer","minimum":-60000,"maximum":-6000},
+            "widthMilli":{"type":"integer","minimum":0,"maximum":1000},
+            "loop":{"type":"boolean"},"loopXfadeMs":{"type":"integer","minimum":0,"maximum":5000},
+            "bitDepth":{"type":"string","enum":["pcm16","pcm24","f32"]},
+            "output":{"type":"string","maxLength":128},"waitMs":{"type":"integer","minimum":0,"maximum":10000}
+        }), json!(["color","durationMs"])),
+        "ambient_generate" => (json!({
+            "scene":{"type":"string","enum":["rain","wind","surf","stream","fire","room_tone","crowd","cafe","night","thunder"]},
+            "durationMs":{"type":"integer","minimum":100,"maximum":600000},
+            "intensityMilli":{"type":"integer","minimum":0,"maximum":1000},
+            "variationMilli":{"type":"integer","minimum":0,"maximum":1000},
+            "sampleRate":{"type":"integer","enum":[16000,24000,44100,48000]},
+            "channels":{"type":"integer","enum":[1,2]},"seed":{"type":"integer","minimum":0},
+            "levelMdbfs":{"type":"integer","minimum":-60000,"maximum":-6000},
+            "loop":{"type":"boolean"},"loopXfadeMs":{"type":"integer","minimum":0,"maximum":5000},
+            "bitDepth":{"type":"string","enum":["pcm16","pcm24","f32"]},
+            "output":{"type":"string","maxLength":128},"waitMs":{"type":"integer","minimum":0,"maximum":10000}
+        }), json!(["scene","durationMs"])),
+        "midi_import" => (json!({
+            "input":{"type":"string","maxLength":128},"preserveSysex":{"type":"boolean"}
+        }), json!(["input"])),
+        "midi_compose" => (json!({
+            "ppqn":{"type":"integer","minimum":24,"maximum":960},
+            "tempoBpmMilli":{"type":"integer","minimum":20000,"maximum":300000},
+            "timeSig":{"type":"string","pattern":"^(1|2|3|4|5|6|7|9|12)/(2|4|8|16)$"},
+            "keySig":{"type":"string","pattern":"^[A-G](#|b)?:(maj|min)$"},
+            "smfFormat":{"type":"integer","enum":[0,1]},"gmReset":{"type":"boolean"},
+            "tracks":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object"}},
+            "output":{"type":"string","maxLength":128}
+        }), json!(["tracks"])),
+        "midi_export" => (json!({
+            "uid":{"type":"string","maxLength":48},"smfFormat":{"type":"integer","enum":[0,1]},
+            "output":{"type":"string","maxLength":128}
+        }), json!(["uid"])),
+        "instrument_list" => (json!({
+            "family":{"type":"string","maxLength":32},"bank":{"type":"string","maxLength":48}
+        }), json!([])),
+        "instrument_render" => (json!({
+            "midi":{"type":"string","maxLength":48},"backend":{"type":"string","maxLength":80},
+            "programOverrides":{"type":"array","maxItems":16,"items":{"type":"object"}},
+            "maxPolyphony":{"type":"integer","minimum":1,"maximum":64},
+            "reverbMilli":{"type":"integer","minimum":0,"maximum":1000},
+            "tailMs":{"type":"integer","minimum":0,"maximum":10000},
+            "sampleRate":{"type":"integer","enum":[16000,24000,44100,48000]},
+            "channels":{"type":"integer","enum":[1,2]},
+            "bitDepth":{"type":"string","enum":["pcm16","pcm24","f32"]},
+            "output":{"type":"string","maxLength":128},"waitMs":{"type":"integer","minimum":0,"maximum":10000}
+        }), json!(["midi"])),
+        "music_generate" => (json!({
+            "engine":{"type":"string","enum":["symbolic_v1","ace_step","magenta_rt","musicgen"]},
+            "prompt":{"type":"string","maxLength":500},"genre":{"type":"string","maxLength":32},
+            "mood":{"type":"string","maxLength":32},"tempoBpmMilli":{"type":"integer","minimum":40000,"maximum":220000},
+            "keySig":{"type":"string","pattern":"^[A-G](#|b)?:(maj|min)$"},
+            "instruments":{"type":"array","maxItems":8,"uniqueItems":true,"items":{"type":"string","maxLength":32}},
+            "durationMs":{"type":"integer","minimum":1000,"maximum":300000},
+            "seed":{"type":"integer","minimum":0},"loopable":{"type":"boolean"},"emitMidi":{"type":"boolean"},
+            "sampleRate":{"type":"integer","enum":[16000,24000,44100,48000]},
+            "channels":{"type":"integer","enum":[1,2]},
+            "output":{"type":"string","maxLength":128},"waitMs":{"type":"integer","minimum":0,"maximum":10000}
+        }), json!(["durationMs"])),
+        "audio_encode" => (json!({
+            "uid":{"type":"string","maxLength":48},"codec":{"type":"string","enum":["wav","flac","ogg_opus","mp3"]},
+            "sampleRate":{"type":"integer","enum":[16000,24000,44100,48000]},
+            "channels":{"type":"integer","enum":[1,2]},"bitDepth":{"type":"string","enum":["pcm16","pcm24","f32"]},
+            "opusBitrateKbps":{"type":"integer","minimum":32,"maximum":256}
+        }), json!(["uid","codec"])),
+        "music_job_status" | "music_job_cancel" => (json!({
+            "jobId":{"type":"string","minLength":1,"maxLength":36}
+        }), json!(["jobId"])),
+        "music_stream_open" => (json!({
+            "source":{"type":"string","maxLength":48},"sink":{"type":"string","enum":["teams_rtm_pcm16k_20ms"]},
+            "loop":{"type":"boolean"},"startOffsetMs":{"type":"integer","minimum":0,"maximum":600000},
+            "maxDurationMs":{"type":"integer","minimum":1000,"maximum":14400000},
+            "levelMdb":{"type":"integer","minimum":-40000,"maximum":0},
+            "consentRef":{"type":"string","maxLength":128}
+        }), json!(["source","sink"])),
+        "music_stream_status" | "music_stream_close" => (json!({
+            "streamId":{"type":"string","minLength":1,"maxLength":36}
+        }), json!(["streamId"])),
         "serve_health" => (
             json!({"host": {"type": "string"}, "port": {"type": "integer"}, "probe": {"type": "boolean"}}),
             json!([]),
@@ -492,6 +597,83 @@ fn tool(name: &str, description: &str) -> Value {
     })
 }
 
+fn music_level_zero(name: &str, args: &Value) -> Result<Value, ToolError> {
+    let required: &[&str] = match name {
+        "noise_generate" => &["color", "durationMs"],
+        "ambient_generate" => &["scene", "durationMs"],
+        "midi_import" => &["input"],
+        "midi_compose" => &["tracks"],
+        "midi_export" => &["uid"],
+        "instrument_render" => &["midi"],
+        "music_generate" => &["durationMs"],
+        "audio_encode" => &["uid", "codec"],
+        "music_job_status" | "music_job_cancel" => &["jobId"],
+        "music_stream_open" => &["source", "sink"],
+        "music_stream_status" | "music_stream_close" => &["streamId"],
+        _ => &[],
+    };
+    for key in required {
+        if args.get(key).is_none_or(Value::is_null) {
+            return Err((-32602, format!("music tool {name} requires {key}")).into());
+        }
+    }
+    let expect_string = |key: &str| -> Result<(), ToolError> {
+        match args.get(key) {
+            None => Ok(()),
+            Some(Value::String(value)) if !value.is_empty() && value.len() <= 8192 => Ok(()),
+            _ => Err((-32602, format!("{key} must be a non-empty string")).into()),
+        }
+    };
+    let expect_integer = |key: &str, minimum: i64, maximum: i64| -> Result<(), ToolError> {
+        match args.get(key) {
+            None => Ok(()),
+            Some(value) => value
+                .as_i64()
+                .filter(|number| (minimum..=maximum).contains(number))
+                .map(|_| ())
+                .ok_or_else(|| (-32602, format!("{key} must be an integer in {minimum}..={maximum}")).into()),
+        }
+    };
+    for key in [
+        "color", "scene", "input", "uid", "midi", "codec", "jobId", "source",
+        "sink", "streamId", "prompt", "genre", "mood", "keySig", "backend",
+    ] {
+        expect_string(key)?;
+    }
+    if let Some(color) = args.get("color").and_then(Value::as_str) {
+        if !["white", "pink", "brown", "blue", "violet", "grey"].contains(&color) {
+            return Err((-32602, "color is not a supported noise color".to_string()).into());
+        }
+    }
+    if let Some(scene) = args.get("scene").and_then(Value::as_str) {
+        if !["rain", "wind", "surf", "stream", "fire", "room_tone", "crowd", "cafe", "night", "thunder"].contains(&scene) {
+            return Err((-32602, "scene is not a supported ambient scene".to_string()).into());
+        }
+    }
+    if let Some(sink) = args.get("sink").and_then(Value::as_str) {
+        if sink != "teams_rtm_pcm16k_20ms" {
+            return Err((-32602, "sink must be teams_rtm_pcm16k_20ms".to_string()).into());
+        }
+    }
+    expect_integer("durationMs", 100, 600000)?;
+    expect_integer("waitMs", 0, 10000)?;
+    if name == "music_generate" {
+        expect_integer("durationMs", 1000, 300000)?;
+        if args.get("prompt").is_none() && args.get("genre").is_none() {
+            return Err((-32602, "music_generate requires prompt or genre".to_string()).into());
+        }
+    }
+    if name == "midi_compose" && !args.get("tracks").is_some_and(Value::is_array) {
+        return Err((-32602, "tracks must be an array".to_string()).into());
+    }
+    Ok(json!({
+        "ok": false,
+        "code": "not_configured",
+        "tool": name,
+        "reason": format!("{name} is declared but not implemented in this Level 0 build")
+    }))
+}
+
 pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
     let name = params
         .get("name")
@@ -581,6 +763,23 @@ pub fn call_tool(server: &Server, params: &Value) -> Result<Value, ToolError> {
             }
             result
         }
+        "music_capabilities" => {
+            let capabilities = [
+                "noise", "ambient", "midi_io", "midi_compose", "instrument_render",
+                "music_model", "mix", "encode", "teams_prompt", "teams_stream",
+                "midi_devices", "midi2",
+            ].map(|id| json!({"id": id, "status": "not_configured"}));
+            json!({
+                "ok": true, "level": 0, "capabilities": capabilities,
+                "liveModel": false, "weightsBundled": false
+            })
+        }
+        "noise_generate" | "ambient_generate" | "midi_import" | "midi_compose"
+        | "midi_export" | "instrument_list" | "instrument_render" | "music_generate"
+        | "audio_encode" | "music_job_status" | "music_job_cancel"
+        | "music_stream_open" | "music_stream_status" | "music_stream_close" => {
+            music_level_zero(name, &args)?
+        }
         "list_engines" => {
             json!({"liveSynth": false, "weightsBundled": false, "engines": engines::engines()})
         }
@@ -634,6 +833,36 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
         "wingen.audio_mix" => &["project","output"],
         "semantic_schema_library" => &[],
         "semantic_cube_project" => &["document", "offset", "limit"],
+        "music_capabilities" => &[],
+        "noise_generate" => &[
+            "color", "durationMs", "sampleRate", "channels", "seed", "levelMdbfs",
+            "widthMilli", "loop", "loopXfadeMs", "bitDepth", "output", "waitMs",
+        ],
+        "ambient_generate" => &[
+            "scene", "durationMs", "intensityMilli", "variationMilli", "sampleRate",
+            "channels", "seed", "levelMdbfs", "loop", "loopXfadeMs", "bitDepth",
+            "output", "waitMs",
+        ],
+        "midi_import" => &["input", "preserveSysex"],
+        "midi_compose" => &[
+            "ppqn", "tempoBpmMilli", "timeSig", "keySig", "smfFormat", "gmReset",
+            "tracks", "output",
+        ],
+        "midi_export" => &["uid", "smfFormat", "output"],
+        "instrument_list" => &["family", "bank"],
+        "instrument_render" => &[
+            "midi", "backend", "programOverrides", "maxPolyphony", "reverbMilli",
+            "tailMs", "sampleRate", "channels", "bitDepth", "output", "waitMs",
+        ],
+        "music_generate" => &[
+            "engine", "prompt", "genre", "mood", "tempoBpmMilli", "keySig",
+            "instruments", "durationMs", "seed", "loopable", "emitMidi",
+            "sampleRate", "channels", "output", "waitMs",
+        ],
+        "audio_encode" => &["uid", "codec", "sampleRate", "channels", "bitDepth", "opusBitrateKbps"],
+        "music_job_status" | "music_job_cancel" => &["jobId"],
+        "music_stream_open" => &["source", "sink", "loop", "startOffsetMs", "maxDurationMs", "levelMdb", "consentRef"],
+        "music_stream_status" | "music_stream_close" => &["streamId"],
         "synth" => &[
             "script",
             "castMap",
@@ -665,6 +894,8 @@ fn allowed_arguments(name: &str) -> &'static [&'static str] {
             "engine",
             "scriptText",
             "inputAudio",
+            "wordStarts",
+            "voiceCode",
             "persona",
             "voiceRefs",
             "agentNames",
@@ -1313,6 +1544,60 @@ mod tests {
                 "{name}: inputSchema and the allowed-args list disagree"
             );
         }
+    }
+
+    #[test]
+    fn music_level_zero_declarations_are_honest_and_validated() {
+        let server = Server::boot();
+        let call = |name: &str, args: Value| {
+            call_tool(
+                &server,
+                &json!({"name": name, "arguments": args}),
+            )
+        };
+        let capabilities = call("music_capabilities", json!({})).unwrap();
+        assert_eq!(capabilities["isError"], false);
+        let body: Value = serde_json::from_str(
+            capabilities["content"][0]["text"].as_str().unwrap(),
+        ).unwrap();
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["level"], 0);
+        assert_eq!(body["weightsBundled"], false);
+        assert_eq!(body["capabilities"].as_array().unwrap().len(), 12);
+        assert!(body["capabilities"].as_array().unwrap().iter()
+            .all(|entry| entry["status"] == "not_configured"));
+
+        let before = std::fs::read_dir(&server.scratch.dir).unwrap().count();
+        let declarations = [
+            ("noise_generate", json!({"color":"white","durationMs":1000})),
+            ("ambient_generate", json!({"scene":"rain","durationMs":1000})),
+            ("midi_import", json!({"input":"source.mid"})),
+            ("midi_compose", json!({"tracks":[{"channel":0,"notes":[]}]})),
+            ("midi_export", json!({"uid":"ga:midi_sequence:aaaaaaaaaaaaaaaaaaaaaaaaaa"})),
+            ("instrument_list", json!({})),
+            ("instrument_render", json!({"midi":"ga:midi_sequence:aaaaaaaaaaaaaaaaaaaaaaaaaa"})),
+            ("music_generate", json!({"genre":"ambient","durationMs":30000})),
+            ("audio_encode", json!({"uid":"ga:audio_clip:aaaaaaaaaaaaaaaaaaaaaaaaaa","codec":"flac"})),
+            ("music_job_status", json!({"jobId":"job"})),
+            ("music_job_cancel", json!({"jobId":"job"})),
+            ("music_stream_open", json!({"source":"ga:mix:aaaaaaaaaaaaaaaaaaaaaaaaaa","sink":"teams_rtm_pcm16k_20ms"})),
+            ("music_stream_status", json!({"streamId":"stream"})),
+            ("music_stream_close", json!({"streamId":"stream"})),
+        ];
+        for (name, args) in declarations {
+            let declared = call(name, args).unwrap();
+            assert_eq!(declared["isError"], true, "{name}");
+            let body: Value = serde_json::from_str(
+                declared["content"][0]["text"].as_str().unwrap(),
+            ).unwrap();
+            assert_eq!(body["ok"], false, "{name}");
+            assert_eq!(body["code"], "not_configured", "{name}");
+        }
+        assert_eq!(std::fs::read_dir(&server.scratch.dir).unwrap().count(), before);
+        assert!(call("music_generate", json!({"durationMs":30000})).is_err());
+        assert!(call("noise_generate", json!({"color":"white"})).is_err());
+        assert!(call("music_stream_open", json!({"source":"ga:audio_clip:x","sink":"https"})).is_err());
+        assert!(call("noise_generate", json!({"color":"white","durationMs":600001})).is_err());
     }
 
     #[test]

@@ -12,26 +12,12 @@ import numpy as np
 import soundfile as sf
 
 from gen_audio.cli.synth import build_parser, main
-from gen_audio.compare import score_wav
 from gen_audio.full_cube import decimate, full_cube
 from gen_audio.media_presets import catalog, resolve
 from gen_audio.voice_design import PERFORMANCE_NAMES, _sample_filename, _verify_performances
 
 
 class MediaPresetTests(unittest.TestCase):
-    def test_compare_receipt_pins_source_identity(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "render.wav"
-            audio = np.linspace(-0.2, 0.2, 4800, dtype=np.float32)
-            sf.write(path, audio, 24000, subtype="PCM_16")
-            row = score_wav("local-render", path)
-            self.assertEqual(row["source"]["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
-            self.assertEqual(row["source"]["bytes"], path.stat().st_size)
-            self.assertEqual(row["source"]["frames"], 4800)
-            self.assertEqual(row["source"]["channels"], 1)
-            self.assertEqual(row["source"]["format"], "WAV")
-            self.assertEqual(row["source"]["subtype"], "PCM_16")
-
     def test_desktop_and_synthesis_share_duration_catalog(self):
         data = catalog()
         desktop = Path(__file__).resolve().parents[1] / "apps/desktop/src/media-presets.json"

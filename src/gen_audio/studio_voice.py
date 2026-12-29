@@ -626,6 +626,10 @@ def execute(request):
             sampleRate=rate,
             sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
         )
+        if os.environ.get("GENAI_MEDIA_ROOT") and not request.get("projectManaged"):
+            from .artifacts import publish_copy
+
+            data["publishedPath"] = str(publish_copy(output))
     return {"engine": engine, **data}
 
 

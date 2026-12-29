@@ -65,11 +65,19 @@ class ClusterNode:
         for name, value in {"node": weight, **raw_engine_weights}.items():
             if type(value) not in (int, float) or not 0 < value <= sys.float_info.max:
                 raise ValueError(f"cluster node {node_id} {name} weight must be a positive finite number")
+        media = os.environ.get("GENAI_MEDIA_ROOT", "").strip()
+        output_root = row["output_root"]
+        # A coordinator's local drive letter does not identify a shared worker directory.
+        if media.startswith(("\\\\", "//")):
+            shared = PureWindowsPath(media)
+            if not shared.is_absolute() or ".." in shared.parts:
+                raise ValueError("GENAI_MEDIA_ROOT must name an absolute shared directory")
+            output_root = str(shared / "audio" / "gen-audio")
         return cls(
             node_id=node_id,
             ssh=target,
             root=row["root"],
-            output_root=row["output_root"],
+            output_root=output_root,
             voice_root=row["voice_root"],
             model_dirs={key: str(value) for key, value in models.items()},
             weight=float(weight),

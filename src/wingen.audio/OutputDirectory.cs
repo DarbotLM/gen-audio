@@ -6,6 +6,13 @@ internal static class OutputDirectory
 
     internal static string Resolve()
     {
+        string? media = Environment.GetEnvironmentVariable("GENAI_MEDIA_ROOT")?.Trim();
+        if (!string.IsNullOrEmpty(media))
+        {
+            if (!Path.IsPathFullyQualified(media))
+                throw new ArgumentException("GENAI_MEDIA_ROOT must be an absolute directory.");
+            return Path.GetFullPath(Path.Combine(media, "audio", "wingen_audio"));
+        }
         string? file = Environment.GetEnvironmentVariable("WINGEN_AUDIO_ENV_FILE");
         file = string.IsNullOrWhiteSpace(file)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wingen Audio", ".env")

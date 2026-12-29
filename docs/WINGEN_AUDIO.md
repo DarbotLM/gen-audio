@@ -195,10 +195,16 @@ per-user configuration file is `%LOCALAPPDATA%\Wingen Audio\.env`. Set
 using ordinary backslashes for UNC paths.
 
 ```dotenv
-WINGEN_AUDIO_OUTPUT_DIR=\\fschia\genai-media\audio\wingen_audio
+WINGEN_AUDIO_OUTPUT_DIR=D:\Media\audio\wingen_audio
 ```
 
-An explicit command output path wins. For omitted destinations, Wingen reads
+An explicit command output path wins. Set `GENAI_MEDIA_ROOT` to an absolute
+media directory in the operator environment. Wingen uses its `audio/wingen_audio`
+folder. The Python CLI publishes under `audio/generated` unless an artifact
+directory is specified. The 7B launcher confines requests to `audio/gen-audio` and
+accepts `GEN_AUDIO_VIBEVOICE_7B_MODEL` and `GEN_AUDIO_PERSONAPLEX_MODEL` for weights.
+
+When the shared root is unset, Wingen reads
 the output key from the file, then the process variable of the same name,
 then the Windows Documents known folder plus `Wingen Audio`. With an
 unavailable configured destination, the write reports an error. The

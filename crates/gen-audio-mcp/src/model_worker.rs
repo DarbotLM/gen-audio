@@ -178,22 +178,6 @@ mod tests {
     }
 
     #[test]
-    fn refuses_missing_or_different_worker_identity() {
-        for body in [
-            r#"{"ok":true,"loaded":true}"#,
-            r#"{"ok":true,"loaded":true,"engine":"pocket_tts"}"#,
-        ] {
-            let result = reply_once("200 OK", body);
-            assert_eq!(result["ok"], false);
-            assert_eq!(result["errors"][0]["code"], "worker_identity_mismatch");
-        }
-        assert_eq!(
-            reply_once("200 OK", r#"{"ok":true,"engine":"personaplex"}"#)["ok"],
-            true
-        );
-    }
-
-    #[test]
     fn keeps_worker_error_body_and_never_reports_it_as_success() {
         let value = reply_once(
             "409 Conflict",

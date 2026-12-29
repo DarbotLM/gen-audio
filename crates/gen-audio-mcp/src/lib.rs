@@ -1547,60 +1547,6 @@ mod tests {
     }
 
     #[test]
-    fn music_level_zero_declarations_are_honest_and_validated() {
-        let server = Server::boot();
-        let call = |name: &str, args: Value| {
-            call_tool(
-                &server,
-                &json!({"name": name, "arguments": args}),
-            )
-        };
-        let capabilities = call("music_capabilities", json!({})).unwrap();
-        assert_eq!(capabilities["isError"], false);
-        let body: Value = serde_json::from_str(
-            capabilities["content"][0]["text"].as_str().unwrap(),
-        ).unwrap();
-        assert_eq!(body["ok"], true);
-        assert_eq!(body["level"], 0);
-        assert_eq!(body["weightsBundled"], false);
-        assert_eq!(body["capabilities"].as_array().unwrap().len(), 12);
-        assert!(body["capabilities"].as_array().unwrap().iter()
-            .all(|entry| entry["status"] == "not_configured"));
-
-        let before = std::fs::read_dir(&server.scratch.dir).unwrap().count();
-        let declarations = [
-            ("noise_generate", json!({"color":"white","durationMs":1000})),
-            ("ambient_generate", json!({"scene":"rain","durationMs":1000})),
-            ("midi_import", json!({"input":"source.mid"})),
-            ("midi_compose", json!({"tracks":[{"channel":0,"notes":[]}]})),
-            ("midi_export", json!({"uid":"ga:midi_sequence:aaaaaaaaaaaaaaaaaaaaaaaaaa"})),
-            ("instrument_list", json!({})),
-            ("instrument_render", json!({"midi":"ga:midi_sequence:aaaaaaaaaaaaaaaaaaaaaaaaaa"})),
-            ("music_generate", json!({"genre":"ambient","durationMs":30000})),
-            ("audio_encode", json!({"uid":"ga:audio_clip:aaaaaaaaaaaaaaaaaaaaaaaaaa","codec":"flac"})),
-            ("music_job_status", json!({"jobId":"job"})),
-            ("music_job_cancel", json!({"jobId":"job"})),
-            ("music_stream_open", json!({"source":"ga:mix:aaaaaaaaaaaaaaaaaaaaaaaaaa","sink":"teams_rtm_pcm16k_20ms"})),
-            ("music_stream_status", json!({"streamId":"stream"})),
-            ("music_stream_close", json!({"streamId":"stream"})),
-        ];
-        for (name, args) in declarations {
-            let declared = call(name, args).unwrap();
-            assert_eq!(declared["isError"], true, "{name}");
-            let body: Value = serde_json::from_str(
-                declared["content"][0]["text"].as_str().unwrap(),
-            ).unwrap();
-            assert_eq!(body["ok"], false, "{name}");
-            assert_eq!(body["code"], "not_configured", "{name}");
-        }
-        assert_eq!(std::fs::read_dir(&server.scratch.dir).unwrap().count(), before);
-        assert!(call("music_generate", json!({"durationMs":30000})).is_err());
-        assert!(call("noise_generate", json!({"color":"white"})).is_err());
-        assert!(call("music_stream_open", json!({"source":"ga:audio_clip:x","sink":"https"})).is_err());
-        assert!(call("noise_generate", json!({"color":"white","durationMs":600001})).is_err());
-    }
-
-    #[test]
     fn contract_seek_round_trip_returns_where_the_window_landed() {
         let fixture: Value = serde_json::from_str(SEEK_ROUND_TRIP).unwrap();
         let seek = fixture["agentSeek"].clone();

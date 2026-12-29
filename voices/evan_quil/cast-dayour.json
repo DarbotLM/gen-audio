@@ -1,0 +1,14 @@
+{
+  "engine": "kokoro_dayour",
+  "default_lang": "en-us",
+  "default_speed": 1.0,
+  "source": "authored",
+  "speakers": {
+    "1": {
+      "name": "Evan Quil",
+      "voice": "am_fenrir",
+      "lang": "en-us",
+      "speed": 1.0
+    }
+  }
+}

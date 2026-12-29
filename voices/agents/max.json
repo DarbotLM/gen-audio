@@ -1,0 +1,98 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 183269,
+  "seconds": 7.636208333333333,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Max",
+      "voice": "persona-max",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 7.636208333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 8.213333333333333,
+      "rms_dbfs": -19.06207459525431,
+      "peak_dbfs": -1.5350189309435893,
+      "crest_db": 17.52705566431072,
+      "spectral_entropy": 0.6873472483006327,
+      "spectral_flatness": 0.10467979144822374,
+      "spectral_centroid_hz": 602.4522894165108,
+      "speech_contrast_db": 35.702512645704786,
+      "band_energy": {
+        "80-300Hz": 0.4301763474825044,
+        "300-1200Hz": 0.4626009710647957,
+        "1200-3500Hz": 0.06869558771118248,
+        "3500-8000Hz": 0.026317078188004283
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 7.636208333333333,
+      "rms_dbfs": -21.999999999367862,
+      "peak_dbfs": -5.331239478072663,
+      "crest_db": 16.6687605212952,
+      "spectral_entropy": 0.6532047267577541,
+      "spectral_flatness": 0.11719330734388514,
+      "spectral_centroid_hz": 613.2389452030839,
+      "speech_contrast_db": 20.550414740715716,
+      "band_energy": {
+        "80-300Hz": 0.6009821767138849,
+        "300-1200Hz": 0.25785964251616983,
+        "1200-3500Hz": 0.10336141939080616,
+        "3500-8000Hz": 0.027045830603811678
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Max",
+      "voice": "persona-max",
+      "lang": "en-us",
+      "speed": 1.241356,
+      "text": "Hey, I'm Max! Bring your big ideas and your curiosity. Let's make something brilliant, have a little fun, and keep the good energy going. Ready? Let's jump in!",
+      "samples": 197120,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "output": "apps/desktop/public/library/persona-samples/max.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "max",
+    "engine": "kokoro_onnx",
+    "voice": "persona-max",
+    "text": "Hey, I'm Max! Bring your big ideas and your curiosity. Let's make something brilliant, have a little fun, and keep the good energy going. Ready? Let's jump in!",
+    "delivery": "energetic",
+    "energy": 0.6,
+    "speed": 1.241356,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "punctuationPausesApplied": true,
+    "sentence_pause": 0.0984,
+    "clause_pause": 0.04100000000000001
+  }
+}

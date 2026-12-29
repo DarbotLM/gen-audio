@@ -1,0 +1,98 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 236656,
+  "seconds": 9.860666666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "devbox4-poweragent",
+      "voice": "devbox4-poweragent",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 9.860666666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 10.368,
+      "rms_dbfs": -23.75521882312212,
+      "peak_dbfs": -3.2085004480543136,
+      "crest_db": 20.54671837506781,
+      "spectral_entropy": 0.6313530759279953,
+      "spectral_flatness": 0.05582421014252155,
+      "spectral_centroid_hz": 467.8253330045783,
+      "speech_contrast_db": 42.177970830160604,
+      "band_energy": {
+        "80-300Hz": 0.3865089455448539,
+        "300-1200Hz": 0.5379561233263432,
+        "1200-3500Hz": 0.032753780308829104,
+        "3500-8000Hz": 0.015685865682649364
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 9.860666666666667,
+      "rms_dbfs": -22.856976339550222,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 19.856976090249173,
+      "spectral_entropy": 0.6383983914036043,
+      "spectral_flatness": 0.08374164025652106,
+      "spectral_centroid_hz": 497.1199048673724,
+      "speech_contrast_db": 32.989149606470015,
+      "band_energy": {
+        "80-300Hz": 0.5264440338365156,
+        "300-1200Hz": 0.37097041920746743,
+        "1200-3500Hz": 0.05686539062296104,
+        "3500-8000Hz": 0.023437312996290708
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "devbox4-poweragent",
+      "voice": "devbox4-poweragent",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Hello, I'm devbox4-poweragent. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+      "samples": 248832,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "output": "apps/desktop/public/library/persona-samples/devbox4_poweragent.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "devbox4_poweragent",
+    "engine": "kokoro_onnx",
+    "voice": "devbox4-poweragent",
+    "text": "Hello, I'm devbox4-poweragent. This is my studio casting voice. Try the eight presets, adjust my tone, and save a voice variation that fits your project.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "punctuationPausesApplied": true,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

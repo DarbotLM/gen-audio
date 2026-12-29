@@ -1,0 +1,98 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 294392,
+  "seconds": 12.266333333333334,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Chach",
+      "voice": "persona-chach",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 12.266333333333334
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 12.309333333333333,
+      "rms_dbfs": -21.18085343477691,
+      "peak_dbfs": -1.9698801321419315,
+      "crest_db": 19.210973302634976,
+      "spectral_entropy": 0.571693705060644,
+      "spectral_flatness": 0.06070820275203354,
+      "spectral_centroid_hz": 488.0667988171212,
+      "speech_contrast_db": 50.471144498219545,
+      "band_energy": {
+        "80-300Hz": 0.5996887895880492,
+        "300-1200Hz": 0.34465196551259847,
+        "1200-3500Hz": 0.028866285637854625,
+        "3500-8000Hz": 0.02150869424732024
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 12.266333333333334,
+      "rms_dbfs": -22.000000000705118,
+      "peak_dbfs": -3.5458668820251553,
+      "crest_db": 18.454133118679962,
+      "spectral_entropy": 0.4717953007183653,
+      "spectral_flatness": 0.05458908432306461,
+      "spectral_centroid_hz": 412.0325447482961,
+      "speech_contrast_db": 50.34207588549676,
+      "band_energy": {
+        "80-300Hz": 0.8079893345648772,
+        "300-1200Hz": 0.13458696039569515,
+        "1200-3500Hz": 0.03444543023034135,
+        "3500-8000Hz": 0.01932210614482648
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Chach",
+      "voice": "persona-chach",
+      "lang": "en-us",
+      "speed": 0.98,
+      "text": "Hello, I'm Chach. A clear explanation begins with a thoughtful idea, carefully chosen words, and a little warmth. Let's take our time, consider the details, and make every sentence count.",
+      "samples": 295424,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "output": "apps/desktop/public/library/persona-samples/chach.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "chach",
+    "engine": "kokoro_onnx",
+    "voice": "persona-chach",
+    "text": "Hello, I'm Chach. A clear explanation begins with a thoughtful idea, carefully chosen words, and a little warmth. Let's take our time, consider the details, and make every sentence count.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.98,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "punctuationPausesApplied": true,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

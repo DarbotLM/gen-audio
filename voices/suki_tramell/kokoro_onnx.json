@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 222208,
+  "seconds": 9.258666666666667,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Suki Tramell",
+      "voice": "af_nicole",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 9.258666666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Suki Tramell",
+      "voice": "af_nicole",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Suki Tramell, transit mapping. The last tram of the night holds at platform C for two minutes only.",
+      "samples": 222208,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/suki_tramell/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/suki_tramell/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/suki_tramell/cast.json"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "method": "Default unless overridden by the clip method: ga-ember band magnitudes, interpolated between columns, deterministic random phase, Hann overlap-add, active RMS target -20 dBFS, peak ceiling -3 dBFS, 8 ms edge tapers; uncovered tail zero-filled",
+  "identity": "Approximate sonifications unless a record names a curated source-clean method. Source-clean records retain the original waveform's phase, timing and voice identity.",
+  "clips": [
+    {
+      "alias": "enthusiastic_tech_lead",
+      "file": "enthusiastic_tech_lead.spectrogram-preview.wav",
+      "frames": 7280,
+      "sample_rate": 16000,
+      "represented_frames": 6400,
+      "source_wav_sha256": "97aec2ce9091bfd51fffebf3a3637045f2913ea84c629256b1d525d5c1b9f7ec",
+      "source_image_sha256": "fa77a93f1442a72585b4fe80b2336ca2bb6be268f4f3559eb6e0ad3d2eabe198",
+      "preview_sha256": "2cfd5e9cea32bcb53d66e3de926560bea4047182e42bbf1ed837b5f30eb2bf7e"
+    },
+    {
+      "alias": "curious_builder",
+      "file": "curious_builder.spectrogram-preview.wav",
+      "frames": 3324240,
+      "sample_rate": 12000,
+      "represented_frames": 3324000,
+      "cleaned_sha256": "9d233223653b7b80e30ce4e9ea550003b90bd9ac113ad8e21809242d51a57420",
+      "archive_sha256": "4327072c531b1df223fadd3800bc00c004c68b75f34271265ffd0ba5aa4801a5",
+      "bits": 8,
+      "law": "mulaw",
+      "input_rate": 16000,
+      "method": "inverse-hdr-voice-v1",
+      "source_cube_sha256": "e1a8a2b7c8b75254faed031bcab01e7381fe3eb6d10946a5a2238483fcf4cf1b",
+      "source_wav_sha256": "c5c33ce7f208a99cccd7be7b8c203678aa1e14e626500531884667a8b3158361",
+      "source_image_sha256": "38c10c2810d72e737984bc69743ae8e106ccdcbd8e091249a3d8716a4266e269",
+      "preview_sha256": "c163a7369ea3475e0b236c892ecfb7ab2a2d6e1418c30df3e0ea7cda31c2e1a4"
+    },
+    {
+      "alias": "thoughtful_guide",
+      "file": "thoughtful_guide.spectrogram-preview.wav",
+      "frames": 80720,
+      "sample_rate": 16000,
+      "represented_frames": 80000,
+      "source_wav_sha256": "82558f59c5ddb2512e4592fc76c6540b6775fe5be500b0cde4bfcd31d031d882",
+      "source_image_sha256": "a033030f03018bb172ef06c0fdc12e603b36fb4f6cf456c65ee3416dc1f3606f",
+      "preview_sha256": "633bd370518cb66952ef8baa918d04753d7f054af1bcfd9b6f6a716cc64afa55"
+    },
+    {
+      "alias": "practical_explorer",
+      "file": "practical_explorer.spectrogram-preview.wav",
+      "frames": 71499528,
+      "sample_rate": 24000,
+      "represented_frames": 71496000,
+      "method": "source-clean-v1",
+      "profile": "bitdot-reference-natural-v1",
+      "cleanup_profile": "agentvoice_24k",
+      "quality_before": {
+        "sample_rate": 16000,
+        "seconds": 2979.147,
+        "rms_dbfs": -19.14354744159243,
+        "peak_dbfs": -0.007955811906075777,
+        "crest_db": 19.135591629686353,
+        "spectral_entropy": 0.7236766603944187,
+        "spectral_flatness": 0.08822682989152178,
+        "spectral_centroid_hz": 716.4051984848817,
+        "speech_contrast_db": 34.350444109053555,
+        "band_energy": {
+          "80-300Hz": 0.10608960030643914,
+          "300-1200Hz": 0.7755559660262505,
+          "1200-3500Hz": 0.08913887442732814,
+          "3500-8000Hz": 0.021624820070299908
+        }
+      },
+      "quality_after": {
+        "sample_rate": 24000,
+        "seconds": 2979.147,
+        "rms_dbfs": -24.254797529926485,
+        "peak_dbfs": -2.9457817221398006,
+        "crest_db": 21.309015807786686,
+        "spectral_entropy": 0.7447463259174094,
+        "spectral_flatness": 0.13375134555294182,
+        "spectral_centroid_hz": 840.4608683952841,
+        "speech_contrast_db": 31.511111279156,
+        "band_energy": {
+          "80-300Hz": 0.22718449243985925,
+          "300-1200Hz": 0.5491447137399308,
+          "1200-3500Hz": 0.17115732016980847,
+          "3500-8000Hz": 0.035508580130358784
+        }
+      },
+      "reference_wav_sha256": "63490e16e5841d4e7db6db5a5800f64c0fabdc76a2544997694708c03726439f",
+      "source_wav_sha256": "8a9e0619fe7ff0580f68ec2e85a0b1b6e47ba6ab904b5cb44869af3e7f31dfee",
+      "source_image_sha256": "3d34ee73b1e952263366d883ab5835f72ce64fabbe714a101f6cbbf1443d44d5",
+      "preview_sha256": "d70920c50c405a93f768f84420898c17eb065bc2dda3355118cfdec80a7a8096"
+    },
+    {
+      "alias": "creative_planner",
+      "file": "creative_planner.spectrogram-preview.wav",
+      "frames": 73984,
+      "sample_rate": 16000,
+      "represented_frames": 73600,
+      "source_wav_sha256": "7420e5e449aab1d09f67e09f5f33ef7b5dd59615af9609c924690190e5b435b9",
+      "source_image_sha256": "cd7394ab4439fe9b825a063abb6ff110d4a75c7337ca73776993fd9c7ac34ec6",
+      "preview_sha256": "77a58b79a9a9de68970a040f2d94216f91657d6f47caf094d74944aab72c3c7f"
+    },
+    {
+      "alias": "friendly_maker",
+      "file": "friendly_maker.spectrogram-preview.wav",
+      "frames": 474656,
+      "sample_rate": 16000,
+      "represented_frames": 473600,
+      "source_wav_sha256": "9992f4e37061594c8f389fee38d05b4d73d971e12bf76695bb1a6e2f851db11b",
+      "source_image_sha256": "984804eb48bf77620a90a8c23436a6a85b1994f9d55063fd4b29ac3c520beb39",
+      "preview_sha256": "0e32b6049bf2b6e408fc34b8c2410a5b61d7cbd865a3b0d62a2a563a86b9b58f"
+    },
+    {
+      "alias": "focused_navigator",
+      "file": "focused_navigator.spectrogram-preview.wav",
+      "frames": 575632,
+      "sample_rate": 16000,
+      "represented_frames": 574400,
+      "source_wav_sha256": "4654fafc0194c303ccedddc4865ebd685a92363d9287e858ef67c99d47df9de2",
+      "source_image_sha256": "ba7a6e4581768a3916159d0de45a5ff6fa44e1b06bb0c3bbff4eba6333ff9ce7",
+      "preview_sha256": "223da1e8f61f640b85ac88888785ef0b3f0a3ef29c94b911580df39ad2cd2039"
+    },
+    {
+      "alias": "bright_organizer",
+      "file": "bright_organizer.spectrogram-preview.wav",
+      "frames": 19168,
+      "sample_rate": 16000,
+      "represented_frames": 17600,
+      "source_wav_sha256": "dd7234e7833597273447dfbad0675ee3bb219ea635452101d95adf441cc53146",
+      "source_image_sha256": "13433901e596f1794d91ab79c98fc555bb3536d3654f6a173748120a573b1bec",
+      "preview_sha256": "4cc411c36d87841a41a7df48b0c829c122d6ec82a8686b14fe4035a23c6fd7eb"
+    },
+    {
+      "alias": "patient_mentor",
+      "file": "patient_mentor.spectrogram-preview.wav",
+      "frames": 19728,
+      "sample_rate": 16000,
+      "represented_frames": 19200,
+      "source_wav_sha256": "04c5435bdb46036ddb2ff2bfe2fb17332c4e32b87ed1d1a3bbda77056dcbdccb",
+      "source_image_sha256": "5cee71ab73f4309a3d85d9bdc937811e357be79338b570ebdcbff2b6306659a8",
+      "preview_sha256": "5fbca88bdc87ea179dfb9a2c793211bfdba01313751852ab20f44dea22ae2f36"
+    },
+    {
+      "alias": "inventive_designer",
+      "file": "inventive_designer.spectrogram-preview.wav",
+      "frames": 45360,
+      "sample_rate": 16000,
+      "represented_frames": 44800,
+      "source_wav_sha256": "a4a8e74d9241e7c1fa3cb91dfdf2cd7823e429af2295fab691a6f5b97e0c01c8",
+      "source_image_sha256": "975be37faabe06353b7d6d3d0b9b6a11b06106a136459ffeb8ed917ad51856dd",
+      "preview_sha256": "d96d8f178540a4c6b5939e5e88f2d5426af0bbc39dd5e08e81bbcf5c97aec16f"
+    },
+    {
+      "alias": "steady_facilitator",
+      "file": "steady_facilitator.spectrogram-preview.wav",
+      "frames": 229488,
+      "sample_rate": 16000,
+      "represented_frames": 228800,
+      "source_wav_sha256": "cb53819ce9911b6ba92ee28ad258b4aa56059373e1b96e995ef60dea5aaa99df",
+      "source_image_sha256": "09f7011fdef27093b1d0a8a48177bcaac279dbdc028d5aaa4afcddc6ec46f7d7",
+      "preview_sha256": "c0224fbb0f34293dcdc00bb642e6a3f7788eca94b9a7a52592b636539248bb7c"
+    },
+    {
+      "alias": "observant_reviewer",
+      "file": "observant_reviewer.spectrogram-preview.wav",
+      "frames": 31584,
+      "sample_rate": 16000,
+      "represented_frames": 30400,
+      "source_wav_sha256": "2822de152060b0bded6827fbdfc90cc23347aebbe564505224f505d9666ef67b",
+      "source_image_sha256": "63c4e2e6993cacb7f7ad93bf5fec6ee760c5b3da9a0ffc0d79fafc535587803a",
+      "preview_sha256": "bd09ec0ccc38fc05f911715d21334eb327bbdadb8b92ae4616cf5dc20fd7a037"
+    }
+  ]
+}

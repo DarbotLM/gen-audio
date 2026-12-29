@@ -1,0 +1,96 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 184388,
+  "seconds": 7.682833333333333,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Anton",
+      "voice": "persona-anton",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 7.682833333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 8.149333333333333,
+      "rms_dbfs": -24.28488605514651,
+      "peak_dbfs": -5.395173866359277,
+      "crest_db": 18.889712188787232,
+      "spectral_entropy": 0.6421345736499031,
+      "spectral_flatness": 0.09200849130105031,
+      "spectral_centroid_hz": 543.7074971859257,
+      "speech_contrast_db": 47.35230500711065,
+      "band_energy": {
+        "80-300Hz": 0.43961466235693714,
+        "300-1200Hz": 0.4679262619988982,
+        "1200-3500Hz": 0.043260994829661156,
+        "3500-8000Hz": 0.028187921134125677
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 7.682833333333333,
+      "rms_dbfs": -22.005623756969975,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 19.00562350766893,
+      "spectral_entropy": 0.657150243497351,
+      "spectral_flatness": 0.13542617967486456,
+      "spectral_centroid_hz": 630.0311738674941,
+      "speech_contrast_db": 33.029542871315456,
+      "band_energy": {
+        "80-300Hz": 0.5549828954791243,
+        "300-1200Hz": 0.30579161028799723,
+        "1200-3500Hz": 0.08070281993619599,
+        "3500-8000Hz": 0.04099147682836495
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Anton",
+      "voice": "persona-anton",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Anton. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+      "samples": 195584,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/anton.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs"
+  },
+  "voiceSample": {
+    "personaId": "anton",
+    "voice": "persona-anton",
+    "text": "This is Anton. Listen to my natural voice, then adjust the equalizer, speed, energy, and pitch to shape a new variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.0,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1
+  }
+}

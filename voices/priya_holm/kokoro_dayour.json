@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 147372,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Priya Holm",
+        "voice": "af_sarah",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 147372
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 6.1405,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/priya_holm/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/priya_holm/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/priya_holm/cast-dayour.json"
+  }
+}

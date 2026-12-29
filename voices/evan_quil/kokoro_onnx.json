@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 158720,
+  "seconds": 6.613333333333333,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Evan Quil",
+      "voice": "am_fenrir",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 6.613333333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Evan Quil",
+      "voice": "am_fenrir",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Evan Quil, archives. The 1912 survey folio is on the west table, and every plate is accounted for.",
+      "samples": 158720,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/evan_quil/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/evan_quil/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/evan_quil/cast.json"
+  }
+}

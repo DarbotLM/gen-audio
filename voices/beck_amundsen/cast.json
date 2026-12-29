@@ -1,0 +1,14 @@
+{
+  "engine": "kokoro_onnx",
+  "default_lang": "en-us",
+  "default_speed": 1.0,
+  "source": "authored",
+  "speakers": {
+    "1": {
+      "name": "Beck Amundsen",
+      "voice": "am_echo",
+      "lang": "en-us",
+      "speed": 1.0
+    }
+  }
+}

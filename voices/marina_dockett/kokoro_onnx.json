@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 154624,
+  "seconds": 6.442666666666667,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Marina Dockett",
+      "voice": "af_bella",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 6.442666666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Marina Dockett",
+      "voice": "af_bella",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "This is Marina Dockett at the harbor desk. Tide window four opens at dawn, and the north pier stays clear.",
+      "samples": 154624,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/marina_dockett/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/marina_dockett/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/marina_dockett/cast.json"
+  }
+}

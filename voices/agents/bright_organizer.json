@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 226617,
+  "seconds": 9.442375,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Bright Organizer",
+      "voice": "bf_lily",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 9.442375
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 9.493333333333334,
+      "rms_dbfs": -21.422375174139606,
+      "peak_dbfs": -3.3035498558366205,
+      "crest_db": 18.11882531830299,
+      "spectral_entropy": 0.6732021303753396,
+      "spectral_flatness": 0.09560217804487281,
+      "spectral_centroid_hz": 609.3156485688583,
+      "speech_contrast_db": 25.998211380203227,
+      "band_energy": {
+        "80-300Hz": 0.41305061468082027,
+        "300-1200Hz": 0.48704739021471655,
+        "1200-3500Hz": 0.061447041115480855,
+        "3500-8000Hz": 0.023237460073629528
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 9.442375,
+      "rms_dbfs": -22.00000000133294,
+      "peak_dbfs": -5.289386364624587,
+      "crest_db": 16.710613636708356,
+      "spectral_entropy": 0.6110394199172929,
+      "spectral_flatness": 0.10679252494244813,
+      "spectral_centroid_hz": 572.5470777478403,
+      "speech_contrast_db": 24.074915993572716,
+      "band_energy": {
+        "80-300Hz": 0.6437871695230414,
+        "300-1200Hz": 0.2312699546044819,
+        "1200-3500Hz": 0.08436192776314097,
+        "3500-8000Hz": 0.026062273403898276
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Bright Organizer",
+      "voice": "bf_lily",
+      "lang": "en-gb",
+      "speed": 1.1,
+      "text": "This is the Bright Organizer casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 227840,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/bright_organizer.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/bright_organizer.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "bright_organizer",
+    "voice": "bf_lily",
+    "text": "This is the Bright Organizer casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.1,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/bright_organizer.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

@@ -1,7 +1,7 @@
 # Isolated CPython 3.12 runtime. Keep this CUDA ABI boundary out of the Python 3.15.2 app env.
 # Keep these compatible with the pinned NVIDIA provider and the CUDA 12.1 worker.
 --extra-index-url https://download.pytorch.org/whl/cu121
-torch==2.4.1+cu121
+torch==2.13.0
 accelerate==1.6.0
 numpy==1.26.4
 safetensors==0.4.5

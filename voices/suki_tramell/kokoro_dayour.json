@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 220427,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Suki Tramell",
+        "voice": "af_nicole",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 220427
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 9.184458333333334,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/suki_tramell/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/suki_tramell/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/suki_tramell/cast-dayour.json"
+  }
+}

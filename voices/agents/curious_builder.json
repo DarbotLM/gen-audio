@@ -1,0 +1,102 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 217967,
+  "seconds": 9.081958333333333,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Curious Builder",
+      "voice": "af_jessica",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 9.081958333333333
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 9.322666666666667,
+      "rms_dbfs": -22.199400093813427,
+      "peak_dbfs": -1.7896484404360065,
+      "crest_db": 20.40975165337742,
+      "spectral_entropy": 0.7332621377763656,
+      "spectral_flatness": 0.15030506126948084,
+      "spectral_centroid_hz": 814.6577493817113,
+      "speech_contrast_db": 31.12901484644535,
+      "band_energy": {
+        "80-300Hz": 0.2675328497349083,
+        "300-1200Hz": 0.5654145500393633,
+        "1200-3500Hz": 0.12714717179445237,
+        "3500-8000Hz": 0.029232699000454134
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 9.081958333333333,
+      "rms_dbfs": -23.572665068791366,
+      "peak_dbfs": -3.0000002493010487,
+      "crest_db": 20.572664819490317,
+      "spectral_entropy": 0.7287291831829785,
+      "spectral_flatness": 0.1777035174837725,
+      "spectral_centroid_hz": 959.6135066950823,
+      "speech_contrast_db": 22.335588503252662,
+      "band_energy": {
+        "80-300Hz": 0.44340557176938716,
+        "300-1200Hz": 0.2824147548708466,
+        "1200-3500Hz": 0.22909579107766911,
+        "3500-8000Hz": 0.03403278355145674
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Curious Builder",
+      "voice": "af_jessica",
+      "lang": "en-us",
+      "speed": 0.97,
+      "text": "This is the Curious Builder casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 223744,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "output": "artifacts/runtime/casting-refresh/curious_builder.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/curious_builder.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "curious_builder",
+    "engine": "kokoro_onnx",
+    "voice": "af_jessica",
+    "text": "This is the Curious Builder casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 0.97,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "punctuationPausesApplied": true,
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/curious_builder.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

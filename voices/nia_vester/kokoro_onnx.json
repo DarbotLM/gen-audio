@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 130048,
+  "seconds": 5.418666666666667,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Nia Vester",
+      "voice": "bf_emma",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 5.418666666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Nia Vester",
+      "voice": "bf_emma",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Nia Vester, night pharmacy. The compounding log is signed, and the refrigerated shelf is sealed.",
+      "samples": 130048,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/nia_vester/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/nia_vester/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/nia_vester/cast.json"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 148480,
+  "seconds": 6.1866666666666665,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Priya Holm",
+      "voice": "af_sarah",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 6.1866666666666665
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Priya Holm",
+      "voice": "af_sarah",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Priya Holm, ferry safety. Life jackets are inventoried, and the port gangway is locked for departure.",
+      "samples": 148480,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/priya_holm/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/priya_holm/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/priya_holm/cast.json"
+  }
+}

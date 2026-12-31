@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 157255,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Evan Quil",
+        "voice": "am_fenrir",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 157255
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 6.552291666666667,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/evan_quil/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/evan_quil/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/evan_quil/cast-dayour.json"
+  }
+}

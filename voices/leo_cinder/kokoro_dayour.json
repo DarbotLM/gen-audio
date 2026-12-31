@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 158042,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Leo Cinder",
+        "voice": "bm_george",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 158042
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 6.585083333333333,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/leo_cinder/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/leo_cinder/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/leo_cinder/cast-dayour.json"
+  }
+}

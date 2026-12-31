@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 154115,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Marina Dockett",
+        "voice": "af_bella",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 154115
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 6.421458333333334,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/marina_dockett/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/marina_dockett/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/marina_dockett/cast-dayour.json"
+  }
+}

@@ -65,12 +65,12 @@ def worker_request(
     return value
 
 
-def worker_status(engine: str) -> dict:
-    return worker_request(engine, "/v1/status")
+def worker_status(engine: str, *, timeout: float = 10) -> dict:
+    return worker_request(engine, "/v1/status", timeout=timeout)
 
 
-def require_worker(engine: str) -> dict:
-    status = worker_status(engine)
+def require_worker(engine: str, *, timeout: float = 10) -> dict:
+    status = worker_status(engine, timeout=timeout)
     if status.get("ok") is not True or status.get("loaded") is not True:
         errors = status.get("errors", [])
         detail = errors[0].get("message") if errors and isinstance(errors[0], dict) else status.get("phase")

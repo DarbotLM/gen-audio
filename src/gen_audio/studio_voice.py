@@ -147,19 +147,34 @@ TOOLS = {
 }
 
 
-def missing(engine):
+def missing(engine, checks):
     problems = [p.name for p in TOOLS[engine][2] if not p.is_file()]
-    ports = {"livekit": [7880, 8999], "realtime": [8999], "personaplex": [8997]}
-    for port in ports.get(engine, []):
+    if engine == "livekit":
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+            with socket.create_connection(("127.0.0.1", 7880), timeout=0.25):
                 pass
         except OSError:
-            problems.append(f"localhost:{port}")
+            problems.append("localhost:7880")
+    if not problems and TOOLS[engine][1] == "speak":
+        model = "realtime" if engine == "livekit" else engine
+        if model not in checks:
+            try:
+                check_model(model)
+                checks[model] = None
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                checks[model] = str(exc) or type(exc).__name__
+        if checks[model]:
+            problems.append(checks[model])
     return problems
 
 
 def check_model(engine):
+    if engine == "personaplex":
+        from .model_clients import require_worker, worker_url
+
+        if not worker_url(engine):
+            os.environ["GEN_AUDIO_PERSONAPLEX_WORKER_URL"] = "http://127.0.0.1:8997"
+        require_worker(engine, timeout=2)
     if engine in ("livekit", "realtime"):
         with build_opener(ProxyHandler({})).open(
             "http://127.0.0.1:8999/v1/providers/vibevoice", timeout=5
@@ -251,9 +266,6 @@ def synthesize(engine, text, voice, output):
     elif engine == "personaplex":
         from .model_clients import generate_worker
 
-        os.environ.setdefault(
-            "GEN_AUDIO_PERSONAPLEX_WORKER_URL", "http://127.0.0.1:8997"
-        )
         starts = [round(i * 0.39, 2) for i in range(len(text.split()))]
         generate_worker(
             engine,
@@ -559,9 +571,10 @@ def analyze(engine, source, output):
 
 def execute(request):
     if request.get("engine") == "catalog":
+        checks = {}
         return {
             "tools": [
-                {"id": k, "label": l, "action": a, "missing": missing(k)}
+                {"id": k, "label": l, "action": a, "missing": missing(k, checks)}
                 for k, (l, a, _) in TOOLS.items()
             ]
         }
@@ -613,6 +626,10 @@ def execute(request):
             sampleRate=rate,
             sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
         )
+        if os.environ.get("GENAI_MEDIA_ROOT") and not request.get("projectManaged"):
+            from .artifacts import publish_copy
+
+            data["publishedPath"] = str(publish_copy(output))
     return {"engine": engine, **data}
 
 

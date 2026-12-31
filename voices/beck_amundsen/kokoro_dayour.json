@@ -1,0 +1,32 @@
+{
+  "engine": "kokoro_dayour",
+  "sample_rate": 24000,
+  "samples": 129531,
+  "turns": 1,
+  "speech": {
+    "speakers": [
+      {
+        "idx": 0,
+        "persona": "Beck Amundsen",
+        "voice": "am_echo",
+        "engine": "kokoro_dayour"
+      }
+    ],
+    "segments": [
+      {
+        "speaker_idx": 0,
+        "start_sample": 0,
+        "end_sample": 129531
+      }
+    ],
+    "sample_rate": 24000
+  },
+  "seconds": 5.397125,
+  "improved": false,
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/beck_amundsen/kokoro_dayour.wav",
+    "script": "artifacts/dd9-voices/voices/beck_amundsen/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/beck_amundsen/cast-dayour.json"
+  }
+}

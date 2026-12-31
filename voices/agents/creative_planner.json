@@ -1,0 +1,100 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 215881,
+  "seconds": 8.995041666666667,
+  "gap_s": 0.35,
+  "improved": true,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Creative Planner",
+      "voice": "af_nova",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 8.995041666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "agentvoice_24k",
+  "quality": {
+    "before": {
+      "sample_rate": 24000,
+      "seconds": 9.450666666666667,
+      "rms_dbfs": -27.227572529926203,
+      "peak_dbfs": -7.578037928531058,
+      "crest_db": 19.649534601395146,
+      "spectral_entropy": 0.6502469371337448,
+      "spectral_flatness": 0.07299418109320019,
+      "spectral_centroid_hz": 555.5061276040827,
+      "speech_contrast_db": 39.53211230034344,
+      "band_energy": {
+        "80-300Hz": 0.4042625002705865,
+        "300-1200Hz": 0.5245682532903886,
+        "1200-3500Hz": 0.030753330253537686,
+        "3500-8000Hz": 0.022109335929921915
+      }
+    },
+    "after": {
+      "sample_rate": 24000,
+      "seconds": 8.995041666666667,
+      "rms_dbfs": -21.999999998377472,
+      "peak_dbfs": -3.631652107025162,
+      "crest_db": 18.36834789135231,
+      "spectral_entropy": 0.5884996639484734,
+      "spectral_flatness": 0.08604188580552852,
+      "spectral_centroid_hz": 500.30566702387944,
+      "speech_contrast_db": 28.026572415024646,
+      "band_energy": {
+        "80-300Hz": 0.6168535026363462,
+        "300-1200Hz": 0.29571296669684,
+        "1200-3500Hz": 0.04428725880593867,
+        "3500-8000Hz": 0.02520478413080517
+      }
+    }
+  },
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Creative Planner",
+      "voice": "af_nova",
+      "lang": "en-us",
+      "speed": 1.06,
+      "text": "This is the Creative Planner casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+      "samples": 226816,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "PCM_16",
+  "inputs": {
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "output": "apps/desktop/public/library/persona-samples/creative_planner.wav",
+    "persona_catalog": "crates/gen-audio-core/src/catalog.rs",
+    "casting_config": "voices/agents/persona-voice-casting/creative_planner.avp.wingent.audio.json"
+  },
+  "voiceSample": {
+    "personaId": "creative_planner",
+    "voice": "af_nova",
+    "text": "This is the Creative Planner casting voice. This synthetic sample does not claim to match the original recorded speaker. Adjust my tone and save a voice variation.",
+    "delivery": "neutral",
+    "energy": 0.0,
+    "speed": 1.06,
+    "emotionConditioned": false,
+    "method": "kokoro-pacing-presets-v1",
+    "sentence_pause": 0.25,
+    "clause_pause": 0.1,
+    "castingConfig": "voices/agents/persona-voice-casting/creative_planner.avp.wingent.audio.json",
+    "matchesOriginalSpeaker": false,
+    "identityNote": "Synthetic stock-voice casting sample, not the original Yumlog speaker."
+  }
+}

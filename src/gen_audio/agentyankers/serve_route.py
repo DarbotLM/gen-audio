@@ -106,8 +106,10 @@ def handle_episode(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             raise AgentYankersError("mode must be dry_run or render")
         if "rundown" not in body or "marks" not in body:
             raise AgentYankersError("episode body needs rundown and marks")
-        configured = os.environ.get("GEN_AUDIO_ARTIFACT_DIR", "").strip()
-        root = Path(configured).resolve() if configured else None
+        from ..artifacts import resolve_artifact_dir
+
+        configured = resolve_artifact_dir()
+        root = configured.resolve() if configured else None
         output = _output_dir(body.get("output_dir"), root)
         recordings = _recordings(body.get("recordings"), root if output is not None else None)
         seed = body.get("seed", 0)

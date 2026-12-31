@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Set `GENAI_MEDIA_ROOT` to an absolute directory to store finished audio
+  under `audio/generated`, Wingen sessions under `audio/wingen_audio`, and
+  resident speech output under `audio/gen-audio`. Windows cluster workers
+  use the shared location when the root is a UNC path.
+- Verify shared copies by SHA-256. Reuse identical files and add a digest
+  to the filename when another recording already uses the same name.
+- Configure the 7B launcher's model directories separately with
+  `GEN_AUDIO_VIBEVOICE_7B_MODEL` and `GEN_AUDIO_PERSONAPLEX_MODEL`.
+
 ## 1.7.1
 
 - Integrate the resident-worker feature line with the current Windows production

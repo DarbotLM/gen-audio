@@ -1,0 +1,50 @@
+{
+  "engine": "kokoro_onnx",
+  "sample_rate": 24000,
+  "samples": 159232,
+  "seconds": 6.634666666666667,
+  "gap_s": 0.35,
+  "improved": false,
+  "speakers": [
+    {
+      "idx": 0,
+      "persona": "Leo Cinder",
+      "voice": "bm_george",
+      "engine": "kokoro_onnx"
+    }
+  ],
+  "segments": [
+    {
+      "speaker_idx": 0,
+      "start_s": 0.0,
+      "end_s": 6.634666666666667
+    }
+  ],
+  "phoneme_timings": [],
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "cleanup_profile": "",
+  "quality": {},
+  "turns": [
+    {
+      "speaker_id": "1",
+      "name": "Leo Cinder",
+      "voice": "bm_george",
+      "lang": "en-us",
+      "speed": 1.0,
+      "text": "Leo Cinder, kiln technician. Cone six is set, and I will not open the door until the glow fades.",
+      "samples": 159232,
+      "sample_rate": 24000,
+      "timings": []
+    }
+  ],
+  "wav_subtype": "FLOAT",
+  "inputs": {
+    "output": "artifacts/dd9-voices/voices/leo_cinder/kokoro_onnx.wav",
+    "model": "models/kokoro-v1.0.onnx",
+    "voices": "models/voices-v1.0.bin",
+    "script": "artifacts/dd9-voices/voices/leo_cinder/script.txt",
+    "cast_map": "artifacts/dd9-voices/voices/leo_cinder/cast.json"
+  }
+}

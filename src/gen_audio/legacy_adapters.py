@@ -194,7 +194,8 @@ def _plugin(engine: str, action: str, request: dict | None = None, output: Path 
         raise EngineRefusal(engine, ["PowerShell 7 is required for the native plugin host"])
     repo = Path(__file__).resolve().parents[2]
     voice_root = repo / "voice-library"
-    output_root = repo / "outputs"
+    media = os.environ.get("GENAI_MEDIA_ROOT", "").strip()
+    output_root = Path(media) / "audio" / "gen-audio" if media else repo / "outputs"
     if request is not None:
         request = dict(request)
         normalized_refs = []
